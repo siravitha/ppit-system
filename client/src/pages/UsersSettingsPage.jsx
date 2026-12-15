@@ -143,6 +143,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     ai_enabled: true,
     ai_base_url: 'http://100.125.54.90:11434',
     ai_text_model: 'gemma3:latest',
+    ai_fast_model: 'gemma3:latest',
     ai_vision_model: 'gemma3:latest',
     ai_embed_model: 'bge-m3',
     ai_whisper_url: '',
@@ -1874,6 +1875,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           ai_enabled: aiCfg.ai_enabled,
                           ai_base_url: aiCfg.ai_base_url,
                           ai_text_model: aiCfg.ai_text_model,
+                          ai_fast_model: aiCfg.ai_fast_model,
                           ai_vision_model: aiCfg.ai_vision_model,
                           ai_embed_model: aiCfg.ai_embed_model,
                           ai_whisper_url: aiCfg.ai_whisper_url
@@ -1907,7 +1909,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลข้อความ</label>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลวิเคราะห์ละเอียด / บัญชี</label>
                       <select
                         value={aiCfg.ai_text_model}
                         onChange={(e) => setAiCfg({ ...aiCfg, ai_text_model: e.target.value })}
@@ -1915,6 +1917,23 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       >
                         {!aiCfg.models?.some((m) => m.name === aiCfg.ai_text_model) && (
                           <option value={aiCfg.ai_text_model}>{aiCfg.ai_text_model}</option>
+                        )}
+                        {(aiCfg.models || []).map((m) => (
+                          <option key={m.name} value={m.name}>
+                            {m.name} {m.parameter_size ? `(${m.parameter_size})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลงานเร็ว (Chat / POS / e-GP)</label>
+                      <select
+                        value={aiCfg.ai_fast_model || aiCfg.ai_text_model}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_fast_model: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        {!aiCfg.models?.some((m) => m.name === (aiCfg.ai_fast_model || aiCfg.ai_text_model)) && (
+                          <option value={aiCfg.ai_fast_model || aiCfg.ai_text_model}>{aiCfg.ai_fast_model || aiCfg.ai_text_model}</option>
                         )}
                         {(aiCfg.models || []).map((m) => (
                           <option key={m.name} value={m.name}>

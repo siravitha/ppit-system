@@ -238,9 +238,23 @@ function registerPurchaseTaxRoutes(app) {
       if (!req.file) return res.status(400).json({ error: 'กรุณาอัปโหลดไฟล์บิลหรือใบกำกับภาษี (PDF/JPG/PNG)' });
       const origName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
       const extracted = await extractPurchaseBillWithAi(req.file.path, origName);
+      const threeWayWarnings = [];
+      const sourcePoId = req.body?.source_po_id ? parseInt(req.body.source_po_id, 10) : null;
+      if (sourcePoId) {
+        const po = db.prepare(`SELECT doc_number, grand_total FROM purchase_documents WHERE id = ?`).get(sourcePoId);
+        if (po && Number(extracted.grand_total) > Number(po.grand_total) + 0.01) {
+          threeWayWarnings.push(
+            `ยอดบิล (${extracted.grand_total}) สูงกว่าใบสั่งซื้อ ${po.doc_number} (${po.grand_total})`
+          );
+        }
+      }
+      if (Number(extracted.vat_amount) > 0 && (!extracted.vendor_tax_id || extracted.vendor_tax_id.length !== 13)) {
+        threeWayWarnings.push('บิลมี VAT แต่เลขผู้เสียภาษีไม่ครบ 13 หลัก (ควรตรวจสอบก่อนยื่น ภ.พ.30)');
+      }
       res.json({
         ok: true,
         extracted,
+        three_way_warnings: threeWayWarnings,
         attachment_path: `uploads/expenses/${req.file.filename}`,
         attachment_name: origName
       });

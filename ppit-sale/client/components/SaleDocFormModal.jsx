@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   Barcode,
   Repeat,
-  CalendarRange
+  CalendarRange,
+  Sparkles
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency } from '../../../client/src/utils/format';
@@ -79,6 +80,9 @@ export default function SaleDocFormModal({
   const [productPickerRow, setProductPickerRow] = useState(null);
   const [productSearch, setProductSearch] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
+  const [aiDraftOpen, setAiDraftOpen] = useState(false);
+  const [aiDraftText, setAiDraftText] = useState('');
+  const [aiDraftBusy, setAiDraftBusy] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -992,6 +996,16 @@ export default function SaleDocFormModal({
                     </select>
                   </label>
                 )}
+                {!isPartiallyOrFullyPaid && docType === 'QT' && (
+                  <button
+                    type="button"
+                    onClick={() => setAiDraftOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-xs font-semibold cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    AI ร่างรายการ QT
+                  </button>
+                )}
                 {!isPartiallyOrFullyPaid && (
                   <button
                     type="button"
@@ -1009,6 +1023,76 @@ export default function SaleDocFormModal({
                 )}
               </div>
             </div>
+
+            {aiDraftOpen && docType === 'QT' && !isPartiallyOrFullyPaid && (
+              <div className="px-4 py-3 bg-indigo-50/60 border-b border-indigo-200 space-y-2">
+                <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                  วางข้อความความต้องการลูกค้า หรือ TOR เพื่อให้ Local AI ร่างรายการเสนอราคา (ตรวจทานก่อนบันทึก)
+                </div>
+                <textarea
+                  rows={3}
+                  value={aiDraftText}
+                  onChange={(e) => setAiDraftText(e.target.value)}
+                  placeholder="เช่น ขอเช่าเครื่องพิมพ์ความเร็วสูง 5 เครื่อง 12 เดือน พร้อมค่าติดตั้ง 15,000 บาท..."
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-indigo-200 bg-white"
+                />
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setAiDraftOpen(false)} className="btn-secondary py-1! min-h-7!">
+                    ปิด
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiDraftBusy || !aiDraftText.trim()}
+                    onClick={async () => {
+                      setAiDraftBusy(true);
+                      try {
+                        const res = await apiRequest('/api/sale/ai-draft-qt-items', {
+                          method: 'POST',
+                          body: { text: aiDraftText }
+                        });
+                        const d = res?.data || {};
+                        if (d.subject || d.billing_mode) {
+                          setForm((prev) => ({
+                            ...prev,
+                            subject: d.subject || prev.subject,
+                            billing_mode: d.billing_mode || prev.billing_mode,
+                            contract_months: String(d.contract_months || prev.contract_months || 12)
+                          }));
+                        }
+                        if (Array.isArray(d.items) && d.items.length > 0) {
+                          setItems(
+                            d.items.map((it) => ({
+                              product_id: it.product_id || null,
+                              sku: '',
+                              item_name: it.item_name || '',
+                              description: it.description || '',
+                              qty: String(it.qty || 1),
+                              unit: it.unit || 'หน่วย',
+                              unit_price: String(it.unit_price || 0),
+                              charge_type: it.charge_type || 'one_time',
+                              period_count: String(it.charge_type === 'recurring' ? d.contract_months || 12 : 1),
+                              discount_amount: '0',
+                              cost_unit: '0',
+                              is_vat_exempt: false
+                            }))
+                          );
+                        }
+                        setAiDraftOpen(false);
+                        notify?.(`AI ร่างรายการให้แล้ว ${d.items?.length || 0} รายการ กรุณาตรวจทานราคา/จำนวนก่อนบันทึก`);
+                      } catch (err) {
+                        notify?.(err.message, 'error');
+                      } finally {
+                        setAiDraftBusy(false);
+                      }
+                    }}
+                    className="btn-primary bg-indigo-600 hover:bg-indigo-700 py-1! min-h-7! disabled:opacity-40"
+                  >
+                    {aiDraftBusy ? 'กำลังวิเคราะห์...' : 'สร้างร่างรายการด้วย AI'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">

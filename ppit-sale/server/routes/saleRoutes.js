@@ -18,6 +18,7 @@ const {
 const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 const { toThaiDate, thaiDateStamp } = require('../../../server/thaiDate');
 const { draftSaleFollowUpWithAi } = require('../saleAiFollowUp');
+const { draftQuotationItemsWithAi } = require('../../../server/aiClient');
 
 const VALID_ITEM_TYPES = new Set(['product', 'service', 'bundle']);
 const VALID_PRODUCT_VAT_MODES = new Set(['vat7', 'exempt']);
@@ -1265,6 +1266,15 @@ function registerSaleRoutes(app) {
     } catch (err) {
       const status = Number.isInteger(err.statusCode) ? err.statusCode : 502;
       res.status(status).json({ error: err.message || 'ไม่สามารถร่างข้อความติดตามใบเสนอราคาด้วย Local AI ได้' });
+    }
+  });
+
+  app.post('/api/sale/ai-draft-qt-items', ...requireSaleWrite, async (req, res) => {
+    try {
+      const draft = await draftQuotationItemsWithAi(req.body?.text || '');
+      res.json({ data: draft });
+    } catch (err) {
+      res.status(err.statusCode || 500).json({ error: err.message });
     }
   });
 

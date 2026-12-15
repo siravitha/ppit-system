@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชี, 3-Way Match, AI ร่าง QT)
+
+- [x] แยก `ai_fast_model` (Chat/POS/e-GP) จาก `ai_text_model` (Reasoning/บัญชี) พร้อม `temperature: 0.05` สำหรับงาน JSON (`server/aiClient.js`, `client/src/pages/UsersSettingsPage.jsx`)
+- [x] อัปเกรด `extractPurchaseBillWithAi` และ `POST /api/purchase/ai-ocr` แนะนำรหัสผังบัญชี 5 หลัก + อัตรา WHT + เตือน 3-Way Match และเลขผู้เสียภาษี (`server/aiClient.js`, `ppit-sale/server/routes/purchaseTaxRoutes.js`)
+- [x] เสริม `buildAiContext` ด้วยข้อมูล 5 สาขา/คลังสินค้า, งวดเช่า/งวดงานค้างออกบิล และจุดตรวจปิดงวดภาษีตาม RBAC (`server/aiClient.js`)
+- [x] เพิ่ม `POST /api/sale/ai-draft-qt-items` และปุ่ม `AI ร่างรายการ QT` ใน `SaleDocFormModal.jsx`
+- [x] ตรวจ syntax (`node --check`) และ build (`npm.cmd --prefix client run build`: 1765 modules, 4.50s)
+
 ## 2026-12-15 18:35 เวลาไทย · ระยะที่ 0: หลายสาขา, หลายคลัง, ตั้งยอดยกมา, Quick POS
 
 - เสร็จ · เพิ่มสคีมา `branches`, `warehouses`, `warehouse_stocks`, `stock_transfers` และ API จัดการสาขา/คลัง/โอนย้าย/ตั้งยอดยกมา/ขายสดหน้าร้าน

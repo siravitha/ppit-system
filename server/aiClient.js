@@ -13,6 +13,7 @@ function getAiConfig() {
     ai_enabled: getSetting('ai_enabled', '1') === '1',
     ai_base_url: (getSetting('ai_base_url', DEFAULT_AI_URL) || DEFAULT_AI_URL).replace(/\/+$/, ''),
     ai_text_model: getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
+    ai_fast_model: getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_vision_model: getSetting('ai_vision_model', 'gemma3:latest') || 'gemma3:latest',
     ai_embed_model: getSetting('ai_embed_model', 'bge-m3') || 'bge-m3',
     ai_whisper_url: (getSetting('ai_whisper_url', '') || '').trim()
@@ -25,6 +26,7 @@ function saveAiConfig(body = {}) {
     setSetting('ai_base_url', String(body.ai_base_url || DEFAULT_AI_URL).trim().replace(/\/+$/, ''));
   }
   if (body.ai_text_model !== undefined) setSetting('ai_text_model', String(body.ai_text_model || 'gemma3:latest').trim());
+  if (body.ai_fast_model !== undefined) setSetting('ai_fast_model', String(body.ai_fast_model || '').trim());
   if (body.ai_vision_model !== undefined) setSetting('ai_vision_model', String(body.ai_vision_model || 'gemma3:latest').trim());
   if (body.ai_embed_model !== undefined) setSetting('ai_embed_model', String(body.ai_embed_model || 'bge-m3').trim());
   if (body.ai_whisper_url !== undefined) setSetting('ai_whisper_url', String(body.ai_whisper_url || '').trim().replace(/\/+$/, ''));
@@ -104,7 +106,7 @@ function getPullStatus() {
   return { ...pullState };
 }
 
-async function chatWithOllama({ model, system = '', prompt, images = [], formatJson = false, timeoutMs = 90000 }) {
+async function chatWithOllama({ model, system = '', prompt, images = [], formatJson = false, temperature = null, timeoutMs = 90000 }) {
   const cfg = getAiConfig();
   if (!cfg.ai_enabled) throw new Error('ยังไม่ได้เปิดใช้งาน Local AI (MSI DGX) ในหน้าตั้งค่า');
 
@@ -113,6 +115,8 @@ async function chatWithOllama({ model, system = '', prompt, images = [], formatJ
   const userMsg = { role: 'user', content: prompt };
   if (images && images.length > 0) userMsg.images = images;
   messages.push(userMsg);
+
+  const resolvedTemp = temperature !== null && temperature !== undefined ? Number(temperature) : formatJson ? 0.05 : 0.2;
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -127,7 +131,7 @@ async function chatWithOllama({ model, system = '', prompt, images = [], formatJ
         stream: false,
         keep_alive: '60m',
         ...(formatJson ? { format: 'json' } : {}),
-        options: { temperature: 0.2 }
+        options: { temperature: resolvedTemp }
       })
     });
     if (!res.ok) {
@@ -697,6 +701,64 @@ async function buildAiContext({ message = '', user = null } = {}) {
     );
   }
 
+  // PPIT Sale multi-branch, rental schedules & pre-close audit context (RBAC-filtered)
+  if (hasUserPermission(user, 'page_sale')) {
+    try {
+      const branches = db.prepare(`SELECT code, name FROM branches WHERE is_active = 1 ORDER BY is_headquarters DESC, code ASC`).all();
+      if (branches.length > 0) {
+        lines.push(`สาขาที่เปิดใช้งาน (${branches.length}): ${branches.map((b) => `${b.code} ${b.name}`).join(', ')}`);
+      }
+      const lowWh = db
+        .prepare(
+          `SELECT w.name AS warehouse_name, p.product_code, p.name AS product_name, COALESCE(ws.qty_on_hand, 0) AS qty
+           FROM warehouse_stocks ws
+           JOIN warehouses w ON ws.warehouse_id = w.id
+           JOIN products p ON ws.product_id = p.id
+           WHERE p.is_active = 1 AND p.track_stock = 1 AND COALESCE(ws.qty_on_hand, 0) <= COALESCE(p.reorder_point, 0)
+           ORDER BY ws.qty_on_hand ASC LIMIT 8`
+        )
+        .all();
+      if (lowWh.length > 0) {
+        lines.push(`สต็อกใกล้หมดรายคลัง (${lowWh.length}): ${lowWh.map((x) => `${x.warehouse_name}: ${x.product_name} (เหลือ ${x.qty})`).join('; ')}`);
+      }
+      const dueSchedules = db
+        .prepare(
+          `SELECT sd.doc_number, sd.customer_name, sc.seq_no, sc.title, sc.due_date, sc.amount
+           FROM sale_document_schedules sc
+           JOIN sale_documents sd ON sc.doc_id = sd.id
+           WHERE sc.status = 'pending' AND sd.status != 'ยกเลิก'
+           ORDER BY sc.due_date ASC LIMIT 6`
+        )
+        .all();
+      if (dueSchedules.length > 0) {
+        lines.push(
+          `งวดเช่า/งวดงานรอวางบิล (${dueSchedules.length}): ` +
+            dueSchedules
+              .map((s) => `${s.doc_number} งวด ${s.seq_no} (${s.due_date || '-'}) ${s.customer_name}${canViewValues ? ` ฿${s.amount}` : ''}`)
+              .join('; ')
+        );
+      }
+    } catch {
+      // Ignore if sale tables are unavailable in isolated context
+    }
+  }
+
+  if (hasUserPermission(user, 'page_accounting')) {
+    try {
+      const badTaxBills = db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM purchase_documents
+           WHERE status != 'ยกเลิก' AND vat_amount > 0 AND length(replace(coalesce(vendor_tax_id,''), '-', '')) != 13`
+        )
+        .get()?.cnt || 0;
+      if (badTaxBills > 0) {
+        lines.push(`แจ้งเตือนบัญชีก่อนปิดงวด: พบบิลซื้อมี VAT แต่เลขผู้เสียภาษีไม่ครบ 13 หลักจำนวน ${badTaxBills} ใบ`);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
   return {
     contextBlock: lines.filter(Boolean).join('\n'),
     canViewValues,
@@ -746,7 +808,7 @@ async function chatAssistantWithAi({ message = '', history = [], user = null } =
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal,
       body: JSON.stringify({
-        model: cfg.ai_text_model,
+        model: cfg.ai_fast_model || cfg.ai_text_model,
         messages: msgs,
         stream: false,
         keep_alive: '60m',
@@ -1024,6 +1086,20 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
   if (!cfg.ai_enabled) {
     throw new Error('ยังไม่ได้เปิดใช้งาน Local AI (MSI DGX)');
   }
+  let coaHint = '';
+  try {
+    const coaRows = db
+      .prepare(
+        `SELECT code, name FROM chart_of_accounts
+         WHERE is_active = 1 AND is_control = 0 AND account_type IN ('expense', 'asset')
+         ORDER BY code ASC LIMIT 60`
+      )
+      .all();
+    if (coaRows.length > 0) {
+      coaHint = `\nรหัสบัญชีที่มีในระบบ (เลือก suggested_account_code ให้ตรงที่สุด): ${coaRows.map((c) => `${c.code}:${c.name}`).join(', ')}`;
+    }
+  } catch {}
+
   const ext = path.extname(originalName || filePath).toLowerCase();
   const promptText = `อ่านใบกำกับภาษี / ใบเสร็จรับเงิน / ใบวางบิลของซัพพลายเออร์นี้ แล้วสรุปเป็น JSON เท่านั้น:
 {
@@ -1035,11 +1111,14 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
   "vat_amount": 0,
   "grand_total": 0,
   "subject": "สรุปหมวดหมู่/รายละเอียดบิลสั้นๆ",
+  "suggested_account_code": "รหัสบัญชี 5 หลักที่เหมาะสม",
+  "suggested_account_name": "ชื่อบัญชี",
+  "suggested_wht_rate": 0,
   "items": [
     { "item_name": "ชื่อสินค้า/บริการ", "qty": 1, "unit": "หน่วย", "unit_price": 0 }
   ]
 }
-หมายเหตุ: ถ้าวันที่ในเอกสารเป็น พ.ศ. ให้ลบ 543 เพื่อแปลงเป็น ค.ศ. YYYY-MM-DD`;
+หมายเหตุ: ถ้าวันที่ในเอกสารเป็น พ.ศ. ให้ลบ 543 เพื่อแปลงเป็น ค.ศ. YYYY-MM-DD; อัตราหัก ณ ที่จ่ายไทย (suggested_wht_rate): ค่าขนส่ง=1, ค่าโฆษณา=2, ค่าบริการ/จ้างทำของ/ซ่อม=3, ค่าเช่า=5, ซื้อสินค้าทั่วไป=0${coaHint}`;
 
   let rawResponse = '';
   if (ext === '.pdf') {
@@ -1055,6 +1134,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
       system: 'คุณคือผู้ช่วยฝ่ายบัญชีไทยที่แม่นยำ ตอบเป็น JSON เท่านั้น',
       prompt: `${promptText}\n\nข้อความจากเอกสาร (${originalName}):\n${text}`,
       formatJson: true,
+      temperature: 0.05,
       timeoutMs: 90000
     });
   } else {
@@ -1065,6 +1145,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
       prompt: promptText,
       images: [b64],
       formatJson: true,
+      temperature: 0.05,
       timeoutMs: 90000
     });
   }
@@ -1090,7 +1171,84 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
     vat_amount: Number(parsed.vat_amount) || 0,
     grand_total: Number(parsed.grand_total) || 0,
     subject: String(parsed.subject || '').trim(),
+    suggested_account_code: String(parsed.suggested_account_code || '').trim(),
+    suggested_account_name: String(parsed.suggested_account_name || '').trim(),
+    suggested_wht_rate: [0, 1, 2, 3, 5].includes(Number(parsed.suggested_wht_rate)) ? Number(parsed.suggested_wht_rate) : 0,
     items: Array.isArray(parsed.items) ? parsed.items : []
+  };
+}
+
+async function draftQuotationItemsWithAi(rawText = '') {
+  const cfg = getAiConfig();
+  if (!cfg.ai_enabled) throw new Error('ยังไม่ได้เปิดใช้งาน Local AI (MSI DGX)');
+  const text = String(rawText || '').trim();
+  if (!text) throw new Error('กรุณาระบุข้อความความต้องการลูกค้าหรือ TOR ที่ต้องการให้ AI ร่างรายการ');
+
+  let catalog = [];
+  try {
+    catalog = db
+      .prepare(`SELECT id, product_code, sku, name, unit, sale_price FROM products WHERE is_active = 1 ORDER BY id ASC LIMIT 80`)
+      .all();
+  } catch {}
+
+  const prompt = `แปลงข้อความความต้องการลูกค้า/TOR ต่อไปนี้เป็นร่างรายการใบเสนอราคา (JSON เท่านั้น):
+{
+  "subject": "ชื่อเรื่องใบเสนอราคาสั้นๆ",
+  "billing_mode": "standard | rental_equipment | rental_software | milestone",
+  "contract_months": 1,
+  "items": [
+    {
+      "product_id": null,
+      "item_name": "ชื่อสินค้า/บริการ",
+      "description": "สเปก/รายละเอียดเพิ่มเติม",
+      "qty": 1,
+      "unit": "หน่วย",
+      "unit_price": 0,
+      "charge_type": "one_time | recurring"
+    }
+  ]
+}
+คลังสินค้าที่มีในระบบ (ถ้าตรงให้ใส่ product_id และ unit_price จากคลัง ถ้าไม่ตรงให้ product_id เป็น null):
+${catalog.map((p) => `${p.id}:${p.product_code || p.sku}:${p.name}(${p.unit},${p.sale_price})`).join(', ')}
+
+ข้อความลูกค้า/TOR:
+${text.slice(0, 6000)}`;
+
+  const raw = await chatWithOllama({
+    model: cfg.ai_text_model,
+    system: 'คุณคือผู้ช่วยฝ่ายขาย B2B/ภาครัฐ ตอบเป็น JSON ที่ถูกต้องเท่านั้น ห้ามมโนรหัสสินค้า',
+    prompt,
+    formatJson: true,
+    temperature: 0.05,
+    timeoutMs: 90000
+  });
+  let parsed = {};
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    const m = String(raw || '').match(/\{[\s\S]*\}/);
+    if (m) {
+      try {
+        parsed = JSON.parse(m[0]);
+      } catch {}
+    }
+  }
+  const mode = ['standard', 'rental_equipment', 'rental_software', 'milestone'].includes(parsed.billing_mode)
+    ? parsed.billing_mode
+    : 'standard';
+  return {
+    subject: String(parsed.subject || '').trim(),
+    billing_mode: mode,
+    contract_months: Math.max(1, parseInt(parsed.contract_months, 10) || 1),
+    items: (Array.isArray(parsed.items) ? parsed.items : []).map((it) => ({
+      product_id: it.product_id ? parseInt(it.product_id, 10) || null : null,
+      item_name: String(it.item_name || '').trim(),
+      description: String(it.description || '').trim(),
+      qty: Math.max(1, Number(it.qty) || 1),
+      unit: String(it.unit || 'หน่วย').trim(),
+      unit_price: Math.max(0, Number(it.unit_price) || 0),
+      charge_type: it.charge_type === 'recurring' ? 'recurring' : 'one_time'
+    })).filter((it) => it.item_name)
   };
 }
 
@@ -1111,6 +1269,7 @@ module.exports = {
   searchContractsSemantic,
   transcribeAudioWithWhisper,
   extractPurchaseBillWithAi,
+  draftQuotationItemsWithAi,
   draftOfficialLetterWithAi,
   summarizeDocForApprovalWithAi,
   extractSearchKeywords,

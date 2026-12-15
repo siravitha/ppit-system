@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชีอัตโนมัติ, 3-Way Match และ AI ร่างรายการ QT)
+
+- **งานที่เสร็จ**:
+  1. แยกบทบาทโมเดลใน `server/aiClient.js` และ `client/src/pages/UsersSettingsPage.jsx`: เพิ่ม `ai_fast_model` (โมเดลงานเร็วสำหรับแชตผู้ช่วย/POS/e-GP) แยกจาก `ai_text_model` (โมเดลวิเคราะห์ละเอียด/บัญชี) และกำหนด `temperature: 0.05` เมื่อ `formatJson` เป็นจริงเพื่อลดความคลาดเคลื่อนของโครงสร้าง JSON และตัวเลขบัญชี
+  2. อัปเกรด `extractPurchaseBillWithAi` ใน `server/aiClient.js` และ `POST /api/purchase/ai-ocr` ใน `ppit-sale/server/routes/purchaseTaxRoutes.js`: ให้ AI แนะนำรหัสบัญชีค่าใช้จ่าย/สินทรัพย์ 5 หลักจาก `chart_of_accounts` และอัตราภาษีหัก ณ ที่จ่าย (`0/1/2/3/5`) พร้อมตรวจสอบ 3-Way Match เทียบยอดรวมบิลกับใบสั่งซื้ออ้างอิง (`source_po_id`) และเตือนเลขผู้เสียภาษี 13 หลักเมื่อมี VAT
+  3. เสริมข้อมูลบริบทใน `buildAiContext` (`server/aiClient.js`) ตามสิทธิ์ RBAC: สรุป 5 สาขา/คลังสินค้าใกล้หมด (ระดับ 2/3/4), งวดเช่า/งวดงานค้างออกบิล (ระดับ 2/4), และจุดตรวจปิดงวดภาษี (ระดับ 4)
+  4. เพิ่ม `draftQuotationItemsWithAi` (`server/aiClient.js`), `POST /api/sale/ai-draft-qt-items` (`ppit-sale/server/routes/saleRoutes.js`) และปุ่ม `AI ร่างรายการ QT` ใน `ppit-sale/client/components/SaleDocFormModal.jsx` เพื่อร่างชื่องาน, `billing_mode`, `contract_months` และรายการสินค้า/บริการจากคำอธิบายสั้นๆ
+- **การตรวจสอบ**: `node --check` ผ่านทั้ง 3 ไฟล์ (`server/aiClient.js`, `ppit-sale/server/routes/purchaseTaxRoutes.js`, `ppit-sale/server/routes/saleRoutes.js`) และ `npm.cmd --prefix client run build` ผ่าน (`1765 modules transformed`, `✓ built in 4.50s`)
+- **งานค้าง**: รอทดสอบ integration (`tests/run-isolated.js`) และ deploy บน VM หากผู้ใช้สั่ง
+
 ## 2026-12-15 18:35 เวลาไทย · ระยะที่ 0: หลายสาขา, หลายคลัง, ตั้งยอดยกมา และขายสดหน้าร้าน (Quick POS)
 
 - **Schema & Migration ([db.js](../server/db.js), [workspaceDatabases.js](../server/workspaceDatabases.js))**:
