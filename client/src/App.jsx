@@ -64,6 +64,7 @@ import {
   fetchCentralProducts,
   fetchCentralSettings
 } from './utils/centralData';
+import { useAppLang, setAppLang, syncServerAppLang, tr, getTodayLabel } from './utils/i18n';
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
 
@@ -318,6 +319,7 @@ export default function App() {
   const [activeWorkspace, setActiveWorkspace] = useState(() =>
     ['partners', 'products', 'employees', 'settings'].includes(initialPage) ? 'sale' : getWorkspaceMode(initialPage)
   );
+  const lang = useAppLang();
   const [centralCounts, setCentralCounts] = useState({ partners: null, employees: null, products: null });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1100
@@ -533,7 +535,10 @@ export default function App() {
     const refreshSettings = (force = false) => {
       fetchCentralSettings({ force })
         .then((s) => {
-          if (s) setCompanyInfo((prev) => ({ ...prev, ...s }));
+          if (s) {
+            setCompanyInfo((prev) => ({ ...prev, ...s }));
+            if (s.app_language) syncServerAppLang(s.app_language);
+          }
         })
         .catch(() => {});
     };
@@ -1244,8 +1249,8 @@ export default function App() {
                     type="button"
                     onClick={() => setCollapsedFlyoutKey((prev) => (prev === group.key ? null : group.key))}
                     aria-expanded={flyoutOpen}
-                    aria-label={group.label}
-                    title={group.label}
+                    aria-label={tr(group.label, lang)}
+                    title={tr(group.label, lang)}
                     className={`w-full py-2 rounded-xl flex items-center justify-center relative transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                       hasActive || flyoutOpen
                         ? groupAccent
@@ -1265,7 +1270,7 @@ export default function App() {
                     <div className="absolute left-full top-0 ml-2 w-56 rounded-2xl bg-[#111c3a] border border-white/15 shadow-2xl p-1.5 z-50 animate-modal-in">
                       <div className="px-2.5 py-1.5 text-[10.5px] font-bold uppercase tracking-wider text-sky-200/80 border-b border-white/10 mb-1 flex items-center gap-1.5">
                         <GroupIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{group.label}</span>
+                        <span className="truncate">{tr(group.label, lang)}</span>
                       </div>
                       <div className="space-y-0.5">
                         {group.items.map((item) => {
@@ -1294,7 +1299,7 @@ export default function App() {
                             >
                               <span className="flex items-center gap-2 min-w-0">
                                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                                <span className="truncate">{item.label}</span>
+                                <span className="truncate">{tr(item.label, lang)}</span>
                               </span>
                               {item.badge > 0 && (
                                 <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white tabular-nums">
@@ -1330,7 +1335,7 @@ export default function App() {
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <GroupIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{group.label}</span>
+                    <span className="truncate">{tr(group.label, lang)}</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
                     {!isOpen && groupBadge > 0 && (
@@ -1387,7 +1392,7 @@ export default function App() {
                                 className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`}
                                 aria-hidden="true"
                               />
-                              <span className="truncate">{item.label}</span>
+                              <span className="truncate">{tr(item.label, lang)}</span>
                             </span>
                             {item.badge > 0 && (
                               <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white shadow-xs tabular-nums">
@@ -1491,7 +1496,7 @@ export default function App() {
             ) : (
               <>
                 <span className="font-medium text-slate-300/80">{APP_VERSION}</span>
-                <span className="truncate">{APP_COPYRIGHT}</span>
+                <span className="truncate">{tr(APP_COPYRIGHT, lang)}</span>
               </>
             )}
           </div>
@@ -1544,7 +1549,7 @@ export default function App() {
                       : 'text-indigo-600'
                   } font-semibold truncate`}
                 >
-                  {currentMeta.title}
+                  {tr(currentMeta.title, lang)}
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 hidden sm:block truncate">{currentMeta.subtitle}</div>
@@ -1552,9 +1557,30 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold" role="group" aria-label="เปลี่ยนภาษา / Language">
+              <button
+                type="button"
+                onClick={() => setAppLang('th')}
+                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                  lang === 'th' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                TH
+              </button>
+              <button
+                type="button"
+                onClick={() => setAppLang('en')}
+                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                  lang === 'en' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <div className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/80 text-slate-600 text-xs font-medium">
               <Calendar className="w-3.5 h-3.5 text-indigo-600" aria-hidden="true" />
-              {getThaiTodayLabel()}
+              {getTodayLabel(lang)}
             </div>
 
             <div className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold">
@@ -1629,7 +1655,7 @@ export default function App() {
                                       >
                                         <span className="flex items-center gap-2 min-w-0">
                                           <ItemIcon className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                                          <span className="truncate">{item.label}</span>
+                                          <span className="truncate">{tr(item.label, lang)}</span>
                                         </span>
                                         {item.badge > 0 && (
                                           <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white tabular-nums">
@@ -1795,7 +1821,7 @@ export default function App() {
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <GroupIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span className="truncate">{group.label}</span>
+                          <span className="truncate">{tr(group.label, lang)}</span>
                         </span>
                         <span className="flex items-center gap-1.5 shrink-0">
                           {!isOpen && groupBadge > 0 && (
@@ -1838,7 +1864,7 @@ export default function App() {
                                 >
                                   <span className="flex items-center gap-2.5 min-w-0">
                                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                    <span className="truncate">{item.label}</span>
+                                    <span className="truncate">{tr(item.label, lang)}</span>
                                   </span>
                                   {item.badge > 0 && (
                                     <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-500 text-white tabular-nums">

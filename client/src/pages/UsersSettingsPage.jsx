@@ -58,6 +58,7 @@ import { checkCardAgentStatus, readThaiIdFromAgent } from '../utils/authCards';
 import PaginationBar, { useAutoFitPageSize } from '../components/PaginationBar';
 import PrintTemplatesManager from '../../../ppit-sale/client/components/PrintTemplatesManager';
 import { notifyCentralUpdate, SALE_MENU_CATALOG, parseSaleMenuVisibility } from '../utils/centralData';
+import { setAppLang } from '../utils/i18n';
 import ThaiDateInput from '../components/ThaiDateInput';
 import { formatThaiDateTime } from '../utils/format';
 
@@ -211,7 +212,8 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     sale_prefix: 'PPIT',
     sale_default_qt_terms: '',
     sale_default_iv_terms: '',
-    sale_menu_visibility: ''
+    sale_menu_visibility: '',
+    app_language: 'th'
   });
 
   const [userModal, setUserModal] = useState(false);
@@ -675,6 +677,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     e.preventDefault();
     try {
       await apiRequest('/api/settings', { method: 'PUT', body: settings });
+      if (settings.app_language) setAppLang(settings.app_language);
       notify('บันทึกการตั้งค่าระบบเรียบร้อยแล้ว');
       notifyCentralUpdate('SETTINGS');
       loadAll();
@@ -1226,7 +1229,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[11px] font-medium text-slate-700 mb-0.5">โทรศัพท์</label>
                       <input
@@ -1246,6 +1249,18 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                         onChange={(e) => setSettings({ ...settings, company_email: e.target.value })}
                         className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">ภาษาเริ่มต้นของระบบ (Language)</label>
+                      <select
+                        disabled={!isAdmin}
+                        value={settings.app_language || 'th'}
+                        onChange={(e) => setSettings({ ...settings, app_language: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-50"
+                      >
+                        <option value="th">ภาษาไทย (Thai)</option>
+                        <option value="en">English (EN)</option>
+                      </select>
                     </div>
                   </div>
 

@@ -1895,7 +1895,8 @@ app.put('/api/settings', authenticate, requireAdmin, (req, res) => {
     'sale_prefix',
     'sale_default_qt_terms',
     'sale_default_iv_terms',
-    'sale_menu_visibility'
+    'sale_menu_visibility',
+    'app_language'
   ];
   for (const k of allowed) {
     if (req.body && req.body[k] !== undefined) {
