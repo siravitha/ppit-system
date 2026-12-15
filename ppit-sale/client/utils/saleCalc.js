@@ -146,7 +146,22 @@ function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
+export const BILLING_MODES = {
+  standard: { code: 'standard', label: 'ขายปกติ (ครั้งเดียว)', suggestedWhtRate: null },
+  rental_equipment: { code: 'rental_equipment', label: 'เช่าอุปกรณ์รายเดือน (แนะนำ WHT 5%)', suggestedWhtRate: 5 },
+  rental_software: { code: 'rental_software', label: 'เช่า Software / บริการรายเดือน (แนะนำ WHT 3%)', suggestedWhtRate: 3 },
+  milestone: { code: 'milestone', label: 'แบ่งชำระตามงวดงาน (Milestone)', suggestedWhtRate: null }
+};
+
+export function isRentalBillingMode(mode) {
+  return mode === 'rental_equipment' || mode === 'rental_software';
+}
+
 export function computeSaleTotals(header = {}, rawItems = []) {
+  const billingMode = BILLING_MODES[header.billing_mode] ? header.billing_mode : 'standard';
+  const isRental = isRentalBillingMode(billingMode);
+  const contractMonths = isRental ? Math.max(1, parseInt(header.contract_months ?? 12, 10) || 1) : 1;
+  const billingCycle = ['monthly', 'quarterly', 'yearly'].includes(header.billing_cycle) ? header.billing_cycle : 'monthly';
   const vatMode = ['exclusive', 'inclusive', 'none'].includes(header.vat_mode) ? header.vat_mode : 'exclusive';
   const vatRate = vatMode === 'none' ? 0 : Math.max(0, Number(header.vat_rate ?? 7) || 0);
   const discountType = header.discount_type === 'percent' ? 'percent' : 'amount';
@@ -155,16 +170,22 @@ export function computeSaleTotals(header = {}, rawItems = []) {
   const items = (Array.isArray(rawItems) ? rawItems : []).map((it, idx) => {
     const qty = Math.max(0, Number(it.qty ?? 1) || 0);
     const unitPrice = Math.max(0, Number(it.unit_price ?? 0) || 0);
-    const gross = round2(qty * unitPrice);
+    const chargeType = isRental ? (it.charge_type === 'one_time' ? 'one_time' : 'recurring') : 'one_time';
+    const periodCount = isRental && chargeType === 'recurring'
+      ? Math.max(1, parseInt(it.period_count ?? contractMonths, 10) || contractMonths)
+      : 1;
+    const gross = round2(qty * unitPrice * periodCount);
     const lineDiscount = round2(Math.min(gross, Math.max(0, Number(it.discount_amount ?? 0) || 0)));
     const lineTotal = round2(Math.max(0, gross - lineDiscount));
     const costUnit = Math.max(0, Number(it.cost_unit ?? 0) || 0);
-    const costTotal = round2(qty * costUnit);
+    const costTotal = round2(qty * costUnit * periodCount);
     return {
       ...it,
       line_no: idx + 1,
       qty,
       unit_price: round2(unitPrice),
+      charge_type: chargeType,
+      period_count: periodCount,
       discount_amount: lineDiscount,
       line_total: lineTotal,
       cost_unit: round2(costUnit),
@@ -174,6 +195,16 @@ export function computeSaleTotals(header = {}, rawItems = []) {
   });
 
   const subtotal = round2(items.reduce((sum, it) => sum + it.line_total, 0));
+  const monthlySubtotal = isRental
+    ? round2(
+        items
+          .filter((it) => it.charge_type === 'recurring')
+          .reduce((sum, it) => sum + it.line_total / Math.max(1, it.period_count || contractMonths), 0)
+      )
+    : 0;
+  const onetimeSubtotal = isRental
+    ? round2(items.filter((it) => it.charge_type === 'one_time').reduce((sum, it) => sum + it.line_total, 0))
+    : subtotal;
   const totalCost = round2(items.reduce((sum, it) => sum + it.cost_total, 0));
 
   let discountValue = discountValueRaw;
@@ -218,6 +249,11 @@ export function computeSaleTotals(header = {}, rawItems = []) {
 
   return {
     items,
+    billing_mode: billingMode,
+    contract_months: contractMonths,
+    billing_cycle: billingCycle,
+    monthly_subtotal: monthlySubtotal,
+    onetime_subtotal: onetimeSubtotal,
     vat_mode: vatMode,
     vat_rate: vatRate,
     subtotal,
@@ -337,4 +373,67 @@ export function addDaysToYmd(ymd, days) {
   const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   dt.setUTCDate(dt.getUTCDate() + (parseInt(days, 10) || 0));
   return dt.toISOString().slice(0, 10);
+}
+
+export function addMonthsToYmd(ymd, months) {
+  const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  const y = Number(m[1]);
+  const mon = Number(m[2]) - 1 + (parseInt(months, 10) || 0);
+  const d = Number(m[3]);
+  const target = new Date(Date.UTC(y, mon, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(d, lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
+export function generateRentalSchedules({
+  contract_months = 12,
+  billing_cycle = 'monthly',
+  rental_start_date = '',
+  doc_date = '',
+  wht_rate = 0,
+  grand_total = 0,
+  subtotal = 0,
+  monthly_subtotal = 0,
+  onetime_subtotal = 0
+} = {}) {
+  const months = Math.max(1, parseInt(contract_months, 10) || 1);
+  const stepMonths = billing_cycle === 'yearly' ? 12 : billing_cycle === 'quarterly' ? 3 : 1;
+  const periodCount = Math.max(1, Math.ceil(months / stepMonths));
+  const startYmd = rental_start_date || doc_date || new Date().toISOString().slice(0, 10);
+  const totalGrand = round2(grand_total);
+  const totalSub = round2(subtotal);
+  const factor = totalSub > 0 ? totalGrand / totalSub : 1;
+  const onetimeGrand = round2(Math.min(totalGrand, round2(onetime_subtotal * factor)));
+  const recurringGrandTotal = round2(Math.max(0, totalGrand - onetimeGrand));
+  const perPeriodRecurring = periodCount > 0 ? round2(recurringGrandTotal / periodCount) : 0;
+
+  const rows = [];
+  let allocated = 0;
+  for (let i = 0; i < periodCount; i += 1) {
+    const seqNo = i + 1;
+    const isFirst = i === 0;
+    const isLast = i === periodCount - 1;
+    const baseAmt = isLast
+      ? round2(Math.max(0, totalGrand - allocated))
+      : round2(perPeriodRecurring + (isFirst ? onetimeGrand : 0));
+    allocated = round2(allocated + baseAmt);
+    const startMonth = i * stepMonths + 1;
+    const endMonth = Math.min(months, (i + 1) * stepMonths);
+    const periodLabel = stepMonths === 1
+      ? `งวดที่ ${seqNo} (เดือนที่ ${startMonth}/${months})${isFirst && onetimeGrand > 0 ? ' + ค่าใช้จ่ายครั้งเดียว' : ''}`
+      : `งวดที่ ${seqNo} (เดือนที่ ${startMonth}-${endMonth}/${months})${isFirst && onetimeGrand > 0 ? ' + ค่าใช้จ่ายครั้งเดียว' : ''}`;
+    rows.push({
+      seq_no: seqNo,
+      title: periodLabel,
+      due_date: addMonthsToYmd(startYmd, i * stepMonths),
+      percent: totalGrand > 0 ? round2((baseAmt / totalGrand) * 100) : round2(100 / periodCount),
+      amount: baseAmt,
+      wht_rate: clamp(Number(wht_rate) || 0, 0, 35),
+      status: 'pending',
+      notes: ''
+    });
+  }
+  return rows;
 }

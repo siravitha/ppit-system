@@ -760,6 +760,23 @@ function initDatabase() {
       FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS sale_document_schedules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_id INTEGER NOT NULL,
+      seq_no INTEGER NOT NULL DEFAULT 1,
+      title TEXT NOT NULL,
+      due_date TEXT DEFAULT '',
+      percent REAL DEFAULT 0,
+      amount REAL NOT NULL DEFAULT 0,
+      wht_rate REAL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'billed', 'paid')),
+      billed_doc_id INTEGER NULL,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      FOREIGN KEY (doc_id) REFERENCES sale_documents(id) ON DELETE CASCADE,
+      FOREIGN KEY (billed_doc_id) REFERENCES sale_documents(id) ON DELETE SET NULL
+    );
+
     CREATE TABLE IF NOT EXISTS sale_payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       doc_id INTEGER NOT NULL,
@@ -1218,6 +1235,18 @@ function initDatabase() {
 
   const existingSaleDocCols = new Set(db.prepare(`PRAGMA table_info(sale_documents)`).all().map((c) => c.name));
   if (!existingSaleDocCols.has('rejection_reason')) db.exec(`ALTER TABLE sale_documents ADD COLUMN rejection_reason TEXT DEFAULT '';`);
+  if (!existingSaleDocCols.has('billing_mode')) db.exec(`ALTER TABLE sale_documents ADD COLUMN billing_mode TEXT NOT NULL DEFAULT 'standard';`);
+  if (!existingSaleDocCols.has('contract_months')) db.exec(`ALTER TABLE sale_documents ADD COLUMN contract_months INTEGER DEFAULT 1;`);
+  if (!existingSaleDocCols.has('billing_cycle')) db.exec(`ALTER TABLE sale_documents ADD COLUMN billing_cycle TEXT DEFAULT 'monthly';`);
+  if (!existingSaleDocCols.has('rental_start_date')) db.exec(`ALTER TABLE sale_documents ADD COLUMN rental_start_date TEXT DEFAULT '';`);
+  if (!existingSaleDocCols.has('rental_end_date')) db.exec(`ALTER TABLE sale_documents ADD COLUMN rental_end_date TEXT DEFAULT '';`);
+  if (!existingSaleDocCols.has('monthly_subtotal')) db.exec(`ALTER TABLE sale_documents ADD COLUMN monthly_subtotal REAL DEFAULT 0;`);
+  if (!existingSaleDocCols.has('onetime_subtotal')) db.exec(`ALTER TABLE sale_documents ADD COLUMN onetime_subtotal REAL DEFAULT 0;`);
+  if (!existingSaleDocCols.has('source_schedule_id')) db.exec(`ALTER TABLE sale_documents ADD COLUMN source_schedule_id INTEGER NULL;`);
+
+  const existingSaleItemCols = new Set(db.prepare(`PRAGMA table_info(sale_document_items)`).all().map((c) => c.name));
+  if (!existingSaleItemCols.has('charge_type')) db.exec(`ALTER TABLE sale_document_items ADD COLUMN charge_type TEXT NOT NULL DEFAULT 'one_time';`);
+  if (!existingSaleItemCols.has('period_count')) db.exec(`ALTER TABLE sale_document_items ADD COLUMN period_count INTEGER DEFAULT 1;`);
 
   db.exec(`
 

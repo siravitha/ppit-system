@@ -11,7 +11,9 @@ import {
   Calculator,
   Save,
   CheckCircle2,
-  Barcode
+  Barcode,
+  Repeat,
+  CalendarRange
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency } from '../../../client/src/utils/format';
@@ -19,9 +21,13 @@ import { hasPerm } from '../../../client/src/utils/permissions';
 import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import {
+  BILLING_MODES,
   SALE_DOC_TYPES,
   addDaysToYmd,
+  addMonthsToYmd,
   computeSaleTotals,
+  generateRentalSchedules,
+  isRentalBillingMode,
   numberToThaiBahtText
 } from '../utils/saleCalc';
 import {
@@ -32,15 +38,17 @@ import {
   subscribeCentralUpdate
 } from '../../../client/src/utils/centralData';
 
-function makeEmptyItem() {
+function makeEmptyItem(chargeType = 'one_time', periodCount = '1') {
   return {
     product_id: null,
     sku: '',
     item_name: '',
     description: '',
     qty: '1',
-    unit: 'หน่วย',
+    unit: chargeType === 'recurring' ? 'เดือน' : 'หน่วย',
     unit_price: '0',
+    charge_type: chargeType,
+    period_count: String(periodCount || '1'),
     discount_amount: '0',
     cost_unit: '0',
     is_vat_exempt: false
@@ -102,6 +110,11 @@ export default function SaleDocFormModal({
       discount_type: src.discount_type || 'amount',
       discount_value: String(src.discount_value ?? 0),
       wht_rate: String(src.wht_rate ?? 0),
+      billing_mode: src.billing_mode || 'standard',
+      contract_months: String(src.contract_months ?? 12),
+      billing_cycle: src.billing_cycle || 'monthly',
+      rental_start_date: src.rental_start_date || dDate,
+      rental_end_date: src.rental_end_date || addMonthsToYmd(src.rental_start_date || dDate, Number(src.contract_months ?? 12) || 12),
       retention_rate: String(src.retention_rate ?? 0),
       retention_amount: String(src.retention_amount ?? 0),
       penalty_amount: String(src.penalty_amount ?? 0),
@@ -125,6 +138,8 @@ export default function SaleDocFormModal({
         qty: String(it.qty ?? 1),
         unit: it.unit || 'หน่วย',
         unit_price: String(it.unit_price ?? 0),
+        charge_type: it.charge_type || 'one_time',
+        period_count: String(it.period_count ?? (doc?.contract_months || 1)),
         discount_amount: String(it.discount_amount ?? 0),
         cost_unit: String(it.cost_unit ?? 0),
         is_vat_exempt: Boolean(it.is_vat_exempt)
@@ -132,6 +147,26 @@ export default function SaleDocFormModal({
     }
     return [makeEmptyItem()];
   });
+
+  const [schedules, setSchedules] = useState(() => {
+    const srcSchedules = doc?.schedules || draft?.schedules;
+    if (Array.isArray(srcSchedules) && srcSchedules.length > 0) {
+      return srcSchedules.map((sc, idx) => ({
+        id: sc.id || null,
+        seq_no: sc.seq_no || idx + 1,
+        title: sc.title || `งวดที่ ${idx + 1}`,
+        due_date: sc.due_date || '',
+        percent: String(sc.percent ?? 0),
+        amount: String(sc.amount ?? 0),
+        wht_rate: String(sc.wht_rate ?? 0),
+        status: sc.status || 'pending',
+        billed_doc_number: sc.billed_doc_number || ''
+      }));
+    }
+    return [];
+  });
+
+  const isRentalMode = isRentalBillingMode(form.billing_mode);
 
   // Load master lists + next doc number + default terms
   useEffect(() => {
@@ -469,6 +504,7 @@ export default function SaleDocFormModal({
         credit_days: Number(form.credit_days) || 0,
         vat_rate: Number(form.vat_rate) || 0,
         discount_value: Number(form.discount_value) || 0,
+        contract_months: Number(form.contract_months) || 1,
         wht_rate: Number(form.wht_rate) || 0,
         retention_rate: Number(form.retention_rate) || 0,
         retention_amount: Number(form.retention_amount) || 0,
@@ -481,9 +517,20 @@ export default function SaleDocFormModal({
           qty: Number(it.qty) || 0,
           unit: it.unit || 'หน่วย',
           unit_price: Number(it.unit_price) || 0,
+          charge_type: isRentalMode ? (it.charge_type === 'one_time' ? 'one_time' : 'recurring') : 'one_time',
+          period_count: isRentalMode && it.charge_type !== 'one_time' ? Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1) : 1,
           discount_amount: Number(it.discount_amount) || 0,
           cost_unit: canViewCost ? Number(it.cost_unit) || 0 : 0,
           is_vat_exempt: Boolean(it.is_vat_exempt)
+        })),
+        schedules: schedules.map((sc, idx) => ({
+          id: sc.id || null,
+          seq_no: idx + 1,
+          title: String(sc.title || '').trim() || `งวดที่ ${idx + 1}`,
+          due_date: sc.due_date || '',
+          percent: Number(sc.percent) || 0,
+          amount: Number(sc.amount) || 0,
+          wht_rate: Number(sc.wht_rate) || 0
         }))
       };
 
@@ -771,6 +818,139 @@ export default function SaleDocFormModal({
             </div>
           </div>
 
+          {/* Section 1.5: Billing Mode (Rental / Milestone) for QT / SO */}
+          {['QT', 'SO'].includes(docType) && (
+            <div className="bg-indigo-50/50 rounded-2xl border border-indigo-200/80 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-indigo-950 flex items-center gap-2">
+                  <Repeat className="w-4 h-4 text-indigo-600" />
+                  รูปแบบการเสนอราคา & การเรียกเก็บเงิน
+                </div>
+                {isRentalMode && (
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-800 font-semibold">
+                      รายเดือน: ฿{formatCurrency(totals.monthly_subtotal)}/เดือน
+                    </span>
+                    {totals.onetime_subtotal > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                        ครั้งเดียว: ฿{formatCurrency(totals.onetime_subtotal)}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">
+                      รวมตลอดสัญญา ({totals.contract_months} ด.): ฿{formatCurrency(totals.grand_total)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {Object.values(BILLING_MODES).map((bm) => {
+                  const active = form.billing_mode === bm.code;
+                  return (
+                    <button
+                      key={bm.code}
+                      type="button"
+                      disabled={isPartiallyOrFullyPaid}
+                      onClick={() => {
+                        const nextIsRental = isRentalBillingMode(bm.code);
+                        const months = Math.max(1, parseInt(form.contract_months, 10) || 12);
+                        setForm((prev) => ({
+                          ...prev,
+                          billing_mode: bm.code,
+                          contract_months: String(months),
+                          rental_end_date: addMonthsToYmd(prev.rental_start_date || prev.doc_date, months),
+                          wht_rate: bm.suggestedWhtRate !== null ? String(bm.suggestedWhtRate) : prev.wht_rate
+                        }));
+                        if (nextIsRental) {
+                          setItems((prev) =>
+                            prev.map((it) => ({
+                              ...it,
+                              charge_type: it.charge_type === 'one_time' && it.item_name ? 'one_time' : 'recurring',
+                              period_count: String(months)
+                            }))
+                          );
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      {bm.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isRentalMode && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">ระยะเวลาเช่า (เดือน)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="120"
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.contract_months}
+                      onChange={(e) => {
+                        const m = Math.max(1, parseInt(e.target.value, 10) || 1);
+                        setForm((prev) => ({
+                          ...prev,
+                          contract_months: e.target.value,
+                          rental_end_date: addMonthsToYmd(prev.rental_start_date || prev.doc_date, m)
+                        }));
+                        setItems((prev) =>
+                          prev.map((it) => (it.charge_type !== 'one_time' ? { ...it, period_count: String(m) } : it))
+                        );
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">รอบการวางบิล</label>
+                    <select
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.billing_cycle}
+                      onChange={(e) => setForm((prev) => ({ ...prev, billing_cycle: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value="monthly">รายเดือน (ทุกเดือน)</option>
+                      <option value="quarterly">รายไตรมาส (ทุก 3 เดือน)</option>
+                      <option value="yearly">รายปี (ทุก 12 เดือน)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">วันเริ่มสัญญาเช่า</label>
+                    <ThaiDateInput
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.rental_start_date}
+                      onChange={(e) => {
+                        const sd = e.target.value;
+                        const m = Math.max(1, parseInt(form.contract_months, 10) || 1);
+                        setForm((prev) => ({
+                          ...prev,
+                          rental_start_date: sd,
+                          rental_end_date: addMonthsToYmd(sd, m)
+                        }));
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">วันสิ้นสุดสัญญาเช่า</label>
+                    <ThaiDateInput
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.rental_end_date}
+                      onChange={(e) => setForm((prev) => ({ ...prev, rental_end_date: e.target.value }))}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Section 2: Line Items & BOQ */}
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -815,7 +995,12 @@ export default function SaleDocFormModal({
                 {!isPartiallyOrFullyPaid && (
                   <button
                     type="button"
-                    onClick={() => setItems((prev) => [...prev, makeEmptyItem()])}
+                    onClick={() =>
+                      setItems((prev) => [
+                        ...prev,
+                        makeEmptyItem(isRentalMode ? 'recurring' : 'one_time', isRentalMode ? form.contract_months : '1')
+                      ])
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -833,6 +1018,12 @@ export default function SaleDocFormModal({
                     <th className="py-2 px-2.5 min-w-[260px]">รายการสินค้า / บริการ และรายละเอียด</th>
                     <th className="py-2 px-2 text-right w-20">จำนวน</th>
                     <th className="py-2 px-2 w-20">หน่วย</th>
+                    {isRentalMode && (
+                      <>
+                        <th className="py-2 px-2 w-24">วิธีคิดเงิน</th>
+                        <th className="py-2 px-2 text-right w-16">เดือน</th>
+                      </>
+                    )}
                     {showCostMode && canViewCost && (
                       <th className="py-2 px-2 text-right w-26 bg-emerald-50/70 text-emerald-800">ทุน/หน่วย</th>
                     )}
@@ -968,6 +1159,37 @@ export default function SaleDocFormModal({
                             className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300"
                           />
                         </td>
+                        {isRentalMode && (
+                          <>
+                            <td className="py-2 px-2">
+                              <select
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.charge_type || 'recurring'}
+                                onChange={(e) => {
+                                  const ct = e.target.value;
+                                  updateItem(idx, {
+                                    charge_type: ct,
+                                    period_count: ct === 'one_time' ? '1' : String(form.contract_months || 1)
+                                  });
+                                }}
+                                className="w-full px-1.5 py-1.5 text-[11px] rounded-lg border border-indigo-200 bg-indigo-50/40"
+                              >
+                                <option value="recurring">รายเดือน</option>
+                                <option value="one_time">ครั้งเดียว</option>
+                              </select>
+                            </td>
+                            <td className="py-2 px-2">
+                              <input
+                                type="number"
+                                min="1"
+                                disabled={isPartiallyOrFullyPaid || it.charge_type === 'one_time'}
+                                value={it.charge_type === 'one_time' ? '1' : it.period_count || form.contract_months}
+                                onChange={(e) => updateItem(idx, { period_count: e.target.value })}
+                                className="w-full px-1.5 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                          </>
+                        )}
                         {showCostMode && canViewCost && (
                           <td className="py-2 px-2 bg-emerald-50/40">
                             <input
@@ -1043,6 +1265,226 @@ export default function SaleDocFormModal({
               </table>
             </div>
           </div>
+
+          {/* Section 2.5: Payment / Billing Schedules (Rental Monthly or Milestone) */}
+          {['QT', 'SO'].includes(docType) && (form.billing_mode !== 'standard' || schedules.length > 0) && (
+            <div className="bg-white rounded-2xl border border-indigo-200 overflow-hidden">
+              <div className="px-4 py-2.5 bg-indigo-50/70 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-indigo-950 flex items-center gap-2">
+                  <CalendarRange className="w-4 h-4 text-indigo-600" />
+                  ตารางงวดชำระเงิน / งวดรายเดือน ({schedules.length} งวด)
+                </div>
+                {!isPartiallyOrFullyPaid && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isRentalMode ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const generated = generateRentalSchedules({
+                            contract_months: Number(form.contract_months) || 12,
+                            billing_cycle: form.billing_cycle,
+                            rental_start_date: form.rental_start_date,
+                            doc_date: form.doc_date,
+                            wht_rate: Number(form.wht_rate) || 0,
+                            grand_total: totals.grand_total,
+                            subtotal: totals.subtotal,
+                            monthly_subtotal: totals.monthly_subtotal,
+                            onetime_subtotal: totals.onetime_subtotal
+                          });
+                          setSchedules(
+                            generated.map((g) => ({
+                              ...g,
+                              percent: String(g.percent),
+                              amount: String(g.amount),
+                              wht_rate: String(g.wht_rate)
+                            }))
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold cursor-pointer"
+                      >
+                        สร้างงวดรายเดือนอัตโนมัติ ({form.contract_months} ด.)
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const half = Math.round((totals.grand_total * 50) / 100 * 100) / 100;
+                            const rem = Math.round((totals.grand_total - half) * 100) / 100;
+                            setSchedules([
+                              { seq_no: 1, title: 'งวดที่ 1: มัดจำเริ่มงาน 50%', due_date: form.doc_date, percent: '50', amount: String(half), wht_rate: String(form.wht_rate || 0), status: 'pending' },
+                              { seq_no: 2, title: 'งวดที่ 2: ส่งมอบงาน 50%', due_date: form.due_date, percent: '50', amount: String(rem), wht_rate: String(form.wht_rate || 0), status: 'pending' }
+                            ]);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
+                        >
+                          สูตร 50 / 50
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const p1 = Math.round((totals.grand_total * 30) / 100 * 100) / 100;
+                            const p2 = Math.round((totals.grand_total * 40) / 100 * 100) / 100;
+                            const p3 = Math.round((totals.grand_total - p1 - p2) * 100) / 100;
+                            setSchedules([
+                              { seq_no: 1, title: 'งวดที่ 1: ทำสัญญา / มัดจำ 30%', due_date: form.doc_date, percent: '30', amount: String(p1), wht_rate: String(form.wht_rate || 0), status: 'pending' },
+                              { seq_no: 2, title: 'งวดที่ 2: ส่งมอบอุปกรณ์/ติดตั้ง 40%', due_date: addMonthsToYmd(form.doc_date, 1), percent: '40', amount: String(p2), wht_rate: String(form.wht_rate || 0), status: 'pending' },
+                              { seq_no: 3, title: 'งวดที่ 3: ตรวจรับงานครบถ้วน 30%', due_date: addMonthsToYmd(form.doc_date, 2), percent: '30', amount: String(p3), wht_rate: String(form.wht_rate || 0), status: 'pending' }
+                            ]);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
+                        >
+                          สูตร 30 / 40 / 30
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSchedules((prev) => [
+                          ...prev,
+                          {
+                            seq_no: prev.length + 1,
+                            title: `งวดที่ ${prev.length + 1}`,
+                            due_date: addMonthsToYmd(form.doc_date, prev.length),
+                            percent: '0',
+                            amount: '0',
+                            wht_rate: String(form.wht_rate || 0),
+                            status: 'pending'
+                          }
+                        ])
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      เพิ่มงวด
+                    </button>
+                  </div>
+                )}
+              </div>
+              {schedules.length > 0 ? (
+                <div className="overflow-x-auto max-h-64 overflow-y-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="py-1.5 px-2.5 text-center w-12">งวด</th>
+                        <th className="py-1.5 px-2.5 min-w-[220px]">รายละเอียดงวดงาน / เดือน</th>
+                        <th className="py-1.5 px-2 w-36">วันครบกำหนด</th>
+                        <th className="py-1.5 px-2 text-right w-20">%</th>
+                        <th className="py-1.5 px-2 text-right w-32">ยอดเงิน (รวม VAT)</th>
+                        <th className="py-1.5 px-2 text-right w-20">WHT %</th>
+                        <th className="py-1.5 px-2 text-center w-24">สถานะ</th>
+                        <th className="py-1.5 px-2 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {schedules.map((sc, sIdx) => {
+                        const locked = sc.status && sc.status !== 'pending';
+                        return (
+                          <tr key={sIdx}>
+                            <td className="py-1.5 px-2.5 text-center font-mono text-slate-500">{sIdx + 1}</td>
+                            <td className="py-1.5 px-2.5">
+                              <input
+                                type="text"
+                                disabled={locked}
+                                value={sc.title}
+                                onChange={(e) =>
+                                  setSchedules((prev) => prev.map((r, i) => (i === sIdx ? { ...r, title: e.target.value } : r)))
+                                }
+                                className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="py-1.5 px-2">
+                              <ThaiDateInput
+                                disabled={locked}
+                                value={sc.due_date}
+                                onChange={(e) =>
+                                  setSchedules((prev) => prev.map((r, i) => (i === sIdx ? { ...r, due_date: e.target.value } : r)))
+                                }
+                                className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="py-1.5 px-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                disabled={locked}
+                                value={sc.percent}
+                                onChange={(e) => {
+                                  const pct = e.target.value;
+                                  const amt = Math.round(((totals.grand_total * (Number(pct) || 0)) / 100) * 100) / 100;
+                                  setSchedules((prev) =>
+                                    prev.map((r, i) => (i === sIdx ? { ...r, percent: pct, amount: String(amt) } : r))
+                                  );
+                                }}
+                                className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="py-1.5 px-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                disabled={locked}
+                                value={sc.amount}
+                                onChange={(e) => {
+                                  const amt = e.target.value;
+                                  const pct = totals.grand_total > 0 ? Math.round(((Number(amt) || 0) / totals.grand_total) * 10000) / 100 : 0;
+                                  setSchedules((prev) =>
+                                    prev.map((r, i) => (i === sIdx ? { ...r, amount: amt, percent: String(pct) } : r))
+                                  );
+                                }}
+                                className="w-full px-2 py-1 text-xs text-right font-mono font-semibold rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="py-1.5 px-2">
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="35"
+                                disabled={locked}
+                                value={sc.wht_rate}
+                                onChange={(e) =>
+                                  setSchedules((prev) => prev.map((r, i) => (i === sIdx ? { ...r, wht_rate: e.target.value } : r)))
+                                }
+                                className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                              />
+                            </td>
+                            <td className="py-1.5 px-2 text-center">
+                              {locked ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  {sc.billed_doc_number || (sc.status === 'paid' ? 'ชำระแล้ว' : 'ออกบิลแล้ว')}
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                                  รอดำเนินการ
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-1.5 px-2 text-center">
+                              {!locked && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSchedules((prev) => prev.filter((_, i) => i !== sIdx))}
+                                  className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="px-4 py-3 text-xs text-slate-500">
+                  ยังไม่ได้กำหนดตารางงวดชำระ — กดปุ่มด้านบนเพื่อสร้างงวดรายเดือนอัตโนมัติหรือเพิ่มงวดงาน
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Section 3: Terms/Signatures + Live Tax/Margin Summary */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

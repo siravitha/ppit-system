@@ -1,5 +1,12 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 11:45 เวลาไทย · เพิ่มระบบเสนอราคาเช่าอุปกรณ์/Software รายเดือน และงวดงานใน PPIT Sale
+
+- เพิ่มตาราง `sale_document_schedules` และคอลัมน์รองรับ `billing_mode` (`standard`, `rental_equipment`, `rental_software`, `milestone`), `contract_months`, `billing_cycle`, `rental_start_date`, `rental_end_date`, `monthly_subtotal`, `onetime_subtotal`, `charge_type`, `period_count` ใน [db.js](../server/db.js)
+- อัปเดต [saleCalc.js](../ppit-sale/client/utils/saleCalc.js) และ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้คำนวณมูลค่ารวมตลอดสัญญา (รายเดือน × จำนวนเดือน + ครั้งเดียว), สร้างตารางงวดรายเดือนอัตโนมัติ, แนะนำ WHT 5% (เช่าอุปกรณ์) / 3% (Software-บริการ) และเพิ่ม API `POST /api/sale/documents/:id/schedules/:scheduleId/bill` สำหรับออก `BL`/`IV`/`TX`/`RC` ทีละงวดพร้อมอัปเดตสถานะชำระ/ยกเลิกอัตโนมัติ
+- อัปเดต [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ให้กำหนดงวดรายเดือน/งวดงาน ออกบิลรายงวด และพิมพ์ตารางงวดชำระในเอกสารได้
+- ตรวจ `node --check server/db.js`, `node --check ppit-sale/server/routes/saleRoutes.js` และ `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules, 4.28s) ส่วน `tests/run-isolated.js` รอ Node.js >= 22.24.0 ที่มี `node:sqlite`
+
 ## 2026-12-15 10:58 เวลาไทย · แยกโฟลเดอร์ ppit-sale, ppit-egp, ppit-doc ใน D:\ppit-system
 
 - ย้ายโค้ดเฉพาะของแต่ละระบบออกจาก `server/features/{sale,egp,doc}` และ `client/src/features/{sale,egp,doc}` มาเป็นโฟลเดอร์ระดับบนภายใต้ `D:\ppit-system` ได้แก่ [ppit-sale/](../ppit-sale), [ppit-egp/](../ppit-egp) และ [ppit-doc/](../ppit-doc) (แต่ละโฟลเดอร์แยก `server/` และ `client/` ของตัวเอง) ขณะที่ [hub/](../hub) เป็น PPIT-System หลัก และ [server/](../server) กับ [client/](../client) เป็นแกนกลางร่วม

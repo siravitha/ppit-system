@@ -24,6 +24,12 @@ const VALID_PRODUCT_VAT_MODES = new Set(['vat7', 'exempt']);
 const VALID_DOC_TYPES = new Set(['QT', 'SO', 'DO', 'BL', 'IV', 'TX', 'RC', 'CN', 'DN']);
 const VALID_VAT_MODES = new Set(['exclusive', 'inclusive', 'none']);
 const VALID_DISCOUNT_TYPES = new Set(['amount', 'percent']);
+const VALID_BILLING_MODES = new Set(['standard', 'rental_equipment', 'rental_software', 'milestone']);
+const VALID_BILLING_CYCLES = new Set(['monthly', 'quarterly', 'yearly']);
+
+function isRentalBillingMode(mode) {
+  return mode === 'rental_equipment' || mode === 'rental_software';
+}
 
 const CONVERSION_MAP = {
   QT: new Set(['SO', 'BL', 'IV', 'TX', 'RC']),
@@ -122,6 +128,10 @@ function stripSaleCost(user, doc) {
  * Computes deterministic 2-decimal rounded line items, VAT, WHT, Retention, Penalty, Net Receivable & Margin.
  */
 function computeSaleTotals(header = {}, rawItems = []) {
+  const billingMode = VALID_BILLING_MODES.has(header.billing_mode) ? header.billing_mode : 'standard';
+  const isRental = isRentalBillingMode(billingMode);
+  const contractMonths = isRental ? Math.max(1, parseInt(header.contract_months ?? 12, 10) || 1) : 1;
+  const billingCycle = VALID_BILLING_CYCLES.has(header.billing_cycle) ? header.billing_cycle : 'monthly';
   const vatMode = VALID_VAT_MODES.has(header.vat_mode) ? header.vat_mode : 'exclusive';
   const vatRate = vatMode === 'none' ? 0 : Math.max(0, Number(header.vat_rate ?? 7) || 0);
   const discountType = VALID_DISCOUNT_TYPES.has(header.discount_type) ? header.discount_type : 'amount';
@@ -131,11 +141,15 @@ function computeSaleTotals(header = {}, rawItems = []) {
     const qty = Math.max(0, Number(it.qty ?? 1) || 0);
     const unitPrice = Math.max(0, Number(it.unit_price ?? 0) || 0);
     const itemDiscount = Math.max(0, Number(it.discount_amount ?? 0) || 0);
-    const gross = round2(qty * unitPrice);
+    const chargeType = isRental ? (it.charge_type === 'one_time' ? 'one_time' : 'recurring') : 'one_time';
+    const periodCount = isRental && chargeType === 'recurring'
+      ? Math.max(1, parseInt(it.period_count ?? contractMonths, 10) || contractMonths)
+      : 1;
+    const gross = round2(qty * unitPrice * periodCount);
     const lineDiscount = round2(Math.min(gross, itemDiscount));
     const lineTotal = round2(Math.max(0, gross - lineDiscount));
     const costUnit = Math.max(0, Number(it.cost_unit ?? 0) || 0);
-    const costTotal = round2(qty * costUnit);
+    const costTotal = round2(qty * costUnit * periodCount);
     return {
       line_no: idx + 1,
       product_id: it.product_id ? parseInt(it.product_id, 10) || null : null,
@@ -145,6 +159,8 @@ function computeSaleTotals(header = {}, rawItems = []) {
       qty,
       unit: String(it.unit || 'หน่วย').trim() || 'หน่วย',
       unit_price: round2(unitPrice),
+      charge_type: chargeType,
+      period_count: periodCount,
       discount_amount: lineDiscount,
       line_total: lineTotal,
       cost_unit: round2(costUnit),
@@ -154,6 +170,16 @@ function computeSaleTotals(header = {}, rawItems = []) {
   });
 
   const subtotal = round2(items.reduce((sum, it) => sum + it.line_total, 0));
+  const monthlySubtotal = isRental
+    ? round2(
+        items
+          .filter((it) => it.charge_type === 'recurring')
+          .reduce((sum, it) => sum + it.line_total / Math.max(1, it.period_count || contractMonths), 0)
+      )
+    : 0;
+  const onetimeSubtotal = isRental
+    ? round2(items.filter((it) => it.charge_type === 'one_time').reduce((sum, it) => sum + it.line_total, 0))
+    : subtotal;
   const totalCost = round2(items.reduce((sum, it) => sum + it.cost_total, 0));
 
   let discountValue = discountValueRaw;
@@ -200,6 +226,11 @@ function computeSaleTotals(header = {}, rawItems = []) {
 
   return {
     items,
+    billing_mode: billingMode,
+    contract_months: contractMonths,
+    billing_cycle: billingCycle,
+    monthly_subtotal: monthlySubtotal,
+    onetime_subtotal: onetimeSubtotal,
     vat_mode: vatMode,
     vat_rate: vatRate,
     subtotal,
@@ -258,7 +289,51 @@ function recomputeDocPaymentState(docId) {
      WHERE id = ?`
   ).run(paidAmount, balanceDue, nextStatus, docId);
 
+  if (balanceDue <= 0.009 && netReceivable > 0) {
+    db.prepare(`UPDATE sale_document_schedules SET status = 'paid' WHERE billed_doc_id = ? AND status = 'billed'`).run(docId);
+  }
+
   return db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
+}
+
+function saveDocumentSchedules(docId, rawSchedules) {
+  if (!Array.isArray(rawSchedules)) return;
+  const existing = db.prepare(`SELECT * FROM sale_document_schedules WHERE doc_id = ?`).all(docId);
+  const existingById = new Map(existing.map((r) => [r.id, r]));
+  const billedRows = existing.filter((r) => r.status !== 'pending' && r.billed_doc_id);
+  const billedIds = new Set(billedRows.map((r) => r.id));
+
+  db.prepare(`DELETE FROM sale_document_schedules WHERE doc_id = ? AND status = 'pending'`).run(docId);
+  const ins = db.prepare(
+    `INSERT INTO sale_document_schedules (doc_id, seq_no, title, due_date, percent, amount, wht_rate, status, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`
+  );
+  rawSchedules.forEach((sc, idx) => {
+    const scId = sc.id ? parseInt(sc.id, 10) : null;
+    if (scId && billedIds.has(scId)) {
+      return; // preserve already-billed/paid schedule rows untouched
+    }
+    const title = String(sc.title || '').trim() || `งวดที่ ${idx + 1}`;
+    const amount = round2(Math.max(0, Number(sc.amount) || 0));
+    const percent = round2(Math.max(0, Number(sc.percent) || 0));
+    const whtRate = clamp(Number(sc.wht_rate) || 0, 0, 35);
+    const dueDate = String(sc.due_date || '').trim();
+    const notes = String(sc.notes || '').trim();
+    if (scId && existingById.has(scId) && billedIds.has(scId)) return;
+    ins.run(docId, parseInt(sc.seq_no, 10) || idx + 1, title, dueDate, percent, amount, whtRate, notes);
+  });
+}
+
+function copyDocumentSchedules(srcDocId, dstDocId) {
+  const rows = db.prepare(`SELECT * FROM sale_document_schedules WHERE doc_id = ? ORDER BY seq_no ASC, id ASC`).all(srcDocId);
+  if (!rows.length) return;
+  const ins = db.prepare(
+    `INSERT INTO sale_document_schedules (doc_id, seq_no, title, due_date, percent, amount, wht_rate, status, billed_doc_id, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  for (const r of rows) {
+    ins.run(dstDocId, r.seq_no, r.title, r.due_date || '', r.percent || 0, r.amount || 0, r.wht_rate || 0, r.status || 'pending', r.billed_doc_id || null, r.notes || '');
+  }
 }
 
 function syncContractAndInstallment(contractId, installmentId, { billed = false, paid = false, paymentDate = '' } = {}) {
@@ -357,6 +432,15 @@ function buildSaleDocumentDetail(id, user) {
   const items = db
     .prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC, id ASC`)
     .all(id);
+  const schedules = db
+    .prepare(
+      `SELECT sc.*, bd.doc_number AS billed_doc_number, bd.doc_type AS billed_doc_type, bd.status AS billed_doc_status
+       FROM sale_document_schedules sc
+       LEFT JOIN sale_documents bd ON sc.billed_doc_id = bd.id
+       WHERE sc.doc_id = ?
+       ORDER BY sc.seq_no ASC, sc.id ASC`
+    )
+    .all(id);
   const payments = db
     .prepare(
       `SELECT sp.*, rc.doc_number AS receipt_doc_number, u.full_name AS created_by_name
@@ -387,6 +471,7 @@ function buildSaleDocumentDetail(id, user) {
     ...row,
     approver_signature: approverSignature,
     items,
+    schedules,
     payments,
     child_docs: childDocs
   });
@@ -1117,7 +1202,9 @@ function registerSaleRoutes(app) {
              ap.full_name AS approver_name,
              src.doc_number AS source_doc_number,
              (SELECT COUNT(*) FROM sale_document_items it WHERE it.doc_id = s.id) AS item_count,
-             (SELECT COUNT(*) FROM sale_documents ch WHERE ch.source_doc_id = s.id AND ch.status != 'ยกเลิก') AS child_count
+             (SELECT COUNT(*) FROM sale_documents ch WHERE ch.source_doc_id = s.id AND ch.status != 'ยกเลิก') AS child_count,
+             (SELECT COUNT(*) FROM sale_document_schedules sc WHERE sc.doc_id = s.id) AS schedule_count,
+             (SELECT COUNT(*) FROM sale_document_schedules sc WHERE sc.doc_id = s.id AND sc.status != 'pending') AS billed_schedule_count
       FROM sale_documents s
       LEFT JOIN partners p ON s.partner_id = p.id
       LEFT JOIN contracts c ON s.contract_id = c.id
@@ -1241,8 +1328,9 @@ function registerSaleRoutes(app) {
               after_discount, price_before_vat, vat_amount, grand_total,
               wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
               net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+              billing_mode, contract_months, billing_cycle, rental_start_date, rental_end_date, monthly_subtotal, onetime_subtotal,
               salesperson_id, approver_id, terms_text, notes, internal_notes, reason_text, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             docType,
@@ -1289,6 +1377,13 @@ function registerSaleRoutes(app) {
             totals.total_cost,
             totals.gross_profit,
             totals.margin_percent,
+            totals.billing_mode,
+            totals.contract_months,
+            totals.billing_cycle,
+            String(b.rental_start_date || '').trim(),
+            String(b.rental_end_date || '').trim(),
+            totals.monthly_subtotal,
+            totals.onetime_subtotal,
             b.salesperson_id ? parseInt(b.salesperson_id, 10) || null : null,
             b.approver_id ? parseInt(b.approver_id, 10) || null : null,
             String(b.terms_text || '').trim(),
@@ -1302,8 +1397,8 @@ function registerSaleRoutes(app) {
         const insItem = db.prepare(
           `INSERT INTO sale_document_items (
             doc_id, line_no, product_id, sku, item_name, description,
-            qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            qty, unit, unit_price, charge_type, period_count, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const it of totals.items) {
           insItem.run(
@@ -1316,12 +1411,18 @@ function registerSaleRoutes(app) {
             it.qty,
             it.unit,
             it.unit_price,
+            it.charge_type,
+            it.period_count,
             it.discount_amount,
             it.line_total,
             it.cost_unit,
             it.cost_total,
             it.is_vat_exempt
           );
+        }
+
+        if (Array.isArray(b.schedules)) {
+          saveDocumentSchedules(newId, b.schedules);
         }
 
         if (['BL', 'IV', 'TX'].includes(docType) && status !== 'ร่าง' && (contractId || installmentId)) {
@@ -1508,6 +1609,9 @@ function registerSaleRoutes(app) {
 
       const totals = computeSaleTotals(
         {
+          billing_mode: b.billing_mode ?? ex.billing_mode,
+          contract_months: b.contract_months ?? ex.contract_months,
+          billing_cycle: b.billing_cycle ?? ex.billing_cycle,
           vat_mode: b.vat_mode ?? ex.vat_mode,
           vat_rate: b.vat_rate ?? ex.vat_rate,
           discount_type: b.discount_type ?? ex.discount_type,
@@ -1533,6 +1637,7 @@ function registerSaleRoutes(app) {
                after_discount = ?, price_before_vat = ?, vat_amount = ?, grand_total = ?,
                wht_rate = ?, wht_amount = ?, retention_rate = ?, retention_amount = ?, penalty_amount = ?,
                net_receivable = ?, balance_due = ?, total_cost = ?, gross_profit = ?, margin_percent = ?,
+               billing_mode = ?, contract_months = ?, billing_cycle = ?, rental_start_date = ?, rental_end_date = ?, monthly_subtotal = ?, onetime_subtotal = ?,
                salesperson_id = ?, approver_id = ?, terms_text = ?, notes = ?, internal_notes = ?, reason_text = ?,
                updated_at = datetime('now', 'localtime')
            WHERE id = ?`
@@ -1573,6 +1678,13 @@ function registerSaleRoutes(app) {
           totals.total_cost,
           totals.gross_profit,
           totals.margin_percent,
+          totals.billing_mode,
+          totals.contract_months,
+          totals.billing_cycle,
+          String(b.rental_start_date ?? ex.rental_start_date ?? '').trim(),
+          String(b.rental_end_date ?? ex.rental_end_date ?? '').trim(),
+          totals.monthly_subtotal,
+          totals.onetime_subtotal,
           b.salesperson_id === '' ? null : b.salesperson_id ? parseInt(b.salesperson_id, 10) : ex.salesperson_id,
           b.approver_id === '' ? null : b.approver_id ? parseInt(b.approver_id, 10) : ex.approver_id,
           String(b.terms_text ?? ex.terms_text).trim(),
@@ -1586,8 +1698,8 @@ function registerSaleRoutes(app) {
         const insItem = db.prepare(
           `INSERT INTO sale_document_items (
             doc_id, line_no, product_id, sku, item_name, description,
-            qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            qty, unit, unit_price, charge_type, period_count, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const it of totals.items) {
           insItem.run(
@@ -1600,12 +1712,18 @@ function registerSaleRoutes(app) {
             it.qty,
             it.unit,
             it.unit_price,
+            it.charge_type,
+            it.period_count,
             it.discount_amount,
             it.line_total,
             it.cost_unit,
             it.cost_total,
             it.is_vat_exempt
           );
+        }
+
+        if (Array.isArray(b.schedules)) {
+          saveDocumentSchedules(id, b.schedules);
         }
 
         if (['BL', 'IV', 'TX'].includes(ex.doc_type) && nextStatus !== 'ร่าง' && (contractId || installmentId)) {
@@ -1761,8 +1879,9 @@ function registerSaleRoutes(app) {
               after_discount, price_before_vat, vat_amount, grand_total,
               wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
               net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+              billing_mode, contract_months, billing_cycle, rental_start_date, rental_end_date, monthly_subtotal, onetime_subtotal,
               salesperson_id, approver_id, terms_text, notes, internal_notes, reason_text, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             targetType,
@@ -1808,6 +1927,13 @@ function registerSaleRoutes(app) {
             src.total_cost,
             src.gross_profit,
             src.margin_percent,
+            src.billing_mode || 'standard',
+            src.contract_months || 1,
+            src.billing_cycle || 'monthly',
+            src.rental_start_date || '',
+            src.rental_end_date || '',
+            src.monthly_subtotal || 0,
+            src.onetime_subtotal || 0,
             src.salesperson_id,
             src.approver_id,
             src.terms_text,
@@ -1821,9 +1947,9 @@ function registerSaleRoutes(app) {
         const insItem = db.prepare(
           `INSERT INTO sale_document_items (
             doc_id, line_no, product_id, sku, item_name, description,
-            qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt,
+            qty, unit, unit_price, charge_type, period_count, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt,
             cost_code_id, source_item_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const it of srcItems) {
           insItem.run(
@@ -1836,6 +1962,8 @@ function registerSaleRoutes(app) {
             it.qty,
             it.unit,
             it.unit_price,
+            it.charge_type || 'one_time',
+            it.period_count || 1,
             it.discount_amount,
             it.line_total,
             it.cost_unit,
@@ -1844,6 +1972,10 @@ function registerSaleRoutes(app) {
             it.cost_code_id || null,
             it.id
           );
+        }
+
+        if (targetType === 'SO') {
+          copyDocumentSchedules(src.id, createdDocId);
         }
 
         if (src.doc_type === 'QT') {
@@ -1875,6 +2007,181 @@ function registerSaleRoutes(app) {
         'sale_documents',
         newId,
         `แปลงเอกสาร ${src.doc_number} → ${created.doc_number}`,
+        req
+      );
+      res.status(201).json({ data: created });
+    } catch (err) {
+      res.status(err.statusCode || 500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/sale/documents/:id/schedules/:scheduleId/bill', ...requireSaleWrite, (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const scheduleId = parseInt(req.params.scheduleId, 10);
+      const src = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
+      if (!src) return res.status(404).json({ error: 'ไม่พบเอกสารต้นทาง' });
+      if (src.status === 'ยกเลิก') {
+        return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถออกบิลรายงวดได้' });
+      }
+      if (!['QT', 'SO'].includes(src.doc_type)) {
+        return res.status(400).json({ error: 'ออกบิลรายงวดได้เฉพาะจากใบเสนอราคา (QT) หรือสัญญาจ้าง/ใบสั่งขาย (SO)' });
+      }
+      if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
+        return res.status(409).json({
+          error: 'ใบเสนอราคา (QT) ต้องผ่านการอนุมัติ (Approved) ก่อนจึงจะออกบิลรายงวดได้',
+          requireApproval: true
+        });
+      }
+
+      const schedule = db
+        .prepare(`SELECT * FROM sale_document_schedules WHERE id = ? AND doc_id = ?`)
+        .get(scheduleId, id);
+      if (!schedule) return res.status(404).json({ error: 'ไม่พบงวดชำระที่ระบุ' });
+      if (schedule.status !== 'pending' || schedule.billed_doc_id) {
+        return res.status(409).json({ error: 'งวดนี้ถูกออกเอกสารไปแล้ว' });
+      }
+
+      const targetType = String(req.body?.target_type || 'BL').toUpperCase();
+      if (!['BL', 'IV', 'TX', 'RC'].includes(targetType)) {
+        return res.status(400).json({ error: 'ประเภทเอกสารปลายทางไม่ถูกต้อง (รองรับ BL, IV, TX, RC)' });
+      }
+
+      const docDate = String(req.body?.doc_date || todayYmd()).trim();
+      const creditDays = src.credit_days ?? 30;
+      const dueDate = String(req.body?.due_date || schedule.due_date || '').trim() || addDaysYmd(docDate, creditDays);
+      const vatMode = VALID_VAT_MODES.has(src.vat_mode) ? src.vat_mode : 'exclusive';
+      const vatRate = vatMode === 'none' ? 0 : Math.max(0, Number(src.vat_rate ?? 7) || 0);
+      const schedGrand = round2(schedule.amount || 0);
+      const unitPrice =
+        vatMode === 'exclusive' && vatRate > 0 ? round2(schedGrand / (1 + vatRate / 100)) : schedGrand;
+      const whtRate = clamp(Number(schedule.wht_rate ?? src.wht_rate ?? 0) || 0, 0, 35);
+
+      const itemLine = {
+        item_name: `${schedule.title} (อ้างอิง ${src.doc_number})`,
+        description: src.subject || '',
+        qty: 1,
+        unit: 'งวด',
+        unit_price: unitPrice,
+        discount_amount: 0,
+        cost_unit: 0,
+        is_vat_exempt: 0
+      };
+
+      const totals = computeSaleTotals(
+        {
+          billing_mode: 'standard',
+          vat_mode: vatMode,
+          vat_rate: vatRate,
+          discount_type: 'amount',
+          discount_value: 0,
+          wht_rate: whtRate,
+          retention_rate: src.retention_rate || 0,
+          penalty_amount: 0
+        },
+        [itemLine]
+      );
+
+      const status = targetType === 'RC' ? 'รับชำระครบแล้ว' : 'รอรับชำระ';
+      const balanceDue = targetType === 'RC' ? 0 : totals.net_receivable;
+      const paidAmount = targetType === 'RC' ? totals.net_receivable : 0;
+      const nextSalesOrderId = src.doc_type === 'SO' ? src.id : src.sales_order_id || null;
+
+      const createdDocId = withImmediateTx(() => {
+        const docNumber = generateNextDocSequence(targetType, docDate);
+        const ins = db
+          .prepare(
+            `INSERT INTO sale_documents (
+              doc_type, doc_number, doc_date, due_date, credit_days, status, approval_status,
+              partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
+              customer_contact, customer_phone, customer_email,
+              contract_id, installment_id, project_id, sales_order_id, source_doc_id, source_schedule_id, is_cash_sale, reference_no, subject,
+              vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
+              after_discount, price_before_vat, vat_amount, grand_total,
+              wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
+              net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+              billing_mode, contract_months, billing_cycle,
+              salesperson_id, approver_id, terms_text, notes, internal_notes, reason_text, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'standard', 1, 'monthly', ?, ?, ?, ?, ?, '', ?)`
+          )
+          .run(
+            targetType,
+            docNumber,
+            docDate,
+            dueDate,
+            creditDays,
+            status,
+            src.partner_id,
+            src.customer_name,
+            src.customer_tax_id,
+            src.customer_branch,
+            src.customer_address,
+            src.customer_contact,
+            src.customer_phone,
+            src.customer_email,
+            src.contract_id,
+            src.installment_id,
+            src.project_id || null,
+            nextSalesOrderId,
+            src.id,
+            schedule.id,
+            src.doc_number,
+            `${src.subject ? `${src.subject} · ` : ''}${schedule.title}`,
+            totals.vat_mode,
+            totals.vat_rate,
+            totals.subtotal,
+            totals.discount_type,
+            totals.discount_value,
+            totals.discount_amount,
+            totals.after_discount,
+            totals.price_before_vat,
+            totals.vat_amount,
+            totals.grand_total,
+            totals.wht_rate,
+            totals.wht_amount,
+            totals.retention_rate,
+            totals.retention_amount,
+            totals.penalty_amount,
+            totals.net_receivable,
+            paidAmount,
+            balanceDue,
+            totals.total_cost,
+            totals.gross_profit,
+            totals.margin_percent,
+            src.salesperson_id,
+            src.approver_id,
+            src.terms_text,
+            src.notes,
+            src.internal_notes,
+            req.user.id
+          );
+
+        const newId = Number(ins.lastInsertRowid);
+        const it = totals.items[0];
+        db.prepare(
+          `INSERT INTO sale_document_items (
+            doc_id, line_no, item_name, description, qty, unit, unit_price, charge_type, period_count,
+            discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
+          ) VALUES (?, 1, ?, ?, ?, ?, ?, 'one_time', 1, 0, ?, 0, 0, 0)`
+        ).run(newId, it.item_name, it.description, it.qty, it.unit, it.unit_price, it.line_total);
+
+        db.prepare(
+          `UPDATE sale_document_schedules
+           SET status = ?, billed_doc_id = ?
+           WHERE id = ?`
+        ).run(targetType === 'RC' ? 'paid' : 'billed', newId, schedule.id);
+
+        autoPostSaleDocument(newId, req.user);
+        return newId;
+      });
+
+      const created = buildSaleDocumentDetail(createdDocId, req.user);
+      logActivity(
+        req.user,
+        'BILL_SCHEDULE',
+        'sale_documents',
+        createdDocId,
+        `ออกเอกสารงวดที่ ${schedule.seq_no} จาก ${src.doc_number} → ${created.doc_number}`,
         req
       );
       res.status(201).json({ data: created });
@@ -2220,6 +2527,7 @@ function registerSaleRoutes(app) {
                updated_at = datetime('now', 'localtime')
            WHERE id = ?`
         ).run(reason, req.user.id, id);
+        db.prepare(`UPDATE sale_document_schedules SET status = 'pending', billed_doc_id = NULL WHERE billed_doc_id = ?`).run(id);
         voidSourceJournals('sale_document', id);
       });
 

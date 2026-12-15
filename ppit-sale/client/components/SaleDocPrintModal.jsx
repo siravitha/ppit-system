@@ -261,6 +261,38 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       </div>
 
       ${extras.length ? `<div data-print-block="extra">${extras.map(f=>`<div><strong>${esc(f.label)}</strong> ${esc(f.default_value || '')}</div>`).join('')}</div>` : ''}
+      ${d.billing_mode && d.billing_mode !== 'standard' ? `
+        <div class="terms-box" style="margin-top:8px;">
+          <div class="box-title">${d.billing_mode === 'milestone' ? 'การแบ่งชำระตามงวดงาน' : `เงื่อนไขสัญญาเช่ารายเดือน (${esc(d.contract_months || 1)} เดือน)`}</div>
+          ${(d.billing_mode === 'rental_equipment' || d.billing_mode === 'rental_software') ? `
+            <div>ค่าบริการรายเดือน: <strong>${formatCurrency(d.monthly_subtotal || 0)} บาท/เดือน</strong>${Number(d.onetime_subtotal) > 0 ? ` • ค่าใช้จ่ายครั้งเดียว: <strong>${formatCurrency(d.onetime_subtotal)} บาท</strong>` : ''}${d.rental_start_date ? ` • ระยะเวลา: ${esc(formatThaiDate(d.rental_start_date))} - ${esc(formatThaiDate(d.rental_end_date || ''))}` : ''}</div>
+          ` : ''}
+          ${Array.isArray(d.schedules) && d.schedules.length > 0 ? `
+            <table class="items-table" style="margin-top:6px;">
+              <thead>
+                <tr>
+                  <th class="tc" style="width:45px">งวด</th>
+                  <th>รายละเอียดงวดชำระ</th>
+                  <th class="tc" style="width:95px">ครบกำหนด</th>
+                  <th class="tr" style="width:60px">%</th>
+                  <th class="tr" style="width:110px">ยอดเงิน (รวม VAT)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${d.schedules.map((sc, i) => `
+                  <tr>
+                    <td class="tc">${esc(sc.seq_no || i + 1)}</td>
+                    <td>${esc(sc.title || '')}</td>
+                    <td class="tc">${sc.due_date ? esc(formatThaiDate(sc.due_date)) : '-'}</td>
+                    <td class="tr num">${Number(sc.percent || 0).toFixed(2)}%</td>
+                    <td class="tr num">${formatCurrency(sc.amount || 0)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+        </div>
+      ` : ''}
       <div class="sign-grid" data-print-block="signatures">
         <div class="sign-col">
           <div class="sign-space"></div>
@@ -655,6 +687,52 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                 )}
               </div>
             </div>
+
+            {/* Rental & Schedule Summary */}
+            {detail?.billing_mode && detail.billing_mode !== 'standard' && (
+              <div className="border border-indigo-200 bg-indigo-50/40 rounded-lg p-3 text-[11px] space-y-2">
+                <div className="font-bold text-indigo-900">
+                  {detail.billing_mode === 'milestone'
+                    ? 'ตารางแบ่งชำระตามงวดงาน'
+                    : `สรุปสัญญาเช่ารายเดือน (${detail.contract_months || 1} เดือน)`}
+                </div>
+                {(detail.billing_mode === 'rental_equipment' || detail.billing_mode === 'rental_software') && (
+                  <div className="text-slate-700">
+                    ค่าบริการรายเดือน: <strong className="font-mono">฿{formatCurrency(detail.monthly_subtotal || 0)}/เดือน</strong>
+                    {Number(detail.onetime_subtotal) > 0 && (
+                      <span> • ค่าใช้จ่ายครั้งเดียว: <strong className="font-mono">฿{formatCurrency(detail.onetime_subtotal)}</strong></span>
+                    )}
+                    {detail.rental_start_date && (
+                      <span> • ระยะเวลา {formatThaiDate(detail.rental_start_date)} – {formatThaiDate(detail.rental_end_date || '')}</span>
+                    )}
+                  </div>
+                )}
+                {Array.isArray(detail.schedules) && detail.schedules.length > 0 && (
+                  <div className="border border-slate-300 rounded overflow-hidden bg-white">
+                    <table className="w-full text-[10px]">
+                      <thead className="bg-slate-100 border-b border-slate-200">
+                        <tr>
+                          <th className="py-1 px-2 text-center w-10">งวด</th>
+                          <th className="py-1 px-2 text-left">รายละเอียดงวด</th>
+                          <th className="py-1 px-2 text-center w-24">ครบกำหนด</th>
+                          <th className="py-1 px-2 text-right w-24">ยอดเงิน (รวม VAT)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {detail.schedules.map((sc, i) => (
+                          <tr key={sc.id || i}>
+                            <td className="py-1 px-2 text-center font-mono">{sc.seq_no || i + 1}</td>
+                            <td className="py-1 px-2">{sc.title}</td>
+                            <td className="py-1 px-2 text-center">{sc.due_date ? formatThaiDate(sc.due_date) : '—'}</td>
+                            <td className="py-1 px-2 text-right font-mono font-semibold">฿{formatCurrency(sc.amount || 0)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Sign Row */}
             {extras.map((f,i)=><div key={i}><strong>{f.label}</strong> {f.default_value}</div>)}

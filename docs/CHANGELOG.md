@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-15 · เสนอราคาเช่าอุปกรณ์/Software รายเดือน และแบ่งงวดงาน (PPIT Sale)
+
+- เพิ่มโหมดการเสนอราคา `rental_equipment` (แนะนำ WHT 5%), `rental_software` (แนะนำ WHT 3%) และ `milestone` พร้อมตาราง `sale_document_schedules`, การออกบิลรายงวด (`BL`/`IV`/`TX`/`RC`) และตารางงวดชำระในแบบพิมพ์ใบเสนอราคา/ใบสั่งขาย
+
 ## 2026-12-15 · แยกโฟลเดอร์ ppit-sale, ppit-egp และ ppit-doc
 
 - ย้ายโค้ดเฉพาะของแต่ละระบบออกจาก `server/features/*` และ `client/src/features/*` ไปยัง `ppit-sale/`, `ppit-egp/` และ `ppit-doc/` ภายใต้ `D:\ppit-system` พร้อมอัปเดต import, Vite config, Tailwind `@source` และ `scripts/prepare-release.cjs`

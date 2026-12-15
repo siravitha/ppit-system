@@ -21,12 +21,13 @@ import {
   Truck,
   FileCode2,
   Sparkles,
-  Copy
+  Copy,
+  CalendarRange
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
-import { SALE_DOC_TYPES, saleStatusBadgeClass } from '../utils/saleCalc';
+import { BILLING_MODES, SALE_DOC_TYPES, saleStatusBadgeClass } from '../utils/saleCalc';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 import { notifyCentralUpdate, subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 import SaleDocFormModal from '../components/SaleDocFormModal';
@@ -93,6 +94,8 @@ export default function SaleDocumentsPage({
   const canViewCost = hasPerm(currentUser, 'view_cost_margin');
 
   const [docs, setDocs] = useState([]);
+  const [scheduleModalDoc, setScheduleModalDoc] = useState(null);
+  const [scheduleBillingId, setScheduleBillingId] = useState(null);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -565,6 +568,16 @@ export default function SaleDocumentsPage({
                             {d.doc_type}
                           </span>
                           <span className="font-mono font-bold text-slate-900">{d.doc_number}</span>
+                          {d.billing_mode && d.billing_mode !== 'standard' && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              {d.billing_mode === 'milestone' ? 'งวดงาน' : `เช่า ${d.contract_months || 1} ด.`}
+                            </span>
+                          )}
+                          {Number(d.schedule_count) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-600">
+                              {d.billed_schedule_count || 0}/{d.schedule_count} งวด
+                            </span>
+                          )}
                         </div>
                         <div className={`text-[10px] mt-0.5 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-400'}`}>
                           {formatThaiDate(d.doc_date)}
@@ -638,6 +651,24 @@ export default function SaleDocumentsPage({
                               className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
                             >
                               <Banknote className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {['QT', 'SO'].includes(d.doc_type) && Number(d.schedule_count) > 0 && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await apiRequest(`/api/sale/documents/${d.id}`);
+                                  setScheduleModalDoc(res?.data || d);
+                                } catch (err) {
+                                  notify?.(err.message, 'error');
+                                }
+                              }}
+                              title="ดูตารางงวดชำระ / ออกบิลรายงวด"
+                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <CalendarRange className="w-3.5 h-3.5" />
                             </button>
                           )}
 
@@ -871,6 +902,130 @@ export default function SaleDocumentsPage({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {scheduleModalDoc && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ตารางงวดชำระและออกบิลรายงวด">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full mx-4 overflow-hidden animate-modal-in">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50/60">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <CalendarRange className="w-4 h-4 text-indigo-600" />
+                  ตารางงวดชำระ / ออกบิลรายงวด: {scheduleModalDoc.doc_number}
+                </h3>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  {scheduleModalDoc.customer_name} • {BILLING_MODES[scheduleModalDoc.billing_mode]?.label || 'งวดชำระ'} • มูลค่ารวม ฿{formatCurrency(scheduleModalDoc.grand_total)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScheduleModalDoc(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 max-h-[70vh] overflow-y-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                    <th className="py-2 px-2.5 text-center w-12">งวด</th>
+                    <th className="py-2 px-2.5">รายละเอียดงวด</th>
+                    <th className="py-2 px-2.5 w-28">ครบกำหนด</th>
+                    <th className="py-2 px-2.5 text-right w-28">ยอดเงิน (รวม VAT)</th>
+                    <th className="py-2 px-2.5 text-center w-32">สถานะ</th>
+                    <th className="py-2 px-2.5 text-right w-48">ออกเอกสารงวดนี้</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(scheduleModalDoc.schedules || []).map((sc) => {
+                    const isPending = sc.status === 'pending' && !sc.billed_doc_id;
+                    const canBill =
+                      canWrite &&
+                      isPending &&
+                      scheduleModalDoc.status !== 'ยกเลิก' &&
+                      (scheduleModalDoc.doc_type !== 'QT' ||
+                        scheduleModalDoc.approval_status === 'approved' ||
+                        scheduleModalDoc.status === 'อนุมัติแล้ว' ||
+                        scheduleModalDoc.status === 'แปลงเอกสารแล้ว');
+                    const billSchedule = async (targetType) => {
+                      setScheduleBillingId(sc.id);
+                      try {
+                        const res = await apiRequest(
+                          `/api/sale/documents/${scheduleModalDoc.id}/schedules/${sc.id}/bill`,
+                          { method: 'POST', body: { target_type: targetType } }
+                        );
+                        notify?.(`ออก ${res.data.doc_number} สำหรับงวดที่ ${sc.seq_no} เรียบร้อย`);
+                        const refreshed = await apiRequest(`/api/sale/documents/${scheduleModalDoc.id}`);
+                        setScheduleModalDoc(refreshed?.data || null);
+                        loadDocs();
+                      } catch (err) {
+                        notify?.(err.message, 'error');
+                      } finally {
+                        setScheduleBillingId(null);
+                      }
+                    };
+                    return (
+                      <tr key={sc.id}>
+                        <td className="py-2 px-2.5 text-center font-mono text-slate-500">{sc.seq_no}</td>
+                        <td className="py-2 px-2.5 font-medium text-slate-900">{sc.title}</td>
+                        <td className="py-2 px-2.5 text-slate-600">{sc.due_date ? formatThaiDate(sc.due_date) : '—'}</td>
+                        <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900">
+                          ฿{formatCurrency(sc.amount)}
+                        </td>
+                        <td className="py-2 px-2.5 text-center">
+                          {sc.billed_doc_number ? (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
+                              {sc.billed_doc_number} ({sc.status === 'paid' ? 'ชำระแล้ว' : 'ออกบิลแล้ว'})
+                            </span>
+                          ) : (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                              รอออกบิล
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                          {canBill ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={scheduleBillingId === sc.id}
+                                onClick={() => billSchedule('BL')}
+                                className="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
+                              >
+                                ออก BL
+                              </button>
+                              <button
+                                type="button"
+                                disabled={scheduleBillingId === sc.id}
+                                onClick={() => billSchedule('IV')}
+                                className="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
+                              >
+                                ออก IV
+                              </button>
+                              <button
+                                type="button"
+                                disabled={scheduleBillingId === sc.id}
+                                onClick={() => billSchedule('TX')}
+                                className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold cursor-pointer"
+                              >
+                                ออก TX
+                              </button>
+                            </div>
+                          ) : isPending ? (
+                            <span className="text-[11px] text-slate-400">ต้องอนุมัติ QT ก่อน</span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
