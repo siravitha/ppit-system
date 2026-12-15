@@ -33,7 +33,8 @@ import {
   Wifi,
   Ban,
   Landmark,
-  Printer
+  Printer,
+  SlidersHorizontal
 } from 'lucide-react';
 import { apiRequest, getToken, openWithTicket, setToken } from '../api';
 import {
@@ -56,7 +57,7 @@ import { formatThaiAddress, parseStreetLine, parseThaiAddress } from '../utils/a
 import { checkCardAgentStatus, readThaiIdFromAgent } from '../utils/authCards';
 import PaginationBar, { useAutoFitPageSize } from '../components/PaginationBar';
 import PrintTemplatesManager from '../../../ppit-sale/client/components/PrintTemplatesManager';
-import { notifyCentralUpdate } from '../utils/centralData';
+import { notifyCentralUpdate, SALE_MENU_CATALOG, parseSaleMenuVisibility } from '../utils/centralData';
 import ThaiDateInput from '../components/ThaiDateInput';
 import { formatThaiDateTime } from '../utils/format';
 
@@ -208,7 +209,8 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     company_promptpay_id: '',
     sale_prefix: 'PPIT',
     sale_default_qt_terms: '',
-    sale_default_iv_terms: ''
+    sale_default_iv_terms: '',
+    sale_menu_visibility: ''
   });
 
   const [userModal, setUserModal] = useState(false);
@@ -1081,9 +1083,12 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
             <div className="inline-flex flex-wrap gap-1 bg-slate-200/70 p-0.5 rounded-xl text-xs font-semibold">
               {(isSaleSettings
                 ? [
+                    { id: 'company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Settings },
                     { id: 'sale_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
                     ...(isAdmin ? [{ id: 'sequences', label: `เลขรันเอกสาร Sale (${docSequences.length})`, icon: Hash }] : []),
                     { id: 'templates', label: 'แบบพิมพ์เอกสาร Sale', icon: Printer },
+                    ...(isAdmin ? [{ id: 'ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
+                    ...(isAdmin ? [{ id: 'menus', label: 'เปิด-ปิดหัวข้อเมนู', icon: SlidersHorizontal }] : []),
                     ...(isAdmin ? [{ id: 'data_reset', label: 'ล้างข้อมูล', icon: Trash2 }] : [])
                   ]
                 : [
@@ -1527,6 +1532,156 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
           {orgSubTab === 'templates' && (
             <PrintTemplatesManager currentUser={currentUser} notify={notify} />
           )}
+
+          {orgSubTab === 'menus' && isAdmin && (() => {
+            const vis = parseSaleMenuVisibility(settings.sale_menu_visibility);
+            const disabledGroups = new Set(vis.disabledGroups);
+            const disabledItems = new Set(vis.disabledItems);
+
+            const updateVisibility = (nextGroups, nextItems) => {
+              const serialized = JSON.stringify({
+                disabledGroups: Array.from(nextGroups),
+                disabledItems: Array.from(nextItems)
+              });
+              setSettings((prev) => ({ ...prev, sale_menu_visibility: serialized }));
+            };
+
+            const toggleGroup = (groupKey) => {
+              if (groupKey === 'sale_settings') return;
+              const nextGroups = new Set(disabledGroups);
+              if (nextGroups.has(groupKey)) nextGroups.delete(groupKey);
+              else nextGroups.add(groupKey);
+              updateVisibility(nextGroups, disabledItems);
+            };
+
+            const toggleItem = (itemId) => {
+              if (itemId === 'sale_settings_menus') return;
+              const nextItems = new Set(disabledItems);
+              if (nextItems.has(itemId)) nextItems.delete(itemId);
+              else nextItems.add(itemId);
+              updateVisibility(disabledGroups, nextItems);
+            };
+
+            const handleResetMenus = () => {
+              updateVisibility(new Set(), new Set());
+            };
+
+            const handleSaveMenus = async () => {
+              try {
+                await apiRequest('/api/settings', {
+                  method: 'PUT',
+                  body: { sale_menu_visibility: settings.sale_menu_visibility || '{"disabledGroups":[],"disabledItems":[]}' }
+                });
+                notify('บันทึกการเปิด-ปิดหัวข้อเมนู PPIT Sale เรียบร้อยแล้ว');
+                notifyCentralUpdate('SETTINGS');
+                loadAll();
+              } catch (err) {
+                notify(err.message, 'error');
+              }
+            };
+
+            return (
+              <div className="p-6 space-y-5">
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-indigo-950">เปิด-ปิดหัวข้อหลักและหัวข้อย่อยของ PPIT Sale</p>
+                    <p className="text-xs text-indigo-800/80">
+                      เลือกซ่อนหรือแสดงหมวดงานและเมนูย่อยในแถบด้านซ้ายให้เหมาะกับขอบเขตการใช้งานของบริษัท (มีผลทันทีหลังบันทึก)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResetMenus}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      เปิดใช้งานทั้งหมด
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveMenus}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shadow-xs"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      บันทึกการตั้งค่าเมนู
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {SALE_MENU_CATALOG.map((group) => {
+                    const isSettingsGroup = group.key === 'sale_settings';
+                    const groupEnabled = isSettingsGroup || !disabledGroups.has(group.key);
+
+                    return (
+                      <div
+                        key={group.key}
+                        className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                          groupEnabled ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50/80 opacity-75'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                          <span className="text-sm font-bold text-slate-800">{group.label}</span>
+                          {isSettingsGroup ? (
+                            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                              เปิดใช้งานตลอด
+                            </span>
+                          ) : (
+                            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={groupEnabled}
+                                onChange={() => toggleGroup(group.key)}
+                                className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <span className={`text-xs font-semibold ${groupEnabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                                {groupEnabled ? 'เปิดหัวข้อหลัก' : 'ปิดหัวข้อหลัก'}
+                              </span>
+                            </label>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {group.items.map((item) => {
+                            const locked = Boolean(item.locked);
+                            const itemEnabled = locked || !disabledItems.has(item.id);
+                            return (
+                              <label
+                                key={item.id}
+                                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                                  locked
+                                    ? 'bg-slate-50 text-slate-500 cursor-not-allowed'
+                                    : groupEnabled
+                                    ? 'hover:bg-slate-50 text-slate-700 cursor-pointer'
+                                    : 'text-slate-400 cursor-not-allowed'
+                                }`}
+                              >
+                                <span className="truncate">{item.label}</span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {locked ? (
+                                    <span className="text-[10px] font-semibold text-slate-400">บังคับเปิด</span>
+                                  ) : (
+                                    <input
+                                      type="checkbox"
+                                      checked={itemEnabled}
+                                      disabled={!groupEnabled}
+                                      onChange={() => toggleItem(item.id)}
+                                      className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"
+                                    />
+                                  )}
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Data Reset Section (Sale Settings) — PPIT Sale only */}
           {orgSubTab === 'data_reset' && isAdmin && (() => {

@@ -1892,7 +1892,8 @@ app.put('/api/settings', authenticate, requireAdmin, (req, res) => {
     'company_promptpay_id',
     'sale_prefix',
     'sale_default_qt_terms',
-    'sale_default_iv_terms'
+    'sale_default_iv_terms',
+    'sale_menu_visibility'
   ];
   for (const k of allowed) {
     if (req.body && req.body[k] !== undefined) {

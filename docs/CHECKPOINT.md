@@ -1,5 +1,14 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 21:55 เวลาไทย · เพิ่มตั้งค่าข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตตัวล้างข้อมูล Sale
+
+- **งานที่เสร็จ**:
+  1. เพิ่มเมนูย่อย `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company` -> แท็บ `company`) และ `ตั้งค่า Local AI (DGX)` (`sale_settings_ai` -> แท็บ `ai`, เฉพาะ Admin) ในหมวด 7 (`การตั้งค่าระบบ PPIT Sale`) ของ [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+  2. เพิ่มฟังก์ชัน `เปิด-ปิดหัวข้อเมนู Sale` (`sale_settings_menus` -> แท็บ `menus`, เฉพาะ Admin) ในหมวด 7 โดยเก็บค่า `sale_menu_visibility` ใน `settings` (`PUT /api/settings` ใน [index.js](../server/index.js)) ใช้ `SALE_MENU_CATALOG` / `parseSaleMenuVisibility` ใน [centralData.js](../client/src/utils/centralData.js) และกรองแถบเมนูซ้ายแบบเรียลไทม์ใน [App.jsx](../client/src/App.jsx)
+  3. อัปเดต `RESET_CATEGORY_META` และ `POST /api/admin/data-reset` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ครอบคลุมตารางใหม่ของ PPIT Sale ได้แก่ `sale_document_schedules` (ใน `sale_documents`), `stock_transfers`, `stock_transfer_items`, `warehouse_stocks` (ใน `inventory`), และ `accounting_form_records` (ใน `accounting`)
+- **การตรวจสอบ**: `node --check server/index.js`, `node --check server/routes/adminOpsRoutes.js` และ `git diff --check` ผ่าน; `npm.cmd --prefix client run build` ยังรันไม่ได้บนเครื่องนี้เนื่องจากยังไม่ได้ติดตั้ง `client/node_modules`
+- **งานค้าง**: ติดตั้ง dependencies (`npm install`) เพื่อรัน `vite build`, ทดสอบ integration (`tests/run-isolated.js`) และ deploy บน VM หากผู้ใช้สั่ง
+
 ## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชีอัตโนมัติ, 3-Way Match และ AI ร่างรายการ QT)
 
 - **งานที่เสร็จ**:

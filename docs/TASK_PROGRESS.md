@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 21:55 เวลาไทย · เพิ่มตั้งค่าข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตตัวล้างข้อมูล Sale
+
+- [x] เพิ่มเมนู `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company`) และ `ตั้งค่า Local AI (DGX)` (`sale_settings_ai`) ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] เพิ่มเมนูและหน้าตั้งค่า `เปิด-ปิดหัวข้อเมนู Sale` (`sale_settings_menus`, `sale_menu_visibility` ใน `server/index.js`) พร้อมกรองเมนูหัวข้อหลัก/ย่อยแบบเรียลไทม์ใน [App.jsx](../client/src/App.jsx)
+- [x] อัปเดต `RESET_CATEGORY_META` และ `POST /api/admin/data-reset` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) เพิ่ม `sale_document_schedules`, `stock_transfers`, `stock_transfer_items`, `warehouse_stocks` และ `accounting_form_records`
+- [x] ตรวจ `node --check server/index.js`, `node --check server/routes/adminOpsRoutes.js` และ `git diff --check` ผ่าน (`client/node_modules` ยังไม่ได้ติดตั้งบนเครื่องนี้)
+
 ## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชี, 3-Way Match, AI ร่าง QT)
 
 - [x] แยก `ai_fast_model` (Chat/POS/e-GP) จาก `ai_text_model` (Reasoning/บัญชี) พร้อม `temperature: 0.05` สำหรับงาน JSON (`server/aiClient.js`, `client/src/pages/UsersSettingsPage.jsx`)

@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-15 · เพิ่มเมนูข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตล้างข้อมูลระบบ Sale
+
+- **ตั้งค่า PPIT Sale**: เพิ่มเมนู `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company`), `ตั้งค่า Local AI (DGX)` (`sale_settings_ai`) และ `เปิด-ปิดหัวข้อเมนู Sale` (`sale_settings_menus` / `sale_menu_visibility`) ในหมวด 7 พร้อมเปิดแท็บ `company`, `ai` และ `menus` ใน `UsersSettingsPage.jsx` และกรอง Sidebar ของ PPIT Sale ตามการตั้งค่า
+- **ล้างข้อมูลระบบ Sale**: เพิ่ม `sale_document_schedules` (`sale_documents`), `stock_transfers`/`stock_transfer_items`/`warehouse_stocks` (`inventory`) และ `accounting_form_records` (`accounting`) ใน `server/routes/adminOpsRoutes.js`
+
 ## 2026-12-15 · อัปเกรด Local AI (Multi-Model, OCR บัญชี, 3-Way Match และ AI ร่างรายการ QT)
 
 - **Multi-Model & JSON Precision**: เพิ่มการตั้งค่า `ai_fast_model` ใน `UsersSettingsPage.jsx` และ `server/aiClient.js` สำหรับงานตอบโต้เร็ว (แชตผู้ช่วย/POS/e-GP) แยกจาก `ai_text_model` สำหรับงานวิเคราะห์/บัญชี พร้อมกำหนด `temperature: 0.05` เมื่อ `formatJson` เป็นจริง

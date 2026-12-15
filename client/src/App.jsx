@@ -44,7 +44,9 @@ import {
   Coins,
   Printer,
   Hash,
-  Trash2
+  Trash2,
+  Cpu,
+  SlidersHorizontal
 } from 'lucide-react';
 import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
@@ -53,6 +55,7 @@ import {
   getWorkspaceMode,
   isSalePage,
   isEgpPage,
+  parseSaleMenuVisibility,
   subscribeCentralUpdate,
   fetchCentralPartners,
   fetchCentralEmployees,
@@ -154,9 +157,12 @@ const PAGE_META = {
   sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
   sale_print_center: { title: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
   sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' },
+  sale_settings_company: { title: 'ข้อมูลบริษัทที่ใช้งานระบบ', subtitle: 'ตั้งค่าชื่อบริษัท เลขประจำตัวผู้เสียภาษี ที่อยู่ เบอร์โทร และโลโก้สำหรับเอกสาร Sale' },
   sale_settings_templates: { title: 'แบบพิมพ์เอกสาร Sale', subtitle: 'จัดการและออกแบบผังหน้าพิมพ์ A4/A5 สำหรับเอกสาร PPIT Sale' },
   sale_settings_sequences: { title: 'เลขรันเอกสาร Sale', subtitle: 'ตั้งค่ารูปแบบเลขที่เอกสารอัตโนมัติ (QT, SO, IV, BL, TX, RC, PO, PV)' },
   sale_settings_bank: { title: 'บัญชีรับเงิน & เงื่อนไขขาย', subtitle: 'ตั้งค่าบัญชีธนาคารรับเงิน PromptPay และเงื่อนไขท้ายเอกสาร' },
+  sale_settings_ai: { title: 'ตั้งค่า Local AI (DGX)', subtitle: 'กำหนด Endpoint, โมเดลหลัก, โมเดลงานเร็ว และทดสอบการเชื่อมต่อ AI' },
+  sale_settings_menus: { title: 'เปิด-ปิดหัวข้อเมนู Sale', subtitle: 'กำหนดหัวข้อหลักและหัวข้อย่อยที่ต้องการแสดงหรือซ่อนในแถบเมนู PPIT Sale' },
   sale_settings_reset: { title: 'ล้างข้อมูลระบบ Sale', subtitle: 'ล้างข้อมูลรายหมวดหรือรีเซ็ตข้อมูลทดสอบสำหรับผู้ดูแลระบบ' }
 };
 
@@ -214,9 +220,12 @@ const PAGE_PERMISSION_MAP = {
   sale_statements: 'page_accounting',
   sale_print_center: 'page_sale',
   sale_settings: null,
+  sale_settings_company: null,
   sale_settings_templates: null,
   sale_settings_sequences: null,
   sale_settings_bank: null,
+  sale_settings_ai: null,
+  sale_settings_menus: null,
   sale_settings_reset: null
 };
 
@@ -242,7 +251,7 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_purchases', 'sale_pv', 'sale_wht50', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
     if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
-    if (['sale_settings', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
+    if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
   }
   if (['dashboard', 'reports'].includes(pageId)) return 'docs_main';
@@ -988,9 +997,12 @@ export default function App() {
       icon: Settings,
       items: [
         { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', icon: ClipboardList },
+        { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Building2 },
         { id: 'sale_settings_templates', label: 'แบบพิมพ์เอกสาร Sale', icon: Printer },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale', icon: Hash }] : []),
         { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
+        ...(user?.role === 'admin' ? [{ id: 'sale_settings_ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
+        ...(user?.role === 'admin' ? [{ id: 'sale_settings_menus', label: 'เปิด-ปิดหัวข้อเมนู Sale', icon: SlidersHorizontal }] : []),
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale', icon: Trash2 }] : [])
       ]
     }
@@ -1004,8 +1016,16 @@ export default function App() {
       }))
       .filter((g) => g.items.length > 0);
 
+  const saleMenuVisibility = parseSaleMenuVisibility(companyInfo.sale_menu_visibility);
   const filteredDocsGroups = filterGroups(docsNavGroups);
-  const filteredSaleGroups = filterGroups(saleNavGroups);
+  const filteredSaleGroups = filterGroups(
+    saleNavGroups
+      .filter((g) => g.key === 'sale_settings' || !saleMenuVisibility.disabledGroups.includes(g.key))
+      .map((g) => ({
+        ...g,
+        items: g.items.filter((item) => item.id === 'sale_settings_menus' || !saleMenuVisibility.disabledItems.includes(item.id))
+      }))
+  );
   const filteredEgpGroups = filterGroups(egpNavGroups);
 
   const navGroups =
@@ -2087,6 +2107,15 @@ export default function App() {
                 onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
               />
             )}
+            {page === 'sale_settings_company' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="company"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
             {page === 'sale_settings_templates' && (
               <UsersSettingsPage
                 currentUser={user}
@@ -2111,6 +2140,24 @@ export default function App() {
                 notify={notify}
                 initialSection="sale"
                 defaultSubTab="sale_bank"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_ai' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="ai"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_menus' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="menus"
                 onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
               />
             )}

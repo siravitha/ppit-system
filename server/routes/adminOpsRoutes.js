@@ -38,8 +38,8 @@ const RESET_CATEGORY_META = [
     key: 'sale_documents',
     group: 'PPIT Sale — งานขาย & โครงการ',
     label: 'เอกสารขาย & ส่งมอบงาน (QT/SO/DO/IV/TX/RC)',
-    description: 'ใบเสนอราคา ใบสั่งขาย ใบส่งของ ใบแจ้งหนี้ ใบกำกับภาษี ใบเสร็จรับเงิน และประวัติรับชำระ + รีเซ็ตเลขรัน',
-    tables: ['sale_documents', 'sale_document_items', 'sale_payments', 'delivery_orders', 'delivery_order_items'],
+    description: 'ใบเสนอราคา ใบสั่งขาย ตารางงวดเช่า/งวดงาน ใบส่งของ ใบแจ้งหนี้ ใบกำกับภาษี ใบเสร็จรับเงิน และประวัติรับชำระ + รีเซ็ตเลขรัน',
+    tables: ['sale_documents', 'sale_document_items', 'sale_document_schedules', 'sale_payments', 'delivery_orders', 'delivery_order_items'],
     uploadSubdir: null
   },
   {
@@ -71,9 +71,9 @@ const RESET_CATEGORY_META = [
   {
     key: 'inventory',
     group: 'PPIT Sale — จัดซื้อ & คลังสินค้า',
-    label: 'รับเข้า ตรวจรับ เบิกวัสดุ & สต๊อค (GR/ISS/Serial)',
-    description: 'ใบรับเข้า/ตรวจรับงาน ใบเบิกวัสดุเข้าโครงการ Serial Number บัตรคุมสต๊อค และรีเซ็ตยอดคงเหลือเป็น 0',
-    tables: ['goods_receipts', 'goods_receipt_items', 'stock_issues', 'stock_issue_items', 'product_serials', 'product_stock_movements'],
+    label: 'รับเข้า ตรวจรับ เบิก/โอนย้ายวัสดุ & สต๊อค (GR/ISS/TRF/Serial)',
+    description: 'ใบรับเข้า/ตรวจรับงาน ใบเบิกวัสดุ ใบโอนย้ายคลัง Serial Number บัตรคุมสต๊อค และรีเซ็ตยอดคงเหลือทุกคลังเป็น 0',
+    tables: ['goods_receipts', 'goods_receipt_items', 'stock_issues', 'stock_issue_items', 'stock_transfers', 'stock_transfer_items', 'warehouse_stocks', 'product_serials', 'product_stock_movements'],
     uploadSubdir: null
   },
   {
@@ -88,8 +88,8 @@ const RESET_CATEGORY_META = [
     key: 'accounting',
     group: 'PPIT Sale — การเงิน & บัญชี',
     label: 'สมุดรายวัน บัญชีแยกประเภท & ปิดงวด (GL)',
-    description: 'ใบสำคัญรายวัน (JV/RV/PJ/PV) รายการบัญชีคู่ และสถานะปิดงวดบัญชี (คงผังบัญชีหลักไว้)',
-    tables: ['journal_entries', 'journal_lines', 'accounting_periods'],
+    description: 'ใบสำคัญรายวัน (JV/RV/PJ/PV) รายการบัญชีคู่ ประวัติแบบพิมพ์งบการเงิน/ภาษี และสถานะปิดงวดบัญชี (คงผังบัญชีหลักไว้)',
+    tables: ['journal_entries', 'journal_lines', 'accounting_periods', 'accounting_form_records'],
     uploadSubdir: null
   },
   {
@@ -337,7 +337,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       }
       let count = breakdown[meta.tables[0]] || 0;
       if (meta.key === 'inventory') {
-        count = (breakdown.goods_receipts || 0) + (breakdown.stock_issues || 0) + (breakdown.product_stock_movements || 0);
+        count = (breakdown.goods_receipts || 0) + (breakdown.stock_issues || 0) + (breakdown.stock_transfers || 0) + (breakdown.product_stock_movements || 0);
       } else if (meta.key === 'finance') {
         count =
           (breakdown.bank_accounts || 0) +
@@ -410,11 +410,12 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
         for (const key of expandedTargets) {
           if (key === 'accounting') {
             const jCount = countRows('journal_entries');
+            db.exec(`DELETE FROM accounting_form_records`);
             db.exec(`DELETE FROM journal_lines`);
             db.exec(`DELETE FROM journal_entries`);
             db.exec(`DELETE FROM accounting_periods`);
             resetDocSeq.run('JV');
-            for (const tbl of ['journal_entries', 'journal_lines', 'accounting_periods']) seqTables.add(tbl);
+            for (const tbl of ['journal_entries', 'journal_lines', 'accounting_periods', 'accounting_form_records']) seqTables.add(tbl);
             cleared.accounting = jCount;
           } else if (key === 'finance') {
             const fCount =
@@ -444,9 +445,12 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             }
             cleared.finance = fCount;
           } else if (key === 'inventory') {
-            const invCount = countRows('goods_receipts') + countRows('stock_issues') + countRows('product_stock_movements');
+            const invCount = countRows('goods_receipts') + countRows('stock_issues') + countRows('stock_transfers') + countRows('product_stock_movements');
             db.exec(`UPDATE purchase_document_items SET received_qty = 0`);
             db.exec(`UPDATE products SET stock_qty = 0`);
+            db.exec(`UPDATE warehouse_stocks SET qty = 0`);
+            db.exec(`DELETE FROM stock_transfer_items`);
+            db.exec(`DELETE FROM stock_transfers`);
             db.exec(`DELETE FROM stock_issue_items`);
             db.exec(`DELETE FROM stock_issues`);
             db.exec(`DELETE FROM goods_receipt_items`);
@@ -456,6 +460,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             resetDocSeq.run('GR');
             resetDocSeq.run('ISS');
             for (const tbl of [
+              'stock_transfer_items',
+              'stock_transfers',
               'stock_issue_items',
               'stock_issues',
               'goods_receipt_items',
@@ -490,6 +496,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`DELETE FROM delivery_order_items`);
             db.exec(`DELETE FROM delivery_orders`);
             db.exec(`DELETE FROM sale_payments`);
+            db.exec(`DELETE FROM sale_document_schedules`);
             db.exec(`DELETE FROM sale_document_items`);
             db.exec(`DELETE FROM sale_documents`);
             for (const dt of ['QT', 'SO', 'DO', 'BL', 'IV', 'TX', 'RC', 'CN', 'DN']) resetDocSeq.run(dt);
@@ -497,6 +504,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
               'delivery_order_items',
               'delivery_orders',
               'sale_payments',
+              'sale_document_schedules',
               'sale_document_items',
               'sale_documents'
             ]) {
