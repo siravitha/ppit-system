@@ -121,7 +121,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
           <span className="font-bold text-slate-500 mr-0.5">1. จัดซื้อ:</span>
           <button type="button" onClick={() => onNavigate?.('sale_po')} className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-semibold text-slate-700 cursor-pointer">PO สั่งซื้อ</button>
           <ArrowRight className="w-3 h-3 text-slate-300" />
-          <button type="button" onClick={() => onNavigate?.('sale_inventory')} className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-semibold text-slate-700 cursor-pointer">GR รับเข้า/สต๊อค</button>
+          <button type="button" onClick={() => onNavigate?.('sale_gr')} className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-semibold text-slate-700 cursor-pointer">GR รับเข้า</button>
           <ArrowRight className="w-3 h-3 text-slate-300" />
           <button type="button" onClick={() => onNavigate?.('sale_purchases')} className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-semibold text-slate-700 cursor-pointer">EXP ตั้งหนี้/จ่าย</button>
         </div>
@@ -129,7 +129,9 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
           <span className="font-bold text-slate-500 mr-0.5">2. ขาย:</span>
           <button type="button" onClick={() => onNavigate?.('sale_quotations')} className="px-2 py-0.5 rounded-md bg-indigo-50/70 hover:bg-indigo-100 font-semibold text-indigo-700 cursor-pointer">QT</button>
           <ArrowRight className="w-3 h-3 text-slate-300" />
-          <button type="button" onClick={() => onNavigate?.('sale_billing')} className="px-2 py-0.5 rounded-md bg-sky-50/70 hover:bg-sky-100 font-semibold text-sky-700 cursor-pointer">BL/IV</button>
+          <button type="button" onClick={() => onNavigate?.('sale_iv')} className="px-2 py-0.5 rounded-md bg-sky-50/70 hover:bg-sky-100 font-semibold text-sky-700 cursor-pointer">IV</button>
+          <ArrowRight className="w-3 h-3 text-slate-300" />
+          <button type="button" onClick={() => onNavigate?.('sale_billing')} className="px-2 py-0.5 rounded-md bg-sky-50/70 hover:bg-sky-100 font-semibold text-sky-700 cursor-pointer">BL</button>
           <ArrowRight className="w-3 h-3 text-slate-300" />
           <button type="button" onClick={() => onNavigate?.('sale_invoices')} className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 font-semibold text-emerald-700 cursor-pointer">TX</button>
           <ArrowRight className="w-3 h-3 text-slate-300" />

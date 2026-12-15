@@ -1,5 +1,17 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 17:25 เวลาไทย · ป้องกันการออกเอกสาร/ลงบัญชีซ้ำซ้อน และแก้เมนูซ้ำใน PPIT Sale
+
+- **Backend guards**:
+  - [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js): ห้ามแปลง `QT`/`SO` ที่มีตารางงวด (`sale_document_schedules`) เป็น `BL`/`IV`/`TX`/`RC` ทั้งก้อนซ้ำ, ห้ามแปลง `QT → SO` ซ้ำ, ห้ามแปลง `BL` ที่ออกใบแจ้งหนี้แล้วซ้ำ และห้ามแปลง `IV` ที่รับชำระแล้วเป็น `TX`
+  - [accountingEngine.js](../server/accountingEngine.js): ป้องกัน `autoPostSaleDocument` ลงบัญชี AR/รายได้ซ้ำเมื่อ `TX` แปลงมาจาก `IV` ที่ยังไม่ยกเลิก
+  - [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js): ห้ามแปลง `PR → PO/WO` หรือ `PO/WO → EXP/AP` ซ้ำหากมีเอกสารปลายทางที่ยังไม่ยกเลิกอยู่แล้ว
+- **Frontend UI & Cross-links**:
+  - [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx): ซ่อนตัวเลือกแปลงเอกสารที่ซ้ำซ้อน/ไม่สอดคล้องกับสถานะ (`BL` ที่ออกบิลแล้วไม่แสดงปุ่มรับชำระ, `QT`/`SO` มีงวดชำระแสดงเฉพาะ `SO`), แก้ dropdown `ออกต่อ ▾` / `จัดการ ▾` ด้วย `whitespace-normal flex flex-col z-50` ไม่ให้โดนตัดขอบ
+  - [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx): ซ่อนแถบสลับ `PR|PO|EXP|PV` ที่ซ้ำกับเมนูซ้าย และซ่อนปุ่ม `ลงบิล` เมื่อ `PO/WO` ตั้งหนี้ครบแล้ว
+  - [SaleDashboardPage.jsx](../ppit-sale/client/pages/SaleDashboardPage.jsx) & [App.jsx](../client/src/App.jsx): อัปเดต Flow Strip และแถบมือถือให้ตรงกับเมนูย่อยใหม่ (`GR`, `IV`, `BL`, `TX`, `RC`)
+- ตรวจ `node --check` และ `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules, 4.48s)
+
 ## 2026-12-15 17:08 เวลาไทย · ปรับปุ่มจัดการเอกสารให้มีข้อความชัดเจนและเชื่อมข้ามหมวด
 
 - ปรับคอลัมน์ "จัดการ" ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx) และ [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx) จากปุ่มไอคอนล้วนเป็นปุ่มที่มีข้อความภาษาไทยชัดเจน (`รับชำระ`, `งวดชำระ`, `ส่งอนุมัติ`, `อนุมัติ`, `ออกต่อ ▾`, `ออก PO`, `ออก WO`, `ตรวจรับ`, `ลงบิล`, `จ่ายเงิน`, `พิมพ์`, `จัดการ ▾`)

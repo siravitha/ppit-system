@@ -1071,7 +1071,8 @@ export default function App() {
       ? [
           { id: 'sale_dashboard', label: 'ภาพรวมขาย', icon: TrendingUp },
           { id: 'sale_quotations', label: 'เสนอราคา', icon: FileText },
-          { id: 'sale_billing', label: 'วางบิล/IV', icon: FileSpreadsheet },
+          { id: 'sale_iv', label: 'แจ้งหนี้', icon: FileSpreadsheet },
+          { id: 'sale_billing', label: 'วางบิล', icon: FileSpreadsheet },
           { id: '__switch_docs__', label: 'PPIT Doc', icon: FileStack, action: () => switchWorkspace('docs') }
         ].filter((tab) => tab.action || !PAGE_PERMISSION_MAP[tab.id] || hasPerm(user, PAGE_PERMISSION_MAP[tab.id]))
       : [

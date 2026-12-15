@@ -508,6 +508,10 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       <div className="card-fit-hd">
         <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
+              {tab === 'PR' ? 'รายการใบขอซื้อ / ขอจ้าง (PR)' : tab === 'PO' ? 'รายการใบสั่งซื้อ (PO)' : tab === 'WO' ? 'รายการใบสั่งจ้างเหมา (WO)' : tab === 'PV' ? 'รายการใบสำคัญจ่าย (PV)' : 'รายการบิลซื้อ / ค่าใช้จ่าย (EXP)'}
+            </span>
+            {false && (
             <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
               <button
                 type="button"
@@ -538,6 +542,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 ใบสำคัญจ่าย (PV)
               </button>
             </div>
+            )}
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -772,7 +777,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                             ตรวจรับ
                           </button>
                         )}
-                        {canWrite && ['PO', 'WO'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                        {canWrite && ['PO', 'WO'].includes(d.doc_type) && !['ยกเลิก', 'รับของ/ตั้งหนี้แล้ว'].includes(d.status) && (
                           <button
                             type="button"
                             disabled={!isOrderApproved(d)}

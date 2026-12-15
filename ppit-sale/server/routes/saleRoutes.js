@@ -1849,6 +1849,29 @@ function registerSaleRoutes(app) {
         return res.status(400).json({ error: `ไม่สามารถแปลง ${src.doc_type} เป็น ${targetType} ได้` });
       }
 
+      if (['QT', 'SO'].includes(src.doc_type) && targetType !== 'SO') {
+        const hasSchedules = db.prepare(`SELECT 1 FROM sale_document_schedules WHERE doc_id = ? LIMIT 1`).get(id);
+        if (hasSchedules) {
+          return res.status(409).json({
+            error: 'เอกสารนี้มีการแบ่งงวดชำระ/รายเดือน กรุณาออกบิลทีละงวดผ่านปุ่ม "งวดชำระ" (หรือแปลงเป็น SO ก่อน)'
+          });
+        }
+      }
+      if (src.doc_type === 'QT' && targetType === 'SO') {
+        const existingSo = db
+          .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'SO' AND status != 'ยกเลิก' LIMIT 1`)
+          .get(id);
+        if (existingSo) {
+          return res.status(409).json({ error: `ใบเสนอราคานี้ถูกแปลงเป็นสัญญา/ใบสั่งขาย (${existingSo.doc_number}) ไปแล้ว` });
+        }
+      }
+      if (src.doc_type === 'BL' && src.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(targetType)) {
+        return res.status(409).json({ error: 'ใบวางบิลนี้ออกใบแจ้งหนี้/ใบกำกับภาษีไปแล้ว' });
+      }
+      if (src.doc_type === 'IV' && targetType === 'TX' && Number(src.paid_amount) > 0) {
+        return res.status(409).json({ error: 'ใบแจ้งหนี้นี้รับชำระเงินแล้ว กรุณาออกใบเสร็จรับเงิน (RC) แทนการตั้งหนี้ซ้ำ' });
+      }
+
       const docDate = String(req.body?.doc_date || todayYmd()).trim();
       const creditDays = src.credit_days ?? 30;
       const dueDate = String(req.body?.due_date || '').trim() || addDaysYmd(docDate, creditDays);

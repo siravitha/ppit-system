@@ -638,13 +638,24 @@ export default function SaleDocumentsPage({
                     Number(d.balance_due) > 0.009 &&
                     !['ร่าง', 'ยกเลิก', 'รับชำระครบแล้ว'].includes(d.status);
                   const canPay =
-                    canWrite && ['BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && Number(d.balance_due) > 0.009;
+                    canWrite &&
+                    ['BL', 'IV', 'TX'].includes(d.doc_type) &&
+                    d.status !== 'ยกเลิก' &&
+                    !(d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว') &&
+                    Number(d.balance_due) > 0.009;
                   const isQtApproved =
                     d.doc_type !== 'QT' ||
                     d.approval_status === 'approved' ||
                     d.status === 'อนุมัติแล้ว' ||
                     d.status === 'แปลงเอกสารแล้ว';
-                  const convertTargets = d.status !== 'ยกเลิก' && isQtApproved ? meta.convertTargets : [];
+                  const hasSchedules = Number(d.schedule_count) > 0;
+                  const rawTargets = d.status !== 'ยกเลิก' && isQtApproved ? meta.convertTargets : [];
+                  const convertTargets = rawTargets.filter((t) => {
+                    if (hasSchedules && ['QT', 'SO'].includes(d.doc_type) && t.type !== 'SO') return false;
+                    if (d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(t.type)) return false;
+                    if (d.doc_type === 'IV' && Number(d.paid_amount) > 0 && t.type === 'TX') return false;
+                    return true;
+                  });
                   const canDoApprove =
                     canApprove &&
                     d.status !== 'ยกเลิก' &&
@@ -807,13 +818,13 @@ export default function SaleDocumentsPage({
                                 <ChevronDown className="w-3 h-3" />
                               </button>
                               {convertMenuDocId === d.id && (
-                                <div className="absolute right-0 mt-1 w-56 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                                <div className="absolute right-0 mt-1 w-60 bg-white rounded-xl border border-slate-200 shadow-xl z-50 py-1 text-left whitespace-normal flex flex-col">
                                   {convertTargets.map((t) => (
                                     <button
                                       key={t.type}
                                       type="button"
                                       onClick={() => handleConvert(d, t.type)}
-                                      className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 text-left cursor-pointer"
+                                      className="block w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 text-left cursor-pointer"
                                     >
                                       {t.label}
                                     </button>
@@ -845,7 +856,7 @@ export default function SaleDocumentsPage({
                               จัดการ
                             </button>
                             {moreMenuDocId === d.id && (
-                              <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                              <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-xl z-50 py-1 text-left whitespace-normal flex flex-col">
                                 {canWrite && d.status !== 'ยกเลิก' && (
                                   <button
                                     type="button"

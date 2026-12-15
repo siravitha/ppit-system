@@ -135,6 +135,13 @@ function autoPostSaleDocument(docId, user = null) {
   if ((!['IV', 'TX', 'CN', 'DN'].includes(doc.doc_type) && !isCashReceipt) || doc.status === 'ร่าง' || doc.status === 'ยกเลิก') {
     return null;
   }
+  // Prevent double-posting AR & Revenue when TX is converted directly from an active IV that already posted AR/Revenue
+  if (doc.doc_type === 'TX' && doc.source_doc_id) {
+    const srcDoc = db.prepare(`SELECT doc_type, status FROM sale_documents WHERE id = ?`).get(doc.source_doc_id);
+    if (srcDoc && srcDoc.doc_type === 'IV' && srcDoc.status !== 'ยกเลิก' && srcDoc.status !== 'ร่าง') {
+      return null;
+    }
+  }
   if (round2(doc.grand_total) <= 0) return null;
 
   const items = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ?`).all(doc.id);

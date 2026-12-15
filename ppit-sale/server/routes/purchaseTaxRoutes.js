@@ -695,6 +695,12 @@ function registerPurchaseTaxRoutes(app) {
       let targetType;
       if (src.doc_type === 'PR') {
         targetType = b.target_type === 'WO' ? 'WO' : 'PO';
+        const existingOrder = db
+          .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('PO', 'WO') AND status != 'ยกเลิก' LIMIT 1`)
+          .get(id);
+        if (existingOrder) {
+          return res.status(409).json({ error: `ใบขอซื้อนี้ถูกแปลงเป็น ${existingOrder.doc_number} ไปแล้ว` });
+        }
       } else {
         if (!isPurchaseOrderApproved(src)) {
           return res.status(409).json({
@@ -702,6 +708,12 @@ function registerPurchaseTaxRoutes(app) {
           });
         }
         targetType = b.target_type === 'AP' ? 'AP' : 'EXP';
+        const existingExp = db
+          .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
+          .get(id);
+        if (existingExp) {
+          return res.status(409).json({ error: `เอกสาร ${src.doc_number} ถูกแปลงเป็นบิลค่าใช้จ่าย (${existingExp.doc_number}) ไปแล้ว` });
+        }
       }
 
       const isPrToOrder = src.doc_type === 'PR';
