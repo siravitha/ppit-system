@@ -448,7 +448,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             const invCount = countRows('goods_receipts') + countRows('stock_issues') + countRows('stock_transfers') + countRows('product_stock_movements');
             db.exec(`UPDATE purchase_document_items SET received_qty = 0`);
             db.exec(`UPDATE products SET stock_qty = 0`);
-            db.exec(`UPDATE warehouse_stocks SET qty = 0`);
+            db.exec(`UPDATE warehouse_stocks SET qty_on_hand = 0`);
             db.exec(`DELETE FROM stock_transfer_items`);
             db.exec(`DELETE FROM stock_transfers`);
             db.exec(`DELETE FROM stock_issue_items`);

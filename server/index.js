@@ -7,6 +7,7 @@ const zlib = require('zlib');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const registerHardening = require('./hardening');
+const { registerMasterOptionsRoutes } = require('./masterOptions');
 const backupService = require('./backup');
 const notifierService = require('./notifier');
 const egpRssService = require('../ppit-egp/server/egpRssService');
@@ -99,6 +100,7 @@ app.use(verifyCookieOrigin);
 app.post(['/api/auth/login', '/api/auth/login-card', '/api/auth/passkeys/login/options',
   '/api/auth/passkeys/login/verify'], requireHubLogin);
 registerHardening(app);
+registerMasterOptionsRoutes(app);
 
 // Helper: compute days remaining from today (local YYYY-MM-DD)
 function daysUntil(dateStr) {

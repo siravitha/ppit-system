@@ -52,6 +52,8 @@ import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
 import { hasPerm, getRoleLabel } from './utils/permissions';
 import {
+  APP_VERSION,
+  APP_COPYRIGHT,
   getWorkspaceMode,
   isSalePage,
   isEgpPage,
@@ -1451,6 +1453,22 @@ export default function App() {
               </button>
             </div>
           </div>
+
+          <div
+            className={`mt-2 px-1 text-[10px] text-slate-400/80 ${
+              sidebarCollapsed ? 'text-center' : 'flex items-center justify-between gap-1'
+            }`}
+            title={`${APP_VERSION} · ${APP_COPYRIGHT}`}
+          >
+            {sidebarCollapsed ? (
+              <span>{APP_VERSION}</span>
+            ) : (
+              <>
+                <span className="font-medium text-slate-300/80">{APP_VERSION}</span>
+                <span className="truncate">{APP_COPYRIGHT}</span>
+              </>
+            )}
+          </div>
         </div>
       </aside>
 
@@ -2229,6 +2247,7 @@ export default function App() {
         <AiAssistantWidget
           onNavigate={setPage}
           currentUser={user}
+          workspaceMode={workspaceMode}
           open={aiOpen}
           onOpenChange={setAiOpen}
           hideFloatingTrigger={true}

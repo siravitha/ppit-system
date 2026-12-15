@@ -25,6 +25,19 @@ const QUICK_PROMPT_DEFS = [
   { text: 'เปิดหน้ารายงาน', perm: 'page_reports' }
 ];
 
+const SALE_QUICK_PROMPT_DEFS = [
+  { text: 'สรุปยอดขายและลูกหนี้ค้างชำระ', perm: 'page_sale' },
+  { text: 'เช็กสต็อกสินค้าใกล้หมดตามสาขา/คลัง', perm: 'page_sale' },
+  { text: 'มีงวดเช่าหรืองวดงานไหนค้างออกบิลบ้าง', perm: 'page_sale' },
+  { text: 'เช็กเอกสารขาย/จัดซื้อที่รออนุมัติ', permAny: ['page_approvals', 'page_sale'] },
+  { text: 'ค้นหาข้อมูลคู่ค้าและลูกค้า', perm: 'page_partners' }
+];
+
+const EGP_QUICK_PROMPT_DEFS = [
+  { text: 'สรุปประกาศ e-GP ที่ตรง Watchlist ล่าสุด', perm: 'page_egp_feed' },
+  { text: 'เปิดหน้ารายงานวิเคราะห์ e-GP', perm: 'page_egp_reports' }
+];
+
 function renderInlineMarkdown(text) {
   const parts = String(text || '').split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
   return parts.map((part, idx) => {
@@ -119,6 +132,7 @@ function MarkdownMessage({ content }) {
 export default function AiAssistantWidget({
   onNavigate,
   currentUser,
+  workspaceMode = 'docs',
   open: controlledOpen,
   onOpenChange,
   hideFloatingTrigger = false
@@ -153,16 +167,29 @@ export default function AiAssistantWidget({
   const abortRef = useRef(null);
   const endRef = useRef(null);
 
+  const assistantTitle =
+    workspaceMode === 'sale' || workspaceMode === 'central'
+      ? 'PPIT Sale AI Assistant'
+      : workspaceMode === 'egp'
+      ? 'PPIT e-GP AI Assistant'
+      : 'PPIT Doc AI Assistant';
+
   const quickPrompts = useMemo(() => {
     const isAdmin = !currentUser || currentUser.role === 'admin';
     const perms = currentUser?.permissions || {};
-    return QUICK_PROMPT_DEFS.filter((item) => {
+    const defs =
+      workspaceMode === 'sale' || workspaceMode === 'central'
+        ? SALE_QUICK_PROMPT_DEFS
+        : workspaceMode === 'egp'
+        ? EGP_QUICK_PROMPT_DEFS
+        : QUICK_PROMPT_DEFS;
+    return defs.filter((item) => {
       if (isAdmin) return true;
       if (item.perm) return Boolean(perms[item.perm]);
       if (item.permAny) return item.permAny.some((k) => Boolean(perms[k]));
       return true;
     }).map((item) => item.text);
-  }, [currentUser]);
+  }, [currentUser, workspaceMode]);
 
   useEffect(() => {
     if (open) endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -369,7 +396,7 @@ export default function AiAssistantWidget({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold truncate flex items-center gap-1.5">
-                  <span>PPIT Doc AI Assistant</span>
+                  <span>{assistantTitle}</span>
                   {aiStatus.online !== null && (
                     <span
                       className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${

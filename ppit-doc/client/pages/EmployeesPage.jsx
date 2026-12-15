@@ -14,6 +14,7 @@ import {
 import { apiRequest } from '../../../client/src/api';
 import SignaturePad from '../../../client/src/components/SignaturePad';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
+import EditableSelect from '../../../client/src/components/EditableSelect';
 import { notifyCentralUpdate } from '../../../client/src/utils/centralData';
 
 const EMPTY_EMP = {
@@ -307,23 +308,23 @@ export default function EmployeesPage({ currentUser, notify }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">ตำแหน่ง</label>
-                  <input
-                    type="text"
+                  <EditableSelect
+                    groupKey="employee_positions"
+                    label="ตำแหน่ง"
                     value={form.position}
-                    onChange={(e) => setForm({ ...form, position: e.target.value })}
-                    placeholder="เช่น หุ้นส่วนผู้จัดการ / เจ้าหน้าที่ธุรการ"
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300"
+                    onChange={(val) => setForm({ ...form, position: val })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white"
+                    notify={notify}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">แผนก / ฝ่าย</label>
-                  <input
-                    type="text"
+                  <EditableSelect
+                    groupKey="employee_departments"
+                    label="แผนก / ฝ่าย"
                     value={form.department}
-                    onChange={(e) => setForm({ ...form, department: e.target.value })}
-                    placeholder="เช่น ฝ่ายบริหาร / ฝ่ายเอกสาร"
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300"
+                    onChange={(val) => setForm({ ...form, department: val })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white"
+                    notify={notify}
                   />
                 </div>
               </div>

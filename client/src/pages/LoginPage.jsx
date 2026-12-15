@@ -16,6 +16,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { apiRequest, setToken } from '../api';
+import { APP_VERSION, APP_COPYRIGHT } from '../utils/centralData';
 import { detectPasskeyCapabilities, loginWithPasskey, startConditionalPasskeyLogin } from '../utils/passkey';
 import { checkCardAgentStatus, loginWithAuthCard, readThaiIdFromAgent } from '../utils/authCards';
 
@@ -553,6 +554,12 @@ export default function LoginPage({ workspace = 'doc', onLoginSuccess }) {
                   </p>
                 </div>
               </div>
+            </div>
+
+            <div className="mt-4 text-center text-[11px] text-slate-400">
+              <span>PPIT System {APP_VERSION}</span>
+              <span className="mx-1.5">·</span>
+              <span>{APP_COPYRIGHT}</span>
             </div>
           </div>
         </div>

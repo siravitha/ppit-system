@@ -3,6 +3,9 @@
 ## 2026-12-15 · เพิ่มเมนูข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตล้างข้อมูลระบบ Sale
 
 - **ตั้งค่า PPIT Sale**: เพิ่มเมนู `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company`), `ตั้งค่า Local AI (DGX)` (`sale_settings_ai`) และ `เปิด-ปิดหัวข้อเมนู Sale` (`sale_settings_menus` / `sale_menu_visibility`) ในหมวด 7 พร้อมเปิดแท็บ `company`, `ai` และ `menus` ใน `UsersSettingsPage.jsx` และกรอง Sidebar ของ PPIT Sale ตามการตั้งค่า
+- **ตัวเลือก Dropdown กลางเพิ่ม/ลบได้ทั้งระบบ**: เพิ่ม `server/masterOptions.js` (`GET/PUT /api/master-options`) และคอมโพเนนต์ `EditableSelect.jsx` เชื่อมใช้งานใน `SaleDocFormModal.jsx` (เงื่อนไขเอกสาร), `PurchasePage.jsx` (ธนาคาร), `FinanceAdvancedPage.jsx` (ธนาคาร/หมวดสินทรัพย์) และ `EmployeesPage.jsx` (ตำแหน่ง/แผนก)
+- **ตัวเลือกสินค้าแบบ Dropdown เพิ่ม/ลบได้**: เปลี่ยน `ประเภท`, `หมวดหมู่`, `หน่วยนับ` และ `ยี่ห้อ (Brand)` ใน `ProductsPage.jsx` เป็น Dropdown พร้อมปุ่ม `+ เพิ่ม/ลบ` รายการ บันทึกถาวรผ่าน `GET/PUT /api/products/master-options`
+- **AI Gen สเปคสินค้า & ประกัน**: เพิ่ม `server/productSpecAi.js`, `POST /api/products/ai-gen-spec` และปุ่ม `AI Gen สเปค (7-10 ข้อ + ประกัน)` ใน `ProductsPage.jsx` สำหรับค้นหาเว็บเจ้าของผลิตภัณฑ์ตาม Official Domain Allowlist และสรุปด้วย Local AI (รองรับสินค้าและบริการ/ซอฟต์แวร์, ระบุ `N/A` เมื่อไม่พบข้อมูลรับประกัน)
 - **ล้างข้อมูลระบบ Sale**: เพิ่ม `sale_document_schedules` (`sale_documents`), `stock_transfers`/`stock_transfer_items`/`warehouse_stocks` (`inventory`) และ `accounting_form_records` (`accounting`) ใน `server/routes/adminOpsRoutes.js`
 
 ## 2026-12-15 · อัปเกรด Local AI (Multi-Model, OCR บัญชี, 3-Way Match และ AI ร่างรายการ QT)

@@ -113,6 +113,20 @@ export default function ProductsPage({ currentUser, notify }) {
   const [bundleItems, setBundleItems] = useState([]);
   const [stockMove, setStockMove] = useState({ movement_type: 'IN', qty: '', unit_cost: '', notes: '' });
   const [saving, setSaving] = useState(false);
+  const [aiGenBusy, setAiGenBusy] = useState(false);
+  const [aiGenMeta, setAiGenMeta] = useState(null);
+  const [masterOptions, setMasterOptions] = useState({
+    item_types: [
+      { value: 'product', label: 'สินค้า (ฮาร์ดแวร์/ครุภัณฑ์)', locked: true },
+      { value: 'service', label: 'งานบริการ / ติดตั้ง / MA', locked: true },
+      { value: 'bundle', label: 'ชุดสินค้า / BOQ โครงการ', locked: true }
+    ],
+    categories: [],
+    units: ['เครื่อง', 'ชุด', 'ชิ้น', 'งาน'],
+    brands: []
+  });
+  const [optionManager, setOptionManager] = useState(null); // { key, title }
+  const [newOptionValue, setNewOptionValue] = useState('');
 
   const [excelModal, setExcelModal] = useState(false);
   const [excelFile, setExcelFile] = useState(null);
@@ -151,6 +165,11 @@ export default function ProductsPage({ currentUser, notify }) {
 
   useEffect(() => {
     fetchCentralPartners({ activeOnly: true }).then(setPartners).catch(() => {});
+    apiRequest('/api/products/master-options')
+      .then((res) => {
+        if (res?.options) setMasterOptions(res.options);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -281,6 +300,7 @@ export default function ProductsPage({ currentUser, notify }) {
     setDetailData(null);
     setVendorsList([]);
     setBundleItems([]);
+    setAiGenMeta(null);
     setModalTab('general');
     let nextCode = '';
     try {
@@ -303,6 +323,7 @@ export default function ProductsPage({ currentUser, notify }) {
 
   async function openEditModal(item) {
     setEditId(item.id);
+    setAiGenMeta(null);
     setModalTab('general');
     setForm({
       product_code: item.product_code || '',
@@ -392,6 +413,133 @@ export default function ProductsPage({ currentUser, notify }) {
       fetchProducts();
     } catch (err) {
       notify?.(err.message, 'error');
+    }
+  }
+
+  async function saveMasterOptions(nextOptions) {
+    try {
+      const res = await apiRequest('/api/products/master-options', {
+        method: 'PUT',
+        body: nextOptions
+      });
+      if (res?.options) setMasterOptions(res.options);
+      return res?.options || nextOptions;
+    } catch (err) {
+      notify(err.message || 'ไม่สามารถบันทึกตัวเลือกได้', 'error');
+      return null;
+    }
+  }
+
+  async function handleAddMasterOption(e) {
+    e.preventDefault();
+    if (!optionManager) return;
+    const raw = newOptionValue.trim();
+    if (!raw) return;
+    const { key } = optionManager;
+
+    if (key === 'item_types') {
+      const exists = masterOptions.item_types.some((t) => t.value.toLowerCase() === raw.toLowerCase() || t.label === raw);
+      if (exists) {
+        notify('มีรายการนี้อยู่แล้ว', 'error');
+        return;
+      }
+      const next = {
+        ...masterOptions,
+        item_types: [...masterOptions.item_types, { value: raw, label: raw, locked: false }]
+      };
+      const saved = await saveMasterOptions(next);
+      if (saved) {
+        setNewOptionValue('');
+        handleTypeChangeInForm(raw);
+        notify(`เพิ่มประเภท "${raw}" แล้ว`);
+      }
+      return;
+    }
+
+    const list = Array.isArray(masterOptions[key]) ? masterOptions[key] : [];
+    const normalized = key === 'brands' ? raw.toUpperCase() : raw;
+    if (list.some((v) => v.toLowerCase() === normalized.toLowerCase())) {
+      notify('มีรายการนี้อยู่แล้ว', 'error');
+      return;
+    }
+    const next = { ...masterOptions, [key]: [...list, normalized] };
+    const saved = await saveMasterOptions(next);
+    if (saved) {
+      setNewOptionValue('');
+      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand' };
+      const field = fieldMap[key];
+      if (field) setForm((prev) => ({ ...prev, [field]: normalized }));
+      notify(`เพิ่ม "${normalized}" แล้ว`);
+    }
+  }
+
+  async function handleDeleteMasterOption(key, targetValue) {
+    if (key === 'item_types') {
+      const targetObj = masterOptions.item_types.find((t) => t.value === targetValue);
+      if (targetObj?.locked) return;
+      const next = {
+        ...masterOptions,
+        item_types: masterOptions.item_types.filter((t) => t.value !== targetValue)
+      };
+      const saved = await saveMasterOptions(next);
+      if (saved) {
+        if (form.item_type === targetValue) handleTypeChangeInForm('product');
+        notify('ลบรายการแล้ว');
+      }
+      return;
+    }
+    const next = {
+      ...masterOptions,
+      [key]: (masterOptions[key] || []).filter((v) => v !== targetValue)
+    };
+    const saved = await saveMasterOptions(next);
+    if (saved) {
+      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand' };
+      const field = fieldMap[key];
+      if (field && form[field] === targetValue) {
+        setForm((prev) => ({ ...prev, [field]: '' }));
+      }
+      notify(`ลบ "${targetValue}" แล้ว`);
+    }
+  }
+
+  async function handleAiGenSpec() {
+    if (!form.sku?.trim() && !form.part_number?.trim() && !(form.brand?.trim() && form.model?.trim()) && !form.model?.trim()) {
+      notify('กรุณากรอก ยี่ห้อ (Brand) + รุ่น (Model) หรือ รหัสสินค้า (SKU) ก่อนกด AI Gen', 'error');
+      return;
+    }
+    setAiGenBusy(true);
+    try {
+      const res = await apiRequest('/api/products/ai-gen-spec', {
+        method: 'POST',
+        body: {
+          brand: form.brand,
+          model: form.model,
+          sku: form.sku,
+          part_number: form.part_number,
+          item_type: form.item_type,
+          name: form.name
+        }
+      });
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name?.trim() ? prev.name : res.suggested_name || prev.name,
+        description: res.description || prev.description
+      }));
+      setAiGenMeta({
+        sources: Array.isArray(res.sources) ? res.sources : [],
+        warranty_found: Boolean(res.warranty_found),
+        model_used: res.model_used || ''
+      });
+      if (res.sources?.length > 0) {
+        notify(`สร้างสเปค ${res.specs?.length || 0} ข้อจากเว็บไซต์ผู้ผลิตเรียบร้อยแล้ว`);
+      } else {
+        notify('สร้างสเปคเบื้องต้นแล้ว แต่ไม่พบหน้าเว็บผู้ผลิตโดยตรง (การรับประกันระบุ N/A)', 'error');
+      }
+    } catch (err) {
+      notify(err.message || 'ไม่สามารถสร้างสเปคด้วย AI ได้', 'error');
+    } finally {
+      setAiGenBusy(false);
     }
   }
 
@@ -927,15 +1075,34 @@ export default function ProductsPage({ currentUser, notify }) {
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                     <div className="sm:col-span-3">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">ประเภท *</label>
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">ประเภท *</label>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewOptionValue('');
+                              setOptionManager({ key: 'item_types', title: 'จัดการรายการประเภทสินค้า/บริการ' });
+                            }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          >
+                            + เพิ่ม/ลบ
+                          </button>
+                        )}
+                      </div>
                       <select
                         value={form.item_type}
                         onChange={(e) => handleTypeChangeInForm(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
                       >
-                        <option value="product">สินค้า (ฮาร์ดแวร์/ครุภัณฑ์)</option>
-                        <option value="service">งานบริการ / ติดตั้ง / MA</option>
-                        <option value="bundle">ชุดสินค้า / BOQ โครงการ</option>
+                        {masterOptions.item_types.map((t) => (
+                          <option key={t.value} value={t.value}>
+                            {t.label}
+                          </option>
+                        ))}
+                        {form.item_type && !masterOptions.item_types.some((t) => t.value === form.item_type) && (
+                          <option value={form.item_type}>{form.item_type}</option>
+                        )}
                       </select>
                     </div>
                     <div className="sm:col-span-3">
@@ -963,36 +1130,103 @@ export default function ProductsPage({ currentUser, notify }) {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
-                      <input
-                        type="text"
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">หมวดหมู่</label>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewOptionValue('');
+                              setOptionManager({ key: 'categories', title: 'จัดการรายการหมวดหมู่' });
+                            }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          >
+                            + เพิ่ม/ลบ
+                          </button>
+                        )}
+                      </div>
+                      <select
                         value={form.category}
                         onChange={(e) => setForm({ ...form, category: e.target.value })}
-                        placeholder="คอมพิวเตอร์, เครือข่าย"
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-                      />
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="">— เลือกหมวดหมู่ —</option>
+                        {masterOptions.categories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                        {form.category && !masterOptions.categories.includes(form.category) && (
+                          <option value={form.category}>{form.category}</option>
+                        )}
+                      </select>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">หน่วยนับ</label>
-                      <input
-                        type="text"
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">หน่วยนับ</label>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewOptionValue('');
+                              setOptionManager({ key: 'units', title: 'จัดการรายการหน่วยนับ' });
+                            }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          >
+                            + เพิ่ม/ลบ
+                          </button>
+                        )}
+                      </div>
+                      <select
                         value={form.unit}
                         onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-                      />
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="">— เลือกหน่วยนับ —</option>
+                        {masterOptions.units.map((u) => (
+                          <option key={u} value={u}>
+                            {u}
+                          </option>
+                        ))}
+                        {form.unit && !masterOptions.units.includes(form.unit) && (
+                          <option value={form.unit}>{form.unit}</option>
+                        )}
+                      </select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">ยี่ห้อ (Brand)</label>
-                      <input
-                        type="text"
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">ยี่ห้อ (Brand)</label>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewOptionValue('');
+                              setOptionManager({ key: 'brands', title: 'จัดการรายการยี่ห้อ (Brand)' });
+                            }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          >
+                            + เพิ่ม/ลบ
+                          </button>
+                        )}
+                      </div>
+                      <select
                         value={form.brand}
                         onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                        placeholder="HP, Dell, Cisco, Ruijie..."
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-                      />
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="">— เลือกยี่ห้อ —</option>
+                        {masterOptions.brands.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                        {form.brand && !masterOptions.brands.includes(form.brand) && (
+                          <option value={form.brand}>{form.brand}</option>
+                        )}
+                      </select>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">รุ่น (Model)</label>
@@ -1027,13 +1261,64 @@ export default function ProductsPage({ currentUser, notify }) {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">รายละเอียดสเปก (แสดงในใบเสนอราคา)</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700">รายละเอียดสเปก (แสดงในใบเสนอราคา)</label>
+                      <button
+                        type="button"
+                        disabled={aiGenBusy}
+                        onClick={handleAiGenSpec}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 cursor-pointer shadow-xs"
+                      >
+                        <Sparkles className={`w-3.5 h-3.5 ${aiGenBusy ? 'animate-spin' : ''}`} />
+                        {aiGenBusy ? 'กำลังค้นหาเว็บผู้ผลิต & สรุปสเปค...' : 'AI Gen สเปค (7-10 ข้อ + ประกัน)'}
+                      </button>
+                    </div>
                     <textarea
-                      rows={2}
+                      rows={7}
                       value={form.description}
                       onChange={(e) => setForm({ ...form, description: e.target.value })}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      placeholder="1. หน่วยประมวลผล...&#10;2. หน่วยความจำ...&#10;...&#10;9. การรับประกัน (อ้างอิงจากเจ้าของผลิตภัณฑ์)"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 leading-relaxed"
                     />
+                    {aiGenMeta && (
+                      <div className="mt-2 rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-2.5 text-[11px] space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-indigo-900">
+                            แหล่งอ้างอิงจากเจ้าของผลิตภัณฑ์ ({aiGenMeta.sources.length} แหล่ง)
+                            {aiGenMeta.model_used ? ` · ${aiGenMeta.model_used}` : ''}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              aiGenMeta.warranty_found
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {aiGenMeta.warranty_found ? 'พบข้อมูลรับประกันจากผู้ผลิต' : 'ไม่พบข้อมูลประกัน (ระบุ N/A)'}
+                          </span>
+                        </div>
+                        {aiGenMeta.sources.length > 0 ? (
+                          <ul className="space-y-0.5 text-indigo-700">
+                            {aiGenMeta.sources.map((src, idx) => (
+                              <li key={idx} className="truncate">
+                                <a
+                                  href={src.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="hover:underline"
+                                >
+                                  {idx + 1}. {src.title || src.url} ({src.url})
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-amber-800">
+                            ไม่พบหน้าสเปคบนเว็บไซต์ผู้ผลิตโดยตรง กรุณาตรวจสอบสเปคและระบุเงื่อนไขการรับประกันเพิ่มเติม
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Barcode Input + Live Code128 Preview */}
@@ -1716,6 +2001,70 @@ export default function ProductsPage({ currentUser, notify }) {
             <div className="p-4 space-y-2 text-center">
               <video ref={videoRef} playsInline muted className="w-full rounded-xl bg-slate-900 aspect-video object-cover" />
               <p className="text-xs text-slate-500">หันบาร์โค้ดเข้าหากล้อง ระบบจะอ่านอัตโนมัติ</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {optionManager && (
+        <div
+          className="modal-backdrop-hd z-[60]"
+          role="dialog"
+          aria-modal="true"
+          aria-label={optionManager.title}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <span className="text-sm font-bold text-slate-900">{optionManager.title}</span>
+              <button
+                type="button"
+                onClick={() => setOptionManager(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <form onSubmit={handleAddMasterOption} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newOptionValue}
+                  onChange={(e) => setNewOptionValue(e.target.value)}
+                  placeholder="พิมพ์ชื่อรายการใหม่..."
+                  className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300"
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  เพิ่ม
+                </button>
+              </form>
+
+              <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                {(optionManager.key === 'item_types'
+                  ? masterOptions.item_types
+                  : (masterOptions[optionManager.key] || []).map((v) => ({ value: v, label: v, locked: false }))
+                ).map((item) => (
+                  <div key={item.value} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <span className="text-slate-800 truncate">{item.label}</span>
+                    {item.locked ? (
+                      <span className="text-[10px] font-semibold text-slate-400 shrink-0">ค่าหลักระบบ</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMasterOption(optionManager.key, item.value)}
+                        className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer shrink-0"
+                        title="ลบรายการ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

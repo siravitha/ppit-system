@@ -16,7 +16,8 @@ function getAiConfig() {
     ai_fast_model: getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_vision_model: getSetting('ai_vision_model', 'gemma3:latest') || 'gemma3:latest',
     ai_embed_model: getSetting('ai_embed_model', 'bge-m3') || 'bge-m3',
-    ai_whisper_url: (getSetting('ai_whisper_url', '') || '').trim()
+    ai_whisper_url: (getSetting('ai_whisper_url', '') || '').trim(),
+    ai_searxng_url: (getSetting('ai_searxng_url', 'http://100.125.54.90:8888') || '').trim().replace(/\/+$/, '')
   };
 }
 
@@ -30,6 +31,7 @@ function saveAiConfig(body = {}) {
   if (body.ai_vision_model !== undefined) setSetting('ai_vision_model', String(body.ai_vision_model || 'gemma3:latest').trim());
   if (body.ai_embed_model !== undefined) setSetting('ai_embed_model', String(body.ai_embed_model || 'bge-m3').trim());
   if (body.ai_whisper_url !== undefined) setSetting('ai_whisper_url', String(body.ai_whisper_url || '').trim().replace(/\/+$/, ''));
+  if (body.ai_searxng_url !== undefined) setSetting('ai_searxng_url', String(body.ai_searxng_url || '').trim().replace(/\/+$/, ''));
   return getAiConfig();
 }
 

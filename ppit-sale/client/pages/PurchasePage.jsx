@@ -21,6 +21,7 @@ import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
+import EditableSelect from '../../../client/src/components/EditableSelect';
 import PurchaseFormModal from '../components/PurchaseFormModal';
 import Wht50TawiPrintModal from '../components/Wht50TawiPrintModal';
 import GoodsReceiptModal from '../components/GoodsReceiptModal';
@@ -1004,7 +1005,17 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                       {bankAccounts.map((b) => <option key={b.id} value={b.id}>{b.bank_name} — {b.account_no}</option>)}
                     </select>
                   </div>
-                  <div><label className="block font-semibold mb-1">ธนาคารปลายทาง</label><input type="text" value={pvModal.payment_details.payee_bank_name} onChange={(e) => setPvModal({ ...pvModal, payment_details: { ...pvModal.payment_details, payee_bank_name: e.target.value } })} className="w-full px-3 py-1.5 rounded-xl border border-slate-300" /></div>
+                  <div>
+                    <EditableSelect
+                      groupKey="bank_names"
+                      label="ธนาคารปลายทาง"
+                      labelClassName="block font-semibold"
+                      value={pvModal.payment_details.payee_bank_name}
+                      onChange={(val) => setPvModal({ ...pvModal, payment_details: { ...pvModal.payment_details, payee_bank_name: val } })}
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white"
+                      notify={notify}
+                    />
+                  </div>
                   <div><label className="block font-semibold mb-1">เลขบัญชีปลายทาง</label><input type="text" value={pvModal.payment_details.payee_bank_account_no} onChange={(e) => setPvModal({ ...pvModal, payment_details: { ...pvModal.payment_details, payee_bank_account_no: e.target.value } })} className="w-full px-3 py-1.5 rounded-xl border border-slate-300" /></div>
                   <div><label className="block font-semibold mb-1">ชื่อเจ้าของบัญชีปลายทาง</label><input type="text" value={pvModal.payment_details.payee_bank_account_name} onChange={(e) => setPvModal({ ...pvModal, payment_details: { ...pvModal.payment_details, payee_bank_account_name: e.target.value } })} className="w-full px-3 py-1.5 rounded-xl border border-slate-300" /></div>
                 </div>
@@ -1232,8 +1243,15 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                     <input type="text" value={payForm.transfer_ref} onChange={(e) => setPayForm({ ...payForm, transfer_ref: e.target.value })} placeholder="เลขที่สลิปหรือเลขอ้างอิงธนาคาร" className="w-full px-3 py-2 rounded-xl border border-slate-300" required />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">ธนาคารปลายทาง</label>
-                    <input type="text" value={payForm.payee_bank_name} onChange={(e) => setPayForm({ ...payForm, payee_bank_name: e.target.value })} placeholder="ธนาคารของเจ้าหนี้" className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                    <EditableSelect
+                      groupKey="bank_names"
+                      label="ธนาคารปลายทาง"
+                      labelClassName="block font-semibold"
+                      value={payForm.payee_bank_name}
+                      onChange={(val) => setPayForm({ ...payForm, payee_bank_name: val })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                      notify={notify}
+                    />
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">เลขบัญชีปลายทาง</label>
@@ -1268,7 +1286,18 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               {payForm.payment_method === 'เช็คสั่งจ่าย' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div><label className="block font-semibold mb-1">เลขที่เช็ค *</label><input type="text" value={payForm.check_no} onChange={(e) => setPayForm({ ...payForm, check_no: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required /></div>
-                  <div><label className="block font-semibold mb-1">ธนาคาร *</label><input type="text" value={payForm.check_bank} onChange={(e) => setPayForm({ ...payForm, check_bank: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required /></div>
+                  <div>
+                    <EditableSelect
+                      groupKey="bank_names"
+                      label="ธนาคาร"
+                      required
+                      labelClassName="block font-semibold"
+                      value={payForm.check_bank}
+                      onChange={(val) => setPayForm({ ...payForm, check_bank: val })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                      notify={notify}
+                    />
+                  </div>
                   <div><label className="block font-semibold mb-1">สาขา</label><input type="text" value={payForm.check_branch} onChange={(e) => setPayForm({ ...payForm, check_branch: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
                   <div><label className="block font-semibold mb-1">วันที่ลงเช็ค *</label><ThaiDateInput value={payForm.check_date} onChange={(e) => setPayForm({ ...payForm, check_date: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required /></div>
                   <div><label className="block font-semibold mb-1">ผู้รับเงิน *</label><input type="text" value={payForm.check_payee} onChange={(e) => setPayForm({ ...payForm, check_payee: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required /></div>

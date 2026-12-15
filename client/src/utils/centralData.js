@@ -12,6 +12,9 @@ export const CENTRAL_EVENTS = {
 
 export const CENTRAL_PAGE_IDS = ['partners', 'employees', 'products', 'settings'];
 
+export const APP_VERSION = 'v2.0.0';
+export const APP_COPYRIGHT = '© 2026 PPIT System · สงวนลิขสิทธิ์';
+
 export const SALE_PAGE_IDS = [
   'sale_dashboard',
   'sale_ar_ap_report',

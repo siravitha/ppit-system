@@ -20,6 +20,7 @@ import { formatCurrency, formatThaiDate, formatThaiMonthYear } from '../../../cl
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
+import EditableSelect from '../../../client/src/components/EditableSelect';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
 
 export default function FinanceAdvancedPage({ defaultTab = '', currentUser, notify }) {
@@ -818,7 +819,15 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
               <button type="button" onClick={() => setBankModal(false)} className="p-1 text-slate-400 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleAddBank} className="p-5 space-y-3 text-xs">
-              <input type="text" placeholder="ชื่อธนาคาร *" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required />
+              <EditableSelect
+                groupKey="bank_names"
+                label="ชื่อธนาคาร"
+                required
+                value={bankForm.bank_name}
+                onChange={(val) => setBankForm({ ...bankForm, bank_name: val })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                notify={notify}
+              />
               <input type="text" placeholder="เลขที่บัญชี *" value={bankForm.account_no} onChange={(e) => setBankForm({ ...bankForm, account_no: e.target.value })} className="w-full px-3 py-2 font-mono rounded-xl border border-slate-300" required />
               <input type="text" placeholder="ชื่อบัญชี" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
               <input type="number" step="0.01" placeholder="ยอดยกมา" value={bankForm.opening_balance} onChange={(e) => setBankForm({ ...bankForm, opening_balance: e.target.value })} className="w-full px-3 py-2 font-mono rounded-xl border border-slate-300" />
@@ -840,6 +849,14 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
             </div>
             <form onSubmit={handleAddAsset} className="p-5 space-y-3 text-xs">
               <input type="text" placeholder="ชื่อสินทรัพย์ *" value={assetForm.name} onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required />
+              <EditableSelect
+                groupKey="asset_categories"
+                label="หมวดหมู่สินทรัพย์"
+                value={assetForm.category}
+                onChange={(val) => setAssetForm({ ...assetForm, category: val })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                notify={notify}
+              />
               <div className="grid grid-cols-2 gap-2">
                 <ThaiDateInput value={assetForm.purchase_date} onChange={(e) => setAssetForm({ ...assetForm, purchase_date: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" required />
                 <input type="number" step="0.01" placeholder="ราคาทุน *" value={assetForm.purchase_cost} onChange={(e) => setAssetForm({ ...assetForm, purchase_cost: e.target.value })} className="px-3 py-2 font-mono rounded-xl border border-slate-300" required />

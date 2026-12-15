@@ -21,6 +21,7 @@ import { formatCurrency } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import EditableSelect from '../../../client/src/components/EditableSelect';
 import {
   BILLING_MODES,
   SALE_DOC_TYPES,
@@ -1612,7 +1613,22 @@ export default function SaleDocFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">เงื่อนไขเอกสาร (แสดงในแบบพิมพ์ A4)</label>
+                <div className="mb-1.5">
+                  <EditableSelect
+                    groupKey="sale_terms"
+                    mode="preset"
+                    label="เงื่อนไขเอกสาร (แสดงในแบบพิมพ์ A4)"
+                    labelClassName="block text-[11px] font-medium text-slate-600"
+                    placeholder="— เลือกเงื่อนไขมาตรฐานเพื่อแทรก —"
+                    onChange={(preset) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        terms_text: prev.terms_text?.trim() ? `${prev.terms_text.trim()}\n${preset}` : preset
+                      }))
+                    }
+                    notify={notify}
+                  />
+                </div>
                 <textarea
                   rows={2}
                   value={form.terms_text}

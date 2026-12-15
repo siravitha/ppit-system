@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
-const { db, logActivity, withImmediateTx, generateNextProductCode } = require('../../../server/db');
+const { db, getSetting, setSetting, logActivity, withImmediateTx, generateNextProductCode } = require('../../../server/db');
 const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
+const { generateProductSpecWithAi } = require('../../../server/productSpecAi');
 
 const ROOT_DIR = path.resolve(__dirname, '../../..');
 const PRODUCTS_UPLOAD_DIR = path.join(ROOT_DIR, 'uploads', 'products');
@@ -45,6 +46,164 @@ function registerProductAdvancedRoutes(app) {
   const requireExport = [authenticateDownload('report'), requirePermission('can_export')];
 
   // Static & Barcode lookup endpoints FIRST (before /api/products/:id)
+  const DEFAULT_PRODUCT_MASTER_OPTIONS = {
+    item_types: [
+      { value: 'product', label: 'สินค้า (ฮาร์ดแวร์/ครุภัณฑ์)', locked: true },
+      { value: 'service', label: 'งานบริการ / ติดตั้ง / MA', locked: true },
+      { value: 'bundle', label: 'ชุดสินค้า / BOQ โครงการ', locked: true }
+    ],
+    categories: [
+      'คอมพิวเตอร์',
+      'โน้ตบุ๊ก',
+      'เครือข่าย (Networking)',
+      'เครื่องพิมพ์ & สแกนเนอร์',
+      'ระบบสำรองไฟ (UPS)',
+      'กล้องวงจรปิด (CCTV)',
+      'ซอฟต์แวร์ & คลาวด์',
+      'อุปกรณ์ต่อพ่วง',
+      'บริการ & ติดตั้ง'
+    ],
+    units: ['เครื่อง', 'ชุด', 'ชิ้น', 'อัน', 'กล่อง', 'แพ็ก', 'งาน', 'เดือน', 'ปี', 'License', 'User', 'เมตร', 'จุด'],
+    brands: [
+      'LENOVO',
+      'HP',
+      'DELL',
+      'ASUS',
+      'ACER',
+      'APPLE',
+      'MSI',
+      'CISCO',
+      'HPE',
+      'ARUBA',
+      'FORTINET',
+      'RUIJIE',
+      'UBIQUITI',
+      'MIKROTIK',
+      'TP-LINK',
+      'SYNOLOGY',
+      'APC',
+      'EPSON',
+      'BROTHER',
+      'CANON',
+      'HIKVISION',
+      'MICROSOFT',
+      'SAMSUNG',
+      'LG',
+      'LOGITECH'
+    ]
+  };
+
+  function loadProductMasterOptions() {
+    let saved = null;
+    try {
+      const raw = getSetting('product_master_options', '');
+      if (raw) saved = JSON.parse(raw);
+    } catch {}
+
+    const mergeStrings = (baseList, dbCol) => {
+      const set = new Set((Array.isArray(baseList) ? baseList : []).map((s) => String(s || '').trim()).filter(Boolean));
+      try {
+        const rows = db.prepare(`SELECT DISTINCT ${dbCol} AS v FROM products WHERE ${dbCol} IS NOT NULL AND TRIM(${dbCol}) <> ''`).all();
+        for (const r of rows) {
+          const val = String(r.v || '').trim();
+          if (val) set.add(val);
+        }
+      } catch {}
+      return Array.from(set);
+    };
+
+    const rawTypes = Array.isArray(saved?.item_types) && saved.item_types.length > 0
+      ? saved.item_types
+      : DEFAULT_PRODUCT_MASTER_OPTIONS.item_types;
+    const typeMap = new Map();
+    for (const def of DEFAULT_PRODUCT_MASTER_OPTIONS.item_types) {
+      typeMap.set(def.value, { ...def });
+    }
+    for (const item of rawTypes) {
+      const value = String(item?.value || item || '').trim();
+      const label = String(item?.label || value).trim();
+      if (!value) continue;
+      if (typeMap.has(value)) {
+        typeMap.set(value, { value, label, locked: true });
+      } else {
+        typeMap.set(value, { value, label, locked: false });
+      }
+    }
+
+    return {
+      item_types: Array.from(typeMap.values()),
+      categories: mergeStrings(Array.isArray(saved?.categories) ? saved.categories : DEFAULT_PRODUCT_MASTER_OPTIONS.categories, 'category'),
+      units: mergeStrings(Array.isArray(saved?.units) ? saved.units : DEFAULT_PRODUCT_MASTER_OPTIONS.units, 'unit'),
+      brands: mergeStrings(Array.isArray(saved?.brands) ? saved.brands : DEFAULT_PRODUCT_MASTER_OPTIONS.brands, 'brand')
+    };
+  }
+
+  app.get('/api/products/master-options', ...requireProductsRead, (req, res) => {
+    res.json({ ok: true, options: loadProductMasterOptions() });
+  });
+
+  app.put('/api/products/master-options', ...requireProductsWrite, (req, res) => {
+    const b = req.body || {};
+    const current = loadProductMasterOptions();
+    const cleanList = (arr, fallback) =>
+      Array.isArray(arr)
+        ? Array.from(new Set(arr.map((v) => String(v || '').trim()).filter(Boolean)))
+        : fallback;
+
+    let nextTypes = current.item_types;
+    if (Array.isArray(b.item_types)) {
+      const coreMap = new Map(DEFAULT_PRODUCT_MASTER_OPTIONS.item_types.map((d) => [d.value, { ...d }]));
+      const outMap = new Map(coreMap);
+      for (const t of b.item_types) {
+        const value = String(t?.value || t || '').trim();
+        const label = String(t?.label || value).trim();
+        if (!value) continue;
+        if (coreMap.has(value)) {
+          outMap.set(value, { value, label: label || coreMap.get(value).label, locked: true });
+        } else {
+          outMap.set(value, { value, label, locked: false });
+        }
+      }
+      nextTypes = Array.from(outMap.values());
+    }
+
+    const next = {
+      item_types: nextTypes,
+      categories: cleanList(b.categories, current.categories),
+      units: cleanList(b.units, current.units),
+      brands: cleanList(b.brands, current.brands)
+    };
+    setSetting('product_master_options', JSON.stringify(next));
+    logActivity(req.user, 'UPDATE', 'settings', null, 'อัปเดตรายการตัวเลือกสินค้า (ประเภท/หมวดหมู่/หน่วยนับ/ยี่ห้อ)', req);
+    res.json({ ok: true, options: next });
+  });
+
+  app.post('/api/products/ai-gen-spec', ...requireProductsWrite, async (req, res) => {
+    try {
+      const b = req.body || {};
+      const brand = String(b.brand || '').trim();
+      const model = String(b.model || '').trim();
+      const sku = String(b.sku || '').trim();
+      const part_number = String(b.part_number || '').trim();
+      if (!sku && !part_number && !(brand && model) && !model) {
+        return res.status(400).json({
+          error: 'กรุณาระบุ ยี่ห้อ (Brand) และ รุ่น (Model) หรือ รหัสสินค้า (SKU) ก่อนกด AI Gen'
+        });
+      }
+      const result = await generateProductSpecWithAi({
+        brand,
+        model,
+        sku,
+        part_number,
+        item_type: String(b.item_type || 'product'),
+        name: String(b.name || '').trim()
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'ไม่สามารถสร้างสเปคด้วย Local AI ได้' });
+    }
+  });
+
   app.get('/api/products/by-barcode/:code', ...requireProductsRead, (req, res) => {
     const code = String(req.params.code || '').trim();
     if (!code) return res.status(400).json({ error: 'กรุณาระบุบาร์โค้ดหรือรหัสสินค้า' });
