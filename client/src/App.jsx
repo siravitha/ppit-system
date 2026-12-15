@@ -244,14 +244,17 @@ function findGroupKeyForPage(workspaceMode, pageId) {
   if (workspaceMode === 'sale') {
     if (['sale_dashboard', 'sale_ar_ap_report', 'sale_project_costing', 'sale_retention_schedule', 'approvals'].includes(pageId))
       return 'sale_overview';
+    if (['sale_quick_pos'].includes(pageId)) return 'sale_pos';
     if (
-      ['sale_quotations', 'sale_quick_pos', 'sale_orders', 'sale_deliveries', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn', 'sale_adjustments'].includes(pageId)
+      ['sale_quotations', 'sale_orders', 'sale_deliveries', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn', 'sale_adjustments'].includes(pageId)
     ) {
       return 'sale_ar';
     }
-    if (['sale_pr', 'sale_po', 'sale_wo', 'sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_procure';
-    if (['sale_purchases', 'sale_pv', 'sale_wht50', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
-    if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
+    if (['sale_pr', 'sale_po', 'sale_wo'].includes(pageId)) return 'sale_procure';
+    if (['sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_inventory_group';
+    if (['sale_purchases', 'sale_pv', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
+    if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
+    if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
     if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
@@ -925,12 +928,19 @@ export default function App() {
       ]
     },
     {
+      key: 'sale_pos',
+      label: '2. ขายหน้าร้าน (POS)',
+      icon: Receipt,
+      items: [
+        { id: 'sale_quick_pos', label: 'ขายสดหน้าร้าน (Quick POS)', icon: Receipt }
+      ]
+    },
+    {
       key: 'sale_ar',
-      label: '2. งานขาย & โครงการ [AR]',
+      label: '3. งานขาย & โครงการ [AR]',
       icon: FileText,
       items: [
         { id: 'sale_quotations', label: 'ใบเสนอราคา & BOQ (QT)', icon: FileText },
-        { id: 'sale_quick_pos', label: 'ขายสดหน้าร้าน (Quick POS)', icon: Receipt },
         { id: 'sale_orders', label: 'สัญญาจ้าง / ใบสั่งขาย (SO)', icon: ShieldCheck },
         { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
         { id: 'sale_iv', label: 'ใบแจ้งหนี้ (IV)', icon: FileSpreadsheet },
@@ -943,12 +953,19 @@ export default function App() {
     },
     {
       key: 'sale_procure',
-      label: '3. จัดซื้อ & คลังสินค้า',
+      label: '4. จัดซื้อ & จ้างเหมา [PO]',
       icon: ShoppingCart,
       items: [
         { id: 'sale_pr', label: 'ใบขอซื้อ / ขอจ้าง (PR)', icon: ClipboardList },
         { id: 'sale_po', label: 'ใบสั่งซื้อ (PO)', icon: ShoppingCart },
-        { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)', icon: Briefcase },
+        { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)', icon: Briefcase }
+      ]
+    },
+    {
+      key: 'sale_inventory_group',
+      label: '5. คลังสินค้า & สต็อก',
+      icon: Boxes,
+      items: [
         { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)', icon: FileCheck2 },
         { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ', icon: Boxes },
         { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา', icon: ArrowRightLeft },
@@ -957,12 +974,11 @@ export default function App() {
     },
     {
       key: 'sale_ap',
-      label: '4. ค่าใช้จ่าย & การเงิน [AP]',
+      label: '6. ค่าใช้จ่าย & การเงิน [AP]',
       icon: Landmark,
       items: [
         { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', icon: FileInput },
         { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)', icon: FileOutput },
-        { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', icon: Receipt },
         { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด', icon: Landmark },
         { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)', icon: Wallet },
         { id: 'sale_cash_advance', label: 'เงินทดรองจ่าย (Cash Advance)', icon: Coins }
@@ -970,7 +986,7 @@ export default function App() {
     },
     {
       key: 'sale_acc',
-      label: '5. บัญชี & ภาษี',
+      label: '7. บัญชี & งบการเงิน [GL]',
       icon: BookOpen,
       items: [
         { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)', icon: ClipboardList },
@@ -978,15 +994,23 @@ export default function App() {
         { id: 'sale_accounting', label: 'สมุดรายวัน (Journals)', icon: BookOpen },
         { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)', icon: FileText },
         { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม', icon: Building2 },
-        { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', icon: Receipt },
-        { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', icon: FileSpreadsheet },
         { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)', icon: Scale },
         { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)', icon: BarChart3 }
       ]
     },
     {
+      key: 'sale_tax_group',
+      label: '8. ภาษี & ยื่นสรรพากร [Tax]',
+      icon: FileSpreadsheet,
+      items: [
+        { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', icon: Receipt },
+        { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', icon: Receipt },
+        { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', icon: FileSpreadsheet }
+      ]
+    },
+    {
       key: 'sale_master',
-      label: '6. ข้อมูลหลัก PPIT Sale',
+      label: '9. ข้อมูลหลัก PPIT Sale',
       icon: Settings,
       items: [
         { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.partners },
@@ -997,7 +1021,7 @@ export default function App() {
     },
     {
       key: 'sale_settings',
-      label: '7. การตั้งค่าระบบ PPIT Sale',
+      label: '10. การตั้งค่าระบบ PPIT Sale',
       icon: Settings,
       items: [
         { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', icon: ClipboardList },

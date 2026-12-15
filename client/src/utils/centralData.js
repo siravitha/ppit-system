@@ -92,11 +92,17 @@ export const SALE_MENU_CATALOG = [
     ]
   },
   {
+    key: 'sale_pos',
+    label: '2. ขายหน้าร้าน (POS)',
+    items: [
+      { id: 'sale_quick_pos', label: 'ขายสดหน้าร้าน (Quick POS)' }
+    ]
+  },
+  {
     key: 'sale_ar',
-    label: '2. งานขาย & โครงการ [AR]',
+    label: '3. งานขาย & โครงการ [AR]',
     items: [
       { id: 'sale_quotations', label: 'ใบเสนอราคา & BOQ (QT)' },
-      { id: 'sale_quick_pos', label: 'ขายสดหน้าร้าน (Quick POS)' },
       { id: 'sale_orders', label: 'สัญญาจ้าง / ใบสั่งขาย (SO)' },
       { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)' },
       { id: 'sale_iv', label: 'ใบแจ้งหนี้ (IV)' },
@@ -109,11 +115,17 @@ export const SALE_MENU_CATALOG = [
   },
   {
     key: 'sale_procure',
-    label: '3. จัดซื้อ & คลังสินค้า',
+    label: '4. จัดซื้อ & จ้างเหมา [PO]',
     items: [
       { id: 'sale_pr', label: 'ใบขอซื้อ / ขอจ้าง (PR)' },
       { id: 'sale_po', label: 'ใบสั่งซื้อ (PO)' },
-      { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)' },
+      { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)' }
+    ]
+  },
+  {
+    key: 'sale_inventory_group',
+    label: '5. คลังสินค้า & สต็อก',
+    items: [
       { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)' },
       { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ' },
       { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา' },
@@ -122,11 +134,10 @@ export const SALE_MENU_CATALOG = [
   },
   {
     key: 'sale_ap',
-    label: '4. ค่าใช้จ่าย & การเงิน [AP]',
+    label: '6. ค่าใช้จ่าย & การเงิน [AP]',
     items: [
       { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP)' },
       { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)' },
-      { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)' },
       { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด' },
       { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)' },
       { id: 'sale_cash_advance', label: 'เงินทดรองจ่าย (Cash Advance)' }
@@ -134,22 +145,29 @@ export const SALE_MENU_CATALOG = [
   },
   {
     key: 'sale_acc',
-    label: '5. บัญชี & ภาษี',
+    label: '7. บัญชี & งบการเงิน [GL]',
     items: [
       { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)' },
       { id: 'sale_opening_balances', label: 'ตั้งยอดยกมาต้นปี' },
       { id: 'sale_accounting', label: 'สมุดรายวัน (Journals)' },
       { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)' },
       { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม' },
-      { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)' },
-      { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)' },
       { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)' },
       { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)' }
     ]
   },
   {
+    key: 'sale_tax_group',
+    label: '8. ภาษี & ยื่นสรรพากร [Tax]',
+    items: [
+      { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)' },
+      { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)' },
+      { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)' }
+    ]
+  },
+  {
     key: 'sale_master',
-    label: '6. ข้อมูลหลัก PPIT Sale',
+    label: '9. ข้อมูลหลัก PPIT Sale',
     items: [
       { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า' },
       { id: 'products', label: 'สินค้า บริการ และชุด BOQ' },
@@ -159,7 +177,7 @@ export const SALE_MENU_CATALOG = [
   },
   {
     key: 'sale_settings',
-    label: '7. การตั้งค่าระบบ PPIT Sale',
+    label: '10. การตั้งค่าระบบ PPIT Sale',
     items: [
       { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร' },
       { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ' },

@@ -9,6 +9,7 @@
 - [x] เปลี่ยน `ประเภท`, `หมวดหมู่`, `หน่วยนับ`, `ยี่ห้อ (Brand)` ใน [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) เป็น Dropdown ที่เพิ่ม/ลบรายการได้ (`GET/PUT /api/products/master-options`)
 - [x] สร้างระบบ Dropdown กลางเพิ่ม/ลบได้ ([masterOptions.js](../server/masterOptions.js) + [EditableSelect.jsx](../client/src/components/EditableSelect.jsx)) และเชื่อมใน `SaleDocFormModal.jsx`, `PurchasePage.jsx`, `FinanceAdvancedPage.jsx` และ `EmployeesPage.jsx`
 - [x] ปรับ WebGUI มือถือ & แท็บเล็ต iOS/Android ทั้ง 3 เฟส (PWA, Safe Area, iOS 16px anti-zoom, Full-screen modals, Tablet Mini-Rail, Mobile Card Views, Touch POS, Rear-camera OCR, iOS PDF UX)
+- [x] แยกเมนูแถบข้าง PPIT Sale และ `SALE_MENU_CATALOG` เป็น 10 หมวด (`POS`, `คลังสินค้า & สต็อก`, `ภาษี & ยื่นสรรพากร [Tax]`) ใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js)
 - [x] ตรวจ `node --check` ไฟล์เซิร์ฟเวอร์ที่แก้/เพิ่ม และ `git diff --check` ผ่าน (`client/node_modules` ยังไม่ได้ติดตั้งบนเครื่องนี้)
 
 ## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชี, 3-Way Match, AI ร่าง QT)
