@@ -1,5 +1,17 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 14:30 เวลาไทย · แก้ตารางแยกฐาน sale_document_schedules และชุด Deploy r2
+
+- เสร็จ · เพิ่ม `sale_document_schedules` ใน `saleTables` ของ `server/workspaceDatabases.js`
+- เสร็จ · Commit, `git push origin main` และสร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215-r2\ppit-release.tar.gz`
+- รออัปโหลดและทดสอบ `install-release.cjs --test` บน VM `10.188.120.149`
+
+## 2026-12-15 14:25 เวลาไทย · Sync และ Deploy รอบ 2026-12-15
+
+- เสร็จ · `git push origin main` ขึ้น GitHub (`ac749b4..0acf274`)
+- เสร็จ · สร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215\ppit-release.tar.gz` พร้อม `.sha256`
+- ค้าง (ติดเครือข่าย SSH) · อัปโหลดและสลับรุ่นบน `10.188.120.149` ไม่สำเร็จ (`port 22: Connection timed out`) รอเชื่อมต่อเครือข่ายภายใน/VPN แล้วอัปโหลดซ้ำ
+
 ## 2026-12-15 11:45 เวลาไทย · เสนอราคาเช่าอุปกรณ์/Software รายเดือน และงวดงาน
 
 - เสร็จ · เพิ่มสคีมา `sale_document_schedules` และการคำนวณแบบเช่ารายเดือน/งวดงานในฝั่งเซิร์ฟเวอร์และไคลเอนต์

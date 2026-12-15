@@ -1,5 +1,16 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 14:30 เวลาไทย · แก้สิทธิ์เจ้าของตาราง sale_document_schedules และจัดชุด Deploy r2
+
+- เพิ่ม `sale_document_schedules` ใน `saleTables` ของ [workspaceDatabases.js](../server/workspaceDatabases.js) หลังพบ `Error: No workspace owner for table sale_document_schedules` ระหว่างรัน `install-release.cjs --test` บน VM
+- Commit, push ขึ้น GitHub และสร้างชุดติดตั้งใหม่ที่ `D:\PPIT-Deploy-20261215-r2\ppit-release.tar.gz` พร้อม `.sha256` สำหรับนำไปอัปโหลดและรัน `install-release.cjs --test` บน VM
+
+## 2026-12-15 14:25 เวลาไทย · Sync GitHub และเตรียมชุด Deploy (ติดเครือข่าย SSH)
+
+- Push สาขา `main` ขึ้น GitHub (`https://github.com/siravitha/ppit-system.git`) สำเร็จ (`ac749b4..0acf274`)
+- สร้างชุดติดตั้งใหม่ที่ `D:\PPIT-Deploy-20261215\ppit-release.tar.gz` (SHA-256: `2fc99092343e39ca7a07f905c76f1a0b1550e773067017970abbaf451fe37a79`)
+- อัปโหลดไปยัง `siravith@10.188.120.149` ไม่สำเร็จ (`ssh: connect to host 10.188.120.149 port 22: Connection timed out`) เนื่องจากเครื่องไม่อยู่ในเครือข่ายภายในที่เข้าถึงพอร์ต 22 ของ VM ได้ในขณะนี้ Production ยังใช้รุ่นเดิม `/opt/ppit/releases/20261214`
+
 ## 2026-12-15 11:45 เวลาไทย · เพิ่มระบบเสนอราคาเช่าอุปกรณ์/Software รายเดือน และงวดงานใน PPIT Sale
 
 - เพิ่มตาราง `sale_document_schedules` และคอลัมน์รองรับ `billing_mode` (`standard`, `rental_equipment`, `rental_software`, `milestone`), `contract_months`, `billing_cycle`, `rental_start_date`, `rental_end_date`, `monthly_subtotal`, `onetime_subtotal`, `charge_type`, `period_count` ใน [db.js](../server/db.js)
