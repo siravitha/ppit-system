@@ -1,0 +1,115 @@
+# เริ่มงานรอบถัดไป
+
+## 2026-12-15 10:58 เวลาไทย · อัปโหลดขึ้น GitHub ใหม่และต่อยอด Production
+
+- คลังโค้ด `D:\ppit-system` จัดโครงสร้างเป็น `hub/` (PPIT-System หลัก), `ppit-sale/`, `ppit-egp/`, `ppit-doc/` และแกนกลาง `server/`, `client/` พร้อมประวัติ Git 1 commit บนสาขา `main`
+
+## 2026-12-15 10:55 เวลาไทย · อัปโหลดขึ้น GitHub ใหม่และต่อยอด Production
+
+- คลังโค้ด `D:\ppit-system` รวมทั้ง Express/React และ Next.js Hub (`hub/`) แล้ว พร้อมประวัติ Git ใหม่ 1 commit บนสาขา `main`
+- หากต้องการ push ขึ้น GitHub repo ใหม่ ให้ตั้งค่า remote (`git remote set-url origin <URL>`) แล้วสั่ง `git push -u origin main`
+- งาน Production ที่ยังค้างต่อจาก 2026-12-14 ดูรายละเอียดด้านล่างและใน [KNOWN_ISSUES](KNOWN_ISSUES.md)
+
+## 2026-12-14 17:12 เวลาไทย · วิธีรับช่วง Production
+
+- เริ่มจาก [CHECKPOINT](CHECKPOINT.md) และ [KNOWN_ISSUES](KNOWN_ISSUES.md) ระบบใหม่ทำงานจริงตั้งแต่ 17:07 และ HTTPS ผ่านทั้งสี่พอร์ตแล้ว การแก้ครั้งถัดไปเป็นการอัปเดตบนฐานแยกที่ให้บริการอยู่ คำสั่งสลับฐานด้านล่างเป็นประวัติการ Deploy ครั้งแรก
+- ให้ผู้ใช้ล็อกอินจาก [PPIT-System](https://183.89.207.216:3443/login) ด้วยบัญชีจริง แล้วตรวจว่าเปิด Sale, Doc และ e-GP ตามสิทธิ์ได้ในเบราว์เซอร์เดียวกัน งานสุ่มเพิ่มบัญชีและทดสอบการเขียนให้รันกับฐานจำลองผ่าน `tests/run-isolated.js`
+- ตรวจลิงก์ตรวจเอกสารที่ออกก่อนสลับระบบและแก้การส่งต่อสาธารณะของ `/verify` บน Hub ไปยัง Doc โดยรักษา query string แล้วตรวจ URL ที่ประกาศในเอกสารกับการเรียก `/api/public/verify`
+- SSH ที่ยืนยันแล้วคือ `siravith@10.188.120.149` ผ่านคีย์ของเครื่องนี้ บัญชีใช้ sudo แบบไม่โต้ตอบไม่ได้ ให้ผู้ดูแลรันคำสั่งระดับระบบที่คอนโซลเมื่อมีการเปลี่ยนจริง
+- ชุดติดตั้งที่รวมการแก้ HTTPS คือ `D:\PPIT-Deploy-20261214-r2\ppit-release.tar.gz` พร้อมไฟล์ SHA-256
+
+## 2026-12-14 · ประวัติการสลับฐานครั้งแรก
+
+- ใช้ชุด `D:\PPIT-Deploy-20261214\ppit-release.tar.gz` และไฟล์ SHA-256 ตาม [คู่มือ Deploy](DEPLOYMENT.md) สำหรับ Next.js Hub และ Express/React
+- ชุดที่ build และผ่านทดสอบบนเซิร์ฟเวอร์อยู่ใน `~/ppit-release-20261214.ZU1qaGGF/ppit-release` ให้ปรับ `ExecStart` เป็น `/usr/local/bin/node` ตามเครื่องจริง
+- ผู้ใช้อนุญาตช่วงหยุดบริการและตรวจพอร์ตสาธารณะผ่านแล้ว รอบแรกหยุดก่อนเผยแพร่เพราะสิทธิ์โฟลเดอร์ จากคอนโซลเซิร์ฟเวอร์ให้ใช้ `sudo bash ~/ppit-release-20261214.ZU1qaGGF/retry-cutover.sh` ซึ่งจะเก็บไฟล์ของรอบที่ล้มเหลวแล้วเรียกสคริปต์ที่แก้สิทธิ์ก่อนหยุดบริการ
+- เมื่อสลับให้เก็บ snapshot หลังหยุดตัวเขียนเดิมตาม [ขั้นตอนสลับฐาน](WORKSPACE_DATABASES.md) และตรวจเซสชันกลางผ่าน HTTPS ก่อนเปิดให้ผู้ใช้เขียน
+
+## 2026-12-14 · ตัวจัดผังหน้าพิมพ์ PPIT Sale
+
+- เข้า http://localhost:3000/login เลือก PPIT Sale แล้วเปิดศูนย์แบบพิมพ์และฟอร์มเอกสาร → จัดการแบบพิมพ์ → แก้ไขแบบพิมพ์ → ปรับผังหน้าพิมพ์
+- หากนำขึ้นระบบ ให้สำรองฐาน Sale ตามขั้นตอน deploy เดิม เซิร์ฟเวอร์เพิ่มคอลัมน์ `layout_json` อัตโนมัติเมื่อเริ่มทำงาน
+
+## 2026-12-14 · เข้าสู่ระบบที่ PPIT-System จุดเดียว
+
+- เปิด http://localhost:3000/login ใช้บัญชี Preview เดิม ทดสอบสิทธิ์จากหน้า Hub และเมนูจัดการบัญชี /access
+- ก่อน deploy ใช้ HTTPS โฮสต์เดียวกันสำหรับ Hub และระบบงาน ตั้ง PPIT_HUB_ORIGIN และ PPIT_HUB_AUTH_KEY ให้ตรงกันที่ Next.js กับ Express พร้อมตั้ง PPIT_AUTH_BACKEND_ORIGIN เป็น URL ภายในที่ Next.js เข้าถึงได้
+
+## 2026-12-14 · หน้าเข้าสู่ระบบแยกตามงาน
+
+- เปิด Hub ที่ http://localhost:3000 แล้วเลือก Sale, Doc หรือ e-GP เพื่อเข้าหน้า Login ของแต่ละพอร์ต ทดสอบสิทธิ์ด้วยบัญชี Preview และใช้ /access เพื่อจัดการสิทธิ์
+- ตรวจซ้ำด้วย node tests/run-isolated.js --local-stack ในโหมด Preview ที่กำหนดไฟล์ตั้งค่าบัญชีทดสอบผ่าน PPIT_PREVIEW_LOGIN_FILE
+
+## 2026-12-14 · กำหนดพอร์ตทั้งสี่ระบบ
+
+- เปิด Hub ที่ http://localhost:3000 หรือเข้าตรง Sale 3001, Doc 3002, e-GP 3003 เปิด Express ด้วย PPIT_WORKSPACE_PORTS=1 และใช้ไดเรกทอรีฐาน Preview เดิม
+- หาก deploy ด้วยชื่อโฮสต์อื่น ให้ตั้ง PPIT_SALE_ORIGIN, PPIT_DOC_ORIGIN และ PPIT_EGP_ORIGIN เป็น URL ที่ผู้ใช้เข้าถึงได้
+
+## 2026-12-14 · บัญชีและสิทธิ์ของ PPIT-System
+
+- เปิด http://localhost:3005/access แล้วล็อกอินด้วยบัญชี Admin ของ Preview เพื่อจัดการบัญชีหรือกำหนดสิทธิ์พนักงาน
+- ตรวจซ้ำด้วย node tests/run-isolated.js --split-workspaces tests/api.test.js tests/accountingPrint.test.js tests/workspaceDatabases.test.js tests/workspaceAccess.test.js
+
+## 2026-12-14 · Preview ฐานแยกบน PC
+
+- ระหว่างตรวจรับ PC เปิด http://localhost:3005 และเลือกหนึ่งในสามระบบ backend ทดสอบฟังที่ 127.0.0.1:3006
+- ตรวจรอบ deploy หลังทดสอบ PC โดยใช้ [ขั้นตอนแยกฐานและสลับระบบ](WORKSPACE_DATABASES.md) และตั้งปลายทาง Hub ให้ตรงเครื่องจริง
+
+## 2026-12-14 · แยกฐานข้อมูล Sale, e-GP และ Doc
+
+- อ่าน [ขั้นตอนแยกฐานและสลับระบบ](WORKSPACE_DATABASES.md) แล้วลอง SSH ที่ได้รับสิทธิ์อีกครั้ง ชุดฐานแยกใน data/workspaces-20261214 มาจากฐานในเครื่อง ใช้ snapshot ล่าสุดของเครื่องจริงในการสลับบริการ
+- ผลล่าสุด node tests/run-isolated.js --split-workspaces tests/api.test.js tests/accountingPrint.test.js tests/workspaceDatabases.test.js ผ่าน 34/34 และฐานรวมผ่าน 33/33
+
+## 2026-12-14 · PPIT-System เป็นทางเข้าระบบเดิม
+
+- เปิด PPIT-System ที่ http://localhost:3005 และเลือก PPIT Sale, PPIT e-GP หรือ PPIT Doc การแก้ฟอร์ม งานขาย เอกสาร และ e-GP ให้ทำในระบบเดิม
+- ตรวจลิงก์ด้วย node tests/run-isolated.js --local-stack เมื่อใช้ปลายทางอื่นให้ตั้ง PPIT_LEGACY_ORIGIN ให้ตรงกันทั้งกระบวนการ Next.js และเทอร์มินัลที่รันชุดทดสอบ
+
+## 2026-12-14 · เชื่อมสามโครงการบน localhost
+
+- เปิด http://localhost:3005 ขณะ Center Hub ทำงานบน 3000 และ Sale บน 3002 ใช้ node tests/run-isolated.js --local-stack เพื่อตรวจซ้ำ
+- Frontend ค้นหาคู่ค้าผ่าน /api/partners ให้ตั้ง PPIT_CENTER_API_KEY ในไฟล์ env ของ Next.js ให้ตรงกับ INTERNAL_API_SECRET ของ Center Hub
+- เมื่อทำงานออกเอกสารต่อ ให้เตรียมฐาน PostgreSQL ทดสอบแยกเพื่อทดสอบเขียนข้อมูล
+
+## 2026-12-13 11:19 เวลาไทย · Deploy master d9f0d32
+
+- ผ่าน build, npm test 32/32 และ tests/accountingPrint.test.js บนฐานแยก
+- npm.cmd run deploy หยุดก่อนอัปโหลดที่ SSH connect (WinError 10013) ยังไม่ได้เปลี่ยน production หรือ restart
+- ขั้นต่อไป รัน npm.cmd run deploy จาก C:\ppit-doc ในเครือข่ายที่อนุญาต SSH ถึง VM ตรวจ LOCAL_HEALTH และ public HTTP 200 แล้วตรวจเมนู 7 และตัวอย่าง PL โหมดเต็ม ยังไม่ยืนยันหน้าพิมพ์ครบทุกแบบ
+- ปัญหา I-02 แก้แล้วในฐานนี้ ตัวนำเข้าอ่านชื่ออังกฤษและรักษาค่าเดิมเมื่อเว้นว่าง
+
+ใช้ข้อความนี้เมื่อเปิดแชตใหม่ที่มีสิทธิ์เข้าถึงโครงการ
+
+> เปิด C:\ppit-doc อ่าน AGENTS.md และ docs/CHECKPOINT.md ตรวจ Git และดำเนินงานที่ค้างต่อจาก P2.3 ตาม docs/TASK_PROGRESS.md ทดสอบและบันทึก Checkpoint หลังงานย่อยแต่ละงาน
+
+## 1. ตรวจสภาพงาน
+
+```powershell
+Set-Location -LiteralPath 'C:\ppit-doc'
+git status --short --branch
+git log -1 --oneline
+git diff --stat
+git diff --cached --stat
+git diff -- client/src/features/sale/components/AccountingPrintCenter.jsx client/vite.config.js
+```
+
+เทียบกับ [จุดล่าสุด](CHECKPOINT.md) และ [ปัญหาค้าง](KNOWN_ISSUES.md) หากคำสั่งผู้ใช้เปลี่ยน ให้ปรับงานตามคำสั่งล่าสุด
+
+## 2. ตรวจ P2.3 ในระบบที่เปิดใช้งาน
+
+1. เข้า PPIT Sale → บัญชี & ภาษี → งบการเงิน → แบบพิมพ์บัญชีและภาษี ตรวจว่ามีคำเตือนเซิร์ฟเวอร์รุ่นเดิมหรือไม่
+2. ตรวจผล GET `/api/erp/print-templates` ว่ามี `forms` และ `data` และ GET `/api/accounting/print/records?type=PL` คืนรายการหรืออาร์เรย์ว่างโดยไม่มี 404 ตรวจในเซสชันที่มีสิทธิ์ ห้ามบันทึก token
+3. หากรุ่นไม่ตรง ให้ตรวจว่าเว็บใช้บริการใดก่อนรีสตาร์ต ตรวจสิทธิ์เมื่อพบ 401 หรือ 403 อย่าลดสิทธิ์ตรวจสอบเพื่อให้ผ่าน
+4. เลือก PL และสร้างตัวอย่าง ตรวจหน้าพิมพ์ PDF และปุ่ม Excel ตามสิทธิ์ ทดสอบการบันทึกและเปิดสำเนาซ้ำในฐานแยกเท่านั้น
+5. บันทึกผลจริงใน [รายการงาน](TASK_PROGRESS.md) และ [จุดล่าสุด](CHECKPOINT.md) หากยังติดปัญหาให้ระบุขั้นตอนที่ทำซ้ำได้
+
+## 3. คำสั่งตรวจโค้ดจากโฟลเดอร์โครงการ
+
+```powershell
+node tests/run-isolated.js tests/accountingPrint.test.js
+npm.cmd run build:client
+npm.cmd test
+git diff --check
+```
+
+คำสั่งแรกทดสอบแบบพิมพ์โดยเฉพาะ ส่วน npm test เรียกชุด API หลักด้วยฐานชั่วคราวแยกกัน ตรวจผลแต่ละคำสั่งก่อนสรุป หลีกเลี่ยงการ build ทับไฟล์ที่ผู้ใช้อื่นกำลังใช้งาน

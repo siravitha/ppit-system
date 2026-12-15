@@ -1,0 +1,72 @@
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_AccountPayablesRepo.xlsx
+Records: 59, Columns: 13
+Columns: ณ วันที่ :, 11/12/2026, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12
+
+Sample Data:
+       ณ วันที่ :                             11/12/2026    Unnamed: 2 Unnamed: 3   Unnamed: 4     Unnamed: 5    Unnamed: 6          Unnamed: 7       Unnamed: 8 Unnamed: 9 Unnamed: 10 Unnamed: 11   Unnamed: 12
+0  รหัสผู้จำหน่าย            ชื่อผู้จำหน่าย/เลขที่เอกสาร  วัน/เดือน/ปี   ครบกำหนด  ชื่อโปรเจ็ค  เอกสารอ้างอิง  ยอดตามเอกสาร  ยอดค้างจ่ายคงเหลือ  ยังไม่เกินกำหนด    1-30วัน    31-60วัน    61-90วัน  มากกว่า90วัน
+1             NaN  GMO-Z.com NetDesign Holdings Co.,Ltd.           NaN        NaN          NaN            NaN           NaN                 NaN              NaN        NaN         NaN         NaN           NaN
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_AccountReceivablesR.xlsx
+Records: 145, Columns: 16
+Columns: ณ วันที่ :, 11/12/2026, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14, Unnamed: 15
+
+Sample Data:
+   ณ วันที่ :               11/12/2026    Unnamed: 2 Unnamed: 3   Unnamed: 4  Unnamed: 5             Unnamed: 6    Unnamed: 7            Unnamed: 8    Unnamed: 9        Unnamed: 10      Unnamed: 11 Unnamed: 12 Unnamed: 13 Unnamed: 14   Unnamed: 15
+0  รหัสลูกค้า  ชื่อลูกค้า/เลขที่เอกสาร  วัน/เดือน/ปี   ครบกำหนด  ชื่อโปรเจ็ค  พนักงานขาย  อ้างอิงใบเสร็จรับเงิน  ยอดตามเอกสาร  ยอดตามใบเสร็จรับเงิน  เก็บเงินแล้ว  ยอดค้างรับคงเหลือ  ยังไม่เกินกำหนด     1-30วัน    31-60วัน    61-90วัน  มากกว่า90วัน
+1         NaN          คุณบุผชาติ โสภา           NaN        NaN          NaN         NaN                    NaN           NaN                   NaN           NaN                NaN              NaN         NaN         NaN         NaN           NaN
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_GL_11111_59997_2026.xlsx
+Records: 2858, Columns: 15
+Columns: รหัสบัญชี :, 11111 ถึง 59997, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, นำข้อมูลออกโดย, Siravith Akkarapreedee, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+  รหัสบัญชี : 11111 ถึง 59997  Unnamed: 2    Unnamed: 3     Unnamed: 4     Unnamed: 5 Unnamed: 6                 Unnamed: 7 Unnamed: 8  Unnamed: 9 Unnamed: 10 นำข้อมูลออกโดย Siravith Akkarapreedee  Unnamed: 13 Unnamed: 14
+1   รหัสบัญชี          วันที่  สมุดรายวัน  เลขที่เอกสาร      ชื่อบัญชี  เลขที่อ้างอิง  ผู้ติดต่อ  รายละเอียด/คำอธิบายรายการ      เดบิต      เครดิต       จำนวน     ยอดคงเหลือ                  สถานะ  ผู้ทำรายการ         NaN
+2       11112             NaN         NaN           NaN  เงินสดคงเหลือ            NaN        NaN                    ยอดยกมา        NaN  8686962.43 -8686962.43    -8686962.43                    NaN          NaN         NaN
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_รายวัน(1).xlsx
+Records: 3761, Columns: 15
+Columns: Unnamed: 0, Unnamed: 1, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+   Unnamed: 0  Unnamed: 1    Unnamed: 2 Unnamed: 3                                                                  Unnamed: 4 Unnamed: 5     Unnamed: 6 Unnamed: 7 Unnamed: 8                                        Unnamed: 9 Unnamed: 10                               Unnamed: 11    Unnamed: 12             Unnamed: 13 Unnamed: 14
+0      วันที่  สมุดรายวัน  เลขที่เอกสาร     บรรทัด                                                              คำอธิบายรายการ  รหัสบัญชี      ชื่อบัญชี      เดบิต     เครดิต                                คำอธิบายรายการย่อย       สถานะ                                 ผู้ติดต่อ  เลขที่อ้างอิง             ผู้ทำรายการ         NaN
+1  05/01/2026  รายวันจ่าย  PV2026010002          1  ชำระค่า ใช้จ่าย ให้แก่ บริษัท วีเอสที อีซีเอส (ประเทศไทย) จำกัด #EXP000092      21399  เจ้าหนี้อื่นๆ   85119.98             Printer Rental Services (ค่าเช่าซื้อ ปริ้นเตอร์)     อนุมัติ  บริษัท วีเอสที อีซีเอส (ประเทศไทย) จำกัด      EXP000092  Siravith Akkarapreedee            
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_รายวัน(2).xlsx
+Records: 2352, Columns: 15
+Columns: Unnamed: 0, Unnamed: 1, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+   Unnamed: 0  Unnamed: 1    Unnamed: 2 Unnamed: 3                                                   Unnamed: 4 Unnamed: 5              Unnamed: 6 Unnamed: 7 Unnamed: 8                                                   Unnamed: 9 Unnamed: 10        Unnamed: 11    Unnamed: 12             Unnamed: 13 Unnamed: 14
+0      วันที่  สมุดรายวัน  เลขที่เอกสาร     บรรทัด                                               คำอธิบายรายการ  รหัสบัญชี               ชื่อบัญชี      เดบิต     เครดิต                                           คำอธิบายรายการย่อย       สถานะ          ผู้ติดต่อ  เลขที่อ้างอิง             ผู้ทำรายการ         NaN
+1  22/12/2024   รายวันขาย  SV2024120001          1  ขายเงินเชื่อ/เครดิต #INV2024120001 ให้แก่ โรงพยาบาลอุดรธานี      11311  ลูกหนี้การค้า - ทั่วไป      34000             ขายเงินเชื่อ/เครดิต #INV2024120001 ให้แก่ โรงพยาบาลอุดรธานี     อนุมัติ  โรงพยาบาลอุดรธานี  INV2024120001  Siravith Akkarapreedee            
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_รายวัน(3).xlsx
+Records: 4501, Columns: 15
+Columns: Unnamed: 0, Unnamed: 1, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+   Unnamed: 0  Unnamed: 1    Unnamed: 2 Unnamed: 3                                          Unnamed: 4 Unnamed: 5              Unnamed: 6 Unnamed: 7 Unnamed: 8          Unnamed: 9 Unnamed: 10        Unnamed: 11    Unnamed: 12             Unnamed: 13 Unnamed: 14
+0      วันที่  สมุดรายวัน  เลขที่เอกสาร     บรรทัด                                      คำอธิบายรายการ  รหัสบัญชี               ชื่อบัญชี      เดบิต     เครดิต  คำอธิบายรายการย่อย       สถานะ          ผู้ติดต่อ  เลขที่อ้างอิง             ผู้ทำรายการ         NaN
+1  01/01/2023  รายวันซื้อ  UV2023010001          1  บันทึกค่า ใช้จ่าย จาก โรงพยาบาลอุดรธานี #EXP000658      12923  เงินค้ำหลักประกันสัญญา       6246                        นานแล้ว     อนุมัติ  โรงพยาบาลอุดรธานี      EXP000658  Siravith Akkarapreedee            
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_รายวัน(4).xlsx
+Records: 671, Columns: 15
+Columns: Unnamed: 0, Unnamed: 1, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+   Unnamed: 0    Unnamed: 1    Unnamed: 2 Unnamed: 3                                      Unnamed: 4 Unnamed: 5               Unnamed: 6 Unnamed: 7 Unnamed: 8                                      Unnamed: 9 Unnamed: 10 Unnamed: 11    Unnamed: 12             Unnamed: 13 Unnamed: 14
+0      วันที่    สมุดรายวัน  เลขที่เอกสาร     บรรทัด                                  คำอธิบายรายการ  รหัสบัญชี                ชื่อบัญชี      เดบิต     เครดิต                              คำอธิบายรายการย่อย       สถานะ   ผู้ติดต่อ  เลขที่อ้างอิง             ผู้ทำรายการ         NaN
+1  31/12/2024  รายวันทั่วไป  JV2024120001          1  เติมวงเงินสดย่อย ค่าใช้จ่าย จำนวน 30774.13 บาท   11149.01  เงินสดย่อย - ค่าใช้จ่าย   30774.13             เติมวงเงินสดย่อย ค่าใช้จ่าย จำนวน 30774.13 บาท     อนุมัติ                             Siravith Akkarapreedee            
+--------------------------------------------------
+File: ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที_รายวัน.xlsx
+Records: 2864, Columns: 15
+Columns: Unnamed: 0, Unnamed: 1, Unnamed: 2, Unnamed: 3, Unnamed: 4, Unnamed: 5, Unnamed: 6, Unnamed: 7, Unnamed: 8, Unnamed: 9, Unnamed: 10, Unnamed: 11, Unnamed: 12, Unnamed: 13, Unnamed: 14
+
+Sample Data:
+   Unnamed: 0  Unnamed: 1    Unnamed: 2 Unnamed: 3                                                                                                                                                      Unnamed: 4 Unnamed: 5          Unnamed: 6 Unnamed: 7 Unnamed: 8                                                                                                                                                      Unnamed: 9 Unnamed: 10                                                                                                           Unnamed: 11    Unnamed: 12             Unnamed: 13 Unnamed: 14
+0      วันที่  สมุดรายวัน  เลขที่เอกสาร     บรรทัด                                                                                                                                                  คำอธิบายรายการ  รหัสบัญชี           ชื่อบัญชี      เดบิต     เครดิต                                                                                                                                              คำอธิบายรายการย่อย       สถานะ                                                                                                             ผู้ติดต่อ  เลขที่อ้างอิง             ผู้ทำรายการ         NaN
+1  21/03/2025   รายวันรับ  RV2025030001          1  รับชำระเงิน #RE000181 จาก สถาบันวิจัยสิ่งแวดล้อมเพื่อความยั่งยืน จุฬาลงกรณ์มหาวิทยาลัย (โครงการผลกระทบจากการขยายตัวของเมืองต่อการเกิดน้ำท่วมฯ) Ref: #INV690026      11319  ใบเสร็จรอเรียกเก็บ       5590             รับชำระเงิน #RE000181 จาก สถาบันวิจัยสิ่งแวดล้อมเพื่อความยั่งยืน จุฬาลงกรณ์มหาวิทยาลัย (โครงการผลกระทบจากการขยายตัวของเมืองต่อการเกิดน้ำท่วมฯ) Ref: #INV690026     อนุมัติ  สถาบันวิจัยสิ่งแวดล้อมเพื่อความยั่งยืน จุฬาลงกรณ์มหาวิทยาลัย (โครงการผลกระทบจากการขยายตัวของเมืองต่อการเกิดน้ำท่วมฯ)       RE000181  Siravith Akkarapreedee            
+--------------------------------------------------

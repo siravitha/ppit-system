@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ข้อมูลจริง e-GP Free APIs — PPIT Doc</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --emerald-bg: #ecfdf5;
+      --emerald-text: #065f46;
+      --emerald-border: #a7f3d0;
+      --amber-bg: #fffbeb;
+      --amber-text: #92400e;
+      --amber-border: #fde68a;
+      --sky-bg: #f0f9ff;
+      --sky-text: #075985;
+      --sky-border: #bae6fd;
+      --rose-bg: #fff1f2;
+      --rose-text: #9f1239;
+      --rose-border: #fecdd3;
+      --radius: 16px;
+      --radius-sm: 12px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin-inline: auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 1.6rem 1.5rem 3.5rem;
+      }
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-block-end: 1.15rem;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      margin: 0.25rem 0 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .pill-indigo { background: var(--accent-soft); color: var(--accent); border-color: #c7d2fe; }
+    .pill-emerald { background: var(--emerald-bg); color: var(--emerald-text); border-color: var(--emerald-border); }
+    .pill-amber { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
+    .pill-sky { background: var(--sky-bg); color: var(--sky-text); border-color: var(--sky-border); }
+    .pill-rose { background: var(--rose-bg); color: var(--rose-text); border-color: var(--rose-border); }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.85rem;
+      margin-block-end: 1.15rem;
+    }
+
+    .overview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.05rem;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .overview-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .overview-card h2 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .overview-card p {
+      margin: 0;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+
+    .overview-card code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.71rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.1rem 0.4rem;
+      color: #334155;
+      align-self: flex-start;
+    }
+
+    /* Accessible Tabs */
+    .tabs-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+    }
+
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      padding-inline: 0.75rem;
+      gap: 0.25rem;
+    }
+
+    .tablist [role="tab"] {
+      position: relative;
+      flex: none;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      padding: 0.88rem 1.05rem;
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .tablist [role="tab"]:hover {
+      color: var(--text);
+      background-color: rgba(79, 70, 229, 0.04);
+    }
+
+    .tablist [role="tab"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+      border-radius: 8px;
+    }
+
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0.5rem 0;
+      border-block-end: 3px solid var(--accent);
+      border-radius: 3px 3px 0 0;
+    }
+
+    /* Inner wrapper inside tabpanel so hidden panels occupy zero visual box */
+    .panel-body {
+      padding: 1.2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    @media (min-width: 768px) {
+      .panel-body {
+        padding: 1.4rem;
+      }
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.75rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.95rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+
+    .field label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      min-height: 2.35rem;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 0.81rem;
+      color: var(--text);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 2.25rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary { background: var(--surface); color: #334155; border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--surface-soft); }
+
+    .btn-soft { background: var(--accent-soft); color: var(--accent); border-color: #c7d2fe; }
+    .btn-soft:hover { background: #e0e7ff; }
+
+    .btn-sm {
+      min-height: 1.85rem;
+      padding: 0.25rem 0.65rem;
+      font-size: 0.73rem;
+      border-radius: 8px;
+    }
+
+    .url-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+    }
+
+    .url-box-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.72rem;
+      color: #94a3b8;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .url-preview-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.77rem;
+      word-break: break-all;
+      color: #a5b4fc;
+      margin: 0;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .notice {
+      padding: 0.72rem 0.95rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .notice-info { background: var(--sky-bg); border-color: var(--sky-border); color: var(--sky-text); }
+    .notice-warn { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-text); }
+    .notice-ok { background: var(--emerald-bg); border-color: var(--emerald-border); color: var(--emerald-text); }
+    .notice-err { background: var(--rose-bg); border-color: var(--rose-border); color: var(--rose-text); }
+
+    .stats-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+    }
+
+    .stat-chip {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .stat-chip strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .table-title {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .search-input {
+      min-width: 240px;
+      flex: 1;
+      max-width: 380px;
+      min-height: 2.2rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.8rem;
+    }
+
+    /* Responsive Table */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(500px, 65vh);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      container-type: inline-size;
+    }
+
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8rem;
+      text-align: left;
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-soft);
+    }
+
+    th, td {
+      padding: 0.68rem 0.82rem;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+
+    thead th {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background: #f8faff;
+    }
+
+    tbody th {
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--surface);
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:hover th {
+      background: #f8faff;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+
+    .table-link {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .table-link:hover { text-decoration: underline; }
+
+    .resource-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .resource-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 7px;
+      border: 1px solid #c7d2fe;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .resource-link:hover { background: #e0e7ff; }
+
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        margin: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--surface);
+      }
+
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--surface-soft);
+        border-bottom: 1px solid var(--border);
+      }
+
+      td {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        text-align: right;
+        border-bottom: 1px solid #f1f5f9;
+      }
+
+      td::before {
+        content: attr(data-label) ": ";
+        font-weight: 700;
+        color: var(--text-muted);
+        text-align: left;
+        flex-shrink: 0;
+      }
+
+      td:last-child {
+        border-bottom: 0;
+      }
+    }
+
+    details.json-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    details.json-box summary {
+      padding: 0.7rem 1rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    pre.code-block {
+      margin: 0;
+      padding: 1rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .guide-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem;
+      font-size: 0.82rem;
+    }
+
+    .guide-card h3 {
+      margin: 0 0 0.45rem;
+      font-size: 0.9rem;
+    }
+
+    .guide-card ul {
+      margin: 0;
+      padding-left: 1.15rem;
+      color: var(--text-muted);
+    }
+
+    .guide-card li + li {
+      margin-top: 0.3rem;
+    }
+
+    .ref-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <div class="title-group">
+        <h1>ดึงข้อมูลจริง e-GP Free APIs (กรมบัญชีกลาง &amp; data.go.th)</h1>
+        <p>เชื่อมต่อข้อมูลจริงแบบ Live ผ่าน Local Proxy — รองรับ e-GP RSS (ถอดรหัส Windows-874 อัตโนมัติ), data.go.th Open Data และ GovSpending API</p>
+      </div>
+      <div class="badge-row">
+        <span id="proxy-badge" class="pill pill-amber">กำลังตรวจสอบ Local Proxy...</span>
+        <span class="pill pill-indigo">PPIT Doc Live Demo</span>
+      </div>
+    </header>
+
+    <section class="overview-grid" aria-label="สรุปช่องทาง e-GP API จริง">
+      <article class="overview-card">
+        <div class="overview-card-top">
+          <h2>1. e-GP RSS / XML Feed (Live)</h2>
+          <span class="pill pill-emerald">ฟรี ไม่ใช้ API Key</span>
+        </div>
+        <p>ดึงประกาศจริงล่าสุดจาก <code>process3.gprocurement.go.th</code> พร้อมถอดรหัสภาษาไทย Windows-874</p>
+        <code>/api/live/egp-rss</code>
+      </article>
+      <article class="overview-card">
+        <div class="overview-card-top">
+          <h2>2. data.go.th Open Data (Live)</h2>
+          <span class="pill pill-emerald">ฟรี ไม่ใช้ API Key</span>
+        </div>
+        <p>ค้นชุดข้อมูล e-GP จริงจาก CKAN API ของรัฐบาล พร้อมลิงก์ดาวน์โหลด CSV / XLSX / JSON</p>
+        <code>/api/live/data-go-th</code>
+      </article>
+      <article class="overview-card">
+        <div class="overview-card-top">
+          <h2>3. GovSpending cgdcontract</h2>
+          <span class="pill pill-sky">ฟรี (ใส่ API Key)</span>
+        </div>
+        <p>ดึงรายละเอียดสัญญาและผู้ชนะการเสนอราคาจริงจาก <code>opend.data.go.th</code> ผ่าน Proxy</p>
+        <code>/api/live/govspending</code>
+      </article>
+    </section>
+
+    <section class="tabs-shell" aria-label="เครื่องมือดึงข้อมูลจริง e-GP">
+      <div class="tablist" role="tablist" aria-label="ช่องทาง e-GP API">
+        <button type="button" role="tab" id="tab-rss" aria-selected="true" tabindex="0">
+          1. ประกาศ e-GP สด (RSS จริง)
+        </button>
+        <button type="button" role="tab" id="tab-dga" aria-selected="false" tabindex="-1">
+          2. ชุดข้อมูลเปิด data.go.th (API จริง)
+        </button>
+        <button type="button" role="tab" id="tab-cgd" aria-selected="false" tabindex="-1">
+          3. GovSpending cgdcontract (ใช้ API Key)
+        </button>
+        <button type="button" role="tab" id="tab-ppit" aria-selected="false" tabindex="-1">
+          4. โค้ด Backend Proxy สำหรับ PPIT Doc
+        </button>
+      </div>
+
+      <!-- Panel 1: Live e-GP RSS -->
+      <div role="tabpanel" id="panel-rss" aria-labelledby="tab-rss" tabindex="0">
+        <div class="panel-body">
+          <div class="preset-row">
+            <span>ดึงประกาศจริงด่วน:</span>
+            <button type="button" class="btn btn-soft btn-sm" data-rss-preset="d0">ประกาศเชิญชวน (D0)</button>
+            <button type="button" class="btn btn-soft btn-sm" data-rss-preset="b0">ร่าง e-Bidding (B0)</button>
+            <button type="button" class="btn btn-soft btn-sm" data-rss-preset="w0">ผู้ชนะล่าสุด (W0)</button>
+            <button type="button" class="btn btn-soft btn-sm" data-rss-preset="p0">แผนจัดซื้อจัดจ้าง (P0)</button>
+            <button type="button" class="btn btn-soft btn-sm" data-rss-preset="moph_w0">สธ. deptId=0205 (W0)</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="rss-deptId">รหัสหน่วยงานหลัก (deptId)</label>
+              <input id="rss-deptId" type="text" value="" placeholder="ว่าง = ทุกหน่วยงาน (เช่น 0205)" />
+            </div>
+            <div class="field">
+              <label for="rss-deptsubId">รหัสหน่วยงานย่อย e-GP (deptsubId)</label>
+              <input id="rss-deptsubId" type="text" value="" placeholder="เช่น 0205090001 (ถ้ามี)" />
+            </div>
+            <div class="field">
+              <label for="rss-methodId">วิธีการจัดหา (methodId)</label>
+              <select id="rss-methodId">
+                <option value="" selected>ทั้งหมด</option>
+                <option value="16">16 — ประกวดราคาอิเล็กทรอนิกส์ (e-bidding)</option>
+                <option value="15">15 — วิธีคัดเลือก</option>
+                <option value="19">19 — วิธีเฉพาะเจาะจง</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="rss-anounceType">ประเภทประกาศ (anounceType)</label>
+              <select id="rss-anounceType">
+                <option value="">ทั้งหมด</option>
+                <option value="D0" selected>D0 — ประกาศเชิญชวน</option>
+                <option value="B0">B0 — ร่างเอกสารประกวดราคา (e-Bidding)</option>
+                <option value="W0">W0 — ประกาศรายชื่อผู้ชนะการเสนอราคา</option>
+                <option value="P0">P0 — แผนการจัดซื้อจัดจ้าง</option>
+                <option value="D1">D1 — ยกเลิกประกาศเชิญชวน</option>
+                <option value="W1">W1 — ยกเลิกประกาศรายชื่อผู้ชนะ</option>
+                <option value="W2">W2 — เปลี่ยนแปลงประกาศรายชื่อผู้ชนะ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="url-box">
+            <div class="url-box-head">
+              <span>Live Upstream e-GP RSS URL</span>
+              <span class="pill pill-emerald">Windows-874 → UTF-8</span>
+            </div>
+            <p id="rss-url-preview" class="url-preview-code"></p>
+            <div class="action-bar">
+              <button type="button" id="btn-fetch-rss" class="btn btn-primary btn-sm">ดึงข้อมูลจริงจาก e-GP ตอนนี้</button>
+              <button type="button" id="btn-copy-rss" class="btn btn-secondary btn-sm">คัดลอก URL</button>
+              <button type="button" id="btn-open-rss" class="btn btn-secondary btn-sm">เปิด XML ต้นทาง</button>
+            </div>
+          </div>
+
+          <div id="rss-status" class="notice notice-info" role="status" aria-live="polite">
+            <span>กำลังโหลดประกาศจริงจากเซิร์ฟเวอร์ e-GP...</span>
+          </div>
+
+          <div class="stats-strip" id="rss-meta-strip" hidden>
+            <span class="stat-chip">ประกาศวันนี้ใน e-GP: <strong id="rss-count-day">-</strong> รายการ</span>
+            <span class="stat-chip">แสดงในฟีดล่าสุด: <strong id="rss-total-fetched">0</strong> รายการ</span>
+            <span class="stat-chip">อัปเดตเมื่อ: <strong id="rss-last-build">-</strong></span>
+          </div>
+
+          <div class="table-toolbar">
+            <h2 id="rss-table-title" class="table-title">รายการประกาศจริงจาก e-GP (<span id="rss-count">0</span> รายการ)</h2>
+            <input id="rss-search" type="search" class="search-input" placeholder="กรองคำค้นในผลลัพธ์ (เช่น คอมพิวเตอร์, ยา, ก่อสร้าง)..." aria-label="ค้นหารายการประกาศ RSS" />
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="rss-table-title" class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขที่โครงการ</th>
+                  <th>วันที่ประกาศ</th>
+                  <th>ประเภทประกาศ</th>
+                  <th>วิธีจัดหา</th>
+                  <th>ชื่อโครงการ / เรื่อง</th>
+                  <th>ไฟล์ / ลิงก์จริง</th>
+                </tr>
+              </thead>
+              <tbody id="rss-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: Live data.go.th CKAN Open Data -->
+      <div role="tabpanel" id="panel-dga" aria-labelledby="tab-dga" hidden>
+        <div class="panel-body">
+          <div class="preset-row">
+            <span>คำค้นชุดข้อมูลจริงบน data.go.th:</span>
+            <button type="button" class="btn btn-soft btn-sm" data-dga-q="egp">egp</button>
+            <button type="button" class="btn btn-soft btn-sm" data-dga-q="จัดซื้อจัดจ้าง">จัดซื้อจัดจ้าง</button>
+            <button type="button" class="btn btn-soft btn-sm" data-dga-q="ราคากลาง">ราคากลาง</button>
+            <button type="button" class="btn btn-soft btn-sm" data-dga-q="CoST">CoST (ก่อสร้างภาครัฐ)</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="dga-query">คำค้นหาชุดข้อมูล (q)</label>
+              <input id="dga-query" type="text" value="egp" placeholder="เช่น egp, จัดซื้อจัดจ้าง" />
+            </div>
+            <div class="field">
+              <label for="dga-rows">จำนวนชุดข้อมูล (rows)</label>
+              <select id="dga-rows">
+                <option value="10">10 ชุดข้อมูล</option>
+                <option value="15" selected>15 ชุดข้อมูล</option>
+                <option value="25">25 ชุดข้อมูล</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="url-box">
+            <div class="url-box-head">
+              <span>Live data.go.th CKAN API URL</span>
+              <span class="pill pill-emerald">GET JSON (No Key)</span>
+            </div>
+            <p id="dga-url-preview" class="url-preview-code"></p>
+            <div class="action-bar">
+              <button type="button" id="btn-fetch-dga" class="btn btn-primary btn-sm">ค้นหาชุดข้อมูลจริง</button>
+              <button type="button" id="btn-copy-dga" class="btn btn-secondary btn-sm">คัดลอก URL</button>
+              <button type="button" id="btn-open-dga" class="btn btn-secondary btn-sm">เปิด JSON ต้นทาง</button>
+            </div>
+          </div>
+
+          <div id="dga-status" class="notice notice-info" role="status" aria-live="polite">
+            <span>พร้อมดึงชุดข้อมูลเปิดจริงจาก data.go.th</span>
+          </div>
+
+          <div class="table-toolbar">
+            <h2 id="dga-table-title" class="table-title">ชุดข้อมูลเปิดจริงบน data.go.th (<span id="dga-count">0</span> / ทั้งหมด <span id="dga-total">0</span> ชุด)</h2>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="dga-table-title" class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ชื่อชุดข้อมูล</th>
+                  <th>หน่วยงานเจ้าของข้อมูล</th>
+                  <th>อัปเดตล่าสุด</th>
+                  <th>ไฟล์ดาวน์โหลดจริง (CSV / JSON / XLSX)</th>
+                </tr>
+              </thead>
+              <tbody id="dga-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 3: GovSpending cgdcontract API -->
+      <div role="tabpanel" id="panel-cgd" aria-labelledby="tab-cgd" hidden>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="cgd-apikey">API Key จริง (สมัครฟรีที่ opend.data.go.th)</label>
+              <input id="cgd-apikey" type="password" value="" placeholder="วาง api-key ของคุณเพื่อดึงข้อมูลจริง" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="cgd-year">ปีงบประมาณ พ.ศ. (year)</label>
+              <input id="cgd-year" type="text" value="2568" placeholder="เช่น 2568" />
+            </div>
+            <div class="field">
+              <label for="cgd-dept">รหัสหน่วยงาน (dept_code)</label>
+              <input id="cgd-dept" type="text" value="0205" placeholder="เช่น 0205" />
+            </div>
+            <div class="field">
+              <label for="cgd-tin">เลขผู้เสียภาษีผู้ชนะ (winner_tin)</label>
+              <input id="cgd-tin" type="text" value="" placeholder="13 หลัก เช่น 010355XXXXXXX" />
+            </div>
+            <div class="field">
+              <label for="cgd-keyword">คำค้นหา (keyword)</label>
+              <input id="cgd-keyword" type="text" value="คอมพิวเตอร์" placeholder="เช่น เครื่องมือแพทย์, ระบบเครือข่าย" />
+            </div>
+            <div class="field">
+              <label for="cgd-bstart">วงเงินเริ่มต้น (budget_start)</label>
+              <input id="cgd-bstart" type="number" min="0" value="" placeholder="ไม่จำกัด" />
+            </div>
+            <div class="field">
+              <label for="cgd-bend">วงเงินสูงสุด (budget_end)</label>
+              <input id="cgd-bend" type="number" min="0" value="" placeholder="ไม่จำกัด" />
+            </div>
+          </div>
+
+          <div class="url-box">
+            <div class="url-box-head">
+              <span>GovSpending cgdcontract Request URL</span>
+              <button type="button" id="btn-toggle-key" class="btn btn-secondary btn-sm">แสดง/ซ่อน api-key</button>
+            </div>
+            <p id="cgd-url-preview" class="url-preview-code"></p>
+            <div class="action-bar">
+              <button type="button" id="btn-fetch-cgd" class="btn btn-primary btn-sm">เรียกข้อมูลสัญญาจริง (ผ่าน Proxy)</button>
+              <button type="button" id="btn-copy-cgd" class="btn btn-secondary btn-sm">คัดลอก URL</button>
+              <a class="btn btn-soft btn-sm" href="https://opend.data.go.th" target="_blank" rel="noopener noreferrer">ขอ API Key ฟรีที่ opend.data.go.th ↗</a>
+            </div>
+          </div>
+
+          <div id="cgd-status" class="notice notice-warn" role="status" aria-live="polite">
+            <span>ปลายทาง <code>opend.data.go.th/govspending/cgdcontract</code> บังคับใช้ API Key ฟรีจาก data.go.th — เมื่อกรอก Key แล้วกด "เรียกข้อมูลสัญญาจริง" ระบบจะดึงผลลัพธ์จริงทันที</span>
+          </div>
+
+          <div class="table-toolbar">
+            <h2 id="cgd-table-title" class="table-title">ผลลัพธ์สัญญา e-GP จริง (<span id="cgd-count">0</span> โครงการ)</h2>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="cgd-table-title" class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขที่โครงการ</th>
+                  <th>หน่วยงาน</th>
+                  <th>ชื่อโครงการจัดซื้อจัดจ้าง</th>
+                  <th>ผู้ชนะการเสนอราคา</th>
+                  <th class="num">วงเงินสัญญา (บาท)</th>
+                  <th>สถานะ</th>
+                </tr>
+              </thead>
+              <tbody id="cgd-tbody"></tbody>
+            </table>
+          </div>
+
+          <details class="json-box">
+            <summary>ดู Raw JSON Response จาก /govspending/cgdcontract</summary>
+            <pre id="cgd-json-preview" class="code-block">ยังไม่ได้เรียก API — กรอก api-key แล้วกดปุ่ม "เรียกข้อมูลสัญญาจริง"</pre>
+          </details>
+        </div>
+      </div>
+
+      <!-- Panel 4: PPIT Doc Integration Guide -->
+      <div role="tabpanel" id="panel-ppit" aria-labelledby="tab-ppit" hidden>
+        <div class="panel-body">
+          <div class="guide-grid">
+            <article class="guide-card">
+              <h3>ข้อค้นพบจริงจากการทดสอบ Endpoint</h3>
+              <ul>
+                <li><strong>Encoding ภาษาไทย:</strong> e-GP RSS ส่งข้อมูลกลับมาเป็น <code>Windows-874</code> จึงต้องถอดรหัสด้วย <code>new TextDecoder('windows-874')</code></li>
+                <li><strong>CORS Header:</strong> ทั้ง e-GP RSS, data.go.th และ GovSpending ไม่เปิด CORS ให้ Browser จึงต้องเรียกผ่าน Backend Proxy</li>
+                <li><strong>รหัส anounceType ที่ใช้งานจริง:</strong> <code>D0</code> เชิญชวน, <code>B0</code> ร่าง e-Bidding, <code>W0</code> ผู้ชนะ, <code>P0</code> แผนจัดซื้อ</li>
+              </ul>
+            </article>
+            <article class="guide-card">
+              <h3>แนวทางต่อยอดเข้า PPIT Doc</h3>
+              <ul>
+                <li><strong>PartnersPage:</strong> มีช่อง <code>dept_code</code> อยู่แล้ว นำมาส่งให้ <code>/api/egp/rss?deptsubId=...</code> เพื่อดูประกาศล่าสุดของลูกค้าแต่ละราย</li>
+                <li><strong>Dashboard / Alerts:</strong> ดึงประกาศใหม่รายวันเทียบคีย์เวิร์ดสินค้าใน <code>ProductsPage</code></li>
+                <li><strong>GovSpending:</strong> ใช้ <code>winner_tin</code> ตรวจประวัติสัญญาของบริษัทเราหรือคู่แข่งก่อนทำ BOQ/QT</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="url-box">
+            <div class="url-box-head">
+              <span>Express Proxy Route พร้อมถอดรหัส Windows-874 สำหรับ server/index.js</span>
+              <button type="button" id="btn-copy-code" class="btn btn-primary btn-sm">คัดลอกโค้ด</button>
+            </div>
+            <pre id="ppit-code-snippet" class="code-block">app.get('/api/egp/rss', authenticate, async (req, res) => {
+  try {
+    const params = new URLSearchParams();
+    for (const k of ['deptId', 'deptsubId', 'methodId', 'anounceType']) {
+      if (req.query[k]) params.set(k, String(req.query[k]).trim());
+    }
+    const url = `https://process3.gprocurement.go.th/EPROCRssFeedWeb/egpannouncerss.xml?${params}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!resp.ok) return res.status(resp.status).json({ error: 'e-GP RSS ไม่ตอบสนอง' });
+
+    // สำคัญ: e-GP RSS เข้ารหัสเป็น Windows-874 ไม่ใช่ UTF-8
+    const xml = new TextDecoder('windows-874').decode(await resp.arrayBuffer());
+    res.type('application/xml; charset=utf-8').send(xml);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});</pre>
+          </div>
+
+          <div class="ref-links" aria-label="ลิงก์อ้างอิงอย่างเป็นทางการ">
+            <a class="btn btn-secondary btn-sm" href="https://data.go.th" target="_blank" rel="noopener noreferrer">data.go.th ↗</a>
+            <a class="btn btn-secondary btn-sm" href="https://govspending.data.go.th/api/documentation" target="_blank" rel="noopener noreferrer">GovSpending Swagger ↗</a>
+            <a class="btn btn-secondary btn-sm" href="https://www.gprocurement.go.th" target="_blank" rel="noopener noreferrer">ระบบ e-GP กรมบัญชีกลาง ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PROXY_BASE = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+        ? window.location.origin
+        : 'http://127.0.0.1:3456';
+
+      const proxyBadge = document.getElementById('proxy-badge');
+
+      // --- 1. Accessible Tabs ---
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+      let dgaLoadedOnce = false;
+
+      function selectTab(targetTab, moveFocus) {
+        tabs.forEach((tab) => {
+          const isSelected = tab === targetTab;
+          tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          tab.tabIndex = isSelected ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+          const owns = panel.getAttribute('aria-labelledby') === targetTab.id;
+          panel.hidden = !owns;
+          if (owns) {
+            panel.setAttribute('tabindex', '0');
+          } else {
+            panel.removeAttribute('tabindex');
+          }
+        });
+        if (moveFocus) {
+          targetTab.focus();
+          targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        if (targetTab.id === 'tab-dga' && !dgaLoadedOnce) {
+          dgaLoadedOnce = true;
+          fetchLiveDataGoTh();
+        }
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => selectTab(tab, false));
+        tab.addEventListener('keydown', (e) => {
+          let nextIdx = null;
+          if (e.key === 'ArrowRight') nextIdx = (index + 1) % tabs.length;
+          else if (e.key === 'ArrowLeft') nextIdx = (index - 1 + tabs.length) % tabs.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = tabs.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            selectTab(tabs[nextIdx], true);
+          }
+        });
+      });
+
+      // --- Helpers ---
+      function safeExternalUrl(raw) {
+        try {
+          const parsed = new URL(String(raw || ''), window.location.href);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.href;
+          }
+        } catch (_) {}
+        return '';
+      }
+
+      function setNotice(el, kind, text) {
+        el.className = `notice notice-${kind}`;
+        el.textContent = text;
+      }
+
+      function formatBaht(num) {
+        const val = Number(num);
+        if (!Number.isFinite(val)) return '-';
+        return val.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      async function copyText(text, statusEl, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          setNotice(statusEl, 'ok', `คัดลอก ${label} ลงคลิปบอร์ดแล้ว`);
+        } catch (_) {
+          setNotice(statusEl, 'warn', 'เบราว์เซอร์ไม่อนุญาตคัดลอกอัตโนมัติ กรุณากดลากคลุมข้อความแล้วกด Ctrl+C');
+        }
+      }
+
+      function renderEmptyRow(tbody, colSpan, message) {
+        tbody.textContent = '';
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = colSpan;
+        td.setAttribute('data-label', 'สถานะ');
+        td.textContent = message;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+
+      // --- 2. Tab 1: Live e-GP RSS ---
+      let liveRssItems = [];
+
+      const rssDeptId = document.getElementById('rss-deptId');
+      const rssDeptsubId = document.getElementById('rss-deptsubId');
+      const rssMethodId = document.getElementById('rss-methodId');
+      const rssAnounceType = document.getElementById('rss-anounceType');
+      const rssUrlPreview = document.getElementById('rss-url-preview');
+      const rssStatus = document.getElementById('rss-status');
+      const rssMetaStrip = document.getElementById('rss-meta-strip');
+      const rssCountDay = document.getElementById('rss-count-day');
+      const rssTotalFetched = document.getElementById('rss-total-fetched');
+      const rssLastBuild = document.getElementById('rss-last-build');
+      const rssSearch = document.getElementById('rss-search');
+      const rssTbody = document.getElementById('rss-tbody');
+      const rssCount = document.getElementById('rss-count');
+
+      function getRssParams() {
+        const params = new URLSearchParams();
+        if (rssDeptId.value.trim()) params.set('deptId', rssDeptId.value.trim());
+        if (rssDeptsubId.value.trim()) params.set('deptsubId', rssDeptsubId.value.trim());
+        if (rssMethodId.value) params.set('methodId', rssMethodId.value);
+        if (rssAnounceType.value) params.set('anounceType', rssAnounceType.value);
+        return params;
+      }
+
+      function buildUpstreamRssUrl() {
+        const qs = getRssParams().toString();
+        return `https://process3.gprocurement.go.th/EPROCRssFeedWeb/egpannouncerss.xml${qs ? `?${qs}` : ''}`;
+      }
+
+      function renderRssUrl() {
+        rssUrlPreview.textContent = buildUpstreamRssUrl();
+      }
+
+      function renderRssTable() {
+        const q = rssSearch.value.trim().toLowerCase();
+        const filtered = liveRssItems.filter((item) => {
+          if (!q) return true;
+          return [item.project_id, item.pubDate, item.announce_label, item.method, item.title]
+            .some((v) => String(v || '').toLowerCase().includes(q));
+        });
+
+        rssCount.textContent = String(filtered.length);
+        if (filtered.length === 0) {
+          renderEmptyRow(
+            rssTbody,
+            6,
+            liveRssItems.length === 0
+              ? 'ไม่มีรายการประกาศในเงื่อนไขนี้'
+              : 'ไม่พบรายการที่ตรงกับคำค้นหา'
+          );
+          return;
+        }
+
+        rssTbody.textContent = '';
+        filtered.forEach((item) => {
+          const tr = document.createElement('tr');
+
+          const thId = document.createElement('th');
+          thId.scope = 'row';
+          thId.textContent = item.project_id || '-';
+          tr.appendChild(thId);
+
+          const tdDate = document.createElement('td');
+          tdDate.setAttribute('data-label', 'วันที่ประกาศ');
+          tdDate.textContent = item.pubDate || '-';
+          tr.appendChild(tdDate);
+
+          const tdType = document.createElement('td');
+          tdType.setAttribute('data-label', 'ประเภทประกาศ');
+          const badge = document.createElement('span');
+          badge.className = 'pill pill-indigo';
+          badge.textContent = item.announce_label || item.description || '-';
+          tdType.appendChild(badge);
+          tr.appendChild(tdType);
+
+          const tdMethod = document.createElement('td');
+          tdMethod.setAttribute('data-label', 'วิธีจัดหา');
+          tdMethod.textContent = item.method || '-';
+          tr.appendChild(tdMethod);
+
+          const tdTitle = document.createElement('td');
+          tdTitle.setAttribute('data-label', 'ชื่อโครงการ / เรื่อง');
+          tdTitle.textContent = item.title || '-';
+          tr.appendChild(tdTitle);
+
+          const tdLink = document.createElement('td');
+          tdLink.setAttribute('data-label', 'ไฟล์ / ลิงก์จริง');
+          const href = safeExternalUrl(item.link);
+          if (href) {
+            const a = document.createElement('a');
+            a.className = 'table-link';
+            a.href = href;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'เปิดเอกสาร e-GP ↗';
+            tdLink.appendChild(a);
+          } else {
+            tdLink.textContent = '-';
+          }
+          tr.appendChild(tdLink);
+
+          rssTbody.appendChild(tr);
+        });
+      }
+
+      async function fetchLiveEgpRss() {
+        renderRssUrl();
+        const qs = getRssParams().toString();
+        const apiUrl = `${PROXY_BASE}/api/live/egp-rss${qs ? `?${qs}` : ''}`;
+        setNotice(rssStatus, 'info', 'กำลังดึงประกาศจริงล่าสุดจาก process3.gprocurement.go.th...');
+
+        try {
+          const res = await fetch(apiUrl);
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            throw new Error(data?.error || `HTTP ${res.status}`);
+          }
+
+          proxyBadge.className = 'pill pill-emerald';
+          proxyBadge.textContent = `Live Proxy เชื่อมต่อแล้ว (${PROXY_BASE.replace(/^https?:\/\//, '')})`;
+
+          liveRssItems = Array.isArray(data.items) ? data.items : [];
+          rssMetaStrip.hidden = false;
+          rssCountDay.textContent = data.countByDay !== null && data.countByDay !== undefined
+            ? Number(data.countByDay).toLocaleString('th-TH')
+            : '-';
+          rssTotalFetched.textContent = String(liveRssItems.length);
+          rssLastBuild.textContent = data.lastBuildDate || '-';
+
+          renderRssTable();
+          setNotice(
+            rssStatus,
+            'ok',
+            `ดึงข้อมูลจริงจาก e-GP สำเร็จ (${liveRssItems.length} รายการล่าสุด${data.countByDay != null ? ` • ประกาศวันนี้ทั้งหมด ${Number(data.countByDay).toLocaleString('th-TH')} รายการ` : ''})`
+          );
+        } catch (err) {
+          proxyBadge.className = 'pill pill-rose';
+          proxyBadge.textContent = 'ไม่พบ Local Proxy (รัน node scripts/egp-demo-server.js)';
+          liveRssItems = [];
+          rssMetaStrip.hidden = true;
+          renderRssTable();
+          setNotice(
+            rssStatus,
+            'err',
+            `ดึงข้อมูลจริงไม่สำเร็จ: ${err.message} — เปิดหน้านี้ผ่าน http://localhost:3456/ เพื่อให้ Proxy เชื่อมต่อกรมบัญชีกลางให้`
+          );
+        }
+      }
+
+      document.querySelectorAll('[data-rss-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-rss-preset');
+          if (preset === 'd0') {
+            rssDeptId.value = '';
+            rssDeptsubId.value = '';
+            rssMethodId.value = '';
+            rssAnounceType.value = 'D0';
+          } else if (preset === 'b0') {
+            rssDeptId.value = '';
+            rssDeptsubId.value = '';
+            rssMethodId.value = '';
+            rssAnounceType.value = 'B0';
+          } else if (preset === 'w0') {
+            rssDeptId.value = '';
+            rssDeptsubId.value = '';
+            rssMethodId.value = '';
+            rssAnounceType.value = 'W0';
+          } else if (preset === 'p0') {
+            rssDeptId.value = '';
+            rssDeptsubId.value = '';
+            rssMethodId.value = '';
+            rssAnounceType.value = 'P0';
+          } else if (preset === 'moph_w0') {
+            rssDeptId.value = '0205';
+            rssDeptsubId.value = '';
+            rssMethodId.value = '';
+            rssAnounceType.value = 'W0';
+          }
+          fetchLiveEgpRss();
+        });
+      });
+
+      [rssDeptId, rssDeptsubId, rssMethodId, rssAnounceType].forEach((el) => {
+        el.addEventListener('input', renderRssUrl);
+        el.addEventListener('change', renderRssUrl);
+      });
+      rssSearch.addEventListener('input', renderRssTable);
+
+      document.getElementById('btn-fetch-rss').addEventListener('click', fetchLiveEgpRss);
+      document.getElementById('btn-copy-rss').addEventListener('click', () => {
+        copyText(buildUpstreamRssUrl(), rssStatus, 'URL ของ e-GP RSS');
+      });
+      document.getElementById('btn-open-rss').addEventListener('click', () => {
+        const href = safeExternalUrl(buildUpstreamRssUrl());
+        if (href) window.open(href, '_blank', 'noopener,noreferrer');
+      });
+
+      // --- 3. Tab 2: Live data.go.th CKAN API ---
+      const dgaQuery = document.getElementById('dga-query');
+      const dgaRows = document.getElementById('dga-rows');
+      const dgaUrlPreview = document.getElementById('dga-url-preview');
+      const dgaStatus = document.getElementById('dga-status');
+      const dgaTbody = document.getElementById('dga-tbody');
+      const dgaCount = document.getElementById('dga-count');
+      const dgaTotal = document.getElementById('dga-total');
+
+      function buildUpstreamDgaUrl() {
+        const params = new URLSearchParams({
+          q: dgaQuery.value.trim() || 'egp',
+          rows: dgaRows.value || '15'
+        });
+        return `https://data.go.th/api/3/action/package_search?${params.toString()}`;
+      }
+
+      function renderDgaUrl() {
+        dgaUrlPreview.textContent = buildUpstreamDgaUrl();
+      }
+
+      async function fetchLiveDataGoTh() {
+        renderDgaUrl();
+        const params = new URLSearchParams({
+          q: dgaQuery.value.trim() || 'egp',
+          rows: dgaRows.value || '15'
+        });
+        setNotice(dgaStatus, 'info', 'กำลังค้นหาชุดข้อมูลเปิดจริงจาก data.go.th...');
+
+        try {
+          const res = await fetch(`${PROXY_BASE}/api/live/data-go-th?${params.toString()}`);
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            throw new Error(data?.error || `HTTP ${res.status}`);
+          }
+
+          const datasets = Array.isArray(data.datasets) ? data.datasets : [];
+          dgaCount.textContent = String(datasets.length);
+          dgaTotal.textContent = Number(data.total || datasets.length).toLocaleString('th-TH');
+
+          if (datasets.length === 0) {
+            renderEmptyRow(dgaTbody, 4, 'ไม่พบชุดข้อมูลใน data.go.th ที่ตรงกับคำค้นนี้');
+          } else {
+            dgaTbody.textContent = '';
+            datasets.forEach((ds) => {
+              const tr = document.createElement('tr');
+
+              const thTitle = document.createElement('th');
+              thTitle.scope = 'row';
+              thTitle.style.whiteSpace = 'normal';
+              thTitle.style.minWidth = '220px';
+              thTitle.textContent = ds.title || ds.name || '-';
+              tr.appendChild(thTitle);
+
+              const tdOrg = document.createElement('td');
+              tdOrg.setAttribute('data-label', 'หน่วยงาน');
+              tdOrg.textContent = ds.organization || '-';
+              tr.appendChild(tdOrg);
+
+              const tdMod = document.createElement('td');
+              tdMod.setAttribute('data-label', 'อัปเดตล่าสุด');
+              tdMod.textContent = ds.metadata_modified ? String(ds.metadata_modified).slice(0, 10) : '-';
+              tr.appendChild(tdMod);
+
+              const tdRes = document.createElement('td');
+              tdRes.setAttribute('data-label', 'ไฟล์ดาวน์โหลดจริง');
+              const wrap = document.createElement('div');
+              wrap.className = 'resource-list';
+              const resources = Array.isArray(ds.resources) ? ds.resources.slice(0, 6) : [];
+              resources.forEach((r) => {
+                const href = safeExternalUrl(r.url);
+                if (!href) return;
+                const a = document.createElement('a');
+                a.className = 'resource-link';
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                const label = r.format ? `${r.format}: ${r.name}` : r.name;
+                a.textContent = label.length > 36 ? `${label.slice(0, 34)}…` : label;
+                a.title = r.name || r.url;
+                wrap.appendChild(a);
+              });
+              if (wrap.childElementCount === 0) {
+                tdRes.textContent = '-';
+              } else {
+                tdRes.appendChild(wrap);
+              }
+              tr.appendChild(tdRes);
+
+              dgaTbody.appendChild(tr);
+            });
+          }
+
+          setNotice(
+            dgaStatus,
+            'ok',
+            `ดึงชุดข้อมูลจริงจาก data.go.th สำเร็จ (${datasets.length} ชุด จากทั้งหมด ${Number(data.total || 0).toLocaleString('th-TH')} ชุด)`
+          );
+        } catch (err) {
+          renderEmptyRow(dgaTbody, 4, `ไม่สามารถดึงข้อมูลจาก data.go.th ได้: ${err.message}`);
+          setNotice(dgaStatus, 'err', `ดึงข้อมูล data.go.th ไม่สำเร็จ: ${err.message}`);
+        }
+      }
+
+      document.querySelectorAll('[data-dga-q]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          dgaQuery.value = btn.getAttribute('data-dga-q') || 'egp';
+          fetchLiveDataGoTh();
+        });
+      });
+
+      [dgaQuery, dgaRows].forEach((el) => {
+        el.addEventListener('input', renderDgaUrl);
+        el.addEventListener('change', renderDgaUrl);
+      });
+      document.getElementById('btn-fetch-dga').addEventListener('click', fetchLiveDataGoTh);
+      document.getElementById('btn-copy-dga').addEventListener('click', () => {
+        copyText(buildUpstreamDgaUrl(), dgaStatus, 'URL ของ data.go.th CKAN API');
+      });
+      document.getElementById('btn-open-dga').addEventListener('click', () => {
+        const href = safeExternalUrl(buildUpstreamDgaUrl());
+        if (href) window.open(href, '_blank', 'noopener,noreferrer');
+      });
+
+      // --- 4. Tab 3: GovSpending cgdcontract ---
+      let showKeyInPreview = false;
+
+      const cgdApiKey = document.getElementById('cgd-apikey');
+      const cgdYear = document.getElementById('cgd-year');
+      const cgdDept = document.getElementById('cgd-dept');
+      const cgdTin = document.getElementById('cgd-tin');
+      const cgdKeyword = document.getElementById('cgd-keyword');
+      const cgdBstart = document.getElementById('cgd-bstart');
+      const cgdBend = document.getElementById('cgd-bend');
+      const cgdUrlPreview = document.getElementById('cgd-url-preview');
+      const cgdStatus = document.getElementById('cgd-status');
+      const cgdTbody = document.getElementById('cgd-tbody');
+      const cgdCount = document.getElementById('cgd-count');
+      const cgdJsonPreview = document.getElementById('cgd-json-preview');
+
+      function getCgdParams(maskKey) {
+        const params = new URLSearchParams();
+        const rawKey = cgdApiKey.value.trim();
+        params.set('api-key', rawKey ? (maskKey ? '••••••••••••' : rawKey) : 'YOUR_API_KEY');
+        if (cgdYear.value.trim()) params.set('year', cgdYear.value.trim());
+        if (cgdDept.value.trim()) params.set('dept_code', cgdDept.value.trim());
+        if (cgdTin.value.trim()) params.set('winner_tin', cgdTin.value.trim());
+        if (cgdKeyword.value.trim()) params.set('keyword', cgdKeyword.value.trim());
+        if (cgdBstart.value.trim()) params.set('budget_start', cgdBstart.value.trim());
+        if (cgdBend.value.trim()) params.set('budget_end', cgdBend.value.trim());
+        return params;
+      }
+
+      function renderCgdUrl() {
+        cgdUrlPreview.textContent = `https://opend.data.go.th/govspending/cgdcontract?${getCgdParams(!showKeyInPreview).toString()}`;
+      }
+
+      function renderCgdRows(rows, rawPayload) {
+        cgdCount.textContent = String(rows.length);
+        if (rawPayload) {
+          cgdJsonPreview.textContent = JSON.stringify(rawPayload, null, 2);
+        }
+
+        if (rows.length === 0) {
+          renderEmptyRow(cgdTbody, 6, 'ยังไม่มีข้อมูล — กรอก api-key จริงจาก data.go.th แล้วกด "เรียกข้อมูลสัญญาจริง"');
+          return;
+        }
+
+        cgdTbody.textContent = '';
+        rows.forEach((row) => {
+          const tr = document.createElement('tr');
+
+          const thId = document.createElement('th');
+          thId.scope = 'row';
+          thId.textContent = row.project_id || row.contract_no || '-';
+          tr.appendChild(thId);
+
+          const tdDept = document.createElement('td');
+          tdDept.setAttribute('data-label', 'หน่วยงาน');
+          tdDept.textContent = row.dept_name || row.dept_sub_name || '-';
+          tr.appendChild(tdDept);
+
+          const tdName = document.createElement('td');
+          tdName.setAttribute('data-label', 'ชื่อโครงการ');
+          tdName.textContent = row.project_name || '-';
+          tr.appendChild(tdName);
+
+          const tdWinner = document.createElement('td');
+          tdWinner.setAttribute('data-label', 'ผู้ชนะการเสนอราคา');
+          tdWinner.textContent = row.winner || row.winner_name || '-';
+          tr.appendChild(tdWinner);
+
+          const tdAmt = document.createElement('td');
+          tdAmt.className = 'num';
+          tdAmt.setAttribute('data-label', 'วงเงินสัญญา (บาท)');
+          tdAmt.textContent = formatBaht(row.sum_price_agree ?? row.price_build ?? 0);
+          tr.appendChild(tdAmt);
+
+          const tdStatus = document.createElement('td');
+          tdStatus.setAttribute('data-label', 'สถานะ');
+          const pill = document.createElement('span');
+          pill.className = 'pill pill-sky';
+          pill.textContent = row.contract_status || row.project_status || 'เผยแพร่';
+          tdStatus.appendChild(pill);
+          tr.appendChild(tdStatus);
+
+          cgdTbody.appendChild(tr);
+        });
+      }
+
+      [cgdApiKey, cgdYear, cgdDept, cgdTin, cgdKeyword, cgdBstart, cgdBend].forEach((el) => {
+        el.addEventListener('input', renderCgdUrl);
+      });
+
+      document.getElementById('btn-toggle-key').addEventListener('click', () => {
+        showKeyInPreview = !showKeyInPreview;
+        renderCgdUrl();
+      });
+
+      document.getElementById('btn-copy-cgd').addEventListener('click', () => {
+        const url = `https://opend.data.go.th/govspending/cgdcontract?${getCgdParams(false).toString()}`;
+        copyText(url, cgdStatus, 'URL ของ GovSpending API');
+      });
+
+      document.getElementById('btn-fetch-cgd').addEventListener('click', async () => {
+        if (!cgdApiKey.value.trim()) {
+          setNotice(cgdStatus, 'warn', 'กรุณากรอก api-key จาก opend.data.go.th ก่อนกดเรียกข้อมูลจริง');
+          cgdApiKey.focus();
+          return;
+        }
+        setNotice(cgdStatus, 'info', 'กำลังดึงข้อมูลสัญญาจริงจาก opend.data.go.th ผ่าน Local Proxy...');
+        try {
+          const res = await fetch(`${PROXY_BASE}/api/live/govspending?${getCgdParams(false).toString()}`);
+          const data = await res.json();
+          if (!res.ok) {
+            cgdJsonPreview.textContent = JSON.stringify(data, null, 2);
+            throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
+          }
+          const list = Array.isArray(data?.result) ? data.result : Array.isArray(data?.data) ? data.data : [];
+          renderCgdRows(list, data);
+          setNotice(cgdStatus, 'ok', `ดึงข้อมูลสัญญาจริงสำเร็จ พบ ${list.length} โครงการ`);
+        } catch (err) {
+          setNotice(cgdStatus, 'err', `เรียก GovSpending API ไม่สำเร็จ: ${err.message}`);
+        }
+      });
+
+      // --- 5. Tab 4: Copy Backend Proxy Code ---
+      document.getElementById('btn-copy-code').addEventListener('click', async () => {
+        const code = document.getElementById('ppit-code-snippet').textContent;
+        const btn = document.getElementById('btn-copy-code');
+        try {
+          await navigator.clipboard.writeText(code);
+          btn.textContent = 'คัดลอกโค้ดแล้ว ✓';
+          setTimeout(() => { btn.textContent = 'คัดลอกโค้ด'; }, 2000);
+        } catch (_) {
+          btn.textContent = 'กด Ctrl+C เพื่อคัดลอก';
+        }
+      });
+
+      // Initial render & auto-fetch live data
+      renderRssUrl();
+      renderDgaUrl();
+      renderCgdUrl();
+      renderCgdRows([], null);
+      fetchLiveEgpRss();
+    })();
+  </script>
+</body>
+</html>

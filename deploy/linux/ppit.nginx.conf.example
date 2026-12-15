@@ -1,0 +1,31 @@
+# Include this file in Nginx's http context. Keep these ports in sync with ppit.env.
+map $server_port $ppit_upstream {
+    443  127.0.0.1:3000;
+    3441 127.0.0.1:3001;
+    3442 127.0.0.1:3002;
+    3443 127.0.0.1:3003;
+}
+
+server {
+    listen 443 ssl;
+    listen 3441 ssl;
+    listen 3442 ssl;
+    listen 3443 ssl;
+    server_name ppit.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/ppit.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/ppit.example.com/privkey.pem;
+    client_max_body_size 1600m;
+    proxy_read_timeout 300s;
+
+    location / {
+        proxy_pass http://$ppit_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-PPIT-Hub-Key "";
+        proxy_set_header Connection "";
+    }
+}

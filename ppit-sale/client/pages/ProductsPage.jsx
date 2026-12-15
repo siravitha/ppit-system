@@ -1,0 +1,1725 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Package,
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  X,
+  Tag,
+  Layers,
+  Wrench,
+  CheckCircle2,
+  Ban,
+  TrendingUp,
+  Download,
+  Upload,
+  FileSpreadsheet,
+  FileText,
+  Truck,
+  Box,
+  History,
+  Image as ImageIcon,
+  ShieldCheck,
+  AlertTriangle,
+  Barcode,
+  Printer,
+  Camera,
+  Sparkles
+} from 'lucide-react';
+import { apiRequest, openWithTicket } from '../../../client/src/api';
+import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
+import { hasPerm } from '../../../client/src/utils/permissions';
+import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
+import { fetchCentralPartners, notifyCentralUpdate } from '../../../client/src/utils/centralData';
+import { generateCode128Svg, generateEan13Barcode } from '../utils/barcodeSvg';
+import BarcodeLabelPrintModal from '../components/BarcodeLabelPrintModal';
+
+const ITEM_TYPE_META = {
+  product: { label: 'สินค้า (ฮาร์ดแวร์/ครุภัณฑ์)', short: 'สินค้า', badge: 'bg-sky-50 text-sky-700 border-sky-200', icon: Package },
+  service: { label: 'บริการ / ติดตั้ง / MA', short: 'บริการ', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: Wrench },
+  bundle: { label: 'ชุดสินค้า / BOQ', short: 'ชุด BOQ', badge: 'bg-violet-50 text-violet-700 border-violet-200', icon: Layers }
+};
+
+const EMPTY_FORM = {
+  product_code: '',
+  sku: '',
+  item_type: 'product',
+  category: '',
+  sub_category: '',
+  brand: '',
+  model: '',
+  part_number: '',
+  tags: '',
+  name: '',
+  description: '',
+  unit: 'เครื่อง',
+  cost_price: '',
+  sale_price: '',
+  gov_price: '',
+  wholesale_price: '',
+  gov_ref_code: '',
+  gov_ref_price: '',
+  vat_mode: 'vat7',
+  default_wht_rate: '0',
+  warranty_months: '12',
+  warranty_terms: '',
+  track_serial: false,
+  track_stock: false,
+  stock_qty: '0',
+  min_stock_qty: '0',
+  warehouse_location: '',
+  image_data: '',
+  revenue_account_code: '41101',
+  expense_account_code: '51111',
+  barcode: '',
+  notes: '',
+  is_active: true
+};
+
+export default function ProductsPage({ currentUser, notify }) {
+  const canWrite = hasPerm(currentUser, 'can_write_sale');
+  const canDelete = hasPerm(currentUser, 'can_delete');
+  const canViewCost = hasPerm(currentUser, 'view_cost_margin');
+  const canExport = hasPerm(currentUser, 'can_export');
+
+  const [products, setProducts] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [summary, setSummary] = useState({ total: 0, active_count: 0, product_count: 0, service_count: 0, bundle_count: 0 });
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [activeOnly, setActiveOnly] = useState(false);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+
+  const tableContainerRef = useRef(null);
+  const pageSize = useAutoFitPageSize(tableContainerRef, {
+    rowHeight: 54,
+    headerHeight: 40,
+    minRows: 5,
+    maxRows: 22,
+    mobilePageSize: 15
+  });
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalTab, setModalTab] = useState('general'); // 'general' | 'pricing' | 'vendors_boq' | 'stock_history'
+  const [editId, setEditId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [detailData, setDetailData] = useState(null);
+  const [vendorsList, setVendorsList] = useState([]);
+  const [bundleItems, setBundleItems] = useState([]);
+  const [stockMove, setStockMove] = useState({ movement_type: 'IN', qty: '', unit_cost: '', notes: '' });
+  const [saving, setSaving] = useState(false);
+
+  const [excelModal, setExcelModal] = useState(false);
+  const [excelFile, setExcelFile] = useState(null);
+  const [importingExcel, setImportingExcel] = useState(false);
+
+  const [labelProduct, setLabelProduct] = useState(null);
+  const [quickScanCode, setQuickScanCode] = useState('');
+  const [cameraTarget, setCameraTarget] = useState(null); // null | 'quick' | 'form'
+  const videoRef = useRef(null);
+
+  const fetchProducts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set('q', search.trim());
+      if (typeFilter !== 'all') qs.set('item_type', typeFilter);
+      if (categoryFilter) qs.set('category', categoryFilter);
+      if (activeOnly) qs.set('active_only', '1');
+      const res = await apiRequest(`/api/products?${qs.toString()}`);
+      setProducts(res.data || []);
+      if (res.summary) setSummary(res.summary);
+      if (Array.isArray(res.categories)) setCategories(res.categories);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, typeFilter, categoryFilter, activeOnly, notify]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      fetchProducts();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [fetchProducts]);
+
+  useEffect(() => {
+    fetchCentralPartners({ activeOnly: true }).then(setPartners).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, typeFilter, categoryFilter, activeOnly, pageSize]);
+
+  const pagedRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return products.slice(start, start + pageSize);
+  }, [products, page, pageSize]);
+
+  const formBarcodePreviewSvg = useMemo(() => {
+    const code = String(form.barcode || form.sku || form.product_code || '').trim();
+    if (!code) return '';
+    return generateCode128Svg(code, { height: 34, barWidth: 1.35, quietZone: 6, showText: true, fontSize: 10 });
+  }, [form.barcode, form.sku, form.product_code]);
+
+  async function handleQuickBarcodeLookup(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    setQuickScanCode('');
+    try {
+      const res = await apiRequest(`/api/products/by-barcode/${encodeURIComponent(code)}`);
+      if (res?.data) {
+        notify?.(`พบรหัส ${code}: ${res.data.name}`);
+        openEditModal(res.data);
+      }
+    } catch (err) {
+      if (canWrite && String(err.message || '').includes('ไม่พบสินค้า')) {
+        notify?.(`ยังไม่พบบาร์โค้ด "${code}" — เปิดฟอร์มเพิ่มสินค้าใหม่ให้แล้ว`);
+        openAddModal('product', code);
+      } else {
+        notify?.(err.message || `ไม่พบบาร์โค้ด "${code}"`, 'error');
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!cameraTarget) return undefined;
+    if (typeof window === 'undefined' || !('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+      notify?.('เบราว์เซอร์/HTTP นี้ไม่รองรับกล้องสแกนบาร์โค้ด — สามารถใช้เครื่องยิงบาร์โค้ด USB หรือพิมพ์รหัสได้ทันที', 'info');
+      setCameraTarget(null);
+      return undefined;
+    }
+    let cancelled = false;
+    let stream = null;
+    let rafId = 0;
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        const detector = new window.BarcodeDetector({
+          formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'qr_code']
+        });
+        const tick = async () => {
+          if (cancelled) return;
+          try {
+            if (videoRef.current && videoRef.current.readyState >= 2) {
+              const found = await detector.detect(videoRef.current);
+              const raw = found?.[0]?.rawValue?.trim();
+              if (raw) {
+                const target = cameraTarget;
+                setCameraTarget(null);
+                if (target === 'form') {
+                  setForm((prev) => ({ ...prev, barcode: raw }));
+                  notify?.(`สแกนบาร์โค้ดสำเร็จ: ${raw}`);
+                } else {
+                  handleQuickBarcodeLookup(raw);
+                }
+                return;
+              }
+            }
+          } catch {}
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      } catch (err) {
+        if (!cancelled) {
+          notify?.(`ไม่สามารถเปิดกล้องได้: ${err.message}`, 'error');
+          setCameraTarget(null);
+        }
+      }
+    }
+
+    startCamera();
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [cameraTarget]);
+
+  async function loadProductDetail(id) {
+    try {
+      const res = await apiRequest(`/api/products/${id}/detail`);
+      const d = res.data;
+      setDetailData(d);
+      setVendorsList(
+        (d.vendors || []).map((v) => ({
+          partner_id: String(v.partner_id),
+          vendor_sku: v.vendor_sku || '',
+          cost_price: String(v.cost_price ?? 0),
+          lead_time_days: String(v.lead_time_days ?? 3),
+          is_preferred: Boolean(v.is_preferred),
+          notes: v.notes || ''
+        }))
+      );
+      setBundleItems(
+        (d.bundle_items || []).map((b) => ({
+          child_product_id: String(b.child_product_id),
+          qty: String(b.qty ?? 1),
+          notes: b.notes || ''
+        }))
+      );
+    } catch {}
+  }
+
+  async function openAddModal(presetType = 'product', presetBarcode = '') {
+    setEditId(null);
+    setDetailData(null);
+    setVendorsList([]);
+    setBundleItems([]);
+    setModalTab('general');
+    let nextCode = '';
+    try {
+      const res = await apiRequest(`/api/products/next-code?item_type=${presetType}`);
+      nextCode = res.product_code || res.sku || '';
+    } catch {}
+    setForm({
+      ...EMPTY_FORM,
+      item_type: presetType,
+      unit: presetType === 'service' ? 'งาน' : presetType === 'bundle' ? 'ชุด' : 'เครื่อง',
+      default_wht_rate: presetType === 'service' ? '3' : '0',
+      revenue_account_code: presetType === 'service' ? '41201' : '41101',
+      expense_account_code: presetType === 'service' ? '51210' : '51111',
+      product_code: nextCode,
+      sku: '',
+      barcode: presetBarcode || ''
+    });
+    setModalOpen(true);
+  }
+
+  async function openEditModal(item) {
+    setEditId(item.id);
+    setModalTab('general');
+    setForm({
+      product_code: item.product_code || '',
+      sku: item.sku || '',
+      item_type: item.item_type || 'product',
+      category: item.category || '',
+      sub_category: item.sub_category || '',
+      brand: item.brand || '',
+      model: item.model || '',
+      part_number: item.part_number || '',
+      tags: item.tags || '',
+      name: item.name || '',
+      description: item.description || '',
+      unit: item.unit || 'หน่วย',
+      cost_price: item.cost_price !== undefined && item.cost_price !== null ? String(item.cost_price) : '0',
+      sale_price: item.sale_price !== undefined && item.sale_price !== null ? String(item.sale_price) : '0',
+      gov_price: String(item.gov_price ?? 0),
+      wholesale_price: String(item.wholesale_price ?? 0),
+      gov_ref_code: item.gov_ref_code || '',
+      gov_ref_price: String(item.gov_ref_price ?? 0),
+      vat_mode: item.vat_mode || 'vat7',
+      default_wht_rate: String(item.default_wht_rate ?? 0),
+      warranty_months: String(item.warranty_months ?? 12),
+      warranty_terms: item.warranty_terms || '',
+      track_serial: Boolean(item.track_serial),
+      track_stock: Boolean(item.track_stock),
+      stock_qty: String(item.stock_qty ?? 0),
+      min_stock_qty: String(item.min_stock_qty ?? 0),
+      warehouse_location: item.warehouse_location || '',
+      image_data: item.image_data || '',
+      revenue_account_code: item.revenue_account_code || '41101',
+      expense_account_code: item.expense_account_code || '51111',
+      barcode: item.barcode || '',
+      notes: item.notes || '',
+      is_active: Boolean(item.is_active)
+    });
+    setModalOpen(true);
+    loadProductDetail(item.id);
+  }
+
+  async function handleTypeChangeInForm(nextType) {
+    setForm((prev) => ({
+      ...prev,
+      item_type: nextType,
+      unit:
+        !editId && (prev.unit === 'เครื่อง' || prev.unit === 'งาน' || prev.unit === 'ชุด' || prev.unit === 'หน่วย')
+          ? nextType === 'service'
+            ? 'งาน'
+            : nextType === 'bundle'
+            ? 'ชุด'
+            : 'เครื่อง'
+          : prev.unit,
+      default_wht_rate: !editId ? (nextType === 'service' ? '3' : '0') : prev.default_wht_rate,
+      revenue_account_code: !editId ? (nextType === 'service' ? '41201' : '41101') : prev.revenue_account_code,
+      expense_account_code: !editId ? (nextType === 'service' ? '51210' : '51111') : prev.expense_account_code
+    }));
+    if (!editId) {
+      try {
+        const res = await apiRequest(`/api/products/next-code?item_type=${nextType}`);
+        const code = res.product_code || res.sku || '';
+        if (code) setForm((prev) => ({ ...prev, product_code: code }));
+      } catch {}
+    }
+  }
+
+  function handleImageUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1.5 * 1024 * 1024) {
+      notify?.('รูปภาพต้องมีขนาดไม่เกิน 1.5 MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setForm((prev) => ({ ...prev, image_data: String(reader.result || '') }));
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSpecUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file || !editId) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const res = await apiRequest(`/api/products/${editId}/spec-file`, { method: 'POST', body: fd });
+      notify?.(`อัปโหลดสเปก "${res.spec_file_name}" เรียบร้อย`);
+      loadProductDetail(editId);
+      fetchProducts();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      notify?.('กรุณากรอกชื่อสินค้า / บริการ', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        cost_price: Number(form.cost_price) || 0,
+        sale_price: Number(form.sale_price) || 0,
+        gov_price: Number(form.gov_price) || 0,
+        wholesale_price: Number(form.wholesale_price) || 0,
+        gov_ref_price: Number(form.gov_ref_price) || 0,
+        default_wht_rate: Number(form.default_wht_rate) || 0,
+        warranty_months: Number(form.warranty_months) || 0,
+        stock_qty: Number(form.stock_qty) || 0,
+        min_stock_qty: Number(form.min_stock_qty) || 0
+      };
+      let targetId = editId;
+      if (editId) {
+        await apiRequest(`/api/products/${editId}`, { method: 'PUT', body: payload });
+      } else {
+        const res = await apiRequest('/api/products', { method: 'POST', body: payload });
+        targetId = res.data?.id;
+      }
+
+      if (targetId && vendorsList.length > 0) {
+        await apiRequest(`/api/products/${targetId}/vendors`, {
+          method: 'PUT',
+          body: {
+            vendors: vendorsList.map((v) => ({
+              ...v,
+              partner_id: parseInt(v.partner_id, 10),
+              cost_price: Number(v.cost_price) || 0,
+              lead_time_days: Number(v.lead_time_days) || 3
+            }))
+          }
+        });
+      }
+      if (targetId && form.item_type === 'bundle') {
+        await apiRequest(`/api/products/${targetId}/bundle-items`, {
+          method: 'PUT',
+          body: {
+            items: bundleItems.map((b) => ({
+              child_product_id: parseInt(b.child_product_id, 10),
+              qty: Number(b.qty) || 1,
+              notes: b.notes || ''
+            })),
+            recalculate_bundle_price: bundleItems.length > 0 && Number(form.sale_price) === 0
+          }
+        });
+      }
+
+      notify?.(editId ? 'บันทึกการแก้ไขสินค้า / บริการเรียบร้อยแล้ว' : 'เพิ่มสินค้า / บริการใหม่เรียบร้อยแล้ว');
+      setModalOpen(false);
+      notifyCentralUpdate('PRODUCTS');
+      fetchProducts();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleStockAdjustment() {
+    if (!editId) return;
+    if (stockMove.movement_type !== 'ADJUST' && (!stockMove.qty || Number(stockMove.qty) <= 0)) {
+      notify?.('กรุณากรอกจำนวนสินค้ามากกว่า 0', 'error');
+      return;
+    }
+    try {
+      const res = await apiRequest(`/api/products/${editId}/stock-movements`, {
+        method: 'POST',
+        body: {
+          movement_type: stockMove.movement_type,
+          qty: Number(stockMove.qty) || 0,
+          unit_cost: Number(stockMove.unit_cost) || Number(form.cost_price) || 0,
+          notes: stockMove.notes || 'ปรับสต็อกหน้าข้อมูลสินค้า'
+        }
+      });
+      notify?.(`ปรับสต็อกเรียบร้อย (คงเหลือ ${res.balance_after})`);
+      setForm((p) => ({ ...p, track_stock: true, stock_qty: String(res.balance_after) }));
+      setStockMove({ movement_type: 'IN', qty: '', unit_cost: '', notes: '' });
+      loadProductDetail(editId);
+      fetchProducts();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleDelete(item) {
+    if (!window.confirm(`ต้องการลบ "${item.product_code || item.sku} - ${item.name}" หรือไม่?`)) return;
+    try {
+      await apiRequest(`/api/products/${item.id}`, { method: 'DELETE' });
+      notify?.('ลบรายการสินค้า / บริการเรียบร้อยแล้ว');
+      notifyCentralUpdate('PRODUCTS');
+      fetchProducts();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleImportExcel(e) {
+    e.preventDefault();
+    if (!excelFile) return;
+    setImportingExcel(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', excelFile);
+      const res = await apiRequest('/api/products/import-excel', { method: 'POST', body: fd });
+      notify?.(`นำเข้าสำเร็จ: เพิ่มใหม่ ${res.created} รายการ, อัปเดต ${res.updated} รายการ`);
+      setExcelModal(false);
+      setExcelFile(null);
+      notifyCentralUpdate('PRODUCTS');
+      fetchProducts();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setImportingExcel(false);
+    }
+  }
+
+  const formCost = Number(form.cost_price) || 0;
+  const formSale = Number(form.sale_price) || 0;
+  const formProfit = formSale - formCost;
+  const formMargin = formSale > 0 ? (formProfit / formSale) * 100 : 0;
+
+  return (
+    <div className="page-fit-hd">
+      {/* Compact Header & CTA */}
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Package className="w-5 h-5 text-violet-600" />
+            ทะเบียนสินค้า บริการ และชุด BOQ (ข้อมูลกลาง)
+          </h1>
+          <p className="text-xs text-slate-500">
+            คลังสินค้า สเปก/ราคากลาง ราคาขาย 3 ระดับ ซัพพลายเออร์ ชุด BOQ และสต็อก เชื่อมตรง PPIT Sale
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {canExport && (
+            <button
+              type="button"
+              onClick={() => openWithTicket('/api/products/export').catch((e) => notify?.(e.message, 'error'))}
+              className="btn-secondary"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-600" />
+              ส่งออก Excel
+            </button>
+          )}
+          {canWrite && (
+            <>
+              <button type="button" onClick={() => setExcelModal(true)} className="btn-secondary">
+                <FileSpreadsheet className="w-3.5 h-3.5 text-violet-600" />
+                นำเข้า Excel
+              </button>
+              <button type="button" onClick={() => openAddModal('bundle')} className="btn-secondary border-violet-200 text-violet-700">
+                <Layers className="w-3.5 h-3.5" />
+                + ชุด BOQ
+              </button>
+              <button type="button" onClick={() => openAddModal('product')} className="btn-primary">
+                <Plus className="w-4 h-4" />
+                เพิ่มสินค้า / บริการ
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Compact 4-KPI Strip */}
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">รายการทั้งหมด</div>
+            <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total || 0}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+            <Tag className="w-4 h-4" />
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">สินค้า / ครุภัณฑ์</div>
+            <div className="text-lg font-bold text-sky-700 tabular-nums">{summary.product_count || 0}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+            <Package className="w-4 h-4" />
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">งานบริการ / ติดตั้ง</div>
+            <div className="text-lg font-bold text-emerald-700 tabular-nums">{summary.service_count || 0}</div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <Wrench className="w-4 h-4" />
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">ชุด BOQ / พร้อมใช้งาน</div>
+            <div className="text-lg font-bold text-indigo-700 tabular-nums">
+              {summary.bundle_count || 0} <span className="text-xs font-medium text-slate-400">({summary.active_count || 0} เปิด)</span>
+            </div>
+          </div>
+          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <Layers className="w-4 h-4" />
+          </div>
+        </div>
+      </div>
+
+      {/* Table Card */}
+      <div className="card-fit-hd">
+        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
+            {[
+              { id: 'all', label: 'ทั้งหมด' },
+              { id: 'product', label: 'สินค้า' },
+              { id: 'service', label: 'บริการ' },
+              { id: 'bundle', label: 'ชุด BOQ' }
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTypeFilter(t.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  typeFilter === t.id ? 'bg-violet-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+            <div className="relative min-w-[200px] max-w-xs flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหา รหัสสินค้า, SKU, บาร์โค้ด, ชื่อ, รายละเอียด..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+              />
+            </div>
+
+            <div className="relative w-44">
+              <Barcode className="w-3.5 h-3.5 text-violet-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={quickScanCode}
+                onChange={(e) => setQuickScanCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleQuickBarcodeLookup(quickScanCode);
+                  }
+                }}
+                placeholder="ยิงบาร์โค้ด (Enter)"
+                title="สแกนด้วยเครื่องยิงบาร์โค้ด USB เพื่อเปิดแก้ไขหรือเพิ่มสินค้าใหม่อัตโนมัติ"
+                className="w-full pl-8 pr-7 py-1.5 text-xs font-mono rounded-xl border border-violet-200 bg-violet-50/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+              />
+              <button
+                type="button"
+                onClick={() => setCameraTarget('quick')}
+                title="สแกนบาร์โค้ดด้วยกล้อง"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-violet-700 cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {categories.length > 0 && (
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer"
+              >
+                <option value="">ทุกหมวดหมู่</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(e) => setActiveOnly(e.target.checked)}
+                className="rounded border-slate-300 text-violet-600"
+              />
+              เฉพาะใช้งาน
+            </label>
+          </div>
+        </div>
+
+        <div ref={tableContainerRef} className="table-fit-hd">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-2 px-3.5 w-36">รหัสสินค้า / SKU</th>
+                <th className="py-2 px-3">รายการสินค้า / รายละเอียด</th>
+                <th className="py-2 px-3 w-22">ประเภท</th>
+                <th className="py-2 px-3 w-26 text-center">ประกัน / สเปก</th>
+                <th className="py-2 px-3 w-24 text-center">สต็อก</th>
+                {canViewCost && <th className="py-2 px-3 text-right w-26">ทุน/หน่วย</th>}
+                <th className="py-2 px-3 text-right w-32">ราคาขาย (มาตรฐาน/รัฐ)</th>
+                {canViewCost && <th className="py-2 px-3 text-right w-20">กำไร</th>}
+                <th className="py-2 px-3.5 text-right w-22">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={canViewCost ? 9 : 7} className="py-10 text-center text-slate-400">
+                    กำลังโหลดทะเบียนสินค้า...
+                  </td>
+                </tr>
+              ) : pagedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={canViewCost ? 9 : 7} className="py-10 text-center text-slate-400">
+                    ยังไม่มีรายการสินค้า/บริการ กดปุ่ม "+ เพิ่มสินค้า / บริการ" เพื่อเริ่มต้น
+                  </td>
+                </tr>
+              ) : (
+                pagedRows.map((item) => {
+                  const meta = ITEM_TYPE_META[item.item_type] || ITEM_TYPE_META.product;
+                  const salePrice = Number(item.sale_price) || 0;
+                  const govPrice = Number(item.gov_price) || 0;
+                  const costPrice = Number(item.cost_price) || 0;
+                  const margin = salePrice > 0 ? ((salePrice - costPrice) / salePrice) * 100 : 0;
+                  const lowStock = Boolean(item.track_stock) && Number(item.stock_qty) <= Number(item.min_stock_qty || 0);
+                  return (
+                    <tr key={item.id} className="hover:bg-violet-50/40 transition">
+                      <td className="py-2 px-3.5 align-middle">
+                        <div className="font-mono font-semibold text-violet-700">{item.product_code || item.sku}</div>
+                        {item.sku && item.product_code !== item.sku && (
+                          <div className="text-[10px] font-mono text-slate-600 truncate max-w-[130px]" title={`SKU: ${item.sku}`}>
+                            SKU: {item.sku}
+                          </div>
+                        )}
+                        {item.barcode && (
+                          <div className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 max-w-[130px] truncate" title={`บาร์โค้ด: ${item.barcode}`}>
+                            <Barcode className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                            <span className="truncate">{item.barcode}</span>
+                          </div>
+                        )}
+                        <div>
+                          {!item.is_active ? (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] text-rose-600 font-medium">
+                              <Ban className="w-2.5 h-2.5" /> ปิดใช้
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-600 font-medium">
+                              <CheckCircle2 className="w-2.5 h-2.5" /> ใช้งาน
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 align-middle max-w-xs">
+                        <div className="flex items-center gap-2">
+                          {item.image_data && (
+                            <img src={item.image_data} alt="" className="w-7 h-7 rounded-md object-cover border border-slate-200 shrink-0" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900 truncate">{item.name}</div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              {[item.brand, item.model, item.part_number, item.description].filter(Boolean).join(' • ') || item.category || '—'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 align-middle">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${meta.badge}`}>
+                          {meta.short}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 align-middle text-center text-[11px]">
+                        <div className="text-slate-700 font-medium">{item.warranty_months ?? 12} เดือน</div>
+                        {item.spec_file_path && (
+                          <span className="text-[10px] text-indigo-600 font-semibold">มี PDF สเปก</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 align-middle text-center">
+                        {item.track_stock ? (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              lowStock
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}
+                          >
+                            {lowStock && <AlertTriangle className="w-2.5 h-2.5" />}
+                            {item.stock_qty} {item.unit}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">ตามสั่งซื้อ</span>
+                        )}
+                      </td>
+                      {canViewCost && (
+                        <td className="py-2 px-3 align-middle text-right font-mono tabular-nums text-slate-500">
+                          ฿{formatCurrency(costPrice)}
+                        </td>
+                      )}
+                      <td className="py-2 px-3 align-middle text-right font-mono tabular-nums">
+                        <div className="font-bold text-slate-900">฿{formatCurrency(salePrice)}</div>
+                        {govPrice > 0 && (
+                          <div className="text-[10px] text-sky-700">รัฐ: ฿{formatCurrency(govPrice)}</div>
+                        )}
+                      </td>
+                      {canViewCost && (
+                        <td className="py-2 px-3 align-middle text-right tabular-nums">
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                              margin >= 20
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : margin > 0
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {margin.toFixed(1)}%
+                          </span>
+                        </td>
+                      )}
+                      <td className="py-2 px-3.5 align-middle text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setLabelProduct(item)}
+                            title="พิมพ์สติกเกอร์บาร์โค้ด"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-violet-700 hover:bg-violet-50 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          {canWrite && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              title="แก้ไข / ดูรายละเอียด"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item)}
+                              title="ลบ"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <PaginationBar
+          totalItems={products.length}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          autoFit
+          compact
+        />
+      </div>
+
+      {/* 4-Tab Comprehensive Product Modal */}
+      {modalOpen && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ข้อมูลสินค้า / บริการ">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-lg animate-modal-in">
+            <div className="px-6 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 shrink-0">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  {editId ? `แก้ไขสินค้า / บริการ (${form.product_code || form.sku})` : 'เพิ่มสินค้า / บริการใหม่'}
+                </h2>
+                <p className="text-xs text-slate-500">จัดการสเปก ราคากลาง ราคา 3 ระดับ ซัพพลายเออร์ ชุด BOQ และสต็อก</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex bg-slate-200/70 p-0.5 rounded-xl text-xs font-semibold">
+                  {[
+                    { id: 'general', label: '1. สเปก & รูป/PDF', icon: FileText },
+                    { id: 'pricing', label: '2. ราคา 3 ระดับ & บัญชี', icon: TrendingUp },
+                    { id: 'vendors_boq', label: form.item_type === 'bundle' ? '3. ชุด BOQ & ซัพพลายเออร์' : '3. ซัพพลายเออร์', icon: Truck },
+                    ...(editId ? [{ id: 'stock_history', label: '4. สต็อก & ประวัติราคา', icon: Box }] : [])
+                  ].map((t) => {
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setModalTab(t.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg cursor-pointer ${
+                          modalTab === t.id ? 'bg-white text-violet-700 shadow-2xs' : 'text-slate-600'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+              {/* TAB 1: GENERAL & SPEC */}
+              {modalTab === 'general' && (
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">ประเภท *</label>
+                      <select
+                        value={form.item_type}
+                        onChange={(e) => handleTypeChangeInForm(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="product">สินค้า (ฮาร์ดแวร์/ครุภัณฑ์)</option>
+                        <option value="service">งานบริการ / ติดตั้ง / MA</option>
+                        <option value="bundle">ชุดสินค้า / BOQ โครงการ</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-semibold text-violet-700 mb-1 flex items-center justify-between">
+                        <span>รหัสสินค้า *</span>
+                        <span className="px-1.5 py-0.2 rounded bg-violet-50 border border-violet-200 text-[10px] font-medium">Auto-run</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={form.product_code}
+                        onChange={(e) => setForm({ ...form, product_code: e.target.value.toUpperCase() })}
+                        placeholder="PRD-0001"
+                        className="w-full px-3 py-2 text-xs font-mono font-semibold text-violet-800 bg-violet-50/40 rounded-xl border border-violet-300"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">รหัสสินค้า (SKU)</label>
+                      <input
+                        type="text"
+                        value={form.sku}
+                        onChange={(e) => setForm({ ...form, sku: e.target.value.toUpperCase() })}
+                        placeholder="กรอกเอง (ไม่บังคับ)"
+                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
+                      <input
+                        type="text"
+                        value={form.category}
+                        onChange={(e) => setForm({ ...form, category: e.target.value })}
+                        placeholder="คอมพิวเตอร์, เครือข่าย"
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">หน่วยนับ</label>
+                      <input
+                        type="text"
+                        value={form.unit}
+                        onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">ยี่ห้อ (Brand)</label>
+                      <input
+                        type="text"
+                        value={form.brand}
+                        onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                        placeholder="HP, Dell, Cisco, Ruijie..."
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">รุ่น (Model)</label>
+                      <input
+                        type="text"
+                        value={form.model}
+                        onChange={(e) => setForm({ ...form, model: e.target.value })}
+                        placeholder="ProOne 440 G9..."
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Part Number / รหัสผู้ผลิต</label>
+                      <input
+                        type="text"
+                        value={form.part_number}
+                        onChange={(e) => setForm({ ...form, part_number: e.target.value })}
+                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">ชื่อสินค้า / บริการ *</label>
+                    <input
+                      type="text"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">รายละเอียดสเปก (แสดงในใบเสนอราคา)</label>
+                    <textarea
+                      rows={2}
+                      value={form.description}
+                      onChange={(e) => setForm({ ...form, description: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                    />
+                  </div>
+
+                  {/* Barcode Input + Live Code128 Preview */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-violet-50/40 p-3 rounded-2xl border border-violet-200/80">
+                    <div className="sm:col-span-7 space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                        <Barcode className="w-3.5 h-3.5 text-violet-600" />
+                        รหัสบาร์โค้ด (EAN-13 / Code 128 — รองรับเครื่องยิง USB)
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={form.barcode}
+                          onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.preventDefault();
+                          }}
+                          placeholder="ยิงบาร์โค้ดสินค้าหรือกดสุ่ม EAN-13"
+                          className="flex-1 min-w-[160px] px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, barcode: generateEan13Barcode(p.product_code || p.sku) }))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-violet-200 text-violet-700 hover:bg-violet-50 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3" /> สุ่ม EAN-13
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, barcode: p.product_code || p.sku || '' }))}
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
+                        >
+                          ใช้รหัสสินค้า
+                        </button>
+                        {form.sku && (
+                          <button
+                            type="button"
+                            onClick={() => setForm((p) => ({ ...p, barcode: p.sku }))}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
+                          >
+                            ใช้ SKU
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setCameraTarget('form')}
+                          title="สแกนบาร์โค้ดด้วยกล้อง"
+                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
+                        >
+                          <Camera className="w-3 h-3" /> กล้อง
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-5 flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                      <div className="flex-1 min-w-0 text-center">
+                        {formBarcodePreviewSvg ? (
+                          <div dangerouslySetInnerHTML={{ __html: formBarcodePreviewSvg }} />
+                        ) : (
+                          <div className="text-[11px] text-slate-400 py-2">กรอกบาร์โค้ดหรือรหัสสินค้าเพื่อดูตัวอย่าง</div>
+                        )}
+                      </div>
+                      {(form.barcode || form.sku || form.product_code) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLabelProduct({
+                              ...form,
+                              id: editId,
+                              sale_price: Number(form.sale_price) || 0
+                            })
+                          }
+                          title="พิมพ์สติกเกอร์บาร์โค้ด"
+                          className="shrink-0 inline-flex flex-col items-center justify-center px-2 py-1.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 text-[10px] font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5 mb-0.5" />
+                          พิมพ์
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0">
+                        {form.image_data ? (
+                          <img src={form.image_data} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 text-slate-300" />
+                        )}
+                      </div>
+                      <div className="space-y-1 text-xs">
+                        <div className="font-semibold text-slate-700">รูปภาพสินค้า</div>
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 cursor-pointer font-medium">
+                          <Upload className="w-3.5 h-3.5" /> เลือกรูปภาพ
+                          <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                        </label>
+                        {form.image_data && (
+                          <button
+                            type="button"
+                            onClick={() => setForm({ ...form, image_data: '' })}
+                            className="ml-2 text-rose-600 hover:underline cursor-pointer"
+                          >
+                            ลบรูป
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 text-xs">
+                      <div className="font-semibold text-slate-700">ไฟล์สเปก / Datasheet (PDF)</div>
+                      {editId ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer font-medium">
+                            <Upload className="w-3.5 h-3.5" /> อัปโหลด PDF สเปก
+                            <input type="file" accept=".pdf,image/*" onChange={handleSpecUpload} className="hidden" />
+                          </label>
+                          {detailData?.spec_file_path && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openWithTicket(`/api/files?path=${encodeURIComponent(detailData.spec_file_path)}`).catch((err) =>
+                                  notify?.(err.message, 'error')
+                                )
+                              }
+                              className="text-indigo-700 underline cursor-pointer truncate max-w-[200px]"
+                            >
+                              {detailData.spec_file_name || 'เปิดไฟล์สเปก'}
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-400">บันทึกสินค้าก่อน จึงจะอัปโหลดไฟล์ PDF สเปกได้</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: MULTI-TIER PRICING, WARRANTY & GL */}
+              {modalTab === 'pricing' && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200">
+                    {canViewCost && (
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">ราคาทุนมาตรฐาน (บาท)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={form.cost_price}
+                          onChange={(e) => setForm({ ...form, cost_price: e.target.value })}
+                          className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white"
+                        />
+                        {detailData?.last_cost_price > 0 && (
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            ทุนซื้อล่าสุด: ฿{formatCurrency(detailData.last_cost_price)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">ราคาขายมาตรฐาน / เอกชน</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={form.sale_price}
+                        onChange={(e) => setForm({ ...form, sale_price: e.target.value })}
+                        className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-sky-800 mb-1">ราคาราชการ / e-GP</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={form.gov_price}
+                        onChange={(e) => setForm({ ...form, gov_price: e.target.value })}
+                        className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border border-sky-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">ราคาขายส่ง / ตัวแทน</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={form.wholesale_price}
+                        onChange={(e) => setForm({ ...form, wholesale_price: e.target.value })}
+                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">ราคากลาง DE / อ้างอิง</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={form.gov_ref_price}
+                        onChange={(e) => setForm({ ...form, gov_ref_price: e.target.value })}
+                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">รหัสเกณฑ์ราคากลาง</label>
+                      <input
+                        type="text"
+                        value={form.gov_ref_code}
+                        onChange={(e) => setForm({ ...form, gov_ref_code: e.target.value })}
+                        placeholder="เช่น ICT-69-01"
+                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    {canViewCost && formSale > 0 && (
+                      <div className="sm:col-span-3 flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                        <span className="text-slate-600">กำไรขั้นต้น (มาตรฐาน vs ทุน):</span>
+                        <span className={`font-bold tabular-nums ${formProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                          ฿{formatCurrency(formProfit)} ({formMargin.toFixed(1)}%)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">VAT</label>
+                      <select
+                        value={form.vat_mode}
+                        onChange={(e) => setForm({ ...form, vat_mode: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="vat7">คิด VAT 7%</option>
+                        <option value="exempt">ยกเว้น VAT</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">หัก ณ ที่จ่ายเริ่มต้น</label>
+                      <select
+                        value={form.default_wht_rate}
+                        onChange={(e) => setForm({ ...form, default_wht_rate: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="0">0% (ไม่หัก)</option>
+                        <option value="1">1%</option>
+                        <option value="2">2%</option>
+                        <option value="3">3% (บริการ)</option>
+                        <option value="5">5% (เช่า)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">รับประกัน (เดือน)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.warranty_months}
+                        onChange={(e) => setForm({ ...form, warranty_months: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">รูปแบบประกัน</label>
+                      <input
+                        type="text"
+                        value={form.warranty_terms}
+                        onChange={(e) => setForm({ ...form, warranty_terms: e.target.value })}
+                        placeholder="On-Site NBD / Carry-in"
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-200/70">
+                    <div>
+                      <label className="block text-xs font-semibold text-indigo-900 mb-1">ผังบัญชีรายได้ (GL)</label>
+                      <input
+                        type="text"
+                        value={form.revenue_account_code}
+                        onChange={(e) => setForm({ ...form, revenue_account_code: e.target.value })}
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-indigo-200 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-indigo-900 mb-1">ผังบัญชีต้นทุน/ซื้อ (GL)</label>
+                      <input
+                        type="text"
+                        value={form.expense_account_code}
+                        onChange={(e) => setForm({ ...form, expense_account_code: e.target.value })}
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-indigo-200 bg-white"
+                      />
+                    </div>
+                    <div className="flex items-end pb-1">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={form.track_serial}
+                          onChange={(e) => setForm({ ...form, track_serial: e.target.checked })}
+                          className="rounded border-slate-300 text-indigo-600"
+                        />
+                        <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                        ติดตาม Serial Number (S/N)
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: VENDORS & BUNDLE BOQ */}
+              {modalTab === 'vendors_boq' && (
+                <div className="space-y-4">
+                  {form.item_type === 'bundle' && (
+                    <div className="bg-violet-50/60 p-4 rounded-2xl border border-violet-200 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-bold text-violet-900">รายการสินค้าย่อยในชุด BOQ</div>
+                        <button
+                          type="button"
+                          onClick={() => setBundleItems((p) => [...p, { child_product_id: '', qty: '1', notes: '' }])}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-violet-300 text-violet-700 text-xs font-semibold cursor-pointer"
+                        >
+                          + เพิ่มส่วนประกอบชุด
+                        </button>
+                      </div>
+                      {bundleItems.length === 0 ? (
+                        <div className="text-xs text-slate-500">ยังไม่มีสินค้าย่อยในชุดนี้</div>
+                      ) : (
+                        bundleItems.map((bi, i) => (
+                          <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                            <select
+                              value={bi.child_product_id}
+                              onChange={(e) =>
+                                setBundleItems((p) =>
+                                  p.map((x, idx) => (idx === i ? { ...x, child_product_id: e.target.value } : x))
+                                )
+                              }
+                              className="col-span-7 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                            >
+                              <option value="">— เลือกสินค้า/บริการย่อย —</option>
+                              {products
+                                .filter((p) => p.id !== editId)
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.product_code || p.sku}{p.sku && p.sku !== p.product_code ? ` (${p.sku})` : ''} - {p.name} (฿{formatCurrency(p.sale_price)})
+                                  </option>
+                                ))}
+                            </select>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              value={bi.qty}
+                              onChange={(e) =>
+                                setBundleItems((p) => p.map((x, idx) => (idx === i ? { ...x, qty: e.target.value } : x)))
+                              }
+                              className="col-span-3 px-2.5 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 bg-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setBundleItems((p) => p.filter((_, idx) => idx !== i))}
+                              className="col-span-2 p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer flex justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-slate-800">ซัพพลายเออร์เทียบราคา (Vendor Price List)</div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVendorsList((p) => [
+                            ...p,
+                            { partner_id: '', vendor_sku: '', cost_price: '0', lead_time_days: '3', is_preferred: p.length === 0, notes: '' }
+                          ])
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
+                      >
+                        + เพิ่มซัพพลายเออร์
+                      </button>
+                    </div>
+                    {vendorsList.length === 0 ? (
+                      <div className="text-xs text-slate-400">ยังไม่ได้ผูกซัพพลายเออร์สำหรับสินค้านี้</div>
+                    ) : (
+                      vendorsList.map((v, i) => (
+                        <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                          <select
+                            value={v.partner_id}
+                            onChange={(e) =>
+                              setVendorsList((p) => p.map((x, idx) => (idx === i ? { ...x, partner_id: e.target.value } : x)))
+                            }
+                            className="col-span-5 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                          >
+                            <option value="">— เลือกซัพพลายเออร์จากระบบกลาง —</option>
+                            {partners.map((pt) => (
+                              <option key={pt.id} value={pt.id}>
+                                {pt.name} ({pt.partner_code})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            placeholder="รหัสผู้ขาย"
+                            value={v.vendor_sku}
+                            onChange={(e) =>
+                              setVendorsList((p) => p.map((x, idx) => (idx === i ? { ...x, vendor_sku: e.target.value } : x)))
+                            }
+                            className="col-span-2 px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                          />
+                          {canViewCost && (
+                            <input
+                              type="number"
+                              step="0.01"
+                              placeholder="ทุน"
+                              value={v.cost_price}
+                              onChange={(e) =>
+                                setVendorsList((p) => p.map((x, idx) => (idx === i ? { ...x, cost_price: e.target.value } : x)))
+                              }
+                              className="col-span-2 px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 bg-white"
+                            />
+                          )}
+                          <input
+                            type="number"
+                            placeholder="วันส่ง"
+                            value={v.lead_time_days}
+                            onChange={(e) =>
+                              setVendorsList((p) =>
+                                p.map((x, idx) => (idx === i ? { ...x, lead_time_days: e.target.value } : x))
+                              )
+                            }
+                            className="col-span-2 px-2 py-1.5 text-xs text-center rounded-lg border border-slate-300 bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setVendorsList((p) => p.filter((_, idx) => idx !== i))}
+                            className="col-span-1 p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer flex justify-center"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: STOCK MOVEMENTS & PRICE HISTORY */}
+              {modalTab === 'stock_history' && editId && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200 items-end">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pb-1.5">
+                      <input
+                        type="checkbox"
+                        checked={form.track_stock}
+                        onChange={(e) => setForm({ ...form, track_stock: e.target.checked })}
+                        className="rounded border-slate-300 text-violet-600"
+                      />
+                      เปิดคุมสต็อกสินค้านี้
+                    </label>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">คงเหลือปัจจุบัน</label>
+                      <input
+                        type="number"
+                        value={form.stock_qty}
+                        onChange={(e) => setForm({ ...form, stock_qty: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">จุดแจ้งเตือนขั้นต่ำ</label>
+                      <input
+                        type="number"
+                        value={form.min_stock_qty}
+                        onChange={(e) => setForm({ ...form, min_stock_qty: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">ตำแหน่งจัดเก็บ</label>
+                      <input
+                        type="text"
+                        value={form.warehouse_location}
+                        onChange={(e) => setForm({ ...form, warehouse_location: e.target.value })}
+                        placeholder="คลังหลัก / ชั้น A1"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick Stock Movement */}
+                  <div className="grid grid-cols-12 gap-2 items-end bg-emerald-50/50 p-3 rounded-2xl border border-emerald-200">
+                    <div className="col-span-3">
+                      <label className="block text-[11px] font-semibold text-emerald-900 mb-1">เคลื่อนไหวสต็อก</label>
+                      <select
+                        value={stockMove.movement_type}
+                        onChange={(e) => setStockMove({ ...stockMove, movement_type: e.target.value })}
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-emerald-300 bg-white"
+                      >
+                        <option value="IN">รับเข้า (+IN)</option>
+                        <option value="OUT">เบิกออก (-OUT)</option>
+                        <option value="ADJUST">ปรับยอดใหม่ (ADJUST)</option>
+                      </select>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-[11px] font-semibold text-emerald-900 mb-1">จำนวน</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={stockMove.qty}
+                        onChange={(e) => setStockMove({ ...stockMove, qty: e.target.value })}
+                        className="w-full px-2 py-1.5 text-xs font-mono rounded-lg border border-emerald-300 bg-white"
+                      />
+                    </div>
+                    <div className="col-span-5">
+                      <label className="block text-[11px] font-semibold text-emerald-900 mb-1">หมายเหตุ / เลขอ้างอิง</label>
+                      <input
+                        type="text"
+                        value={stockMove.notes}
+                        onChange={(e) => setStockMove({ ...stockMove, notes: e.target.value })}
+                        placeholder="รับของจาก PO / เบิกติดตั้งสัญญา"
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-emerald-300 bg-white"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <button
+                        type="button"
+                        onClick={handleStockAdjustment}
+                        className="w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        บันทึกสต็อก
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Histories */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                    <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="px-3 py-2 bg-slate-50 font-bold text-slate-700 border-b border-slate-200 flex items-center gap-1.5">
+                        <Box className="w-3.5 h-3.5 text-emerald-600" /> ประวัติเคลื่อนไหวสต็อก
+                      </div>
+                      <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                        {(detailData?.stock_movements || []).length === 0 ? (
+                          <div className="p-3 text-center text-slate-400">ยังไม่มีรายการ</div>
+                        ) : (
+                          detailData.stock_movements.map((sm) => (
+                            <div key={sm.id} className="px-3 py-1.5 flex items-center justify-between">
+                              <div>
+                                <span className="font-bold mr-1.5">{sm.movement_type}</span>
+                                <span className="text-slate-600">{sm.notes || sm.ref_doc_no || '-'}</span>
+                              </div>
+                              <div className="font-mono font-bold tabular-nums">
+                                {sm.qty_change > 0 ? `+${sm.qty_change}` : sm.qty_change} → {sm.balance_after}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    {canViewCost && (
+                      <div className="border border-slate-200 rounded-xl overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 font-bold text-slate-700 border-b border-slate-200 flex items-center gap-1.5">
+                          <History className="w-3.5 h-3.5 text-violet-600" /> ประวัติการปรับราคา
+                        </div>
+                        <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                          {(detailData?.price_history || []).length === 0 ? (
+                            <div className="p-3 text-center text-slate-400">ยังไม่มีประวัติปรับราคา</div>
+                          ) : (
+                            detailData.price_history.map((ph) => (
+                              <div key={ph.id} className="px-3 py-1.5 flex items-center justify-between text-[11px]">
+                                <span className="text-slate-500">{formatThaiDate(ph.changed_at?.slice(0, 10))}</span>
+                                <span className="font-mono">
+                                  ทุน {formatCurrency(ph.old_cost)}→{formatCurrency(ph.new_cost)} | ขาย {formatCurrency(ph.old_sale)}→{formatCurrency(ph.new_sale)}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                    className="rounded border-slate-300 text-violet-600"
+                  />
+                  เปิดใช้งานรายการนี้ในหน้าออกเอกสารขาย
+                </label>
+
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
+                    ยกเลิก
+                  </button>
+                  <button type="submit" disabled={saving} className="btn-primary">
+                    {saving ? 'กำลังบันทึก...' : editId ? 'บันทึกการแก้ไข' : 'บันทึกสินค้า / บริการ'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Excel Import Modal */}
+      {excelModal && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="นำเข้าสินค้าจาก Excel">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-violet-50/70">
+              <h3 className="text-sm font-bold text-slate-900">นำเข้าทะเบียนสินค้าจาก Excel (.xlsx)</h3>
+              <button
+                type="button"
+                onClick={() => setExcelModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleImportExcel} className="p-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span>ดาวน์โหลดไฟล์เทมเพลตมาตรฐาน:</span>
+                <button
+                  type="button"
+                  onClick={() => openWithTicket('/api/products/excel-template').catch((e) => notify?.(e.message, 'error'))}
+                  className="btn-secondary py-1! min-h-7!"
+                >
+                  <Download className="w-3.5 h-3.5" /> เทมเพลต .xlsx
+                </button>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">เลือกไฟล์ Excel สินค้า *</label>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setExcelModal(false)} className="btn-secondary">
+                  ปิด
+                </button>
+                <button type="submit" disabled={importingExcel} className="btn-primary">
+                  {importingExcel ? 'กำลังนำเข้า...' : 'นำเข้าข้อมูล'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {labelProduct && (
+        <BarcodeLabelPrintModal product={labelProduct} onClose={() => setLabelProduct(null)} notify={notify} />
+      )}
+
+      {cameraTarget && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="สแกนบาร์โค้ดด้วยกล้อง">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Camera className="w-4 h-4 text-violet-600" /> สแกนบาร์โค้ดด้วยกล้อง
+              </span>
+              <button
+                type="button"
+                onClick={() => setCameraTarget(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-2 text-center">
+              <video ref={videoRef} playsInline muted className="w-full rounded-xl bg-slate-900 aspect-video object-cover" />
+              <p className="text-xs text-slate-500">หันบาร์โค้ดเข้าหากล้อง ระบบจะอ่านอัตโนมัติ</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

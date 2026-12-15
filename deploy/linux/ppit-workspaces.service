@@ -1,0 +1,15 @@
+[Unit]
+Description=PPIT Sale, Doc and e-GP
+After=network.target
+
+[Service]
+Type=simple
+User=ppit
+Group=ppit
+WorkingDirectory=/opt/ppit/current/backend
+EnvironmentFile=/etc/ppit/ppit.env
+ExecStart=/usr/bin/node server/index.js
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

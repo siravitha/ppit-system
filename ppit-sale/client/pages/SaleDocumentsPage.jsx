@@ -1,0 +1,879 @@
+import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FileText,
+  Receipt,
+  FileCheck2,
+  FileSpreadsheet,
+  Plus,
+  Search,
+  Pencil,
+  Printer,
+  ArrowRightLeft,
+  Banknote,
+  ShieldCheck,
+  Ban,
+  Trash2,
+  Download,
+  X,
+  TrendingUp,
+  Send,
+  Truck,
+  FileCode2,
+  Sparkles,
+  Copy
+} from 'lucide-react';
+import { apiRequest, openWithTicket } from '../../../client/src/api';
+import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
+import { hasPerm } from '../../../client/src/utils/permissions';
+import { SALE_DOC_TYPES, saleStatusBadgeClass } from '../utils/saleCalc';
+import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
+import { notifyCentralUpdate, subscribeCentralUpdate } from '../../../client/src/utils/centralData';
+import SaleDocFormModal from '../components/SaleDocFormModal';
+import SaleDocPrintModal from '../components/SaleDocPrintModal';
+import SalePaymentModal from '../components/SalePaymentModal';
+import DeliveryOrderModal from '../components/DeliveryOrderModal';
+
+const SECTION_CONFIG = {
+  quotations: {
+    title: 'ใบเสนอราคา & BOQ คำนวณกำไร',
+    subtitle: 'สร้างใบเสนอราคาพร้อมโหมด BOQ ต้นทุน-กำไร และแปลงเป็นใบวางบิล/ใบแจ้งหนี้ได้ใน 1 คลิก',
+    docTypes: ['QT'],
+    defaultCreateType: 'QT',
+    createLabel: '+ สร้างใบเสนอราคา (QT)',
+    icon: FileText
+  },
+  billing: {
+    title: 'ใบวางบิล & ใบแจ้งหนี้',
+    subtitle: 'ติดตามยอดวางบิล ครบกำหนดชำระ เชื่อมงวดงานสัญญา และรับชำระเงิน',
+    docTypes: ['BL', 'IV'],
+    defaultCreateType: 'IV',
+    createLabel: '+ สร้างใบแจ้งหนี้ (IV)',
+    icon: FileSpreadsheet
+  },
+  invoices: {
+    title: 'ใบกำกับภาษี / ใบแจ้งหนี้ (Tax Invoice)',
+    subtitle: 'ออกใบกำกับภาษีมาตรฐานสรรพากร พร้อมหัก ณ ที่จ่าย ประกันผลงาน และ QR พร้อมเพย์',
+    docTypes: ['TX'],
+    defaultCreateType: 'TX',
+    createLabel: '+ สร้างใบกำกับภาษี (TX)',
+    icon: Receipt
+  },
+  receipts: {
+    title: 'ใบเสร็จรับเงิน (Receipt)',
+    subtitle: 'ทะเบียนใบเสร็จรับเงินทั้งหมด ทั้งที่ออกอัตโนมัติตอนรับเงินและออกแยก',
+    docTypes: ['RC'],
+    defaultCreateType: 'RC',
+    createLabel: '+ สร้างใบเสร็จรับเงิน (RC)',
+    icon: FileCheck2
+  },
+  adjustments: {
+    title: 'ใบลดหนี้ & ใบเพิ่มหนี้ (CN / DN)',
+    subtitle: 'ปรับลดหรือเพิ่มมูลค่าสินค้า/บริการจากใบแจ้งหนี้หรือใบกำกับภาษีเดิม',
+    docTypes: ['CN', 'DN'],
+    defaultCreateType: 'CN',
+    createLabel: '+ สร้างใบลดหนี้ (CN)',
+    icon: ArrowRightLeft
+  }
+};
+
+export default function SaleDocumentsPage({
+  section = 'quotations',
+  currentUser,
+  notify,
+  pendingSaleDraft = null,
+  onClearPendingSaleDraft
+}) {
+  const cfg = SECTION_CONFIG[section] || SECTION_CONFIG.quotations;
+  const HeaderIcon = cfg.icon;
+  const canWrite = hasPerm(currentUser, 'can_write_sale');
+  const canDelete = hasPerm(currentUser, 'can_delete');
+  const canApprove = hasPerm(currentUser, 'can_approve');
+  const canExport = hasPerm(currentUser, 'can_export');
+  const canViewCost = hasPerm(currentUser, 'view_cost_margin');
+
+  const [docs, setDocs] = useState([]);
+  const [summary, setSummary] = useState({});
+  const [loading, setLoading] = useState(true);
+
+  const [subType, setSubType] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+
+  const tableRef = useRef(null);
+  const pageSize = useAutoFitPageSize(tableRef, {
+    rowHeight: 56,
+    headerHeight: 40,
+    minRows: 5,
+    maxRows: 22,
+    mobilePageSize: 15,
+    watch: section
+  });
+
+  const [formModal, setFormModal] = useState(null); // { doc?, draft?, defaultDocType }
+  const [printDoc, setPrintDoc] = useState(null);
+  const [payDoc, setPayDoc] = useState(null);
+  const [convertMenuDocId, setConvertMenuDocId] = useState(null);
+  const [voidTarget, setVoidTarget] = useState(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [doTarget, setDoTarget] = useState(null);
+  const [followUpDraft, setFollowUpDraft] = useState(null);
+  const [followUpLoading, setFollowUpLoading] = useState(false);
+
+  useEffect(() => {
+    setSubType('all');
+    setStatusFilter('');
+    setOverdueOnly(false);
+    setPage(1);
+    setConvertMenuDocId(null);
+    setFollowUpDraft(null);
+  }, [section]);
+
+  // Consume deep-link draft (e.g. created from Contract Installment tab)
+  useEffect(() => {
+    if (!pendingSaleDraft) return;
+    setFormModal({
+      draft: pendingSaleDraft,
+      defaultDocType: pendingSaleDraft.doc_type || cfg.defaultCreateType
+    });
+    onClearPendingSaleDraft?.();
+  }, [pendingSaleDraft, cfg.defaultCreateType, onClearPendingSaleDraft]);
+
+  const activeDocTypesQuery = useMemo(() => {
+    if (subType !== 'all' && cfg.docTypes.includes(subType)) return subType;
+    return cfg.docTypes.join(',');
+  }, [subType, cfg.docTypes]);
+
+  const loadDocs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ doc_type: activeDocTypesQuery });
+      if (search.trim()) qs.set('q', search.trim());
+      if (statusFilter) qs.set('status', statusFilter);
+      if (overdueOnly) qs.set('overdue_only', '1');
+      const res = await apiRequest(`/api/sale/documents?${qs.toString()}`);
+      setDocs(res.data || []);
+      setSummary(res.summary || {});
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [activeDocTypesQuery, search, statusFilter, overdueOnly, notify]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      loadDocs();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [loadDocs]);
+
+  useEffect(() => {
+    const unsub = subscribeCentralUpdate('SALE_DOCS', loadDocs);
+    return () => unsub();
+  }, [loadDocs]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, overdueOnly, subType, pageSize]);
+
+  const pagedRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return docs.slice(start, start + pageSize);
+  }, [docs, page, pageSize]);
+
+  const allStatusOptions = useMemo(() => {
+    const set = new Set();
+    for (const dt of cfg.docTypes) {
+      for (const st of SALE_DOC_TYPES[dt]?.statusOptions || []) set.add(st);
+    }
+    return [...set];
+  }, [cfg.docTypes]);
+
+  async function handleConvert(srcDoc, targetType) {
+    setConvertMenuDocId(null);
+    const targetMeta = SALE_DOC_TYPES[targetType];
+    if (!window.confirm(`ยืนยันแปลง ${srcDoc.doc_number} เป็น "${targetMeta?.label || targetType}" หรือไม่?`)) {
+      return;
+    }
+    try {
+      const res = await apiRequest(`/api/sale/documents/${srcDoc.id}/convert`, {
+        method: 'POST',
+        body: { target_type: targetType }
+      });
+      notify?.(`สร้าง ${res.data.doc_number} จาก ${srcDoc.doc_number} เรียบร้อย`);
+      notifyCentralUpdate('SALE_DOCS');
+      loadDocs();
+      setPrintDoc(res.data);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleApprove(doc) {
+    if (!window.confirm(`ยืนยันอนุมัติเอกสาร ${doc.doc_number} หรือไม่?`)) return;
+    try {
+      await apiRequest(`/api/sale/documents/${doc.id}/approve`, { method: 'POST', body: {} });
+      notify?.(`อนุมัติเอกสาร ${doc.doc_number} เรียบร้อยแล้ว`);
+      notifyCentralUpdate('SALE_DOCS');
+      loadDocs();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteDraft(doc) {
+    if (!window.confirm(`ต้องการลบร่างเอกสาร ${doc.doc_number} ถาวรใช่หรือไม่?`)) return;
+    try {
+      await apiRequest(`/api/sale/documents/${doc.id}`, { method: 'DELETE' });
+      notify?.(`ลบร่างเอกสาร ${doc.doc_number} เรียบร้อย`);
+      notifyCentralUpdate('SALE_DOCS');
+      loadDocs();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleGenerateFollowUpDraft(doc) {
+    setFollowUpLoading(true);
+    try {
+      const result = await apiRequest(`/api/sale/documents/${doc.id}/ai-follow-up-draft`, {
+        method: 'POST',
+        body: {}
+      });
+      setFollowUpDraft(result);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setFollowUpLoading(false);
+    }
+  }
+
+  async function handleCopyFollowUpDraft() {
+    if (!followUpDraft?.draft) return;
+    try {
+      await navigator.clipboard.writeText(`${followUpDraft.draft.subject}\n\n${followUpDraft.draft.message}`);
+      notify?.('คัดลอกร่างข้อความแล้ว');
+    } catch (err) {
+      notify?.(`คัดลอกข้อความไม่สำเร็จ: ${err.message}`, 'error');
+    }
+  }
+
+  async function handleConfirmVoid(e) {
+    e.preventDefault();
+    if (!voidTarget || !voidReason.trim()) return;
+    try {
+      await apiRequest(`/api/sale/documents/${voidTarget.id}/void`, {
+        method: 'POST',
+        body: { reason_text: voidReason.trim() }
+      });
+      notify?.(`ยกเลิกเอกสาร ${voidTarget.doc_number} เรียบร้อยแล้ว`);
+      setVoidTarget(null);
+      setVoidReason('');
+      notifyCentralUpdate('SALE_DOCS');
+      loadDocs();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleExportExcel() {
+    try {
+      const qs = new URLSearchParams({ doc_type: activeDocTypesQuery });
+      if (statusFilter) qs.set('status', statusFilter);
+      if (search.trim()) qs.set('q', search.trim());
+      await openWithTicket(`/api/sale/export?${qs.toString()}`);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="page-fit-hd">
+      {/* Page Title & Primary CTAs */}
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <HeaderIcon className="w-5 h-5 text-emerald-600" />
+            {cfg.title}
+          </h1>
+          <AccountingPrintCenter currentUser={currentUser} initial={section==='quotations'?'BOQ':'COLLECTION'} />
+          <p className="text-xs text-slate-500">{cfg.subtitle}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canExport && (
+            <button type="button" onClick={handleExportExcel} className="btn-secondary">
+              <Download className="w-3.5 h-3.5 text-emerald-600" />
+              ส่งออก Excel
+            </button>
+          )}
+          {canWrite && section === 'billing' && (
+            <button
+              type="button"
+              onClick={() => setFormModal({ defaultDocType: 'BL' })}
+              className="btn-secondary border-sky-200 text-sky-700 hover:bg-sky-50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              สร้างใบวางบิล (BL)
+            </button>
+          )}
+          {canWrite && section === 'adjustments' && (
+            <button
+              type="button"
+              onClick={() => setFormModal({ defaultDocType: 'DN' })}
+              className="btn-secondary border-violet-200 text-violet-700 hover:bg-violet-50"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              สร้างใบเพิ่มหนี้ (DN)
+            </button>
+          )}
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => setFormModal({ defaultDocType: cfg.defaultCreateType })}
+              className="btn-primary bg-emerald-600 hover:bg-emerald-700"
+            >
+              {cfg.createLabel}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Compact 4-KPI Strip */}
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
+          <div className="text-[11px] font-medium text-slate-500">จำนวนเอกสารทั้งหมด</div>
+          <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total_count || 0} ฉบับ</div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
+          <div className="text-[11px] font-medium text-slate-500">มูลค่ารวม (ไม่รวมยกเลิก)</div>
+          <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">
+            ฿{formatCurrency(summary.sum_grand_total || 0)}
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
+          <div className="text-[11px] font-medium text-slate-500">รับชำระแล้ว</div>
+          <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
+            ฿{formatCurrency(summary.sum_paid_amount || 0)}
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
+          <div className="text-[11px] font-medium text-slate-500">ยอดค้างรับ / เกินกำหนด</div>
+          <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">
+            ฿{formatCurrency(summary.sum_balance_due || 0)}{' '}
+            {(summary.overdue_count || 0) > 0 && (
+              <span className="text-xs font-semibold text-rose-600">({summary.overdue_count} เกินกำหนด)</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {followUpDraft && (
+        <section className="shrink-0 bg-white rounded-2xl border border-emerald-200 shadow-xs p-4 space-y-3" aria-live="polite">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                ร่างข้อความติดตาม {followUpDraft.document_number}
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-1">ร่างโดย {followUpDraft.model} • ตรวจและแก้ไขก่อนส่ง</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={handleCopyFollowUpDraft} className="btn-secondary py-2 px-3">
+                <Copy className="w-3.5 h-3.5" />
+                คัดลอก
+              </button>
+              <button
+                type="button"
+                onClick={() => setFollowUpDraft(null)}
+                aria-label="ปิดร่างข้อความ"
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="sale-ai-follow-up-subject" className="block text-[11px] font-semibold text-slate-600 mb-1">หัวข้อข้อความ</label>
+            <input
+              id="sale-ai-follow-up-subject"
+              type="text"
+              value={followUpDraft.draft.subject}
+              onChange={(e) => setFollowUpDraft((current) => ({
+                ...current,
+                draft: { ...current.draft, subject: e.target.value }
+              }))}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300"
+            />
+          </div>
+          <div>
+            <label htmlFor="sale-ai-follow-up-message" className="block text-[11px] font-semibold text-slate-600 mb-1">เนื้อความ (แก้ไขได้)</label>
+            <textarea
+              id="sale-ai-follow-up-message"
+              rows={5}
+              value={followUpDraft.draft.message}
+              onChange={(e) => setFollowUpDraft((current) => ({
+                ...current,
+                draft: { ...current.draft, message: e.target.value }
+              }))}
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 leading-relaxed"
+            />
+          </div>
+          {followUpDraft.draft.questions_to_confirm.length > 0 && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+              <div className="text-xs font-semibold text-amber-900">ข้อมูลที่ควรยืนยันก่อนส่ง</div>
+              <ul className="list-disc pl-5 mt-1 space-y-1 text-xs text-amber-900">
+                {followUpDraft.draft.questions_to_confirm.map((question, index) => <li key={index}>{question}</li>)}
+              </ul>
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            ข้อความนี้ยังไม่ถูกส่งและไม่แก้ไขใบเสนอราคา ระบบไม่ส่งข้อมูลต้นทุนให้ AI โปรดตรวจราคา เงื่อนไข และรายละเอียดกับเอกสารจริงก่อนส่งลูกค้า
+          </p>
+        </section>
+      )}
+
+      {/* Table Card */}
+      <div className="card-fit-hd">
+        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {cfg.docTypes.length > 1 && (
+              <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSubType('all')}
+                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                    subType === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-600'
+                  }`}
+                >
+                  ทั้งหมด
+                </button>
+                {cfg.docTypes.map((dt) => (
+                  <button
+                    key={dt}
+                    type="button"
+                    onClick={() => setSubType(dt)}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      subType === dt ? 'bg-emerald-600 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    {SALE_DOC_TYPES[dt]?.shortLabel} ({dt})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 cursor-pointer"
+            >
+              <option value="">ทุกสถานะ</option>
+              {allStatusOptions.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+
+            {(section === 'billing' || section === 'invoices') && (
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-rose-700 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={overdueOnly}
+                  onChange={(e) => setOverdueOnly(e.target.checked)}
+                  className="rounded border-rose-300 text-rose-600"
+                />
+                เฉพาะเกินกำหนด
+              </label>
+            )}
+          </div>
+
+          <div className="relative min-w-[220px] flex-1 max-w-sm">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาเลขที่เอกสาร, ลูกค้า, เลขผู้เสียภาษี, สัญญา..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+
+        <div ref={tableRef} className="table-fit-hd">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>
+                <th className="py-2.5 px-3">ลูกค้า / หน่วยงาน & เรื่อง</th>
+                <th className="py-2.5 px-3 w-32">สัญญา / อ้างอิง</th>
+                <th className="py-2.5 px-3 text-right w-32">รวมทั้งสิ้น</th>
+                <th className="py-2.5 px-3 text-right w-32">ค้างรับ / สุทธิ</th>
+                {section === 'quotations' && canViewCost && (
+                  <th className="py-2.5 px-3 text-right w-20">กำไร</th>
+                )}
+                <th className="py-2.5 px-3 text-center w-28">สถานะ</th>
+                <th className="py-2.5 px-3.5 text-right w-44">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-slate-400">
+                    กำลังโหลดข้อมูล...
+                  </td>
+                </tr>
+              ) : pagedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-slate-400">
+                    ไม่พบรายการเอกสารในหมวดนี้ กดปุ่ม "{cfg.createLabel}" เพื่อสร้างรายการแรก
+                  </td>
+                </tr>
+              ) : (
+                pagedRows.map((d) => {
+                  const meta = SALE_DOC_TYPES[d.doc_type] || SALE_DOC_TYPES.QT;
+                  const isOverdue =
+                    d.due_date &&
+                    d.due_date < today &&
+                    Number(d.balance_due) > 0.009 &&
+                    !['ร่าง', 'ยกเลิก', 'รับชำระครบแล้ว'].includes(d.status);
+                  const canPay =
+                    canWrite && ['BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && Number(d.balance_due) > 0.009;
+                  const isQtApproved =
+                    d.doc_type !== 'QT' ||
+                    d.approval_status === 'approved' ||
+                    d.status === 'อนุมัติแล้ว' ||
+                    d.status === 'แปลงเอกสารแล้ว';
+                  const convertTargets = d.status !== 'ยกเลิก' && isQtApproved ? meta.convertTargets : [];
+                  const canDoApprove =
+                    canApprove &&
+                    d.status !== 'ยกเลิก' &&
+                    !d.approved_at &&
+                    d.approval_status !== 'approved';
+
+                  return (
+                    <tr key={d.id} className="hover:bg-emerald-50/35 transition">
+                      <td className="py-2 px-3.5 align-middle whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
+                            {d.doc_type}
+                          </span>
+                          <span className="font-mono font-bold text-slate-900">{d.doc_number}</span>
+                        </div>
+                        <div className={`text-[10px] mt-0.5 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-400'}`}>
+                          {formatThaiDate(d.doc_date)}
+                          {d.due_date ? ` • ครบ ${formatThaiDate(d.due_date)}` : ''}
+                        </div>
+                      </td>
+
+                      <td className="py-2 px-3 align-middle max-w-xs">
+                        <div className="font-semibold text-slate-900 truncate">{d.customer_name}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{d.subject || `${d.item_count || 0} รายการ`}</div>
+                      </td>
+
+                      <td className="py-2 px-3 align-middle text-[11px] text-slate-600 whitespace-nowrap">
+                        {d.contract_no && <div className="font-medium text-indigo-700">{d.contract_no}</div>}
+                        {d.source_doc_number && <div className="text-slate-400 font-mono">จาก {d.source_doc_number}</div>}
+                        {!d.contract_no && !d.source_doc_number && (d.reference_no || '—')}
+                      </td>
+
+                      <td className="py-2 px-3 align-middle text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                        ฿{formatCurrency(d.grand_total)}
+                      </td>
+
+                      <td className="py-2 px-3 align-middle text-right font-mono tabular-nums whitespace-nowrap">
+                        {['BL', 'IV', 'TX'].includes(d.doc_type) ? (
+                          <div className={Number(d.balance_due) > 0 ? 'font-bold text-amber-700' : 'text-emerald-700 font-semibold'}>
+                            ฿{formatCurrency(d.balance_due)}
+                          </div>
+                        ) : (
+                          <div className="text-slate-600">฿{formatCurrency(d.net_receivable)}</div>
+                        )}
+                      </td>
+
+                      {section === 'quotations' && canViewCost && (
+                        <td className="py-2 px-3 align-middle text-right tabular-nums">
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                            <TrendingUp className="w-2.5 h-2.5" />
+                            {Number(d.margin_percent || 0).toFixed(1)}%
+                          </span>
+                        </td>
+                      )}
+
+                      <td className="py-2 px-3 align-middle text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${saleStatusBadgeClass(d.status)}`}>
+                          {d.status}
+                        </span>
+                        {isOverdue && (
+                          <div className="text-[10px] font-bold text-rose-600 mt-0.5">เกินกำหนด</div>
+                        )}
+                      </td>
+
+                      <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
+                        <div className="inline-flex items-center gap-1">
+                          {section === 'quotations' && canWrite && d.doc_type === 'QT' && d.status !== 'ยกเลิก' && (
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateFollowUpDraft(d)}
+                              disabled={followUpLoading}
+                              title={`ร่างข้อความติดตาม ${d.doc_number} ด้วย Local AI`}
+                              aria-label={`ร่างข้อความติดตาม ${d.doc_number} ด้วย Local AI`}
+                              className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Sparkles className={`w-3.5 h-3.5 ${followUpLoading ? 'animate-pulse' : ''}`} />
+                            </button>
+                          )}
+
+                          {canPay && (
+                            <button
+                              type="button"
+                              onClick={() => setPayDoc(d)}
+                              title="บันทึกรับชำระเงิน / ออกใบเสร็จ"
+                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            >
+                              <Banknote className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canWrite && convertTargets.length > 0 && (
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setConvertMenuDocId(convertMenuDocId === d.id ? null : d.id)}
+                                title="แปลงเป็นเอกสารขั้นถัดไป (1 คลิก)"
+                                className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                              >
+                                <ArrowRightLeft className="w-3.5 h-3.5" />
+                              </button>
+                              {convertMenuDocId === d.id && (
+                                <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                                  {convertTargets.map((t) => (
+                                    <button
+                                      key={t.type}
+                                      type="button"
+                                      onClick={() => handleConvert(d, t.type)}
+                                      className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 text-left cursor-pointer"
+                                    >
+                                      {t.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {canWrite && d.doc_type === 'QT' && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && !d.approved_at && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await apiRequest(`/api/sale/documents/${d.id}/request-approval`, { method: 'POST' });
+                                  notify?.(`ส่ง ${d.doc_number} เข้าคิวอนุมัติออนไลน์แล้ว`);
+                                  loadDocs();
+                                } catch (err) {
+                                  notify?.(err.message, 'error');
+                                }
+                              }}
+                              title="ส่งขออนุมัติออนไลน์ (Mobile)"
+                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canWrite && ['QT', 'BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                            <button
+                              type="button"
+                              onClick={() => setDoTarget(d)}
+                              title="ออกใบส่งสินค้า (DO) & ตัดสต๊อค"
+                              className="p-1.5 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canDoApprove && (
+                            <button
+                              type="button"
+                              onClick={() => handleApprove(d)}
+                              title="อนุมัติ / ลงนามเอกสาร"
+                              className="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canExport && ['TX', 'RC', 'IV', 'CN', 'DN'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                            <button
+                              type="button"
+                              onClick={() => openWithTicket(`/api/sale/documents/${d.id}/etax-xml`).catch((e) => notify?.(e.message, 'error'))}
+                              title="ดาวน์โหลด e-Tax XML (ETDA)"
+                              className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                            >
+                              <FileCode2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setPrintDoc(d)}
+                            title="พิมพ์แบบฟอร์ม A4"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+
+                          {canWrite && d.status !== 'ยกเลิก' && (
+                            <button
+                              type="button"
+                              onClick={() => setFormModal({ doc: d, defaultDocType: d.doc_type })}
+                              title="ดู / แก้ไขเอกสาร"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canWrite && d.status !== 'ยกเลิก' && d.status !== 'ร่าง' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoidTarget(d);
+                                setVoidReason('');
+                              }}
+                              title="ยกเลิกเอกสาร (Void)"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {canDelete && d.status === 'ร่าง' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDraft(d)}
+                              title="ลบร่างเอกสาร"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <PaginationBar
+          totalItems={docs.length}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          autoFit
+          compact
+        />
+      </div>
+
+      {/* Add/Edit Modal */}
+      {formModal && (
+        <SaleDocFormModal
+          doc={formModal.doc}
+          draft={formModal.draft}
+          defaultDocType={formModal.defaultDocType}
+          currentUser={currentUser}
+          onClose={() => setFormModal(null)}
+          onSaved={() => {
+            setFormModal(null);
+            loadDocs();
+          }}
+          notify={notify}
+        />
+      )}
+
+      {/* A4 Print Modal */}
+      {printDoc && (
+        <SaleDocPrintModal doc={printDoc} onClose={() => setPrintDoc(null)} notify={notify} />
+      )}
+
+      {/* Delivery Order (DO) Modal */}
+      {doTarget && (
+        <DeliveryOrderModal
+          initialSaleDoc={doTarget}
+          onClose={() => setDoTarget(null)}
+          onSaved={() => {
+            setDoTarget(null);
+            loadDocs();
+          }}
+          notify={notify}
+        />
+      )}
+
+      {/* Payment Modal */}
+      {payDoc && (
+        <SalePaymentModal
+          doc={payDoc}
+          currentUser={currentUser}
+          onClose={() => setPayDoc(null)}
+          onSaved={loadDocs}
+          onOpenPrintDoc={(rc) => setPrintDoc(rc)}
+          notify={notify}
+        />
+      )}
+
+      {/* Void Confirmation Modal */}
+      {voidTarget && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ยกเลิกเอกสาร">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-rose-50/70">
+              <h3 className="text-sm font-bold text-rose-900">
+                ยกเลิกเอกสาร {voidTarget.doc_number} (Void)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setVoidTarget(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmVoid} className="p-5 space-y-4">
+              <p className="text-xs text-slate-600">
+                เพื่อความโปร่งใสทางบัญชี เอกสารที่ยกเลิกจะยังคงเลขที่เดิมไว้ในระบบและแสดงลายน้ำ "ยกเลิก / VOID"
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">เหตุผลการยกเลิก *</label>
+                <textarea
+                  rows={3}
+                  value={voidReason}
+                  onChange={(e) => setVoidReason(e.target.value)}
+                  placeholder="ระบุสาเหตุที่ยกเลิก เช่น ออกเอกสารซ้ำ / เปลี่ยนแปลงรายการสินค้า"
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
+                  required
+                  autoFocus
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setVoidTarget(null)} className="btn-secondary">
+                  ปิด
+                </button>
+                <button type="submit" className="btn-soft-rose">
+                  ยืนยันยกเลิกเอกสาร
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

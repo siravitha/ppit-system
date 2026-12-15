@@ -1,0 +1,1294 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  X,
+  Plus,
+  Trash2,
+  TrendingUp,
+  Eye,
+  EyeOff,
+  Package,
+  FileSignature,
+  Calculator,
+  Save,
+  CheckCircle2,
+  Barcode
+} from 'lucide-react';
+import { apiRequest } from '../../../client/src/api';
+import { formatCurrency } from '../../../client/src/utils/format';
+import { hasPerm } from '../../../client/src/utils/permissions';
+import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
+import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import {
+  SALE_DOC_TYPES,
+  addDaysToYmd,
+  computeSaleTotals,
+  numberToThaiBahtText
+} from '../utils/saleCalc';
+import {
+  fetchCentralEmployees,
+  fetchCentralProducts,
+  fetchCentralSettings,
+  notifyCentralUpdate,
+  subscribeCentralUpdate
+} from '../../../client/src/utils/centralData';
+
+function makeEmptyItem() {
+  return {
+    product_id: null,
+    sku: '',
+    item_name: '',
+    description: '',
+    qty: '1',
+    unit: 'หน่วย',
+    unit_price: '0',
+    discount_amount: '0',
+    cost_unit: '0',
+    is_vat_exempt: false
+  };
+}
+
+export default function SaleDocFormModal({
+  doc = null,
+  draft = null,
+  defaultDocType = 'QT',
+  currentUser,
+  onClose,
+  onSaved,
+  notify
+}) {
+  const canViewCost = hasPerm(currentUser, 'view_cost_margin');
+  const isEdit = Boolean(doc?.id);
+  const isPartiallyOrFullyPaid = isEdit && Number(doc?.paid_amount || 0) > 0;
+  const docType = doc?.doc_type || draft?.doc_type || defaultDocType || 'QT';
+  const typeMeta = SALE_DOC_TYPES[docType] || SALE_DOC_TYPES.QT;
+
+  const [products, setProducts] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [contracts, setContracts] = useState([]);
+  const [installments, setInstallments] = useState([]);
+  const [priceTier, setPriceTier] = useState('sale_price'); // 'sale_price' | 'gov_price' | 'wholesale_price'
+  const [showCostMode, setShowCostMode] = useState(docType === 'QT' && canViewCost);
+  const [productPickerRow, setProductPickerRow] = useState(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [form, setForm] = useState(() => {
+    const src = doc || draft || {};
+    const dDate = src.doc_date || today;
+    const cDays = src.credit_days ?? (docType === 'RC' ? 0 : 30);
+    return {
+      doc_number: src.doc_number || '',
+      doc_date: dDate,
+      credit_days: String(cDays),
+      due_date: src.due_date || addDaysToYmd(dDate, cDays),
+      status: src.status || typeMeta.defaultStatus,
+      partner_id: src.partner_id ? String(src.partner_id) : '',
+      customer_name: src.customer_name || '',
+      customer_tax_id: src.customer_tax_id || '',
+      customer_branch: src.customer_branch || 'สำนักงานใหญ่',
+      customer_address: src.customer_address || '',
+      customer_contact: src.customer_contact || '',
+      customer_phone: src.customer_phone || '',
+      customer_email: src.customer_email || '',
+      contract_id: src.contract_id ? String(src.contract_id) : '',
+      installment_id: src.installment_id ? String(src.installment_id) : '',
+      reference_no: src.reference_no || '',
+      subject: src.subject || '',
+      vat_mode: src.vat_mode || 'exclusive',
+      vat_rate: String(src.vat_rate ?? 7),
+      discount_type: src.discount_type || 'amount',
+      discount_value: String(src.discount_value ?? 0),
+      wht_rate: String(src.wht_rate ?? 0),
+      retention_rate: String(src.retention_rate ?? 0),
+      retention_amount: String(src.retention_amount ?? 0),
+      penalty_amount: String(src.penalty_amount ?? 0),
+      salesperson_id: src.salesperson_id ? String(src.salesperson_id) : '',
+      approver_id: src.approver_id ? String(src.approver_id) : '',
+      terms_text: src.terms_text || '',
+      notes: src.notes || '',
+      internal_notes: src.internal_notes || '',
+      reason_text: src.reason_text || ''
+    };
+  });
+
+  const [items, setItems] = useState(() => {
+    const srcItems = doc?.items || draft?.items;
+    if (Array.isArray(srcItems) && srcItems.length > 0) {
+      return srcItems.map((it) => ({
+        product_id: it.product_id || null,
+        sku: it.sku || '',
+        item_name: it.item_name || '',
+        description: it.description || '',
+        qty: String(it.qty ?? 1),
+        unit: it.unit || 'หน่วย',
+        unit_price: String(it.unit_price ?? 0),
+        discount_amount: String(it.discount_amount ?? 0),
+        cost_unit: String(it.cost_unit ?? 0),
+        is_vat_exempt: Boolean(it.is_vat_exempt)
+      }));
+    }
+    return [makeEmptyItem()];
+  });
+
+  // Load master lists + next doc number + default terms
+  useEffect(() => {
+    let active = true;
+    const loadMaster = (force = false) => {
+      fetchCentralProducts({ activeOnly: true, force }).then((list) => active && setProducts(list)).catch(() => {});
+      fetchCentralEmployees({ activeOnly: true, force }).then((list) => active && setEmployees(list)).catch(() => {});
+      fetchCentralSettings({ force })
+        .then((s) => {
+          if (!active || isEdit) return;
+          setForm((prev) => {
+            if (prev.terms_text) return prev;
+            const defTerms = docType === 'QT' ? s.sale_default_qt_terms : ['BL', 'IV', 'TX'].includes(docType) ? s.sale_default_iv_terms : '';
+            return defTerms ? { ...prev, terms_text: defTerms } : prev;
+          });
+        })
+        .catch(() => {});
+    };
+    loadMaster(false);
+    apiRequest('/api/sale/contract-references')
+      .then((res) => active && setContracts(res.data || []))
+      .catch(() => {});
+
+    if (!isEdit && !form.doc_number) {
+      apiRequest(`/api/sale/next-number?doc_type=${docType}&doc_date=${form.doc_date}`)
+        .then((res) => active && res.doc_number && setForm((p) => ({ ...p, doc_number: p.doc_number || res.doc_number })))
+        .catch(() => {});
+    }
+
+    const unsub = subscribeCentralUpdate(['PRODUCTS', 'EMPLOYEES', 'SETTINGS'], () => loadMaster(true));
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [isEdit, docType]);
+
+  // Load full doc if opened with summary row lacking items
+  useEffect(() => {
+    if (!doc?.id || Array.isArray(doc.items)) return undefined;
+    let active = true;
+    apiRequest(`/api/sale/documents/${doc.id}`)
+      .then((res) => {
+        if (!active || !res?.data) return;
+        const d = res.data;
+        if (Array.isArray(d.items) && d.items.length > 0) {
+          setItems(
+            d.items.map((it) => ({
+              product_id: it.product_id || null,
+              sku: it.sku || '',
+              item_name: it.item_name || '',
+              description: it.description || '',
+              qty: String(it.qty ?? 1),
+              unit: it.unit || 'หน่วย',
+              unit_price: String(it.unit_price ?? 0),
+              discount_amount: String(it.discount_amount ?? 0),
+              cost_unit: String(it.cost_unit ?? 0),
+              is_vat_exempt: Boolean(it.is_vat_exempt)
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [doc?.id]);
+
+  // Load contract installments when contract_id changes
+  useEffect(() => {
+    if (!form.contract_id) {
+      setInstallments([]);
+      return undefined;
+    }
+    let active = true;
+    apiRequest(`/api/sale/contract-references/${form.contract_id}/installments`)
+      .then((res) => {
+        if (!active) return;
+        setInstallments(res.installments || res.data?.installments || []);
+      })
+      .catch(() => {
+        if (active) setInstallments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [form.contract_id]);
+
+  // If draft came with partner_id but empty address/tax_id, hydrate from partner API
+  useEffect(() => {
+    if (isEdit || !form.partner_id || (form.customer_address && form.customer_tax_id)) return undefined;
+    let active = true;
+    apiRequest(`/api/partners/${form.partner_id}`)
+      .then((res) => {
+        if (!active || !res?.data) return;
+        const p = res.data;
+        const addr = buildPartnerFullAddress(p, false);
+        setForm((prev) => ({
+          ...prev,
+          customer_name: prev.customer_name || p.name || '',
+          customer_tax_id: prev.customer_tax_id || p.tax_id || '',
+          customer_branch: prev.customer_branch || p.branch_code || 'สำนักงานใหญ่',
+          customer_address: prev.customer_address || addr,
+          customer_contact: prev.customer_contact || p.contact_name || '',
+          customer_phone: prev.customer_phone || p.contact_phone || p.phone || '',
+          customer_email: prev.customer_email || p.contact_email || p.email || ''
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isEdit, form.partner_id]);
+
+  const totals = useMemo(() => computeSaleTotals(form, items), [form, items]);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products.slice(0, 25);
+    return products
+      .filter((p) =>
+        [p.product_code, p.sku, p.barcode, p.name, p.description, p.brand, p.model, p.category].filter(Boolean).join(' ').toLowerCase().includes(q)
+      )
+      .slice(0, 25);
+  }, [products, productSearch]);
+
+  function handleSelectPartner(p) {
+    if (!p) {
+      setForm((prev) => ({ ...prev, partner_id: '' }));
+      return;
+    }
+    if (p.sector === 'government') {
+      setPriceTier('gov_price');
+    } else {
+      setPriceTier('sale_price');
+    }
+    const addr = buildPartnerFullAddress(p, false);
+    const cDays = Number(p.credit_term_days ?? 30);
+    setForm((prev) => ({
+      ...prev,
+      partner_id: String(p.id),
+      customer_name: p.name || prev.customer_name,
+      customer_tax_id: p.tax_id || '',
+      customer_branch: p.branch_code || 'สำนักงานใหญ่',
+      customer_address: addr || prev.customer_address,
+      customer_contact: p.contact_name || '',
+      customer_phone: p.contact_phone || p.phone || '',
+      customer_email: p.contact_email || p.email || '',
+      credit_days: String(cDays),
+      due_date: addDaysToYmd(prev.doc_date, cDays)
+    }));
+  }
+
+  function handlePickContract(cid) {
+    const c = contracts.find((x) => String(x.id) === String(cid));
+    setForm((prev) => ({
+      ...prev,
+      contract_id: cid,
+      installment_id: '',
+      reference_no: c ? c.contract_no : prev.reference_no,
+      subject: prev.subject || (c ? c.title || `งานตามสัญญาเลขที่ ${c.contract_no}` : ''),
+      partner_id: !prev.partner_id && c?.partner_id ? String(c.partner_id) : prev.partner_id,
+      customer_name: !prev.customer_name && c?.agency ? c.agency : prev.customer_name
+    }));
+  }
+
+  function handlePickInstallment(instId) {
+    const inst = installments.find((x) => String(x.id) === String(instId));
+    setForm((prev) => ({ ...prev, installment_id: instId }));
+    if (inst && Number(inst.amount) > 0 && items.length === 1 && !items[0].item_name.trim()) {
+      const amt = Number(inst.amount);
+      const exVat = form.vat_mode === 'exclusive' ? Math.round((amt / 1.07) * 100) / 100 : amt;
+      setItems([
+        {
+          ...makeEmptyItem(),
+          item_name: `${inst.title || `งวดที่ ${inst.installment_no}`}`,
+          description: form.reference_no ? `ตามสัญญาเลขที่ ${form.reference_no}` : '',
+          qty: '1',
+          unit: 'งวด',
+          unit_price: String(exVat)
+        }
+      ]);
+    }
+  }
+
+  function updateItem(idx, patch) {
+    setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+  }
+
+  function resolveProductTierPrice(product) {
+    if (priceTier === 'gov_price' && Number(product.gov_price) > 0) return Number(product.gov_price);
+    if (priceTier === 'wholesale_price' && Number(product.wholesale_price) > 0) return Number(product.wholesale_price);
+    return Number(product.sale_price ?? 0);
+  }
+
+  function pickProductForRow(idx, product) {
+    const unitPrice = resolveProductTierPrice(product);
+    setItems((prev) =>
+      prev.map((it, i) =>
+        i === idx
+          ? {
+              ...it,
+              product_id: product.id,
+              sku: product.sku || product.product_code || '',
+              item_name: product.name || '',
+              description: [product.brand, product.model, product.description].filter(Boolean).join(' ').trim(),
+              unit: product.unit || 'หน่วย',
+              unit_price: String(unitPrice),
+              cost_unit: canViewCost ? String(product.cost_price ?? 0) : it.cost_unit,
+              is_vat_exempt: product.vat_mode === 'exempt'
+            }
+          : it
+      )
+    );
+    if (Number(product.default_wht_rate) > 0 && Number(form.wht_rate) === 0) {
+      setForm((prev) => ({ ...prev, wht_rate: String(product.default_wht_rate) }));
+    }
+    setProductPickerRow(null);
+    setProductSearch('');
+  }
+
+  async function explodeBundleAtRow(idx, bundleProduct) {
+    try {
+      const res = await apiRequest(`/api/products/${bundleProduct.id}/detail`);
+      const children = res?.data?.bundle_items || [];
+      if (children.length === 0) {
+        pickProductForRow(idx, bundleProduct);
+        return;
+      }
+      const mapped = children.map((ch) => {
+        const tierPrice =
+          priceTier === 'gov_price' && Number(ch.child_gov) > 0
+            ? ch.child_gov
+            : Number(ch.child_sale ?? 0);
+        return {
+          product_id: ch.child_product_id,
+          sku: ch.child_sku || ch.child_product_code || '',
+          item_name: ch.child_name || '',
+          description: ch.child_description || ch.notes || `จากชุด ${bundleProduct.product_code || bundleProduct.sku}`,
+          qty: String(ch.qty ?? 1),
+          unit: ch.child_unit || 'หน่วย',
+          unit_price: String(tierPrice),
+          discount_amount: '0',
+          cost_unit: canViewCost ? String(ch.child_cost ?? 0) : '0',
+          is_vat_exempt: ch.child_vat_mode === 'exempt'
+        };
+      });
+      setItems((prev) => [...prev.slice(0, idx), ...mapped, ...prev.slice(idx + 1)]);
+      setProductPickerRow(null);
+      setProductSearch('');
+      notify?.(`แตกชุด BOQ "${bundleProduct.name}" ออกเป็น ${mapped.length} รายการย่อยแล้ว`);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    }
+  }
+
+  async function handleBarcodeScan(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    setBarcodeInput('');
+    const lower = code.toLowerCase();
+    let product =
+      products.find((p) => String(p.barcode || '').trim().toLowerCase() === lower) ||
+      products.find((p) => String(p.sku || '').trim().toLowerCase() === lower) ||
+      products.find((p) => String(p.product_code || '').trim().toLowerCase() === lower);
+
+    if (!product) {
+      try {
+        const res = await apiRequest(`/api/products/by-barcode/${encodeURIComponent(code)}`);
+        product = res?.data || null;
+      } catch {
+        product = null;
+      }
+    }
+
+    if (!product) {
+      notify?.(`ไม่พบสินค้าบาร์โค้ด "${code}" ในทะเบียนสินค้ากลาง`, 'error');
+      return;
+    }
+
+    const existingIdx = items.findIndex((it) => Number(it.product_id) === Number(product.id));
+    if (existingIdx >= 0) {
+      setItems((prev) =>
+        prev.map((it, i) => (i === existingIdx ? { ...it, qty: String((Number(it.qty) || 0) + 1) } : it))
+      );
+      notify?.(`เพิ่มจำนวน ${product.name} (+1)`);
+      return;
+    }
+
+    if (items.length === 1 && !items[0].item_name.trim() && !items[0].product_id) {
+      pickProductForRow(0, product);
+      notify?.(`เพิ่มสินค้า ${product.name}`);
+      return;
+    }
+
+    const unitPrice = resolveProductTierPrice(product);
+    setItems((prev) => [
+      ...prev,
+      {
+        product_id: product.id,
+        sku: product.sku || product.product_code || '',
+        item_name: product.name || '',
+        description: [product.brand, product.model, product.description].filter(Boolean).join(' ').trim(),
+        qty: '1',
+        unit: product.unit || 'หน่วย',
+        unit_price: String(unitPrice),
+        discount_amount: '0',
+        cost_unit: canViewCost ? String(product.cost_price ?? 0) : '0',
+        is_vat_exempt: product.vat_mode === 'exempt'
+      }
+    ]);
+    if (Number(product.default_wht_rate) > 0 && Number(form.wht_rate) === 0) {
+      setForm((prev) => ({ ...prev, wht_rate: String(product.default_wht_rate) }));
+    }
+    notify?.(`เพิ่มสินค้า ${product.name}`);
+  }
+
+  async function handleSubmit(e, overrideStatus = null) {
+    if (e) e.preventDefault();
+    if (!form.customer_name.trim()) {
+      notify?.('กรุณาระบุชื่อลูกค้า / หน่วยงาน', 'error');
+      return;
+    }
+    const cleanItems = items.filter((it) => it.item_name.trim());
+    if (cleanItems.length === 0) {
+      notify?.('กรุณากรอกรายการสินค้า/บริการอย่างน้อย 1 รายการ', 'error');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        doc_type: docType,
+        status: overrideStatus || form.status,
+        credit_days: Number(form.credit_days) || 0,
+        vat_rate: Number(form.vat_rate) || 0,
+        discount_value: Number(form.discount_value) || 0,
+        wht_rate: Number(form.wht_rate) || 0,
+        retention_rate: Number(form.retention_rate) || 0,
+        retention_amount: Number(form.retention_amount) || 0,
+        penalty_amount: Number(form.penalty_amount) || 0,
+        items: cleanItems.map((it) => ({
+          product_id: it.product_id || null,
+          sku: it.sku || '',
+          item_name: it.item_name.trim(),
+          description: it.description || '',
+          qty: Number(it.qty) || 0,
+          unit: it.unit || 'หน่วย',
+          unit_price: Number(it.unit_price) || 0,
+          discount_amount: Number(it.discount_amount) || 0,
+          cost_unit: canViewCost ? Number(it.cost_unit) || 0 : 0,
+          is_vat_exempt: Boolean(it.is_vat_exempt)
+        }))
+      };
+
+      const res = isEdit
+        ? await apiRequest(`/api/sale/documents/${doc.id}`, { method: 'PUT', body: payload })
+        : await apiRequest('/api/sale/documents', { method: 'POST', body: payload });
+
+      notify?.(isEdit ? `บันทึก ${res.data.doc_number} เรียบร้อย` : `สร้าง ${res.data.doc_number} เรียบร้อย`);
+      notifyCentralUpdate('SALE_DOCS');
+      onSaved?.(res.data);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={typeMeta.label}>
+      <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-xl animate-modal-in">
+        {/* Top Modal Header */}
+        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className={`px-2.5 py-1 rounded-xl text-xs font-bold text-white ${typeMeta.accentBg}`}>
+              {docType}
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 truncate">
+                {isEdit ? `แก้ไข${typeMeta.label} (${doc.doc_number})` : `สร้าง${typeMeta.label}ใหม่`}
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                เชื่อมฐานข้อมูลลูกค้ากลาง + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {canViewCost && !isPartiallyOrFullyPaid && (
+              <button
+                type="button"
+                onClick={() => setShowCostMode((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  showCostMode
+                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {showCostMode ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                โหมด BOQ ต้นทุน/กำไร
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Form Body */}
+        <form onSubmit={(e) => handleSubmit(e)} className="flex-1 overflow-y-auto p-5 space-y-4">
+          {isPartiallyOrFullyPaid && (
+            <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
+            </div>
+          )}
+
+          {/* Section 1: Customer + Document Meta */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Customer Block */}
+            <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
+              <PartnerPicker
+                selectedPartnerId={form.partner_id}
+                textValue={form.customer_name}
+                onTextChange={(v) => setForm((p) => ({ ...p, customer_name: v }))}
+                onSelectPartner={handleSelectPartner}
+                onSelectContact={(ct) =>
+                  setForm((p) => ({
+                    ...p,
+                    customer_contact: ct.full_name || p.customer_contact,
+                    customer_phone: ct.phone || p.customer_phone
+                  }))
+                }
+                label="ลูกค้า / หน่วยงานคู่สัญญา (ดึงอัตโนมัติจากระบบกลาง)"
+                required
+                compact
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เลขประจำตัวผู้เสียภาษี (13 หลัก)</label>
+                  <input
+                    type="text"
+                    value={form.customer_tax_id}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, customer_tax_id: e.target.value })}
+                    placeholder="01055..."
+                    className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">สาขา</label>
+                  <input
+                    type="text"
+                    value={form.customer_branch}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, customer_branch: e.target.value })}
+                    placeholder="สำนักงานใหญ่ / 00001"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ผู้ติดต่อ / เบอร์โทร</label>
+                  <input
+                    type="text"
+                    value={[form.customer_contact, form.customer_phone].filter(Boolean).join(' • ')}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => {
+                      const [ct, ph] = e.target.value.split('•');
+                      setForm({ ...form, customer_contact: (ct || '').trim(), customer_phone: (ph || '').trim() });
+                    }}
+                    placeholder="ชื่อผู้ติดต่อ • เบอร์โทร"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">ที่อยู่สำหรับออกเอกสาร / ใบกำกับภาษี</label>
+                <input
+                  type="text"
+                  value={form.customer_address}
+                  disabled={isPartiallyOrFullyPaid}
+                  onChange={(e) => setForm({ ...form, customer_address: e.target.value })}
+                  placeholder="เลขที่ ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                />
+              </div>
+            </div>
+
+            {/* Meta + Contract Block */}
+            <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">เลขที่เอกสาร *</label>
+                  <input
+                    type="text"
+                    value={form.doc_number}
+                    disabled={isEdit}
+                    onChange={(e) => setForm({ ...form, doc_number: e.target.value.toUpperCase() })}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">สถานะ</label>
+                  <select
+                    value={form.status}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  >
+                    {typeMeta.statusOptions.filter((s) => s !== 'ยกเลิก').map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">วันที่เอกสาร *</label>
+                  <ThaiDateInput
+                    value={form.doc_date}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => {
+                      const d = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        doc_date: d,
+                        due_date: addDaysToYmd(d, Number(prev.credit_days) || 0)
+                      }));
+                    }}
+                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เครดิต (วัน)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    disabled={isPartiallyOrFullyPaid}
+                    value={form.credit_days}
+                    onChange={(e) => {
+                      const c = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        credit_days: c,
+                        due_date: addDaysToYmd(prev.doc_date, Number(c) || 0)
+                      }));
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                    {docType === 'QT' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
+                  </label>
+                  <ThaiDateInput
+                    value={form.due_date}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+              </div>
+
+              {/* Contract & Installment Link */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-200/80">
+                <div>
+                  <label className="block text-[11px] font-medium text-indigo-700 mb-1 flex items-center gap-1">
+                    <FileSignature className="w-3 h-3" /> เชื่อมทะเบียนสัญญา
+                  </label>
+                  <select
+                    value={form.contract_id}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => handlePickContract(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  >
+                    <option value="">— ไม่เชื่อมสัญญา —</option>
+                    {contracts.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.contract_no} ({c.agency})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-indigo-700 mb-1">งวดงานตามสัญญา</label>
+                  <select
+                    value={form.installment_id}
+                    disabled={isPartiallyOrFullyPaid || !form.contract_id}
+                    onChange={(e) => handlePickInstallment(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                  >
+                    <option value="">— เลือกงวดงาน (ถ้ามี) —</option>
+                    {installments.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        งวด {inst.installment_no}: {inst.title} (฿{formatCurrency(inst.amount)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ชื่อเรื่อง / โครงการ</label>
+                  <input
+                    type="text"
+                    value={form.subject}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                    placeholder="เช่น จัดซื้อเครื่องคอมพิวเตอร์..."
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เลขที่อ้างอิง (PO / สัญญา)</label>
+                  <input
+                    type="text"
+                    value={form.reference_no}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, reference_no: e.target.value })}
+                    placeholder="PO / เลขที่อ้างอิง"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Line Items & BOQ */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                <Package className="w-4 h-4 text-emerald-600" />
+                รายการสินค้า / บริการ ({items.length} รายการ)
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isPartiallyOrFullyPaid && (
+                  <div className="relative">
+                    <Barcode className="w-3.5 h-3.5 text-violet-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={barcodeInput}
+                      onChange={(e) => setBarcodeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleBarcodeScan(barcodeInput);
+                        }
+                      }}
+                      placeholder="ยิงบาร์โค้ดเพิ่มรายการ (Enter)"
+                      title="ยิงบาร์โค้ดด้วยเครื่องสแกน USB หรือพิมพ์ SKU แล้วกด Enter (ยิงซ้ำเพื่อ +1 จำนวน)"
+                      className="w-48 pl-8 pr-2.5 py-1 text-xs font-mono rounded-lg border border-violet-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+                )}
+                {!isPartiallyOrFullyPaid && (
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                    ระดับราคาคลัง:
+                    <select
+                      value={priceTier}
+                      onChange={(e) => setPriceTier(e.target.value)}
+                      className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-800"
+                    >
+                      <option value="sale_price">ราคามาตรฐาน / เอกชน</option>
+                      <option value="gov_price">ราคาราชการ / e-GP</option>
+                      <option value="wholesale_price">ราคาขายส่ง</option>
+                    </select>
+                  </label>
+                )}
+                {!isPartiallyOrFullyPaid && (
+                  <button
+                    type="button"
+                    onClick={() => setItems((prev) => [...prev, makeEmptyItem()])}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    เพิ่มแถวรายการ
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
+                    <th className="py-2 px-2.5 text-center w-10">#</th>
+                    <th className="py-2 px-2.5 min-w-[260px]">รายการสินค้า / บริการ และรายละเอียด</th>
+                    <th className="py-2 px-2 text-right w-20">จำนวน</th>
+                    <th className="py-2 px-2 w-20">หน่วย</th>
+                    {showCostMode && canViewCost && (
+                      <th className="py-2 px-2 text-right w-26 bg-emerald-50/70 text-emerald-800">ทุน/หน่วย</th>
+                    )}
+                    <th className="py-2 px-2 text-right w-28">ราคา/หน่วย</th>
+                    <th className="py-2 px-2 text-right w-24">ส่วนลด</th>
+                    <th className="py-2 px-2 text-center w-16">ยกเว้น VAT</th>
+                    <th className="py-2 px-2.5 text-right w-28">รวมเงิน</th>
+                    {showCostMode && canViewCost && (
+                      <th className="py-2 px-2 text-right w-24 bg-emerald-50/70 text-emerald-800">กำไร</th>
+                    )}
+                    {!isPartiallyOrFullyPaid && <th className="py-2 px-2 w-10"></th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {items.map((it, idx) => {
+                    const computed = totals.items[idx] || { line_total: 0, cost_total: 0 };
+                    const rowProfit = computed.line_total - computed.cost_total;
+                    return (
+                      <tr key={idx} className="align-top">
+                        <td className="py-2 px-2.5 text-center text-slate-400 font-mono pt-3">{idx + 1}</td>
+                        <td className="py-2 px-2.5 space-y-1 relative">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={it.sku}
+                              onChange={(e) => updateItem(idx, { sku: e.target.value.toUpperCase() })}
+                              placeholder="รหัส/SKU"
+                              className="w-24 px-2 py-1.5 text-[11px] font-mono rounded-lg border border-slate-200 bg-slate-50/60"
+                            />
+                            <input
+                              type="text"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={it.item_name}
+                              onChange={(e) => updateItem(idx, { item_name: e.target.value })}
+                              placeholder="พิมพ์รายการสินค้า/บริการ หรือเลือกจากคลัง..."
+                              className="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300"
+                              required
+                            />
+                            {!isPartiallyOrFullyPaid && products.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProductPickerRow(productPickerRow === idx ? null : idx);
+                                  setProductSearch('');
+                                }}
+                                title="เลือกจากทะเบียนสินค้ากลาง"
+                                className="px-2 py-1.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 text-[11px] font-semibold shrink-0 cursor-pointer"
+                              >
+                                คลังสินค้า
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            disabled={isPartiallyOrFullyPaid}
+                            value={it.description}
+                            onChange={(e) => updateItem(idx, { description: e.target.value })}
+                            placeholder="รายละเอียดสเปก / Serial / หมายเหตุบรรทัด (ไม่บังคับ)"
+                            className="w-full px-2.5 py-1 text-[11px] text-slate-600 rounded-lg border border-slate-200 bg-slate-50/50"
+                          />
+
+                          {productPickerRow === idx && (
+                            <div className="mt-1 bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={productSearch}
+                                onChange={(e) => setProductSearch(e.target.value)}
+                                placeholder="พิมพ์ชื่อ รหัสสินค้า บาร์โค้ด หรือ SKU เพื่อค้นหา..."
+                                className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300"
+                              />
+                              <div className="max-h-40 overflow-y-auto divide-y divide-slate-100">
+                                {filteredProducts.map((p) => (
+                                  <div
+                                    key={p.id}
+                                    className="px-2 py-1.5 hover:bg-violet-50 rounded flex items-center justify-between gap-2"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => pickProductForRow(idx, p)}
+                                      className="flex-1 text-left min-w-0 cursor-pointer"
+                                    >
+                                      <div>
+                                        <span className="font-mono text-[10px] font-semibold text-violet-700 mr-1.5">{p.product_code || p.sku}</span>
+                                        {p.sku && p.sku !== p.product_code && (
+                                          <span className="font-mono text-[10px] text-slate-500 mr-1.5">({p.sku})</span>
+                                        )}
+                                        <span className="font-medium text-slate-900">{p.name}</span>
+                                      </div>
+                                      {p.description && <div className="text-[10px] text-slate-400 truncate">{p.description}</div>}
+                                    </button>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {p.item_type === 'bundle' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => explodeBundleAtRow(idx, p)}
+                                          className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 hover:bg-violet-200 text-[10px] font-semibold cursor-pointer"
+                                        >
+                                          แตกชุด BOQ
+                                        </button>
+                                      )}
+                                      <span className="font-mono font-semibold text-emerald-700">
+                                        ฿{formatCurrency(resolveProductTierPrice(p))}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                                {filteredProducts.length === 0 && (
+                                  <div className="py-2 text-center text-[11px] text-slate-400">ไม่พบสินค้าที่ตรงกัน</div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            disabled={isPartiallyOrFullyPaid}
+                            value={it.qty}
+                            onChange={(e) => updateItem(idx, { qty: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <input
+                            type="text"
+                            disabled={isPartiallyOrFullyPaid}
+                            value={it.unit}
+                            onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300"
+                          />
+                        </td>
+                        {showCostMode && canViewCost && (
+                          <td className="py-2 px-2 bg-emerald-50/40">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={it.cost_unit}
+                              onChange={(e) => updateItem(idx, { cost_unit: e.target.value })}
+                              className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-emerald-300 bg-white"
+                            />
+                          </td>
+                        )}
+                        <td className="py-2 px-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            disabled={isPartiallyOrFullyPaid}
+                            value={it.unit_price}
+                            onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono font-semibold rounded-lg border border-slate-300"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            disabled={isPartiallyOrFullyPaid}
+                            value={it.discount_amount}
+                            onChange={(e) => updateItem(idx, { discount_amount: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300"
+                          />
+                        </td>
+                        <td className="py-2 px-2 text-center pt-3">
+                          <input
+                            type="checkbox"
+                            disabled={isPartiallyOrFullyPaid}
+                            checked={it.is_vat_exempt}
+                            onChange={(e) => updateItem(idx, { is_vat_exempt: e.target.checked })}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 tabular-nums pt-3">
+                          {formatCurrency(computed.line_total)}
+                        </td>
+                        {showCostMode && canViewCost && (
+                          <td
+                            className={`py-2 px-2 text-right font-mono font-semibold tabular-nums pt-3 bg-emerald-50/40 ${
+                              rowProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                            }`}
+                          >
+                            {formatCurrency(rowProfit)}
+                          </td>
+                        )}
+                        {!isPartiallyOrFullyPaid && (
+                          <td className="py-2 px-2 text-center pt-2.5">
+                            <button
+                              type="button"
+                              disabled={items.length <= 1}
+                              onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Section 3: Terms/Signatures + Live Tax/Margin Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left: People, Terms & Notes */}
+            <div className="lg:col-span-6 space-y-3 bg-slate-50/70 rounded-2xl border border-slate-200 p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">พนักงานขาย / ผู้จัดทำ</label>
+                  <select
+                    value={form.salesperson_id}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, salesperson_id: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  >
+                    <option value="">— เลือกผู้จัดทำ —</option>
+                    {employees.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ผู้มีอำนาจลงนามอนุมัติ</label>
+                  <select
+                    value={form.approver_id}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, approver_id: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  >
+                    <option value="">— เลือกผู้อนุมัติ —</option>
+                    {employees
+                      .filter((e) => e.is_approver)
+                      .map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.full_name} ({e.position || 'ผู้อนุมัติ'})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">เงื่อนไขเอกสาร (แสดงในแบบพิมพ์ A4)</label>
+                <textarea
+                  rows={2}
+                  value={form.terms_text}
+                  onChange={(e) => setForm({ ...form, terms_text: e.target.value })}
+                  placeholder="เงื่อนไขการชำระเงิน / ยืนราคา / การรับประกัน..."
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">หมายเหตุลูกค้า (พิมพ์บนเอกสาร)</label>
+                  <textarea
+                    rows={2}
+                    value={form.notes}
+                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-amber-800 mb-1">บันทึกภายใน (ไม่พิมพ์ส่งลูกค้า)</label>
+                  <textarea
+                    rows={2}
+                    value={form.internal_notes}
+                    onChange={(e) => setForm({ ...form, internal_notes: e.target.value })}
+                    placeholder="โน้ตต้นทุน ซัพพลายเออร์ หรือทีมขาย..."
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-200 bg-amber-50/40"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Tax, WHT, Retention, Penalty & Net Receivable Calculator */}
+            <div className="lg:col-span-6 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Calculator className="w-4 h-4 text-indigo-600" />
+                  สรุปยอดเงิน ภาษี และรายการหัก
+                </span>
+                <select
+                  value={form.vat_mode}
+                  disabled={isPartiallyOrFullyPaid}
+                  onChange={(e) => setForm({ ...form, vat_mode: e.target.value })}
+                  className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white font-semibold"
+                >
+                  <option value="exclusive">ราคาไม่รวม VAT (บวก VAT 7%)</option>
+                  <option value="inclusive">ราคารวม VAT 7% แล้ว</option>
+                  <option value="none">ไม่มี VAT (0% / ยกเว้น)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600">รวมเป็นเงิน</span>
+                  <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.subtotal)}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-600 flex items-center gap-1.5">
+                    ส่วนลดท้ายบิล
+                    <select
+                      value={form.discount_type}
+                      disabled={isPartiallyOrFullyPaid}
+                      onChange={(e) => setForm({ ...form, discount_type: e.target.value })}
+                      className="px-1.5 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
+                    >
+                      <option value="amount">บาท</option>
+                      <option value="percent">%</option>
+                    </select>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.discount_value}
+                      onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
+                      className="w-20 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                    />
+                  </span>
+                  <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.discount_amount)}</span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600">มูลค่าก่อนภาษีมูลค่าเพิ่ม</span>
+                  <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.price_before_vat)}</span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600">ภาษีมูลค่าเพิ่ม ({totals.vat_rate}%)</span>
+                  <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.vat_amount)}</span>
+                </div>
+
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                  <span>จำนวนเงินรวมทั้งสิ้น</span>
+                  <span className="font-mono text-indigo-700 tabular-nums">฿{formatCurrency(totals.grand_total)}</span>
+                </div>
+                <div className="text-[11px] text-right text-slate-500">({numberToThaiBahtText(totals.grand_total)})</div>
+
+                {/* Deductions: WHT, Retention, Penalty */}
+                <div className="pt-2 border-t border-dashed border-slate-300 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 flex items-center gap-1.5">
+                      หักภาษี ณ ที่จ่าย (WHT)
+                      <select
+                        value={form.wht_rate}
+                        disabled={isPartiallyOrFullyPaid}
+                        onChange={(e) => setForm({ ...form, wht_rate: e.target.value })}
+                        className="px-2 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
+                      >
+                        <option value="0">ไม่หัก (0%)</option>
+                        <option value="1">1%</option>
+                        <option value="2">2%</option>
+                        <option value="3">3%</option>
+                        <option value="5">5%</option>
+                      </select>
+                    </span>
+                    <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.wht_amount)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 flex items-center gap-1.5">
+                      หักเงินประกันผลงาน (%)
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="50"
+                        disabled={isPartiallyOrFullyPaid}
+                        value={form.retention_rate}
+                        onChange={(e) => setForm({ ...form, retention_rate: e.target.value })}
+                        className="w-16 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                      />
+                    </span>
+                    <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.retention_amount)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 flex items-center gap-1.5">
+                      หักค่าปรับล่าช้า (บาท)
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={isPartiallyOrFullyPaid}
+                        value={form.penalty_amount}
+                        onChange={(e) => setForm({ ...form, penalty_amount: e.target.value })}
+                        className="w-24 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                      />
+                    </span>
+                    <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.penalty_amount)}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
+                  <span>ยอดรับชำระสุทธิ (Net Receivable)</span>
+                  <span className="font-mono tabular-nums">฿{formatCurrency(totals.net_receivable)}</span>
+                </div>
+
+                {canViewCost && (
+                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs">
+                    <span className="flex items-center gap-1.5 text-emerald-300">
+                      <TrendingUp className="w-3.5 h-3.5" />
+                      ต้นทุนรวม ฿{formatCurrency(totals.total_cost)} • กำไรขั้นต้น (ภายใน):
+                    </span>
+                    <span className="font-mono font-bold tabular-nums text-emerald-300">
+                      ฿{formatCurrency(totals.gross_profit)} ({totals.margin_percent.toFixed(1)}%)
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Sticky-like Modal Footer inside form */}
+          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              ยกเลิก
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!isEdit && docType === 'QT' && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSubmit(null, 'ร่าง')}
+                  className="btn-secondary"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  บันทึกร่างไว้ก่อน
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={saving}
+                className="btn-primary bg-emerald-600 hover:bg-emerald-700"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {saving ? 'กำลังบันทึก...' : isEdit ? 'บันทึกการแก้ไข' : `บันทึก${typeMeta.label}`}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

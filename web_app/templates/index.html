@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPIT - ระบบบริหารจัดการเอกสารสัญญาและหนังสือราชการ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.14.3/dist/cdn.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        [x-cloak] { display: none !important; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; box-shadow: none !important; border: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800" x-data="ppitApp()" x-init="init()">
+
+    <!-- Toast Notification -->
+    <div x-show="toast.show" x-cloak
+         x-transition
+         class="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-xl text-white flex items-center gap-3 no-print"
+         :class="toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'">
+        <i class="fas" :class="toast.type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'"></i>
+        <span x-text="toast.message" class="font-medium"></span>
+    </div>
+
+    <div class="min-h-screen flex flex-col">
+        <!-- Top Header -->
+        <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white shadow-lg no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
+                        <i class="fas fa-file-signature text-2xl text-sky-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-tight">PPIT Document & Contract Hub</h1>
+                        <p class="text-xs text-blue-200" x-text="settings.company_profile.company_name_th || 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที'"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button @click="scanInbox()" :disabled="loading"
+                            class="bg-white/15 hover:bg-white/25 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 border border-white/20">
+                        <i class="fas fa-sync-alt" :class="loading ? 'fa-spin' : ''"></i>
+                        <span>สแกนสัญญาจริง (Inbox)</span>
+                    </button>
+                    <button @click="openNewContractModal()"
+                            class="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow transition flex items-center gap-2">
+                        <i class="fas fa-plus"></i>
+                        <span>เพิ่มสัญญาใหม่</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="bg-blue-950/40 border-t border-white/10">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 flex space-x-1 overflow-x-auto">
+                    <template x-for="tab in tabs" :key="tab.id">
+                        <button @click="switchTab(tab.id)"
+                                class="px-4 py-3 text-sm font-medium flex items-center gap-2 border-b-2 transition whitespace-nowrap"
+                                :class="activeTab === tab.id ? 'border-sky-400 text-white bg-white/10' : 'border-transparent text-blue-200 hover:text-white hover:bg-white/5'">
+                            <i class="fas" :class="tab.icon"></i>
+                            <span x-text="tab.label"></span>
+                            <span x-show="tab.id === 'approval' && dashboard.kpis.pending_approvals > 0"
+                                  x-text="dashboard.kpis.pending_approvals"
+                                  class="ml-1 bg-amber-500 text-white text-xs px-2 py-0.5 rounded-full font-bold"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+
+            <!-- ========================================== -->
+            <!-- TAB 1: DASHBOARD                           -->
+            <!-- ========================================== -->
+            <section x-show="activeTab === 'dashboard'" x-cloak class="space-y-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-500 font-medium">สัญญาทั้งหมดในระบบ</p>
+                            <p class="text-3xl font-bold text-slate-800 mt-1" x-text="dashboard.kpis.total_contracts"></p>
+                            <p class="text-xs text-emerald-600 mt-1">
+                                กำลังดำเนินการ <span class="font-semibold" x-text="dashboard.kpis.active_contracts"></span> ฉบับ
+                            </p>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-file-contract"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-500 font-medium">ใกล้ครบกำหนด / เกินกำหนด</p>
+                            <p class="text-3xl font-bold text-amber-600 mt-1"
+                               x-text="dashboard.kpis.near_due_contracts + dashboard.kpis.overdue_contracts"></p>
+                            <p class="text-xs text-rose-600 mt-1">
+                                เกินกำหนด <span class="font-semibold" x-text="dashboard.kpis.overdue_contracts"></span> ฉบับ
+                            </p>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-500 font-medium">หนังสือรออนุมัติลงนาม</p>
+                            <p class="text-3xl font-bold text-indigo-600 mt-1" x-text="dashboard.kpis.pending_approvals"></p>
+                            <p class="text-xs text-slate-500 mt-1">
+                                อนุมัติแล้ว <span class="font-semibold" x-text="dashboard.kpis.approved_documents"></span> ฉบับ
+                            </p>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-stamp"></i>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-sm text-slate-500 font-medium">มูลค่าสัญญารวมที่บันทึก</p>
+                            <p class="text-2xl font-bold text-emerald-700 mt-1" x-text="formatMoney(dashboard.kpis.total_amount) + ' ฿'"></p>
+                            <p class="text-xs text-slate-500 mt-1">
+                                หลักประกันคงค้าง <span class="font-semibold" x-text="formatMoney(dashboard.kpis.total_guarantee_holding) + ' ฿'"></span>
+                            </p>
+                        </div>
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-coins"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart + Alerts Row -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Agency Chart -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-base font-bold text-slate-800">
+                                <i class="fas fa-chart-bar text-blue-600 mr-2"></i>จำนวนสัญญาแยกตามหน่วยงานคู่สัญญา (Top 8)
+                            </h2>
+                            <a href="/api/reports/export-contracts-excel"
+                               class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold px-3 py-1.5 rounded-lg border border-emerald-200">
+                                <i class="fas fa-file-excel mr-1"></i>ส่งออก Excel
+                            </a>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="agencyChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col">
+                        <h2 class="text-base font-bold text-slate-800 mb-3">
+                            <i class="fas fa-history text-indigo-600 mr-2"></i>กิจกรรมล่าสุดในระบบ
+                        </h2>
+                        <div class="space-y-3 overflow-y-auto max-h-64 pr-1 flex-1">
+                            <template x-if="dashboard.recent_logs.length === 0">
+                                <p class="text-sm text-slate-400 text-center py-8">ยังไม่มีประวัติกิจกรรม</p>
+                            </template>
+                            <template x-for="log in dashboard.recent_logs" :key="log.id">
+                                <div class="text-xs border-l-2 border-blue-500 pl-3 py-1">
+                                    <div class="font-semibold text-slate-700" x-text="log.detail"></div>
+                                    <div class="text-slate-400 mt-0.5 flex justify-between">
+                                        <span x-text="log.user_name"></span>
+                                        <span x-text="log.created_at"></span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alerts Table -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-bold text-slate-800">
+                            <i class="fas fa-exclamation-triangle text-amber-500 mr-2"></i>แจ้งเตือนสัญญาใกล้ครบกำหนด / เกินกำหนดส่งมอบ
+                        </h2>
+                        <button @click="switchTab('contracts')" class="text-sm text-blue-600 hover:underline font-medium">
+                            ดูสัญญาทั้งหมด &rarr;
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-left border-b">
+                                    <th class="py-2.5 px-3">เลขที่สัญญา</th>
+                                    <th class="py-2.5 px-3">หน่วยงาน</th>
+                                    <th class="py-2.5 px-3">ชื่อสัญญา</th>
+                                    <th class="py-2.5 px-3">วันครบกำหนด</th>
+                                    <th class="py-2.5 px-3">สถานะ</th>
+                                    <th class="py-2.5 px-3 text-right">ดำเนินการ</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-if="dashboard.alerts.length === 0">
+                                    <tr>
+                                        <td colspan="6" class="py-8 text-center text-slate-400">
+                                            ไม่มีสัญญาที่ใกล้ครบกำหนดใน 30 วันข้างหน้า
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-for="a in dashboard.alerts" :key="a.id">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="py-2.5 px-3 font-semibold text-blue-700" x-text="a.contract_number"></td>
+                                        <td class="py-2.5 px-3" x-text="a.customer_name"></td>
+                                        <td class="py-2.5 px-3 text-slate-600" x-text="a.title"></td>
+                                        <td class="py-2.5 px-3" x-text="a.due_date"></td>
+                                        <td class="py-2.5 px-3">
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                                                  :class="a.days_left < 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'"
+                                                  x-text="a.days_left < 0 ? 'เกินกำหนด ' + Math.abs(a.days_left) + ' วัน' : 'เหลือ ' + a.days_left + ' วัน'"></span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right">
+                                            <button @click="draftFromContractId(a.id)"
+                                                    class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold px-3 py-1 rounded-lg">
+                                                <i class="fas fa-pen-nib mr-1"></i>ร่างหนังสือ
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 2: CONTRACTS                           -->
+            <!-- ========================================== -->
+            <section x-show="activeTab === 'contracts'" x-cloak class="space-y-4">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">ทะเบียนสัญญาภาครัฐและคู่สัญญา</h2>
+                            <p class="text-xs text-slate-500">จัดการไฟล์สัญญา PDF สืบค้นข้อมูล และติดตามหลักประกันสัญญา</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="/api/reports/export-contracts-excel"
+                               class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+                                <i class="fas fa-file-excel"></i><span>ส่งออก Excel</span>
+                            </a>
+                            <button @click="openNewContractModal()"
+                                    class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
+                                <i class="fas fa-upload"></i><span>อัปโหลดสัญญาใหม่</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Bar -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+                        <div class="md:col-span-2 relative">
+                            <i class="fas fa-search absolute left-3.5 top-3 text-slate-400"></i>
+                            <input type="text" x-model="filters.q" @input.debounce.300ms="loadContracts()"
+                                   placeholder="ค้นหาเลขที่สัญญา, เลขที่ภายใน, หน่วยงาน, เนื้อหา PDF..."
+                                   class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <select x-model="filters.status" @change="loadContracts()"
+                                class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            <option value="ALL">สถานะสัญญา: ทั้งหมด</option>
+                            <option value="active">กำลังดำเนินการ</option>
+                            <option value="near_due">ใกล้ครบกำหนด (30 วัน)</option>
+                            <option value="overdue">เกินกำหนด</option>
+                            <option value="completed">เสร็จสิ้นแล้ว</option>
+                            <option value="void">ยกเลิกสัญญา</option>
+                        </select>
+                        <select x-model="filters.guarantee_status" @change="loadContracts()"
+                                class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            <option value="ALL">หลักประกัน: ทั้งหมด</option>
+                            <option value="holding">วางค้ำประกันอยู่</option>
+                            <option value="refund_requested">ยื่นขอคืนแล้ว</option>
+                            <option value="refunded">ได้รับคืนแล้ว</option>
+                        </select>
+                    </div>
+
+                    <div class="text-xs text-slate-500 mb-2">
+                        พบข้อมูลทั้งหมด <span class="font-bold text-slate-700" x-text="contracts.length"></span> สัญญา
+                    </div>
+
+                    <!-- Contracts Table -->
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-slate-50 text-slate-600 text-left border-b">
+                                <tr>
+                                    <th class="py-3 px-3">เลขที่ภายใน / สัญญา</th>
+                                    <th class="py-3 px-3">หน่วยงาน & ประเภท</th>
+                                    <th class="py-3 px-3 text-right">มูลค่า / หลักประกัน</th>
+                                    <th class="py-3 px-3">ครบกำหนด</th>
+                                    <th class="py-3 px-3">สถานะ</th>
+                                    <th class="py-3 px-3">หลักประกัน</th>
+                                    <th class="py-3 px-3 text-right">เครื่องมือ</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-if="contracts.length === 0">
+                                    <tr>
+                                        <td colspan="7" class="py-10 text-center text-slate-400">
+                                            ไม่พบข้อมูลสัญญาที่ตรงตามเงื่อนไข
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-for="c in contracts" :key="c.id">
+                                    <tr class="hover:bg-blue-50/40 transition">
+                                        <td class="py-3 px-3">
+                                            <div class="font-bold text-blue-800" x-text="c.contract_number || '-'"></div>
+                                            <div class="text-xs text-slate-500" x-text="c.doc_internal_no || 'ID #' + c.id"></div>
+                                        </td>
+                                        <td class="py-3 px-3">
+                                            <div class="font-semibold text-slate-800" x-text="c.customer_name"></div>
+                                            <div class="text-xs text-slate-500" x-text="c.contract_type"></div>
+                                        </td>
+                                        <td class="py-3 px-3 text-right">
+                                            <div class="font-semibold text-slate-800" x-text="c.amount > 0 ? formatMoney(c.amount) + ' ฿' : '-'"></div>
+                                            <div class="text-xs text-slate-400" x-show="c.guarantee_amount > 0"
+                                                 x-text="'ประกัน ' + formatMoney(c.guarantee_amount) + ' ฿'"></div>
+                                        </td>
+                                        <td class="py-3 px-3 text-xs text-slate-600">
+                                            <div x-text="c.due_date || '-'"></div>
+                                        </td>
+                                        <td class="py-3 px-3">
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold"
+                                                  :class="statusBadgeClass(c.status)"
+                                                  x-text="statusLabel(c.status)"></span>
+                                        </td>
+                                        <td class="py-3 px-3">
+                                            <select @change="updateGuaranteeStatus(c.id, $event.target.value)"
+                                                    :value="c.guarantee_status"
+                                                    class="text-xs border rounded-lg px-2 py-1 bg-white">
+                                                <option value="holding">ถือครองอยู่</option>
+                                                <option value="refund_requested">ยื่นขอคืนแล้ว</option>
+                                                <option value="refunded">ได้รับคืนแล้ว</option>
+                                            </select>
+                                        </td>
+                                        <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+                                            <a x-show="c.has_file" :href="'/api/contracts/' + c.id + '/file'" target="_blank"
+                                               title="เปิดไฟล์ PDF ตัวจริง"
+                                               class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600">
+                                                <i class="fas fa-file-pdf"></i>
+                                            </a>
+                                            <button x-show="c.has_file" @click="extractPdfText(c)"
+                                                    title="สกัดข้อความจาก PDF"
+                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-600">
+                                                <i class="fas fa-file-alt"></i>
+                                            </button>
+                                            <button @click="draftFromContract(c)"
+                                                    title="ร่างหนังสือราชการจากสัญญานี้"
+                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-600">
+                                                <i class="fas fa-pen-nib"></i>
+                                            </button>
+                                            <button @click="openEditContractModal(c)"
+                                                    title="แก้ไขข้อมูลสัญญา"
+                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-600">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button @click="deleteContract(c.id)"
+                                                    title="ลบสัญญา"
+                                                    class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 3: OFFICIAL LETTER DRAFTER             -->
+            <!-- ========================================== -->
+            <section x-show="activeTab === 'drafter'" x-cloak class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left Form -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4 no-print">
+                    <div class="border-b pb-3">
+                        <h2 class="text-lg font-bold text-slate-800">
+                            <i class="fas fa-edit text-blue-600 mr-2"></i>ร่างหนังสือราชการอัตโนมัติ
+                        </h2>
+                        <p class="text-xs text-slate-500">สร้างหนังสือตามระเบียบงานสารบรรณ ส่งอนุมัติ และส่งออกเป็น Word (.docx)</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">อ้างอิงจากสัญญา (เลือกเพื่อเติมข้อมูลอัตโนมัติ)</label>
+                        <select x-model="draftForm.contract_id" @change="onSelectContractForDraft()"
+                                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            <option value="">-- ไม่ผูกสัญญา / กรอกเอง --</option>
+                            <template x-for="c in contracts" :key="c.id">
+                                <option :value="c.id" x-text="c.contract_number + ' - ' + c.customer_name"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ประเภทหนังสือ</label>
+                            <select x-model="draftForm.doc_type" @change="applyDocTypeSubject()"
+                                    class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                <option value="DELIVERY">ส่งมอบงานและขอเบิกเงิน</option>
+                                <option value="REFUND_GUARANTEE">ขอคืนหลักประกันสัญญา</option>
+                                <option value="EXTENSION">ขอขยายระยะเวลาส่งมอบ</option>
+                                <option value="SITE_ACCESS">ขออนุญาตเข้าพื้นที่ติดตั้ง</option>
+                                <option value="GENERAL">หนังสือราชการทั่วไป</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหน่วยงาน</label>
+                            <input type="text" x-model="draftForm.customer_name" placeholder="เช่น รพ.อุดรธานี"
+                                   class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เรื่อง</label>
+                        <input type="text" x-model="draftForm.title" placeholder="เรื่องของหนังสือราชการ"
+                               class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เรียน (ตำแหน่งผู้รับ)</label>
+                        <input type="text" x-model="draftForm.recipient" placeholder="เช่น ผู้อำนวยการโรงพยาบาลอุดรธานี"
+                               class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">อ้างถึง</label>
+                            <input type="text" x-model="draftForm.reference" placeholder="สัญญาเลขที่..."
+                                   class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">สิ่งที่ส่งมาด้วย</label>
+                            <input type="text" x-model="draftForm.attachments" placeholder="เช่น ใบส่งของ, ใบแจ้งหนี้"
+                                   class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-600">เนื้อความหนังสือ</label>
+                            <button type="button" @click="generateAiDraft()" :disabled="aiLoading"
+                                    class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg border border-indigo-200 flex items-center gap-1">
+                                <i class="fas fa-magic" :class="aiLoading ? 'fa-spin' : ''"></i>
+                                <span x-text="aiLoading ? 'กำลังร่าง...' : 'ช่วยร่างเนื้อความอัตโนมัติ'"></span>
+                            </button>
+                        </div>
+                        <textarea x-model="draftForm.content" rows="7"
+                                  placeholder="พิมพ์เนื้อความหนังสือราชการ หรือกดปุ่มช่วยร่างเนื้อความอัตโนมัติ..."
+                                  class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm leading-relaxed"></textarea>
+                    </div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button @click="saveDraftDocument()"
+                                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-semibold text-sm shadow">
+                            <i class="fas fa-save mr-1"></i>บันทึกร่าง & ส่งเข้าคิวอนุมัติ
+                        </button>
+                        <button @click="resetDraftForm()"
+                                class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">
+                            ล้างฟอร์ม
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right Live A4 Preview -->
+                <div class="lg:col-span-7">
+                    <div class="bg-white rounded-2xl p-8 sm:p-10 shadow-md border border-slate-200 min-h-[700px] print-only">
+                        <div class="text-right border-b border-slate-200 pb-4 mb-6">
+                            <div class="text-lg font-bold text-slate-900" x-text="settings.company_profile.company_name_th"></div>
+                            <div class="text-xs text-slate-600" x-text="settings.company_profile.address_th"></div>
+                            <div class="text-xs text-slate-600">
+                                โทร. <span x-text="settings.company_profile.phone"></span>
+                                อีเมล <span x-text="settings.company_profile.email"></span>
+                                | เลขประจำตัวผู้เสียภาษี <span x-text="settings.company_profile.tax_id"></span>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between text-sm mb-4">
+                            <div>ที่ <span class="font-semibold">PPIT-DRAFT-XXXX</span></div>
+                            <div>วันที่ <span x-text="todayThaiDate()"></span></div>
+                        </div>
+
+                        <div class="space-y-1.5 text-sm mb-6">
+                            <div><span class="font-bold mr-2">เรื่อง</span> <span x-text="draftForm.title || '...'"></span></div>
+                            <div><span class="font-bold mr-2">เรียน</span> <span x-text="draftForm.recipient || '...'"></span></div>
+                            <div x-show="draftForm.reference"><span class="font-bold mr-2">อ้างถึง</span> <span x-text="draftForm.reference"></span></div>
+                            <div x-show="draftForm.attachments"><span class="font-bold mr-2">สิ่งที่ส่งมาด้วย</span> <span x-text="draftForm.attachments"></span></div>
+                        </div>
+
+                        <div class="text-sm leading-7 whitespace-pre-line indent-10 text-slate-800 min-h-[200px]"
+                             x-text="draftForm.content || '(ตัวอย่างเนื้อความหนังสือราชการจะแสดงที่นี่แบบเรียลไทม์)'"></div>
+
+                        <div class="mt-8 indent-10 text-sm">จึงเรียนมาเพื่อโปรดพิจารณา</div>
+
+                        <div class="mt-10 flex justify-end">
+                            <div class="w-64 text-center text-sm space-y-1">
+                                <div>ขอแสดงความนับถือ</div>
+                                <div class="py-6 text-slate-400 italic">[ รอการอนุมัติและลงนาม ]</div>
+                                <div>( <span x-text="settings.authority_matrix.managing_partner?.name || 'หุ้นส่วนผู้จัดการ'"></span> )</div>
+                                <div x-text="settings.authority_matrix.managing_partner?.title || 'หุ้นส่วนผู้จัดการ'"></div>
+                                <div x-text="settings.company_profile.company_name_th"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 4: APPROVAL & DOCUMENTS ARCHIVE        -->
+            <!-- ========================================== -->
+            <section x-show="activeTab === 'approval'" x-cloak class="space-y-6">
+                <!-- Pending Approval Queue -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">
+                                <i class="fas fa-user-check text-amber-500 mr-2"></i>คิวหนังสือรอการอนุมัติและลงนาม
+                            </h2>
+                            <p class="text-xs text-slate-500">ตรวจสอบเนื้อหาและยืนยันตัวตนด้วย PIN ตามตารางอำนาจลงนาม (หุ้นส่วนผู้จัดการ: 9999 | ผู้รับมอบอำนาจ: 1234)</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <template x-if="pendingDocs.length === 0">
+                            <div class="py-10 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed">
+                                <i class="fas fa-check-circle text-3xl text-emerald-400 mb-2"></i>
+                                <p>ไม่มีหนังสือค้างรอการอนุมัติในขณะนี้</p>
+                            </div>
+                        </template>
+                        <template x-for="doc in pendingDocs" :key="doc.id">
+                            <div class="border border-amber-200 bg-amber-50/40 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div class="space-y-1 flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-blue-800 text-sm" x-text="doc.doc_number"></span>
+                                        <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold" x-text="doc.doc_type"></span>
+                                        <span class="text-xs text-slate-400" x-text="doc.created_at"></span>
+                                    </div>
+                                    <div class="font-bold text-slate-800" x-text="doc.title"></div>
+                                    <div class="text-xs text-slate-600">
+                                        เรียน: <span class="font-medium" x-text="doc.recipient"></span>
+                                        <span x-show="doc.reference"> | อ้างถึง: <span x-text="doc.reference"></span></span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 line-clamp-2 mt-1" x-text="doc.content"></p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="password" maxlength="6" placeholder="PIN ลงนาม"
+                                           x-model="pinInputs[doc.id]"
+                                           class="w-28 border border-slate-300 rounded-lg px-3 py-2 text-sm text-center bg-white">
+                                    <button @click="approveDoc(doc.id)"
+                                            class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow">
+                                        <i class="fas fa-stamp mr-1"></i>อนุมัติ
+                                    </button>
+                                    <a :href="'/api/documents/' + doc.id + '/export-docx'"
+                                       class="bg-white hover:bg-slate-100 text-blue-700 border border-blue-200 px-3 py-2 rounded-lg text-sm font-medium">
+                                        <i class="fas fa-file-word mr-1"></i>DOCX
+                                    </a>
+                                    <button @click="deleteDoc(doc.id)"
+                                            class="text-slate-400 hover:text-rose-600 px-2 py-2">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Approved Documents Archive -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <h2 class="text-lg font-bold text-slate-800 mb-4">
+                        <i class="fas fa-folder-open text-emerald-600 mr-2"></i>คลังหนังสือราชการที่อนุมัติแล้ว
+                    </h2>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-slate-50 text-slate-600 text-left border-b">
+                                <tr>
+                                    <th class="py-3 px-3">เลขที่หนังสือ</th>
+                                    <th class="py-3 px-3">เรื่อง</th>
+                                    <th class="py-3 px-3">เรียน / หน่วยงาน</th>
+                                    <th class="py-3 px-3">ผู้ลงนามอนุมัติ</th>
+                                    <th class="py-3 px-3">วันเวลาอนุมัติ</th>
+                                    <th class="py-3 px-3 text-right">ดาวน์โหลด</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <template x-if="approvedDocs.length === 0">
+                                    <tr>
+                                        <td colspan="6" class="py-8 text-center text-slate-400">ยังไม่มีหนังสือที่อนุมัติแล้ว</td>
+                                    </tr>
+                                </template>
+                                <template x-for="doc in approvedDocs" :key="doc.id">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="py-3 px-3 font-bold text-emerald-700" x-text="doc.doc_number"></td>
+                                        <td class="py-3 px-3 font-medium text-slate-800" x-text="doc.title"></td>
+                                        <td class="py-3 px-3 text-slate-600" x-text="doc.recipient"></td>
+                                        <td class="py-3 px-3">
+                                            <div class="font-medium text-slate-800" x-text="doc.signer_name"></div>
+                                            <div class="text-xs text-slate-400" x-text="doc.signer_title"></div>
+                                        </td>
+                                        <td class="py-3 px-3 text-xs text-slate-500" x-text="doc.approved_at"></td>
+                                        <td class="py-3 px-3 text-right space-x-1">
+                                            <a :href="'/api/documents/' + doc.id + '/export-docx'"
+                                               class="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg text-xs font-semibold">
+                                                <i class="fas fa-file-word"></i>โหลด Word (.docx)
+                                            </a>
+                                            <button @click="previewApprovedDoc(doc)"
+                                                    class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold">
+                                                <i class="fas fa-eye"></i>ดู
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- TAB 5: REPORTS, AUDIT LOG & SETTINGS       -->
+            <!-- ========================================== -->
+            <section x-show="activeTab === 'settings'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Company Profile -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-lg font-bold text-slate-800 border-b pb-3">
+                        <i class="fas fa-building text-blue-600 mr-2"></i>ข้อมูลองค์กร (สำหรับหัวหนังสือราชการ)
+                    </h2>
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อบริษัท / ห้างหุ้นส่วน (ไทย)</label>
+                            <input type="text" x-model="settings.company_profile.company_name_th" class="w-full border rounded-xl px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">เลขประจำตัวผู้เสียภาษี</label>
+                            <input type="text" x-model="settings.company_profile.tax_id" class="w-full border rounded-xl px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ที่อยู่สำนักงานใหญ่</label>
+                            <textarea x-model="settings.company_profile.address_th" rows="2" class="w-full border rounded-xl px-3 py-2"></textarea>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">เบอร์โทรศัพท์</label>
+                                <input type="text" x-model="settings.company_profile.phone" class="w-full border rounded-xl px-3 py-2">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">อีเมล</label>
+                                <input type="text" x-model="settings.company_profile.email" class="w-full border rounded-xl px-3 py-2">
+                            </div>
+                        </div>
+                        <button @click="saveCompanyProfile()"
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold">
+                            <i class="fas fa-save mr-1"></i>บันทึกข้อมูลองค์กร
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Authority Matrix + Audit Log -->
+                <div class="space-y-6">
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                        <h2 class="text-lg font-bold text-slate-800 border-b pb-3 mb-3">
+                            <i class="fas fa-key text-amber-500 mr-2"></i>ตารางอำนาจลงนาม (Authority Matrix)
+                        </h2>
+                        <div class="space-y-2 text-sm">
+                            <div class="p-3 bg-blue-50 rounded-xl border border-blue-100 flex justify-between items-center">
+                                <div>
+                                    <div class="font-bold text-blue-900" x-text="settings.authority_matrix.managing_partner?.name"></div>
+                                    <div class="text-xs text-blue-700" x-text="settings.authority_matrix.managing_partner?.title + ' (อนุมัติได้ทุกประเภท)'"></div>
+                                </div>
+                                <span class="font-mono text-xs bg-white px-2.5 py-1 rounded border font-bold">
+                                    PIN: <span x-text="settings.authority_matrix.managing_partner?.approval_pin"></span>
+                                </span>
+                            </div>
+                            <template x-for="ap in (settings.authority_matrix.appointed_signatories || [])" :key="ap.appointee_id">
+                                <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+                                    <div>
+                                        <div class="font-bold text-slate-800" x-text="ap.name"></div>
+                                        <div class="text-xs text-slate-500" x-text="ap.title"></div>
+                                    </div>
+                                    <span class="font-mono text-xs bg-white px-2.5 py-1 rounded border font-bold">
+                                        PIN: <span x-text="ap.approval_pin"></span>
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between border-b pb-3 mb-3">
+                            <h2 class="text-base font-bold text-slate-800">
+                                <i class="fas fa-clipboard-list text-indigo-600 mr-2"></i>บันทึกประวัติการใช้งาน (Audit Log)
+                            </h2>
+                            <a href="/api/reports/export-contracts-excel" class="text-xs text-emerald-700 font-semibold hover:underline">
+                                <i class="fas fa-download mr-1"></i>Export ทะเบียนสัญญา Excel
+                            </a>
+                        </div>
+                        <div class="max-h-64 overflow-y-auto divide-y text-xs">
+                            <template x-for="l in auditLogs" :key="l.id">
+                                <div class="py-2 flex justify-between gap-2">
+                                    <div>
+                                        <span class="font-bold text-indigo-700" x-text="'[' + l.module + '] '"></span>
+                                        <span x-text="l.detail"></span>
+                                    </div>
+                                    <span class="text-slate-400 whitespace-nowrap" x-text="l.created_at"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: ADD / EDIT CONTRACT                 -->
+    <!-- ========================================== -->
+    <div x-show="contractModal.open" x-cloak
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h3 class="text-lg font-bold text-slate-800" x-text="contractModal.isEdit ? 'แก้ไขข้อมูลสัญญา' : 'เพิ่ม / อัปโหลดสัญญาใหม่'"></h3>
+                <button @click="contractModal.open = false" class="text-slate-400 hover:text-slate-700">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            <form @submit.prevent="submitContractForm()" class="space-y-3 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่สัญญา *</label>
+                        <input type="text" required x-model="contractModal.form.contract_number"
+                               placeholder="เช่น อด 0033.1.077.2567"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่แฟ้มภายใน</label>
+                        <input type="text" x-model="contractModal.form.doc_internal_no"
+                               placeholder="เช่น เลขที่ 258"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">หน่วยงานคู่สัญญา *</label>
+                        <input type="text" required x-model="contractModal.form.customer_name"
+                               placeholder="เช่น รพ.อุดรธานี"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ประเภทสัญญา</label>
+                        <input type="text" x-model="contractModal.form.contract_type"
+                               placeholder="ซื้อขายคอมพิวเตอร์ / เช่า / จ้างทำของ"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อสัญญา *</label>
+                    <input type="text" required x-model="contractModal.form.title"
+                           placeholder="ชื่อรายการจัดซื้อจัดจ้างตามสัญญา"
+                           class="w-full border rounded-xl px-3 py-2">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">มูลค่าสัญญา (บาท)</label>
+                        <input type="number" step="0.01" x-model="contractModal.form.amount"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">หลักประกัน (%)</label>
+                        <input type="number" step="0.1" x-model="contractModal.form.guarantee_percent"
+                               class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div x-show="contractModal.isEdit">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">สถานะสัญญา</label>
+                        <select x-model="contractModal.form.status" class="w-full border rounded-xl px-3 py-2 bg-white">
+                            <option value="active">กำลังดำเนินการ</option>
+                            <option value="completed">เสร็จสิ้นแล้ว</option>
+                            <option value="void">ยกเลิก</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">วันเริ่มสัญญา</label>
+                        <input type="date" x-model="contractModal.form.start_date" class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">วันครบกำหนดส่งมอบ</label>
+                        <input type="date" x-model="contractModal.form.due_date" class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">วันสิ้นสุดรับประกัน</label>
+                        <input type="date" x-model="contractModal.form.warranty_end_date" class="w-full border rounded-xl px-3 py-2">
+                    </div>
+                </div>
+                <div x-show="!contractModal.isEdit">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">อัปโหลดไฟล์สัญญา (PDF)</label>
+                    <input type="file" accept=".pdf" @change="contractModal.file = $event.target.files[0]"
+                           class="w-full border rounded-xl px-3 py-2 bg-slate-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">รายละเอียด / หมายเหตุ</label>
+                    <textarea x-model="contractModal.form.description" rows="2" class="w-full border rounded-xl px-3 py-2"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t">
+                    <button type="button" @click="contractModal.open = false"
+                            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">ยกเลิก</button>
+                    <button type="submit"
+                            class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: PDF TEXT / DOC PREVIEW              -->
+    <!-- ========================================== -->
+    <div x-show="previewModal.open" x-cloak
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col p-6">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h3 class="text-base font-bold text-slate-800" x-text="previewModal.title"></h3>
+                <button @click="previewModal.open = false" class="text-slate-400 hover:text-slate-700">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+            <div class="overflow-y-auto flex-1 bg-slate-50 p-4 rounded-xl border text-sm whitespace-pre-line leading-relaxed"
+                 x-text="previewModal.content"></div>
+            <div class="flex justify-end pt-4">
+                <button @click="previewModal.open = false"
+                        class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function ppitApp() {
+            return {
+                activeTab: 'dashboard',
+                loading: false,
+                aiLoading: false,
+                toast: { show: false, message: '', type: 'success' },
+                tabs: [
+                    { id: 'dashboard', label: 'แดชบอร์ดภาพรวม', icon: 'fa-chart-pie' },
+                    { id: 'contracts', label: 'ทะเบียนสัญญา', icon: 'fa-file-contract' },
+                    { id: 'drafter', label: 'ร่างหนังสือราชการ', icon: 'fa-pen-nib' },
+                    { id: 'approval', label: 'อนุมัติและคลังหนังสือ', icon: 'fa-stamp' },
+                    { id: 'settings', label: 'รายงานและตั้งค่า', icon: 'fa-cog' },
+                ],
+                dashboard: {
+                    kpis: {
+                        total_contracts: 0, active_contracts: 0, near_due_contracts: 0,
+                        overdue_contracts: 0, completed_contracts: 0, total_amount: 0,
+                        total_guarantee_holding: 0, pending_approvals: 0, approved_documents: 0
+                    },
+                    alerts: [],
+                    agency_chart: { labels: [], counts: [] },
+                    recent_logs: []
+                },
+                contracts: [],
+                documents: [],
+                auditLogs: [],
+                settings: { company_profile: {}, authority_matrix: {} },
+                filters: { q: '', status: 'ALL', guarantee_status: 'ALL' },
+                pinInputs: {},
+                agencyChartInstance: null,
+                draftForm: {
+                    contract_id: '',
+                    doc_type: 'DELIVERY',
+                    customer_name: '',
+                    title: 'ขอส่งมอบพัสดุและขอเบิกจ่ายเงิน',
+                    recipient: '',
+                    reference: '',
+                    attachments: 'ใบส่งของ / ใบกำกับภาษี',
+                    content: ''
+                },
+                contractModal: {
+                    open: false,
+                    isEdit: false,
+                    editId: null,
+                    file: null,
+                    form: {}
+                },
+                previewModal: { open: false, title: '', content: '' },
+
+                get pendingDocs() {
+                    return this.documents.filter(d => !d.is_approved);
+                },
+                get approvedDocs() {
+                    return this.documents.filter(d => d.is_approved);
+                },
+
+                async init() {
+                    await Promise.all([
+                        this.loadSettings(),
+                        this.loadDashboard(),
+                        this.loadContracts(),
+                        this.loadDocuments()
+                    ]);
+                },
+
+                showToast(msg, type = 'success') {
+                    this.toast = { show: true, message: msg, type };
+                    setTimeout(() => { this.toast.show = false; }, 3500);
+                },
+
+                formatMoney(val) {
+                    return Number(val || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                },
+
+                todayThaiDate() {
+                    const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+                    const d = new Date();
+                    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear() + 543}`;
+                },
+
+                statusLabel(s) {
+                    const map = { active: 'กำลังดำเนินการ', near_due: 'ใกล้ครบกำหนด', overdue: 'เกินกำหนด', completed: 'เสร็จสิ้นแล้ว', void: 'ยกเลิก' };
+                    return map[s] || s;
+                },
+
+                statusBadgeClass(s) {
+                    const map = {
+                        active: 'bg-blue-100 text-blue-700',
+                        near_due: 'bg-amber-100 text-amber-800',
+                        overdue: 'bg-rose-100 text-rose-700',
+                        completed: 'bg-emerald-100 text-emerald-700',
+                        void: 'bg-slate-200 text-slate-600'
+                    };
+                    return map[s] || 'bg-slate-100 text-slate-700';
+                },
+
+                async switchTab(tabId) {
+                    this.activeTab = tabId;
+                    if (tabId === 'dashboard') await this.loadDashboard();
+                    if (tabId === 'contracts') await this.loadContracts();
+                    if (tabId === 'approval') await this.loadDocuments();
+                    if (tabId === 'settings') await this.loadAuditLogs();
+                },
+
+                async loadDashboard() {
+                    const res = await fetch('/api/dashboard');
+                    this.dashboard = await res.json();
+                    this.$nextTick(() => this.renderAgencyChart());
+                },
+
+                renderAgencyChart() {
+                    const ctx = document.getElementById('agencyChart');
+                    if (!ctx) return;
+                    if (this.agencyChartInstance) this.agencyChartInstance.destroy();
+                    this.agencyChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: this.dashboard.agency_chart.labels,
+                            datasets: [{
+                                label: 'จำนวนสัญญา (ฉบับ)',
+                                data: this.dashboard.agency_chart.counts,
+                                backgroundColor: '#2563eb',
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                        }
+                    });
+                },
+
+                async loadContracts() {
+                    const params = new URLSearchParams();
+                    if (this.filters.q) params.set('q', this.filters.q);
+                    if (this.filters.status !== 'ALL') params.set('status', this.filters.status);
+                    if (this.filters.guarantee_status !== 'ALL') params.set('guarantee_status', this.filters.guarantee_status);
+                    const res = await fetch('/api/contracts?' + params.toString());
+                    this.contracts = await res.json();
+                },
+
+                async loadDocuments() {
+                    const res = await fetch('/api/documents');
+                    this.documents = await res.json();
+                },
+
+                async loadSettings() {
+                    const res = await fetch('/api/settings');
+                    this.settings = await res.json();
+                },
+
+                async loadAuditLogs() {
+                    const res = await fetch('/api/audit-logs');
+                    this.auditLogs = await res.json();
+                },
+
+                async scanInbox() {
+                    this.loading = true;
+                    try {
+                        const res = await fetch('/api/contracts/scan-inbox', { method: 'POST' });
+                        const data = await res.json();
+                        this.showToast(data.message);
+                        await this.loadContracts();
+                        await this.loadDashboard();
+                    } catch (e) {
+                        this.showToast('เกิดข้อผิดพลาดในการสแกนโฟลเดอร์', 'error');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                openNewContractModal() {
+                    this.contractModal = {
+                        open: true, isEdit: false, editId: null, file: null,
+                        form: {
+                            contract_number: '', doc_internal_no: '', customer_name: '',
+                            contract_type: 'ซื้อขายคอมพิวเตอร์', title: '', amount: 0,
+                            guarantee_percent: 5, start_date: '', due_date: '',
+                            warranty_end_date: '', description: '', status: 'active'
+                        }
+                    };
+                },
+
+                openEditContractModal(c) {
+                    this.contractModal = {
+                        open: true, isEdit: true, editId: c.id, file: null,
+                        form: {
+                            contract_number: c.contract_number, doc_internal_no: c.doc_internal_no,
+                            customer_name: c.customer_name, contract_type: c.contract_type,
+                            title: c.title, amount: c.amount, guarantee_percent: c.guarantee_percent,
+                            start_date: c.start_date, due_date: c.due_date,
+                            warranty_end_date: c.warranty_end_date, description: c.description,
+                            status: c.raw_status || 'active'
+                        }
+                    };
+                },
+
+                async submitContractForm() {
+                    try {
+                        if (this.contractModal.isEdit) {
+                            const res = await fetch(`/api/contracts/${this.contractModal.editId}`, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(this.contractModal.form)
+                            });
+                            if (!res.ok) throw new Error('อัปเดตไม่สำเร็จ');
+                            this.showToast('อัปเดตข้อมูลสัญญาเรียบร้อย');
+                        } else {
+                            const fd = new FormData();
+                            for (const [k, v] of Object.entries(this.contractModal.form)) {
+                                fd.append(k, v ?? '');
+                            }
+                            if (this.contractModal.file) fd.append('file', this.contractModal.file);
+                            const res = await fetch('/api/contracts', { method: 'POST', body: fd });
+                            if (!res.ok) throw new Error('บันทึกไม่สำเร็จ');
+                            this.showToast('เพิ่มสัญญาใหม่เรียบร้อย');
+                        }
+                        this.contractModal.open = false;
+                        await this.loadContracts();
+                        await this.loadDashboard();
+                    } catch (e) {
+                        this.showToast(e.message, 'error');
+                    }
+                },
+
+                async deleteContract(id) {
+                    if (!confirm('ยืนยันการลบสัญญานี้?')) return;
+                    await fetch(`/api/contracts/${id}`, { method: 'DELETE' });
+                    this.showToast('ลบสัญญาเรียบร้อย');
+                    await this.loadContracts();
+                    await this.loadDashboard();
+                },
+
+                async updateGuaranteeStatus(id, status) {
+                    await fetch(`/api/contracts/${id}/refund-status?status=${status}`, { method: 'POST' });
+                    this.showToast('อัปเดตสถานะหลักประกันแล้ว');
+                    await this.loadDashboard();
+                },
+
+                async extractPdfText(c) {
+                    this.showToast('กำลังสกัดข้อความจาก PDF...');
+                    const res = await fetch(`/api/contracts/${c.id}/extract`, { method: 'POST' });
+                    const data = await res.json();
+                    this.previewModal = {
+                        open: true,
+                        title: `ข้อความที่สกัดจากสัญญา: ${c.contract_number}`,
+                        content: data.preview
+                    };
+                },
+
+                draftFromContract(c) {
+                    this.draftForm.contract_id = c.id;
+                    this.draftForm.customer_name = c.customer_name;
+                    this.draftForm.recipient = 'ผู้อำนวยการ' + c.customer_name;
+                    this.draftForm.reference = `สัญญาเลขที่ ${c.contract_number}`;
+                    this.applyDocTypeSubject();
+                    this.activeTab = 'drafter';
+                },
+
+                draftFromContractId(id) {
+                    const c = this.contracts.find(x => x.id === id);
+                    if (c) this.draftFromContract(c);
+                },
+
+                onSelectContractForDraft() {
+                    const c = this.contracts.find(x => String(x.id) === String(this.draftForm.contract_id));
+                    if (c) {
+                        this.draftForm.customer_name = c.customer_name;
+                        this.draftForm.recipient = 'ผู้อำนวยการ' + c.customer_name;
+                        this.draftForm.reference = `สัญญาเลขที่ ${c.contract_number}`;
+                    }
+                },
+
+                applyDocTypeSubject() {
+                    const subjects = {
+                        DELIVERY: 'ขอส่งมอบพัสดุและขอเบิกจ่ายเงิน',
+                        REFUND_GUARANTEE: 'ขอคืนหลักประกันสัญญา',
+                        EXTENSION: 'ขอความอนุเคราะห์ขยายระยะเวลาการส่งมอบงาน',
+                        SITE_ACCESS: 'ขออนุญาตเข้าพื้นที่เพื่อดำเนินการติดตั้งระบบ',
+                        GENERAL: 'ขอแจ้งรายละเอียดการดำเนินงาน'
+                    };
+                    this.draftForm.title = subjects[this.draftForm.doc_type] || '';
+                },
+
+                async generateAiDraft() {
+                    this.aiLoading = true;
+                    try {
+                        const res = await fetch('/api/documents/ai-assist', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                doc_type: this.draftForm.doc_type,
+                                customer_name: this.draftForm.customer_name || 'หน่วยงาน',
+                                contract_number: this.draftForm.reference || '-',
+                                extra_notes: ''
+                            })
+                        });
+                        const data = await res.json();
+                        this.draftForm.content = data.content;
+                        this.showToast(data.source === 'ollama' ? 'ร่างเนื้อความด้วย AI สำเร็จ' : 'สร้างเนื้อความจากแม่แบบมาตรฐานแล้ว');
+                    } finally {
+                        this.aiLoading = false;
+                    }
+                },
+
+                async saveDraftDocument() {
+                    if (!this.draftForm.title || !this.draftForm.recipient || !this.draftForm.content) {
+                        this.showToast('กรุณากรอกเรื่อง ผู้รับ และเนื้อความให้ครบถ้วน', 'error');
+                        return;
+                    }
+                    const payload = { ...this.draftForm, contract_id: this.draftForm.contract_id ? Number(this.draftForm.contract_id) : null };
+                    const res = await fetch('/api/documents', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    this.showToast(`บันทึกร่างเลขที่ ${data.document.doc_number} สำเร็จ`);
+                    await this.loadDocuments();
+                    await this.loadDashboard();
+                    this.activeTab = 'approval';
+                },
+
+                resetDraftForm() {
+                    this.draftForm = {
+                        contract_id: '', doc_type: 'DELIVERY', customer_name: '',
+                        title: 'ขอส่งมอบพัสดุและขอเบิกจ่ายเงิน', recipient: '',
+                        reference: '', attachments: 'ใบส่งของ / ใบกำกับภาษี', content: ''
+                    };
+                },
+
+                async approveDoc(docId) {
+                    const pin = this.pinInputs[docId] || '';
+                    if (!pin) {
+                        this.showToast('กรุณากรอกรหัส PIN เพื่อยืนยันการลงนาม', 'error');
+                        return;
+                    }
+                    const res = await fetch('/api/approval/verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ document_id: docId, pin })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.showToast(data.detail || 'รหัส PIN ไม่ถูกต้อง', 'error');
+                        return;
+                    }
+                    this.showToast(data.message);
+                    this.pinInputs[docId] = '';
+                    await this.loadDocuments();
+                    await this.loadDashboard();
+                },
+
+                async deleteDoc(docId) {
+                    if (!confirm('ยืนยันการลบหนังสือราชการนี้?')) return;
+                    await fetch(`/api/documents/${docId}`, { method: 'DELETE' });
+                    this.showToast('ลบเอกสารแล้ว');
+                    await this.loadDocuments();
+                    await this.loadDashboard();
+                },
+
+                previewApprovedDoc(doc) {
+                    this.previewModal = {
+                        open: true,
+                        title: `${doc.doc_number} — ${doc.title}`,
+                        content: `เรียน: ${doc.recipient}\nอ้างถึง: ${doc.reference || '-'}\nสิ่งที่ส่งมาด้วย: ${doc.attachments || '-'}\n\n${doc.content}\n\nลงนามอนุมัติโดย: ${doc.signer_name} (${doc.signer_title})\nเมื่อ: ${doc.approved_at}`
+                    };
+                },
+
+                async saveCompanyProfile() {
+                    const res = await fetch('/api/settings/company', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.settings.company_profile)
+                    });
+                    if (res.ok) this.showToast('บันทึกข้อมูลองค์กรเรียบร้อยแล้ว');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

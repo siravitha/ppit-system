@@ -1,0 +1,65 @@
+# PPIT Doc - Cline AI Assistant Rules
+
+## โครงสร้างระบบ PPIT Doc
+
+### 1. เทคโนโลยีพื้นฐาน
+- **ฐานข้อมูล**: SQLite (better-sqlite3)
+- **ภาษา**: JavaScript (Node.js)
+- **Backend**: Express.js
+- **Frontend**: React
+
+### 2. ไฟล์หลักที่เกี่ยวข้อง
+| ไฟล์ | หน้าที่ |
+|------|---------|
+| `server/features/sale/routes/saleRoutes.js` | API เอกสารขาย (QT, SO, BL, IV, TX, RC, CN, DN) |
+| `server/features/sale/routes/inventoryRoutes.js` | คลังสินค้า, GR, DO, Stock Movement, Serial Number |
+| `server/features/sale/routes/productAdvancedRoutes.js` | จัดการสินค้า, Bundle Items, Vendors |
+| `server/accountingEngine.js` | ระบบบัญชี, Auto-post, Void journals |
+| `server/db.js` | ฐานข้อมูล, Transactions, Functions |
+| `docs/SYSTEM_WORKFLOW.md` | เอกสารสรุปโครงสร้างการทำงาน |
+
+---
+
+## กฎสำคัญ
+
+### 1. Database Transaction (TRANS)
+- **ทุกการเขียนข้อมูล (INSERT/UPDATE/DELETE) ต้องห่อไว้ด้วย `withImmediateTx(() => {...})`**
+- ห้ามเขียนข้อมูลที่ไม่อยู่ใน transaction ยกเว้นการอ่าน (SELECT)
+- ถ้ามีหลายการกระทำที่ต้องทำพร้อมกัน ต้องทำใน transaction เดียว
+
+### 2. การคำนวณเงิน (FISCAL CALCULATIONS)
+- **ต้องใช้ฟังก์ชัน `computeSaleTotals()` เท่านั้น** (ตำแหน่ง: `saleRoutes.js:167-247`)
+- ห้ามคำนวณเอง ต้องใช้ฟังก์ชันมาตรฐาน
+
+### 3. การตัดสต็อกและ Serial Number (STOCK & SERIAL)
+- ตัดสต็อกที่ `inventoryRoutes.js`
+- บันทึกประวัติลง `product_stock_movements` ทุกครั้ง
+- จัดการ Serial Number ที่ `product_serials`
+
+### 4. การแก้ไขและยกเลิกเอกสาร (UPDATE & VOID)
+- **ถ้ามีการรับชำระแล้ว (`paid_amount > 0`)**: ห้ามแก้ไขรายการสินค้าและตัวเลขเงิน
+- ห้ามลบเอกสารออกจากฐานข้อมูล (ต้องใช้การ VOID พร้อมเรียก `voidSourceJournals()` เท่านั้น)
+
+### 5. การใช้เครื่องมือ (TOOL USAGE)
+- **อนุญาต**: `read_files`, `search_codebase`, `run_commands`
+- **ห้ามใช้**: `glob`, `list_files`
+
+---
+
+## โครงสร้างข้อมูลสำคัญ
+
+| ตาราง | คำอธิบาย |
+|------|----------|
+| `products` | สินค้า/บริการ, stock_qty, cost_price |
+| `product_serials` | Serial Number + warranty |
+| `product_stock_movements` | ประวัติเคลื่อนไหวสต็อก |
+| `sale_documents` | ใบเสนอราคา, สัญญา, ใบแจ้งหนี้ |
+| `sale_document_items` | รายการสินค้าในเอกสาร |
+| `sale_payments` | การรับชำระเงิน |
+| `delivery_orders` | ใบส่งของ (DO) |
+| `goods_receipts` | ใบรับสินค้า (GR) |
+
+---
+
+*กฎเหล่านี้สร้างจากโค้ดจริงของระบบ PPIT Doc*
+*อัปเดตครั้งล่าสุด: 2026-12-13*

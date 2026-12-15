@@ -1,0 +1,16 @@
+[Unit]
+Description=PPIT-System sign-in and workspace Hub
+Requires=ppit-workspaces.service
+After=network.target ppit-workspaces.service
+
+[Service]
+Type=simple
+User=ppit
+Group=ppit
+WorkingDirectory=/opt/ppit/current/hub
+EnvironmentFile=/etc/ppit/ppit.env
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
