@@ -1,0 +1,18 @@
+{
+  "name": "PPIT System — ERP & Document Management",
+  "short_name": "PPIT System",
+  "description": "ระบบบริหารงานขาย บัญชี คลังสินค้า เอกสาร และ e-GP (PPIT System)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0b132b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon-app.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

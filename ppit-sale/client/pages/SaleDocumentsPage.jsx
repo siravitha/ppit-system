@@ -601,7 +601,83 @@ export default function SaleDocumentsPage({
         </div>
 
         <div ref={tableRef} className="table-fit-hd">
-          <table className="w-full text-left border-collapse">
+          {/* Mobile Card View (< 640px) */}
+          <div className="sm:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="py-10 text-center text-xs text-slate-400">กำลังโหลดข้อมูล...</div>
+            ) : pagedRows.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                ไม่พบรายการเอกสารในหมวดนี้ กดปุ่ม "{cfg.createLabel}" เพื่อสร้างรายการแรก
+              </div>
+            ) : (
+              pagedRows.map((d) => {
+                const meta = SALE_DOC_TYPES[d.doc_type] || SALE_DOC_TYPES.QT;
+                const canPay =
+                  canWrite &&
+                  ['BL', 'IV', 'TX'].includes(d.doc_type) &&
+                  d.status !== 'ยกเลิก' &&
+                  !(d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว') &&
+                  Number(d.balance_due) > 0.009;
+                return (
+                  <div key={`m-${d.id}`} className="p-3.5 space-y-2.5 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
+                            {d.doc_type}
+                          </span>
+                          <span className="font-mono font-bold text-sm text-slate-900">{d.doc_number}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{formatThaiDate(d.doc_date)}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${saleStatusBadgeClass(d.status)}`}>
+                        {d.status}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="text-xs font-semibold text-slate-900 line-clamp-1">{d.customer_name}</div>
+                      {d.subject && <div className="text-[11px] text-slate-500 line-clamp-1">{d.subject}</div>}
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                      <span className="text-slate-500">รวมทั้งสิ้น</span>
+                      <span className="font-mono font-bold text-sm text-slate-900 tabular-nums">
+                        ฿{formatCurrency(d.grand_total)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPrintDoc(d)}
+                        className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" /> พิมพ์
+                      </button>
+                      {canWrite && d.status !== 'ยกเลิก' && (
+                        <button
+                          type="button"
+                          onClick={() => setFormModal({ doc: d, defaultDocType: d.doc_type })}
+                          className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" /> แก้ไข
+                        </button>
+                      )}
+                      {canPay && (
+                        <button
+                          type="button"
+                          onClick={() => setPayDoc(d)}
+                          className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <Banknote className="w-4 h-4" /> รับชำระ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <table className="hidden sm:table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>

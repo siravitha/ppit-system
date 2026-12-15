@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Download, ExternalLink, FileText } from 'lucide-react';
 import { buildSecureDownloadUrl } from '../api';
 
@@ -83,8 +83,34 @@ export default function PdfViewerModal({ filePath, fileName, title, onClose }) {
           </div>
         </div>
 
-        <div className="flex-1 bg-slate-100 relative">
-          {isPdf ? (
+        <div className="flex-1 bg-slate-100 relative flex flex-col">
+          {isPdf && (
+            <div className="sm:hidden p-3 bg-indigo-50 border-b border-indigo-200 space-y-2 shrink-0">
+              <p className="text-[11px] text-indigo-900">
+                บน iOS / Android แนะนำให้เปิด PDF แบบเต็มหน้าจอหรือดาวน์โหลดเพื่อเลื่อนดูครบทุกหน้า
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenNewTab}
+                  className="min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  เปิดเต็มหน้าจอ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  className="min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 text-xs font-semibold cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  ดาวน์โหลด PDF
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="flex-1 relative">
+            {isPdf ? (
             viewUrl ? (
               <iframe
                 src={viewUrl}
@@ -111,6 +137,7 @@ export default function PdfViewerModal({ filePath, fileName, title, onClose }) {
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>

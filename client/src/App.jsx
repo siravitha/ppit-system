@@ -316,7 +316,9 @@ export default function App() {
     ['partners', 'products', 'employees', 'settings'].includes(initialPage) ? 'sale' : getWorkspaceMode(initialPage)
   );
   const [centralCounts, setCentralCounts] = useState({ partners: null, employees: null, products: null });
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1100
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [openGroupKey, setOpenGroupKey] = useState(() =>
@@ -1475,7 +1477,7 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 md:h-dvh md:overflow-hidden">
         {/* Sticky Top Enterprise Header Bar */}
-        <header className="sticky top-0 z-30 h-14 shrink-0 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-5 lg:px-6 flex items-center justify-between gap-4 print:hidden">
+        <header className="sticky top-0 z-30 min-h-14 pt-[env(safe-area-inset-top,0px)] shrink-0 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-5 lg:px-6 flex items-center justify-between gap-3 sm:gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

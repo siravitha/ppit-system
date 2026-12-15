@@ -575,7 +575,105 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
         </div>
 
         <div ref={tableRef} className="table-fit-hd">
-          <table className="w-full text-left border-collapse text-xs">
+          {/* Mobile Card View (< 640px) */}
+          <div className="sm:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="py-10 text-center text-xs text-slate-400">กำลังโหลด...</div>
+            ) : pagedRows.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">ยังไม่มีรายการเอกสารในหมวดนี้</div>
+            ) : tab === 'PV' ? (
+              pagedRows.map((pv) => (
+                <div key={`m-pv-${pv.id}`} className="p-3.5 space-y-2.5 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-bold text-sm text-slate-900">{pv.pv_number}</div>
+                      <div className="text-[11px] text-slate-500">{formatThaiDate(pv.pv_date)}</div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        pv.status === 'ยกเลิก' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {pv.status}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-slate-900 truncate">{pv.payee_name}</div>
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                    <span className="text-slate-500">จ่ายสุทธิ ({pv.bill_count || 0} บิล)</span>
+                    <span className="font-mono font-bold text-sm text-emerald-700">฿{formatCurrency(pv.net_paid)}</span>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPrintPoTarget({ ...pv, doc_type: 'PV' })}
+                      className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" /> พิมพ์ PV
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              pagedRows.map((d) => (
+                <div key={`m-doc-${d.id}`} className="p-3.5 space-y-2.5 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-bold text-sm text-slate-900">{d.doc_number}</div>
+                      <div className="text-[11px] text-slate-500">{formatThaiDate(d.doc_date)}</div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        d.status === 'ชำระแล้ว' || d.status === 'รับของ/ตั้งหนี้แล้ว' || d.status === 'รับครบแล้ว' || d.status === 'อนุมัติแล้ว' || d.status === 'อนุมัติสั่งซื้อ' || d.status === 'ดำเนินการแล้ว'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : d.status === 'ยกเลิก' || d.status === 'ส่งกลับแก้ไข'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {d.status}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-900 line-clamp-1">{d.vendor_name}</div>
+                    <div className="text-[11px] text-slate-500 line-clamp-1">{d.subject || d.expense_category || '—'}</div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                    <span className="text-slate-500">สุทธิ</span>
+                    <span className="font-mono font-bold text-sm text-slate-900">฿{formatCurrency(d.net_payable)}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setPrintPoTarget(d)}
+                      className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" /> พิมพ์
+                    </button>
+                    {canWrite && d.status !== 'ยกเลิก' && (
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(d)}
+                        className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" /> แก้ไข
+                      </button>
+                    )}
+                    {canWrite && ['PO', 'WO'].includes(d.doc_type) && !['ยกเลิก', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว'].includes(d.status) && isOrderApproved(d) && (
+                      <button
+                        type="button"
+                        onClick={() => setGrPoTarget(d)}
+                        className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <PackageCheck className="w-4 h-4" /> ตรวจรับ
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <table className="hidden sm:table w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
                 <th className="py-2 px-3.5 w-38">เลขที่ / วันที่</th>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, Bot, Upload, CheckCircle2, Package, Calculator, FileSignature, Barcode } from 'lucide-react';
+import { X, Plus, Trash2, Bot, Upload, CheckCircle2, Package, Calculator, FileSignature, Barcode, Camera } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency } from '../../../client/src/utils/format';
 import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
@@ -342,8 +342,13 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
             </h2>
             <p className="text-[11px] text-slate-500">รองรับ AI (MSI DGX) อ่านบิลอัตโนมัติ + ผูกต้นทุนสัญญา + ลงบัญชีคู่และภาษีซื้ออัตโนมัติ</p>
           </div>
-          <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs cursor-pointer">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer sm:hidden">
+              <Camera className="w-4 h-4" />
+              {aiBusy ? 'AI กำลังอ่าน...' : 'ถ่ายรูปบิล (OCR)'}
+              <input type="file" accept="image/*" capture="environment" onChange={handleAiOcrUpload} disabled={aiBusy} className="hidden" />
+            </label>
+            <label className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs cursor-pointer">
               <Bot className="w-3.5 h-3.5" />
               {aiBusy ? 'AI กำลังอ่านบิล...' : 'AI อ่านบิล / ใบกำกับภาษี (OCR)'}
               <input type="file" accept=".pdf,image/*" onChange={handleAiOcrUpload} disabled={aiBusy} className="hidden" />

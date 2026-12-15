@@ -846,7 +846,74 @@ export default function ProductsPage({ currentUser, notify }) {
         </div>
 
         <div ref={tableContainerRef} className="table-fit-hd">
-          <table className="w-full text-left border-collapse">
+          {/* Mobile Card View (< 640px) */}
+          <div className="sm:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="py-10 text-center text-xs text-slate-400">กำลังโหลดทะเบียนสินค้า...</div>
+            ) : pagedRows.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                ยังไม่มีรายการสินค้า/บริการ กดปุ่ม "+ เพิ่มสินค้า / บริการ" เพื่อเริ่มต้น
+              </div>
+            ) : (
+              pagedRows.map((item) => {
+                const meta = ITEM_TYPE_META[item.item_type] || ITEM_TYPE_META.product;
+                const salePrice = Number(item.sale_price) || 0;
+                const lowStock = Boolean(item.track_stock) && Number(item.stock_qty) <= Number(item.min_stock_qty || 0);
+                return (
+                  <div key={`m-prd-${item.id}`} className="p-3.5 space-y-2.5 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-bold text-xs text-violet-700">{item.product_code || item.sku}</span>
+                          {item.brand && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-semibold text-slate-600">
+                              {item.brand}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs font-semibold text-slate-900 mt-0.5 line-clamp-2">{item.name}</div>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${meta.badge}`}>
+                        {meta.short}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                      <div>
+                        {item.track_stock ? (
+                          <span className={`font-semibold ${lowStock ? 'text-rose-600' : 'text-emerald-700'}`}>
+                            สต็อก {item.stock_qty} {item.unit}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">ตามสั่งซื้อ</span>
+                        )}
+                      </div>
+                      <span className="font-mono font-bold text-sm text-slate-900">฿{formatCurrency(salePrice)}</span>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setLabelProduct(item)}
+                        className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" /> บาร์โค้ด
+                      </button>
+                      {canWrite && (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" /> แก้ไข
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <table className="hidden sm:table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <th className="py-2 px-3.5 w-36">รหัสสินค้า / SKU</th>

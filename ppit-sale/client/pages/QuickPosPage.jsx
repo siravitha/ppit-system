@@ -149,7 +149,7 @@ export default function QuickPosPage({ currentUser, notify }) {
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Left: Product Quick Picker */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden">
-          <div className="p-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap gap-2">
+          <div className="p-3 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row flex-wrap gap-2">
             <div className="relative flex-1 min-w-[180px]">
               <Barcode className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -159,7 +159,7 @@ export default function QuickPosPage({ currentUser, notify }) {
                 onChange={(e) => setBarcode(e.target.value)}
                 onKeyDown={handleBarcodeEnter}
                 placeholder="สแกนบาร์โค้ด / พิมพ์ SKU แล้วกด Enter..."
-                className="w-full pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-emerald-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-11 sm:min-h-0 pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-emerald-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
             <input
@@ -167,16 +167,16 @@ export default function QuickPosPage({ currentUser, notify }) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="ค้นหาชื่อสินค้า..."
-              className="w-48 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
+              className="w-full sm:w-48 min-h-11 sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
             />
           </div>
-          <div className="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 content-start">
+          <div className="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 content-start">
             {filteredProducts.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => addProductToCart(p)}
-                className="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-left transition cursor-pointer"
+                className="min-h-[84px] p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 active:scale-[0.98] text-left transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="text-[10px] font-mono text-indigo-700 truncate">{p.product_code || p.sku}</div>
                 <div className="text-xs font-semibold text-slate-900 line-clamp-2 mt-0.5">{p.name}</div>
@@ -212,9 +212,10 @@ export default function QuickPosPage({ currentUser, notify }) {
                   <input
                     type="number"
                     min="1"
+                    inputMode="numeric"
                     value={it.qty}
                     onChange={(e) => setCart((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: Math.max(1, Number(e.target.value) || 1) } : r)))}
-                    className="w-16 px-2 py-1 rounded-lg border border-slate-300 text-right font-mono bg-white"
+                    className="w-16 min-h-10 sm:min-h-0 px-2 py-1 rounded-lg border border-slate-300 text-right font-mono bg-white"
                   />
                   <span className="w-20 text-right font-mono font-bold text-slate-900">
                     ฿{formatCurrency(it.qty * it.unit_price)}
@@ -237,7 +238,7 @@ export default function QuickPosPage({ currentUser, notify }) {
                 <option value="บัตรเครดิต/เดบิต">บัตรเครดิต/เดบิต</option>
               </select>
               {paymentMethod === 'เงินสด' && (
-                <input type="number" placeholder="รับเงินมา (บาท)" value={receivedCash} onChange={(e) => setReceivedCash(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono" />
+                <input type="number" inputMode="decimal" placeholder="รับเงินมา (บาท)" value={receivedCash} onChange={(e) => setReceivedCash(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono" />
               )}
             </div>
             <div className="flex justify-between items-center p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
@@ -255,7 +256,7 @@ export default function QuickPosPage({ currentUser, notify }) {
                 type="button"
                 disabled={submitting || cart.length === 0}
                 onClick={handleCheckout}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
+                className="w-full min-h-12 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {submitting ? 'กำลังบันทึก...' : `รับเงิน & ออก ${docType}`}
