@@ -1,5 +1,16 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 18:35 เวลาไทย · ระยะที่ 0: หลายสาขา, หลายคลัง, ตั้งยอดยกมา และขายสดหน้าร้าน (Quick POS)
+
+- **Schema & Migration ([db.js](../server/db.js), [workspaceDatabases.js](../server/workspaceDatabases.js))**:
+  - เพิ่มตาราง `branches`, `warehouses`, `warehouse_stocks`, `stock_transfers`, `stock_transfer_items` ลงใน `saleTables` และฟังก์ชัน `ensureMultiBranchSchema` (พร้อม seed สาขา `00000 สำนักงานใหญ่`, คลัง `WH-00 คลังสินค้าหลัก`, และ backfill ยอดสต็อกตั้งต้นอัตโนมัติ)
+  - เพิ่มคอลัมน์ `branch_id`, `warehouse_id` ใน `sale_documents`, `purchase_documents`, `goods_receipts`, `delivery_orders`, `stock_issues`, `product_stock_movements`
+- **Backend API ([branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js), [hardening.js](../server/hardening.js))**:
+  - API สาขา, คลังสินค้า, สต็อกรายคลัง, โอนย้ายสินค้าระหว่างคลัง (`POST /api/warehouses/transfers`), ตั้งยอดยกมาผังบัญชี & สินค้ารายคลัง (`/api/opening-balances/coa`, `/api/opening-balances/stock`) และขายสดหน้าร้านตัดสต็อกตามสาขา/คลัง (`/api/sale/quick-cash-sale`)
+- **Frontend UI ([BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx), [OpeningBalancesPage.jsx](../ppit-sale/client/pages/OpeningBalancesPage.jsx), [QuickPosPage.jsx](../ppit-sale/client/pages/QuickPosPage.jsx), [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js))**:
+  - เพิ่มเมนู `ขายสดหน้าร้าน (Quick POS)`, `โอนย้ายคลัง & สต็อกสาขา`, `ตั้งยอดยกมาต้นปี`, และ `สาขา & คลังสินค้า`
+- ตรวจ `node --check` 4 ไฟล์เซิร์ฟเวอร์และ `npm.cmd --prefix client run build` ผ่าน (`vite build` 1765 modules, 4.25s)
+
 ## 2026-12-15 17:34 เวลาไทย · ปรับแถบข้าง (เอาตัวสลับระบบออก + Scrollbar) และจัดหน้าผังบัญชีใหม่
 
 - **[App.jsx](../client/src/App.jsx)**:

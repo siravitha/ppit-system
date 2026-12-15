@@ -12,7 +12,7 @@ const docTables = new Set([
 ]);
 const saleTables = new Set([
   'accounting_form_records', 'accounting_periods', 'asset_depreciation_logs', 'bank_accounts',
-  'bank_transactions', 'cash_advances', 'chart_of_accounts', 'delivery_order_items', 'delivery_orders',
+  'bank_transactions', 'branches', 'cash_advances', 'chart_of_accounts', 'delivery_order_items', 'delivery_orders',
   'document_sequences', 'fixed_assets', 'goods_receipt_items', 'goods_receipts', 'journal_entries',
   'journal_lines', 'payment_voucher_allocations', 'payment_vouchers', 'petty_cash_funds',
   'petty_cash_vouchers', 'print_templates', 'product_bundle_items', 'product_price_history',
@@ -20,7 +20,7 @@ const saleTables = new Set([
   'project_budget_versions', 'project_change_order_lines', 'project_change_orders', 'project_cost_codes',
   'project_guarantees', 'project_members', 'project_milestones', 'project_retention_transactions',
   'projects', 'purchase_document_items', 'purchase_documents', 'sale_document_items', 'sale_document_schedules', 'sale_documents',
-  'sale_payments', 'stock_issue_items', 'stock_issues'
+  'sale_payments', 'stock_issue_items', 'stock_issues', 'stock_transfer_items', 'stock_transfers', 'warehouse_stocks', 'warehouses'
 ]);
 const egpTables = new Set(['egp_announcements', 'egp_sync_logs', 'egp_watchlists']);
 // SQLite foreign keys cannot target an attached schema. Sale stores only the referenced

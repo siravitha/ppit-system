@@ -28,6 +28,7 @@ function initDatabase() {
   if (WORKSPACE_DB_DIR) {
     ensurePrintLayoutColumn('sale');
     ensureSaleScheduleSchema('sale');
+    ensureMultiBranchSchema('sale');
     seedDefaultEgpWatchlists();
     normalizeChartOfAccounts();
     return;
@@ -2436,6 +2437,7 @@ function initProjectsAndDocumentTables() {
 
   // Also migrate petty_cash_funds legacy 1103 -> 11102 after petty_cash_funds table exists
   db.prepare(`UPDATE petty_cash_funds SET account_code = '11102' WHERE account_code = '1103'`).run();
+  ensureMultiBranchSchema('main');
 }
 
 function ensurePrintLayoutColumn(schema) {
@@ -2498,6 +2500,119 @@ function ensureSaleScheduleSchema(schema) {
         FOREIGN KEY (billed_doc_id) REFERENCES sale_documents(id) ON DELETE SET NULL
       );
     `);
+  });
+}
+
+function ensureMultiBranchSchema(schema) {
+  withImmediateTx(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ${schema}.branches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        tax_id TEXT DEFAULT '',
+        address TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        is_headquarters INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now', 'localtime'))
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.warehouses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        branch_id INTEGER NULL,
+        code TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        address TEXT DEFAULT '',
+        is_default INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.warehouse_stocks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        warehouse_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        qty_on_hand REAL NOT NULL DEFAULT 0,
+        updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+        UNIQUE(warehouse_id, product_id),
+        FOREIGN KEY (warehouse_id) REFERENCES warehouses(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.stock_transfers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transfer_no TEXT UNIQUE NOT NULL,
+        transfer_date TEXT NOT NULL,
+        from_warehouse_id INTEGER NOT NULL,
+        to_warehouse_id INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'โอนย้ายแล้ว',
+        notes TEXT DEFAULT '',
+        created_by INTEGER NULL,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (from_warehouse_id) REFERENCES warehouses(id),
+        FOREIGN KEY (to_warehouse_id) REFERENCES warehouses(id)
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.stock_transfer_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transfer_id INTEGER NOT NULL,
+        product_id INTEGER NOT NULL,
+        qty REAL NOT NULL DEFAULT 0,
+        notes TEXT DEFAULT '',
+        FOREIGN KEY (transfer_id) REFERENCES stock_transfers(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+      );
+    `);
+
+    const branchCount = db.prepare(`SELECT COUNT(*) AS cnt FROM ${schema}.branches`).get().cnt;
+    let hqId = null;
+    if (branchCount === 0) {
+      const insB = db
+        .prepare(`INSERT INTO ${schema}.branches (code, name, is_headquarters, is_active) VALUES ('00000', 'สำนักงานใหญ่', 1, 1)`)
+        .run();
+      hqId = Number(insB.lastInsertRowid);
+    } else {
+      hqId = db.prepare(`SELECT id FROM ${schema}.branches ORDER BY is_headquarters DESC, id ASC LIMIT 1`).get()?.id || null;
+    }
+
+    const whCount = db.prepare(`SELECT COUNT(*) AS cnt FROM ${schema}.warehouses`).get().cnt;
+    let defaultWhId = null;
+    if (whCount === 0) {
+      const insW = db
+        .prepare(`INSERT INTO ${schema}.warehouses (branch_id, code, name, is_default, is_active) VALUES (?, 'WH-00', 'คลังสินค้าหลัก (สำนักงานใหญ่)', 1, 1)`)
+        .run(hqId);
+      defaultWhId = Number(insW.lastInsertRowid);
+    } else {
+      defaultWhId = db.prepare(`SELECT id FROM ${schema}.warehouses ORDER BY is_default DESC, id ASC LIMIT 1`).get()?.id || null;
+    }
+
+    if (defaultWhId) {
+      const wsCount = db.prepare(`SELECT COUNT(*) AS cnt FROM ${schema}.warehouse_stocks`).get().cnt;
+      if (wsCount === 0) {
+        db.prepare(
+          `INSERT OR IGNORE INTO ${schema}.warehouse_stocks (warehouse_id, product_id, qty_on_hand)
+           SELECT ?, id, COALESCE(stock_qty, 0) FROM ${schema}.products WHERE COALESCE(track_stock, 1) = 1`
+        ).run(defaultWhId);
+      }
+    }
+
+    for (const [tbl, cols] of [
+      ['sale_documents', [['branch_id', 'INTEGER NULL'], ['warehouse_id', 'INTEGER NULL']]],
+      ['purchase_documents', [['branch_id', 'INTEGER NULL'], ['warehouse_id', 'INTEGER NULL']]],
+      ['goods_receipts', [['branch_id', 'INTEGER NULL'], ['warehouse_id', 'INTEGER NULL']]],
+      ['delivery_orders', [['branch_id', 'INTEGER NULL'], ['warehouse_id', 'INTEGER NULL']]],
+      ['stock_issues', [['branch_id', 'INTEGER NULL'], ['warehouse_id', 'INTEGER NULL']]],
+      ['product_stock_movements', [['warehouse_id', 'INTEGER NULL']]]
+    ]) {
+      const existing = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
+      for (const [colName, colDef] of cols) {
+        if (!existing.has(colName)) {
+          db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN ${colName} ${colDef}`);
+        }
+      }
+    }
   });
 }
 

@@ -18,6 +18,7 @@ export const SALE_PAGE_IDS = [
   'sale_project_costing',
   'sale_retention_schedule',
   'sale_quotations',
+  'sale_quick_pos',
   'sale_orders',
   'sale_deliveries',
   'sale_iv',
@@ -32,6 +33,7 @@ export const SALE_PAGE_IDS = [
   'sale_wo',
   'sale_gr',
   'sale_inventory',
+  'sale_warehouses',
   'sale_iss',
   'sale_purchases',
   'sale_pv',
@@ -40,6 +42,7 @@ export const SALE_PAGE_IDS = [
   'sale_petty_cash',
   'sale_cash_advance',
   'sale_coa',
+  'sale_opening_balances',
   'sale_accounting',
   'sale_gl',
   'sale_assets',
@@ -52,7 +55,8 @@ export const SALE_PAGE_IDS = [
   'sale_settings_templates',
   'sale_settings_sequences',
   'sale_settings_bank',
-  'sale_settings_reset'
+  'sale_settings_reset',
+  'sale_branches'
 ];
 
 export const EGP_PAGE_IDS = ['egp_feed', 'egp_reports'];

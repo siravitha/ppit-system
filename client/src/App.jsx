@@ -85,6 +85,9 @@ const TaxReportsPage = lazy(() => import('../../ppit-sale/client/pages/TaxReport
 const AccountingPage = lazy(() => import('../../ppit-sale/client/pages/AccountingPage'));
 const FinanceAdvancedPage = lazy(() => import('../../ppit-sale/client/pages/FinanceAdvancedPage'));
 const ErpReportsPage = lazy(() => import('../../ppit-sale/client/pages/ErpReportsPage'));
+const BranchWarehousePage = lazy(() => import('../../ppit-sale/client/pages/BranchWarehousePage'));
+const OpeningBalancesPage = lazy(() => import('../../ppit-sale/client/pages/OpeningBalancesPage'));
+const QuickPosPage = lazy(() => import('../../ppit-sale/client/pages/QuickPosPage'));
 const VerifyPage = lazy(() => import('../../ppit-doc/client/pages/VerifyPage'));
 const PdfViewerModal = lazy(() => import('./components/PdfViewerModal'));
 const AiAssistantWidget = lazy(() => import('./components/AiAssistantWidget'));
@@ -116,6 +119,7 @@ const PAGE_META = {
   sale_project_costing: { title: 'กำไรขาดทุนรายสัญญา (Project Costing)', subtitle: 'เปรียบเทียบงบ BOQ + VO กับต้นทุนจริงและยอดผูกพัน PO/WO' },
   sale_retention_schedule: { title: 'แผน MILESTONE & RETENTION', subtitle: 'แผนกำหนดส่งมอบรายงวด ยอดเงินประกันผลงานหักสะสม ปล่อยคืน และคงค้าง' },
   sale_quotations: { title: 'ใบเสนอราคา & BOQ (QT)', subtitle: 'สร้างใบเสนอราคา คำนวณกำไรขั้นต้น อนุมัติ และแปลงเป็น SO หรือขายสด TX/RC' },
+  sale_quick_pos: { title: 'ขายสดหน้าร้าน (Quick POS)', subtitle: 'ยิงบาร์โค้ดขายสดหน้าร้าน ตัดสต็อกตามสาขา/คลัง และลงบัญชีอัตโนมัติ' },
   sale_orders: { title: 'สัญญาจ้าง / ใบสั่งขาย (SO)', subtitle: 'บริหารงวดงาน หนังสือค้ำประกัน (BG/LG) และงานเพิ่ม-ลด (VO)' },
   sale_deliveries: { title: 'ใบส่งของ / ส่งมอบงาน (DO)', subtitle: 'บันทึกการส่งมอบสินค้าและงานโครงการ พร้อมตัดสต็อกและต้นทุนขาย' },
   sale_iv: { title: 'ใบแจ้งหนี้ (IV)', subtitle: 'ตั้งยอดลูกหนี้ AR และแจ้งยอดเรียกเก็บเงินจากใบสั่งขายหรือใบส่งของ' },
@@ -130,6 +134,7 @@ const PAGE_META = {
   sale_wo: { title: 'ใบสั่งจ้างเหมา (WO)', subtitle: 'ออกใบสั่งจ้างเหมาช่วง (Work Order) สำหรับงานบริการและผู้รับเหมาโครงการ' },
   sale_gr: { title: 'รับเข้า / ตรวจรับงาน (GR)', subtitle: 'รับของตาม PO ลง Serial Number หรือตรวจรับความก้าวหน้างาน WO' },
   sale_inventory: { title: 'คลังสินค้า & สต็อกคงเหลือ', subtitle: 'ตรวจยอดคงเหลือ จุดสั่งซื้อ บัตรคุมสต็อก และ Serial Number' },
+  sale_warehouses: { title: 'โอนย้ายคลัง & สต็อกสาขา', subtitle: 'ดูยอดสต็อกคงเหลือแยกตามคลังสินค้า/สาขา และโอนย้ายสินค้าระหว่างสาขา' },
   sale_iss: { title: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', subtitle: 'บันทึกใบเบิกวัสดุออกคลังและตัดต้นทุนเข้าโครงการอัตโนมัติ' },
   sale_purchases: { title: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', subtitle: 'ตั้งยอดเจ้าหนี้ AP บันทึกภาษีซื้อ อ่านบิล AI OCR และใบลดหนี้ฝั่งซื้อ' },
   sale_pv: { title: 'ใบสำคัญจ่าย (PV)', subtitle: 'ออกใบสำคัญจ่ายตัดยอดเจ้าหนี้ AP และบันทึกการจ่ายชำระเงิน' },
@@ -138,6 +143,8 @@ const PAGE_META = {
   sale_petty_cash: { title: 'เงินสดย่อย (Petty Cash)', subtitle: 'คุมวงเงินสดย่อย บันทึกใบสำคัญจ่ายเงินสดย่อย และเบิกชดเชย' },
   sale_cash_advance: { title: 'เงินทดรองจ่าย (Cash Advance)', subtitle: 'เบิกจ่ายและเคลียร์เงินทดรองจ่ายหน้างานโครงการ' },
   sale_coa: { title: 'ผังบัญชี (Chart of Accounts)', subtitle: 'บริหารรหัสบัญชี 5 หมวดมาตรฐานไทย ยอดคงเหลือ GL และการผูกบัญชีอัตโนมัติ' },
+  sale_opening_balances: { title: 'ตั้งยอดยกมาต้นปีบัญชี', subtitle: 'กำหนดยอดยกมาสินค้าคงเหลือรายคลัง และยอดยกมาผังบัญชี ณ วันเปิดปีบัญชี' },
+  sale_branches: { title: 'สาขา & คลังสินค้า (5 สาขา)', subtitle: 'บริหารทะเบียนสาขา สำนักงานใหญ่ และคลังสินค้าประจำสาขา' },
   sale_accounting: { title: 'สมุดรายวัน (Journals)', subtitle: 'สมุดรายวันอัตโนมัติ (SJ / PJ / RV / PV / JV) และรายการบันทึกบัญชี' },
   sale_gl: { title: 'บัญชีแยกประเภท (GL)', subtitle: 'ตรวจสอบบัญชีแยกประเภททั่วไปรายบัญชีและปิดงวดบัญชี' },
   sale_assets: { title: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อมราคา', subtitle: 'ขึ้นทะเบียนทรัพย์สินและคำนวณค่าเสื่อมราคาลงบัญชีอัตโนมัติ' },
@@ -172,6 +179,7 @@ const PAGE_PERMISSION_MAP = {
   sale_project_costing: 'page_sale_reports',
   sale_retention_schedule: 'page_sale_reports',
   sale_quotations: 'page_sale',
+  sale_quick_pos: 'page_sale_billing',
   sale_orders: 'page_sale_orders',
   sale_deliveries: 'page_sale_billing',
   sale_iv: 'page_sale_billing',
@@ -186,6 +194,7 @@ const PAGE_PERMISSION_MAP = {
   sale_wo: 'page_purchasing',
   sale_gr: 'page_purchasing',
   sale_inventory: 'page_purchasing',
+  sale_warehouses: 'page_purchasing',
   sale_iss: 'page_purchasing',
   sale_purchases: 'page_finance',
   sale_pv: 'page_finance',
@@ -194,6 +203,8 @@ const PAGE_PERMISSION_MAP = {
   sale_petty_cash: 'page_finance',
   sale_cash_advance: 'page_finance',
   sale_coa: 'page_accounting',
+  sale_opening_balances: 'page_accounting',
+  sale_branches: 'page_sale',
   sale_accounting: 'page_accounting',
   sale_gl: 'page_accounting',
   sale_assets: 'page_accounting',
@@ -223,25 +234,14 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_dashboard', 'sale_ar_ap_report', 'sale_project_costing', 'sale_retention_schedule', 'approvals'].includes(pageId))
       return 'sale_overview';
     if (
-      [
-        'sale_quotations',
-        'sale_orders',
-        'sale_deliveries',
-        'sale_iv',
-        'sale_billing',
-        'sale_invoices',
-        'sale_receipts',
-        'sale_cn',
-        'sale_dn',
-        'sale_adjustments'
-      ].includes(pageId)
+      ['sale_quotations', 'sale_quick_pos', 'sale_orders', 'sale_deliveries', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn', 'sale_adjustments'].includes(pageId)
     ) {
       return 'sale_ar';
     }
-    if (['sale_pr', 'sale_po', 'sale_wo', 'sale_gr', 'sale_inventory', 'sale_iss'].includes(pageId)) return 'sale_procure';
+    if (['sale_pr', 'sale_po', 'sale_wo', 'sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_procure';
     if (['sale_purchases', 'sale_pv', 'sale_wht50', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
-    if (['sale_coa', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
-    if (['partners', 'products', 'employees'].includes(pageId)) return 'sale_master';
+    if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
+    if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
     if (['sale_settings', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
   }
@@ -917,6 +917,7 @@ export default function App() {
       icon: FileText,
       items: [
         { id: 'sale_quotations', label: 'ใบเสนอราคา & BOQ (QT)', icon: FileText },
+        { id: 'sale_quick_pos', label: 'ขายสดหน้าร้าน (Quick POS)', icon: Receipt },
         { id: 'sale_orders', label: 'สัญญาจ้าง / ใบสั่งขาย (SO)', icon: ShieldCheck },
         { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
         { id: 'sale_iv', label: 'ใบแจ้งหนี้ (IV)', icon: FileSpreadsheet },
@@ -937,6 +938,7 @@ export default function App() {
         { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)', icon: Briefcase },
         { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)', icon: FileCheck2 },
         { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ', icon: Boxes },
+        { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา', icon: ArrowRightLeft },
         { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', icon: Package }
       ]
     },
@@ -959,6 +961,7 @@ export default function App() {
       icon: BookOpen,
       items: [
         { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)', icon: ClipboardList },
+        { id: 'sale_opening_balances', label: 'ตั้งยอดยกมาต้นปี', icon: FileInput },
         { id: 'sale_accounting', label: 'สมุดรายวัน (Journals)', icon: BookOpen },
         { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)', icon: FileText },
         { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม', icon: Building2 },
@@ -975,7 +978,8 @@ export default function App() {
       items: [
         { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.partners },
         { id: 'products', label: 'สินค้า บริการ และชุด BOQ', icon: Package, count: centralCounts.products },
-        { id: 'employees', label: 'พนักงานและผู้มีอำนาจลงนาม', icon: UserSquare2, count: centralCounts.employees }
+        { id: 'employees', label: 'พนักงานและผู้มีอำนาจลงนาม', icon: UserSquare2, count: centralCounts.employees },
+        { id: 'sale_branches', label: 'สาขา & คลังสินค้า', icon: Building2 }
       ]
     },
     {
@@ -1915,6 +1919,18 @@ export default function App() {
                 pendingSaleDraft={pendingSaleDraft}
                 onClearPendingSaleDraft={() => setPendingSaleDraft(null)}
               />
+            )}
+            {page === 'sale_quick_pos' && hasPerm(user, 'page_sale_billing') && (
+              <QuickPosPage currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_warehouses' && hasPerm(user, 'page_purchasing') && (
+              <BranchWarehousePage defaultTab="warehouses" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_opening_balances' && hasPerm(user, 'page_accounting') && (
+              <OpeningBalancesPage currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_branches' && hasPerm(user, 'page_sale') && (
+              <BranchWarehousePage defaultTab="branches" currentUser={user} notify={notify} />
             )}
             {page === 'sale_orders' && hasPerm(user, 'page_sale_orders') && (
               <SaleOrdersPage currentUser={user} notify={notify} onNavigate={setPage} />
