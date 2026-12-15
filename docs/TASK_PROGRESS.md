@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 16:08 เวลาไทย · อัปเกรดสคีมาฐานแยกบน Production (r4)
+
+- เสร็จ · เพิ่ม `ensureSaleScheduleSchema('sale')` ใน `server/db.js`
+- เสร็จ · Commit, `git push origin main` และสร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215-r4\ppit-release.tar.gz`
+- รออัปโหลดและสลับ release บน VM `10.188.120.149`
+
 ## 2026-12-15 15:46 เวลาไทย · แก้ ROOT_DIR ของ uploads (r3)
 
 - เสร็จ · แก้ `ROOT_DIR` เป็น `../../..` ใน `incomingRoutes.js`, `productAdvancedRoutes.js` และ `purchaseTaxRoutes.js`

@@ -27,6 +27,7 @@ db.exec(`PRAGMA foreign_keys = ON;`);
 function initDatabase() {
   if (WORKSPACE_DB_DIR) {
     ensurePrintLayoutColumn('sale');
+    ensureSaleScheduleSchema('sale');
     seedDefaultEgpWatchlists();
     normalizeChartOfAccounts();
     return;
@@ -2445,6 +2446,59 @@ function ensurePrintLayoutColumn(schema) {
       }
     });
   }
+}
+
+function ensureSaleScheduleSchema(schema) {
+  const docCols = new Set(db.prepare(`PRAGMA ${schema}.table_info(sale_documents)`).all().map((c) => c.name));
+  const missingDocCols = [
+    ['billing_mode', `TEXT NOT NULL DEFAULT 'standard'`],
+    ['contract_months', `INTEGER DEFAULT 1`],
+    ['billing_cycle', `TEXT DEFAULT 'monthly'`],
+    ['rental_start_date', `TEXT DEFAULT ''`],
+    ['rental_end_date', `TEXT DEFAULT ''`],
+    ['monthly_subtotal', `REAL DEFAULT 0`],
+    ['onetime_subtotal', `REAL DEFAULT 0`],
+    ['source_schedule_id', `INTEGER NULL`]
+  ].filter(([name]) => !docCols.has(name));
+
+  const itemCols = new Set(db.prepare(`PRAGMA ${schema}.table_info(sale_document_items)`).all().map((c) => c.name));
+  const missingItemCols = [
+    ['charge_type', `TEXT NOT NULL DEFAULT 'one_time'`],
+    ['period_count', `INTEGER DEFAULT 1`]
+  ].filter(([name]) => !itemCols.has(name));
+
+  const hasSchedules = db
+    .prepare(`SELECT 1 FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'sale_document_schedules'`)
+    .get();
+
+  if (!missingDocCols.length && !missingItemCols.length && hasSchedules) return;
+
+  withImmediateTx(() => {
+    for (const [name, def] of missingDocCols) {
+      db.exec(`ALTER TABLE ${schema}.sale_documents ADD COLUMN ${name} ${def}`);
+    }
+    for (const [name, def] of missingItemCols) {
+      db.exec(`ALTER TABLE ${schema}.sale_document_items ADD COLUMN ${name} ${def}`);
+    }
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_document_schedules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        doc_id INTEGER NOT NULL,
+        seq_no INTEGER NOT NULL DEFAULT 1,
+        title TEXT NOT NULL,
+        due_date TEXT DEFAULT '',
+        percent REAL DEFAULT 0,
+        amount REAL NOT NULL DEFAULT 0,
+        wht_rate REAL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'billed', 'paid')),
+        billed_doc_id INTEGER NULL,
+        notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (doc_id) REFERENCES sale_documents(id) ON DELETE CASCADE,
+        FOREIGN KEY (billed_doc_id) REFERENCES sale_documents(id) ON DELETE SET NULL
+      );
+    `);
+  });
 }
 
 function seedDefaultEgpWatchlists() {

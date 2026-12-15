@@ -1,5 +1,10 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 16:08 เวลาไทย · เพิ่ม ensureSaleScheduleSchema('sale') สำหรับฐานแยกบน Production (r4)
+
+- เพิ่ม `ensureSaleScheduleSchema('sale')` ใน [db.js](../server/db.js) เพื่อให้โหมดฐานแยก (`WORKSPACE_DB_DIR`) อัปเกรดคอลัมน์ `billing_mode`, `contract_months`, `billing_cycle`, `rental_start_date`, `rental_end_date`, `monthly_subtotal`, `onetime_subtotal`, `source_schedule_id`, `charge_type`, `period_count` และสร้างตาราง `sale_document_schedules` บน `ppit-sale.db` เดิมโดยอัตโนมัติ
+- Commit, push ขึ้น GitHub และสร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215-r4\ppit-release.tar.gz` พร้อม `.sha256`
+
 ## 2026-12-15 15:46 เวลาไทย · แก้ ROOT_DIR ของ uploads ใน routes ที่ย้ายโฟลเดอร์ (r3)
 
 - แก้ `ROOT_DIR` จาก `../../../..` เป็น `../../..` ใน [incomingRoutes.js](../ppit-doc/server/routes/incomingRoutes.js), [productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) หลังพบข้อทดสอบที่ 3 (`GET /api/files?path=uploads/incoming/...`) ได้ 404 บน VM
