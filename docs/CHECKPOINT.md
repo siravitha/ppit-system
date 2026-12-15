@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 16:52 เวลาไทย · แยกเมนูย่อยหมวด 2–5 และเรียงลำดับตามกระบวนการทำงาน
+
+- แยกและจัดเรียงเมนูแถบซ้ายใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js) ครบทั้ง 4 หมวด:
+  - หมวด 2 (`งานขาย & โครงการ [AR]`): `QT → SO → DO → IV → BL → TX → RC → CN → DN`
+  - หมวด 3 (`จัดซื้อ & คลังสินค้า`): `PR → PO → WO → GR → คลังสินค้า → ISS`
+  - หมวด 4 (`ค่าใช้จ่าย & การเงิน [AP]`): `EXP → PV → 50 ทวิ → ธนาคาร → เงินสดย่อย → เงินทดรอง`
+  - หมวด 5 (`บัญชี & ภาษี`): `COA → Journals → GL → สินทรัพย์ถาวร → ภ.พ.30 → RD/50 ทวิ → งบทดลอง → งบการเงิน`
+- อัปเดต [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx) และลิงก์ฟอร์ม/แบบพิมพ์ใน [DocumentCenterPage.jsx](../ppit-sale/client/pages/DocumentCenterPage.jsx) ให้เปิดตรงตามประเภทเอกสารและคงการทำงานของฟอร์มและแบบพิมพ์ครบถ้วน
+- รัน `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules, 4.37s)
+
 ## 2026-12-15 16:08 เวลาไทย · เพิ่ม ensureSaleScheduleSchema('sale') สำหรับฐานแยกบน Production (r4)
 
 - เพิ่ม `ensureSaleScheduleSchema('sale')` ใน [db.js](../server/db.js) เพื่อให้โหมดฐานแยก (`WORKSPACE_DB_DIR`) อัปเกรดคอลัมน์ `billing_mode`, `contract_months`, `billing_cycle`, `rental_start_date`, `rental_end_date`, `monthly_subtotal`, `onetime_subtotal`, `source_schedule_id`, `charge_type`, `period_count` และสร้างตาราง `sale_document_schedules` บน `ppit-sale.db` เดิมโดยอัตโนมัติ

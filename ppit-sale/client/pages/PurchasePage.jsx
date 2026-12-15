@@ -40,8 +40,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canApprove = currentUser?.role === 'admin' || hasPerm(currentUser, 'can_approve');
 
-  const resolveTabFromSection = (sec) => (sec === 'PR' ? 'PR' : sec === 'PO' ? 'PO' : sec === 'PV' ? 'PV' : 'EXP');
-  const [tab, setTab] = useState(() => resolveTabFromSection(section)); // 'EXP' | 'PO' | 'PR' | 'PV'
+  const resolveTabFromSection = (sec) => (sec === 'PR' ? 'PR' : sec === 'PO' ? 'PO' : sec === 'WO' ? 'WO' : sec === 'PV' ? 'PV' : 'EXP');
+  const [tab, setTab] = useState(() => resolveTabFromSection(section)); // 'EXP' | 'PO' | 'WO' | 'PR' | 'PV'
   const [docs, setDocs] = useState([]);
   const [pvRows, setPvRows] = useState([]);
   const [pvModal, setPvModal] = useState(null); // null | { unpaidBills, pv_date, payment_method, payment_ref, notes, bankAccountId, payment_details, selected: {} }
@@ -89,7 +89,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState('');
 
-  const docTypeQuery = tab === 'PR' ? 'PR' : tab === 'PO' ? 'PO,WO' : 'EXP,AP,EXP_CN';
+  const docTypeQuery = tab === 'PR' ? 'PR' : tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : 'EXP,AP,EXP_CN';
 
   useEffect(() => {
     apiRequest('/api/finance/bank-accounts')
@@ -418,17 +418,21 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
             {tab === 'PR'
               ? 'ใบขอซื้อ / ขอจ้าง (Purchase Request — PR)'
               : tab === 'PO'
-              ? 'ใบสั่งซื้อ & จ้างเหมาช่วง (PO / WO)'
+              ? 'ใบสั่งซื้อ (Purchase Order — PO)'
+              : tab === 'WO'
+              ? 'ใบสั่งจ้างเหมาช่วง (Work Order — WO)'
               : tab === 'PV'
               ? 'ใบสำคัญจ่าย & หัก ณ ที่จ่าย (Payment Voucher — PV)'
               : 'บิลซื้อ ค่าใช้จ่าย AI OCR & เจ้าหนี้ (EXP / AP / EXP_CN)'}
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial={['PR','PO'].includes(tab)?'RFQ':'PAY-REQ'} />
+          <AccountingPrintCenter currentUser={currentUser} initial={['PR','PO','WO'].includes(tab)?'RFQ':'PAY-REQ'} />
           <p className="text-xs text-slate-500">
             {tab === 'PR'
               ? 'สร้างใบขอซื้อ/ขอจ้าง ดึงรายการจาก BOQ โครงการ ขออนุมัติ และแปลงเป็น PO/WO ได้ทันที'
               : tab === 'PO'
-              ? 'ออกใบสั่งซื้อ (PO) และใบสั่งจ้างเหมาช่วง (WO) ล็อกการตรวจรับ/ตั้งหนี้จนกว่าจะอนุมัติ'
+              ? 'ออกใบสั่งซื้อ (PO) ล็อกการตรวจรับ/ตั้งหนี้จนกว่าจะอนุมัติ'
+              : tab === 'WO'
+              ? 'ออกใบสั่งจ้างเหมาช่วง (WO) สำหรับงานจ้างบริการ/รับเหมาโครงการ'
               : tab === 'PV'
               ? 'ออกใบสำคัญจ่ายตัดยอดเจ้าหนี้ AP รวมจ่ายหลายบิลในครั้งเดียว พร้อมออกหนังสือ 50 ทวิ และลงบัญชีคู่'
               : 'บันทึกบิลค่าใช้จ่าย ใบลดหนี้ฝั่งซื้อ (EXP_CN) อ่านบิลด้วย Local AI (DGX) และลงบัญชีคู่'}
@@ -440,19 +444,22 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               <button type="button" onClick={() => setFormModal({ defaultDocType: 'PR' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
                 <Plus className="w-3.5 h-3.5" /> สร้างใบขอซื้อ / ขอจ้าง (PR)
               </button>
-            ) : tab === 'PO' ? (
+            ) : tab === 'PO' || tab === 'WO' ? (
               <>
                 {onNavigate && (
-                  <button type="button" onClick={() => onNavigate('goods_receipts')} className="btn-secondary">
+                  <button type="button" onClick={() => onNavigate('sale_gr')} className="btn-secondary">
                     <PackageCheck className="w-3.5 h-3.5 text-emerald-600" /> ไปหน้าตรวจรับเข้าคลัง (GR)
                   </button>
                 )}
-                <button type="button" onClick={() => setFormModal({ defaultDocType: 'WO' })} className="btn-secondary">
-                  <Plus className="w-3.5 h-3.5 text-amber-600" /> สั่งจ้างเหมาช่วง (WO)
-                </button>
-                <button type="button" onClick={() => setFormModal({ defaultDocType: 'PO' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                  <Plus className="w-3.5 h-3.5" /> สร้างใบสั่งซื้อ (PO)
-                </button>
+                {tab === 'WO' ? (
+                  <button type="button" onClick={() => setFormModal({ defaultDocType: 'WO' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+                    <Plus className="w-3.5 h-3.5" /> สร้างใบสั่งจ้างเหมา (WO)
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setFormModal({ defaultDocType: 'PO' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+                    <Plus className="w-3.5 h-3.5" /> สร้างใบสั่งซื้อ (PO)
+                  </button>
+                )}
               </>
             ) : tab === 'PV' ? (
               <button type="button" onClick={openMultiBillPvModal} className="btn-primary bg-emerald-600 hover:bg-emerald-700">

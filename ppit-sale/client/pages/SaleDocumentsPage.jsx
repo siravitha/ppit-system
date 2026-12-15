@@ -44,12 +44,60 @@ const SECTION_CONFIG = {
     createLabel: '+ สร้างใบเสนอราคา (QT)',
     icon: FileText
   },
-  billing: {
-    title: 'ใบวางบิล & ใบแจ้งหนี้',
-    subtitle: 'ติดตามยอดวางบิล ครบกำหนดชำระ เชื่อมงวดงานสัญญา และรับชำระเงิน',
-    docTypes: ['BL', 'IV'],
+  iv: {
+    title: 'ใบแจ้งหนี้ (Invoice — IV)',
+    subtitle: 'ตั้งยอดลูกหนี้และแจ้งยอดเรียกเก็บเงินจากใบสั่งขายหรือใบส่งของ',
+    docTypes: ['IV'],
     defaultCreateType: 'IV',
     createLabel: '+ สร้างใบแจ้งหนี้ (IV)',
+    icon: FileSpreadsheet
+  },
+  bl: {
+    title: 'ใบวางบิล (Billing Note — BL)',
+    subtitle: 'รวบรวมใบแจ้งหนี้และวางบิลนัดรับชำระเงินจากลูกค้า',
+    docTypes: ['BL'],
+    defaultCreateType: 'BL',
+    createLabel: '+ สร้างใบวางบิล (BL)',
+    icon: FileSpreadsheet
+  },
+  tx: {
+    title: 'ใบกำกับภาษี (Tax Invoice — TX)',
+    subtitle: 'ออกใบกำกับภาษีมาตรฐานสรรพากร พร้อมหัก ณ ที่จ่าย ประกันผลงาน และ QR พร้อมเพย์',
+    docTypes: ['TX'],
+    defaultCreateType: 'TX',
+    createLabel: '+ สร้างใบกำกับภาษี (TX)',
+    icon: Receipt
+  },
+  rc: {
+    title: 'ใบเสร็จรับเงิน (Receipt — RC)',
+    subtitle: 'ทะเบียนใบเสร็จรับเงินทั้งหมด ทั้งที่ออกอัตโนมัติตอนรับเงินและออกแยก',
+    docTypes: ['RC'],
+    defaultCreateType: 'RC',
+    createLabel: '+ สร้างใบเสร็จรับเงิน (RC)',
+    icon: FileCheck2
+  },
+  cn: {
+    title: 'ใบลดหนี้ (Credit Note — CN)',
+    subtitle: 'ปรับลดมูลค่าสินค้า/บริการจากใบแจ้งหนี้หรือใบกำกับภาษีเดิม',
+    docTypes: ['CN'],
+    defaultCreateType: 'CN',
+    createLabel: '+ สร้างใบลดหนี้ (CN)',
+    icon: ArrowRightLeft
+  },
+  dn: {
+    title: 'ใบเพิ่มหนี้ (Debit Note — DN)',
+    subtitle: 'ปรับเพิ่มมูลค่าสินค้า/บริการจากใบแจ้งหนี้หรือใบกำกับภาษีเดิม',
+    docTypes: ['DN'],
+    defaultCreateType: 'DN',
+    createLabel: '+ สร้างใบเพิ่มหนี้ (DN)',
+    icon: ArrowRightLeft
+  },
+  billing: {
+    title: 'ใบวางบิล (BL)',
+    subtitle: 'รวบรวมใบแจ้งหนี้และวางบิลนัดรับชำระเงินจากลูกค้า',
+    docTypes: ['BL'],
+    defaultCreateType: 'BL',
+    createLabel: '+ สร้างใบวางบิล (BL)',
     icon: FileSpreadsheet
   },
   invoices: {

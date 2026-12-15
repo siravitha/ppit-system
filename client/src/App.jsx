@@ -38,7 +38,10 @@ import {
   Boxes,
   ClipboardList,
   CalendarClock,
-  Rss
+  Rss,
+  Briefcase,
+  Wallet,
+  Coins
 } from 'lucide-react';
 import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
@@ -112,22 +115,33 @@ const PAGE_META = {
   sale_quotations: { title: 'ใบเสนอราคา & BOQ (QT)', subtitle: 'สร้างใบเสนอราคา คำนวณกำไรขั้นต้น อนุมัติ และแปลงเป็น SO หรือขายสด TX/RC' },
   sale_orders: { title: 'สัญญาจ้าง / ใบสั่งขาย (SO)', subtitle: 'บริหารงวดงาน หนังสือค้ำประกัน (BG/LG) และงานเพิ่ม-ลด (VO)' },
   sale_deliveries: { title: 'ใบส่งของ / ส่งมอบงาน (DO)', subtitle: 'บันทึกการส่งมอบสินค้าและงานโครงการ พร้อมตัดสต็อกและต้นทุนขาย' },
-  sale_billing: { title: 'ใบแจ้งหนี้ / ใบวางบิล (IV/BL)', subtitle: 'ตั้งยอดลูกหนี้ AR รองรับหักเงินประกันผลงาน (Retention %) และเชื่อมงวดงาน' },
-  sale_invoices: { title: 'ใบกำกับภาษี / ใบเสร็จรับเงิน (TX/RC)', subtitle: 'ออกใบกำกับภาษี ตัดยอดลูกหนี้ AR และรับชำระเงินครบวงจร' },
+  sale_iv: { title: 'ใบแจ้งหนี้ (IV)', subtitle: 'ตั้งยอดลูกหนี้ AR และแจ้งยอดเรียกเก็บเงินจากใบสั่งขายหรือใบส่งของ' },
+  sale_billing: { title: 'ใบวางบิล (BL)', subtitle: 'รวบรวมใบแจ้งหนี้ วางบิลนัดรับชำระ และเชื่อมงวดงานสัญญา' },
+  sale_invoices: { title: 'ใบกำกับภาษี (TX)', subtitle: 'ออกใบกำกับภาษีมาตรฐานสรรพากร พร้อมหัก ณ ที่จ่าย และ QR พร้อมเพย์' },
   sale_receipts: { title: 'ใบเสร็จรับเงิน (RC)', subtitle: 'ทะเบียนใบเสร็จรับเงินทั้งหมดและหลักฐานการรับชำระ' },
+  sale_cn: { title: 'ใบลดหนี้ (CN)', subtitle: 'ปรับลดมูลค่าใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
+  sale_dn: { title: 'ใบเพิ่มหนี้ (DN)', subtitle: 'ปรับเพิ่มมูลค่าใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
   sale_adjustments: { title: 'ใบลดหนี้ & ใบเพิ่มหนี้ (CN/DN)', subtitle: 'ปรับปรุงยอดใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
   sale_pr: { title: 'ใบขอซื้อ / ขอจ้าง (PR)', subtitle: 'ขอซื้อวัสดุและขอจ้างผู้รับเหมาช่วงจากหน้างาน เพื่อแปลงเป็น PO/WO' },
-  sale_po: { title: 'ใบสั่งซื้อ / จ้างเหมาช่วง (PO/WO)', subtitle: 'ดึงรายการจาก BOQ หรือ PR รองรับผู้รับเหมาช่วง อนุมัติ และตรวจรับ' },
-  sale_gr: { title: 'รับเข้าสินค้า / ตรวจรับงานจ้าง (GR)', subtitle: 'รับของตาม PO ลง Serial Number หรือตรวจรับความก้าวหน้างาน WO' },
-  sale_inventory: { title: 'คลังสินค้า & เบิกใช้วัสดุ (Stock & Issue)', subtitle: 'ตรวจยอดคงเหลือ จุดสั่งซื้อ และเบิกใช้วัสดุเข้าโครงการ' },
+  sale_po: { title: 'ใบสั่งซื้อ (PO)', subtitle: 'ออกใบสั่งซื้อสินค้า/วัสดุ ดึงรายการจาก BOQ หรือ PR อนุมัติ และตรวจรับ' },
+  sale_wo: { title: 'ใบสั่งจ้างเหมา (WO)', subtitle: 'ออกใบสั่งจ้างเหมาช่วง (Work Order) สำหรับงานบริการและผู้รับเหมาโครงการ' },
+  sale_gr: { title: 'รับเข้า / ตรวจรับงาน (GR)', subtitle: 'รับของตาม PO ลง Serial Number หรือตรวจรับความก้าวหน้างาน WO' },
+  sale_inventory: { title: 'คลังสินค้า & สต็อกคงเหลือ', subtitle: 'ตรวจยอดคงเหลือ จุดสั่งซื้อ บัตรคุมสต็อก และ Serial Number' },
+  sale_iss: { title: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', subtitle: 'บันทึกใบเบิกวัสดุออกคลังและตัดต้นทุนเข้าโครงการอัตโนมัติ' },
   sale_purchases: { title: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', subtitle: 'ตั้งยอดเจ้าหนี้ AP บันทึกภาษีซื้อ อ่านบิล AI OCR และใบลดหนี้ฝั่งซื้อ' },
-  sale_pv: { title: 'ใบสำคัญจ่าย / จ่ายชำระเงิน (PV)', subtitle: 'ตัดยอดเจ้าหนี้ AP คำนวณและออกหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)' },
-  sale_finance: { title: 'ธนาคาร, เงินสดย่อย & เงินทดรองหน้างาน', subtitle: 'กระทบยอด Bank Statement คุมเงินสดย่อย และเบิก-เคลียร์เงินทดรอง' },
-  sale_assets: { title: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อมราคา', subtitle: 'ขึ้นทะเบียนทรัพย์สินและคำนวณค่าเสื่อมราคาลงบัญชีอัตโนมัติ' },
-  sale_tax: { title: 'ภาษีมูลค่าเพิ่ม & หัก ณ ที่จ่าย (ภ.พ.30 / 50 ทวิ / RD)', subtitle: 'รายงานภาษีซื้อ-ขาย ภ.พ.30 และส่งออกไฟล์ RD Prep (.txt)' },
+  sale_pv: { title: 'ใบสำคัญจ่าย (PV)', subtitle: 'ออกใบสำคัญจ่ายตัดยอดเจ้าหนี้ AP และบันทึกการจ่ายชำระเงิน' },
+  sale_wht50: { title: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', subtitle: 'ออกและพิมพ์หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ)' },
+  sale_finance: { title: 'บัญชีธนาคาร & กระทบยอด', subtitle: 'บริหารบัญชีธนาคารและกระทบยอด Bank Statement อัตโนมัติ' },
+  sale_petty_cash: { title: 'เงินสดย่อย (Petty Cash)', subtitle: 'คุมวงเงินสดย่อย บันทึกใบสำคัญจ่ายเงินสดย่อย และเบิกชดเชย' },
+  sale_cash_advance: { title: 'เงินทดรองจ่าย (Cash Advance)', subtitle: 'เบิกจ่ายและเคลียร์เงินทดรองจ่ายหน้างานโครงการ' },
   sale_coa: { title: 'ผังบัญชี (Chart of Accounts)', subtitle: 'บริหารรหัสบัญชี 5 หมวดมาตรฐานไทย ยอดคงเหลือ GL และการผูกบัญชีอัตโนมัติ' },
-  sale_accounting: { title: 'สมุดรายวัน & บัญชีคู่ (GL)', subtitle: 'สมุดรายวันอัตโนมัติ (Auto Journal Entry) บัญชีแยกประเภท และปิดงวด' },
-  sale_statements: { title: 'งบการเงิน (Financial Statements)', subtitle: 'งบทดลอง งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
+  sale_accounting: { title: 'สมุดรายวัน (Journals)', subtitle: 'สมุดรายวันอัตโนมัติ (SJ / PJ / RV / PV / JV) และรายการบันทึกบัญชี' },
+  sale_gl: { title: 'บัญชีแยกประเภท (GL)', subtitle: 'ตรวจสอบบัญชีแยกประเภททั่วไปรายบัญชีและปิดงวดบัญชี' },
+  sale_assets: { title: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อมราคา', subtitle: 'ขึ้นทะเบียนทรัพย์สินและคำนวณค่าเสื่อมราคาลงบัญชีอัตโนมัติ' },
+  sale_tax: { title: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', subtitle: 'รายงานภาษีซื้อ-ภาษีขาย และสรุปแบบแสดงรายการ ภ.พ.30' },
+  sale_tax_rd: { title: 'ภาษีหัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', subtitle: 'รายงานหัก ณ ที่จ่าย (ภ.ง.ด.3 / 53) และส่งออกไฟล์ RD Prep (.txt)' },
+  sale_tb: { title: 'งบทดลอง (Trial Balance)', subtitle: 'งบทดลองเปรียบเทียบยอดเดบิต-เครดิตตามผังบัญชี 5 หลัก' },
+  sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
   sale_print_center: { title: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
   sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' }
 };
@@ -153,21 +167,32 @@ const PAGE_PERMISSION_MAP = {
   sale_quotations: 'page_sale',
   sale_orders: 'page_sale_orders',
   sale_deliveries: 'page_sale_billing',
+  sale_iv: 'page_sale_billing',
   sale_billing: 'page_sale_billing',
   sale_invoices: 'page_sale_billing',
   sale_receipts: 'page_sale_billing',
+  sale_cn: 'page_sale_billing',
+  sale_dn: 'page_sale_billing',
   sale_adjustments: 'page_sale_billing',
   sale_pr: 'page_purchasing',
   sale_po: 'page_purchasing',
+  sale_wo: 'page_purchasing',
   sale_gr: 'page_purchasing',
   sale_inventory: 'page_purchasing',
+  sale_iss: 'page_purchasing',
   sale_purchases: 'page_finance',
   sale_pv: 'page_finance',
+  sale_wht50: 'page_finance',
   sale_finance: 'page_finance',
-  sale_assets: 'page_accounting',
-  sale_tax: 'page_accounting',
+  sale_petty_cash: 'page_finance',
+  sale_cash_advance: 'page_finance',
   sale_coa: 'page_accounting',
   sale_accounting: 'page_accounting',
+  sale_gl: 'page_accounting',
+  sale_assets: 'page_accounting',
+  sale_tax: 'page_accounting',
+  sale_tax_rd: 'page_accounting',
+  sale_tb: 'page_accounting',
   sale_statements: 'page_accounting',
   sale_print_center: 'page_sale',
   sale_settings: null
@@ -187,15 +212,24 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_dashboard', 'sale_ar_ap_report', 'sale_project_costing', 'sale_retention_schedule', 'approvals'].includes(pageId))
       return 'sale_overview';
     if (
-      ['sale_quotations', 'sale_orders', 'sale_deliveries', 'sale_billing', 'sale_invoices', 'sale_adjustments'].includes(
-        pageId
-      )
+      [
+        'sale_quotations',
+        'sale_orders',
+        'sale_deliveries',
+        'sale_iv',
+        'sale_billing',
+        'sale_invoices',
+        'sale_receipts',
+        'sale_cn',
+        'sale_dn',
+        'sale_adjustments'
+      ].includes(pageId)
     ) {
       return 'sale_ar';
     }
-    if (['sale_pr', 'sale_po', 'sale_gr', 'sale_inventory'].includes(pageId)) return 'sale_procure';
-    if (['sale_purchases', 'sale_pv', 'sale_finance'].includes(pageId)) return 'sale_ap';
-    if (['sale_coa', 'sale_assets', 'sale_tax', 'sale_accounting', 'sale_statements'].includes(pageId)) return 'sale_acc';
+    if (['sale_pr', 'sale_po', 'sale_wo', 'sale_gr', 'sale_inventory', 'sale_iss'].includes(pageId)) return 'sale_procure';
+    if (['sale_purchases', 'sale_pv', 'sale_wht50', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
+    if (['sale_coa', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['partners', 'products', 'employees'].includes(pageId)) return 'sale_master';
     if (['sale_settings','sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
@@ -874,9 +908,12 @@ export default function App() {
         { id: 'sale_quotations', label: 'ใบเสนอราคา & BOQ (QT)', icon: FileText },
         { id: 'sale_orders', label: 'สัญญาจ้าง / ใบสั่งขาย (SO)', icon: ShieldCheck },
         { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
-        { id: 'sale_billing', label: 'ใบแจ้งหนี้ / วางบิล (IV/BL)', icon: FileSpreadsheet },
-        { id: 'sale_invoices', label: 'ใบกำกับภาษี / ใบเสร็จ (TX/RC)', icon: Receipt },
-        { id: 'sale_adjustments', label: 'ใบลดหนี้ / เพิ่มหนี้ (CN/DN)', icon: ArrowRightLeft }
+        { id: 'sale_iv', label: 'ใบแจ้งหนี้ (IV)', icon: FileSpreadsheet },
+        { id: 'sale_billing', label: 'ใบวางบิล (BL)', icon: FileSpreadsheet },
+        { id: 'sale_invoices', label: 'ใบกำกับภาษี (TX)', icon: Receipt },
+        { id: 'sale_receipts', label: 'ใบเสร็จรับเงิน (RC)', icon: FileCheck2 },
+        { id: 'sale_cn', label: 'ใบลดหนี้ (CN)', icon: ArrowRightLeft },
+        { id: 'sale_dn', label: 'ใบเพิ่มหนี้ (DN)', icon: ArrowRightLeft }
       ]
     },
     {
@@ -885,9 +922,11 @@ export default function App() {
       icon: ShoppingCart,
       items: [
         { id: 'sale_pr', label: 'ใบขอซื้อ / ขอจ้าง (PR)', icon: ClipboardList },
-        { id: 'sale_po', label: 'ใบสั่งซื้อ / จ้างเหมา (PO/WO)', icon: ShoppingCart },
+        { id: 'sale_po', label: 'ใบสั่งซื้อ (PO)', icon: ShoppingCart },
+        { id: 'sale_wo', label: 'ใบสั่งจ้างเหมา (WO)', icon: Briefcase },
         { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)', icon: FileCheck2 },
-        { id: 'sale_inventory', label: 'คลังสินค้า & เบิกวัสดุ', icon: Boxes }
+        { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ', icon: Boxes },
+        { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', icon: Package }
       ]
     },
     {
@@ -896,8 +935,11 @@ export default function App() {
       icon: Landmark,
       items: [
         { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', icon: FileInput },
-        { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV / 50 ทวิ)', icon: FileOutput },
-        { id: 'sale_finance', label: 'ธนาคาร, สดย่อย & ทดรอง', icon: Landmark }
+        { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)', icon: FileOutput },
+        { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', icon: Receipt },
+        { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด', icon: Landmark },
+        { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)', icon: Wallet },
+        { id: 'sale_cash_advance', label: 'เงินทดรองจ่าย (Cash Advance)', icon: Coins }
       ]
     },
     {
@@ -906,10 +948,13 @@ export default function App() {
       icon: BookOpen,
       items: [
         { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)', icon: ClipboardList },
-        { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร', icon: Building2 },
-        { id: 'sale_tax', label: 'ภ.พ.30 / 50 ทวิ / RD', icon: Receipt },
-        { id: 'sale_accounting', label: 'สมุดรายวัน & บัญชีคู่ (GL)', icon: BookOpen },
-        { id: 'sale_statements', label: 'งบการเงิน (TB / P&L / BS)', icon: Scale }
+        { id: 'sale_accounting', label: 'สมุดรายวัน (Journals)', icon: BookOpen },
+        { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)', icon: FileText },
+        { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม', icon: Building2 },
+        { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', icon: Receipt },
+        { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', icon: FileSpreadsheet },
+        { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)', icon: Scale },
+        { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)', icon: BarChart3 }
       ]
     },
     {
@@ -1949,9 +1994,18 @@ export default function App() {
             {page === 'sale_deliveries' && hasPerm(user, 'page_sale_billing') && (
               <InventoryPage currentUser={user} notify={notify} />
             )}
+            {page === 'sale_iv' && hasPerm(user, 'page_sale_billing') && (
+              <SaleDocumentsPage
+                section="iv"
+                currentUser={user}
+                notify={notify}
+                pendingSaleDraft={pendingSaleDraft}
+                onClearPendingSaleDraft={() => setPendingSaleDraft(null)}
+              />
+            )}
             {page === 'sale_billing' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
-                section="billing"
+                section="bl"
                 currentUser={user}
                 notify={notify}
                 pendingSaleDraft={pendingSaleDraft}
@@ -1960,7 +2014,7 @@ export default function App() {
             )}
             {page === 'sale_invoices' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
-                section="invoices"
+                section="tx"
                 currentUser={user}
                 notify={notify}
                 pendingSaleDraft={pendingSaleDraft}
@@ -1969,7 +2023,25 @@ export default function App() {
             )}
             {page === 'sale_receipts' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
-                section="receipts"
+                section="rc"
+                currentUser={user}
+                notify={notify}
+                pendingSaleDraft={pendingSaleDraft}
+                onClearPendingSaleDraft={() => setPendingSaleDraft(null)}
+              />
+            )}
+            {page === 'sale_cn' && hasPerm(user, 'page_sale_billing') && (
+              <SaleDocumentsPage
+                section="cn"
+                currentUser={user}
+                notify={notify}
+                pendingSaleDraft={pendingSaleDraft}
+                onClearPendingSaleDraft={() => setPendingSaleDraft(null)}
+              />
+            )}
+            {page === 'sale_dn' && hasPerm(user, 'page_sale_billing') && (
+              <SaleDocumentsPage
+                section="dn"
                 currentUser={user}
                 notify={notify}
                 pendingSaleDraft={pendingSaleDraft}
@@ -1991,11 +2063,17 @@ export default function App() {
             {page === 'sale_po' && hasPerm(user, 'page_purchasing') && (
               <PurchasePage section="PO" currentUser={user} notify={notify} onNavigate={setPage} />
             )}
+            {page === 'sale_wo' && hasPerm(user, 'page_purchasing') && (
+              <PurchasePage section="WO" currentUser={user} notify={notify} onNavigate={setPage} />
+            )}
             {page === 'sale_gr' && hasPerm(user, 'page_purchasing') && (
               <InventoryPage defaultTab="receipts" currentUser={user} notify={notify} />
             )}
             {page === 'sale_inventory' && hasPerm(user, 'page_purchasing') && (
               <InventoryPage defaultTab="stock" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_iss' && hasPerm(user, 'page_purchasing') && (
+              <InventoryPage defaultTab="issues" currentUser={user} notify={notify} />
             )}
             {page === 'sale_purchases' && hasPerm(user, 'page_finance') && (
               <PurchasePage section="EXP" currentUser={user} notify={notify} onNavigate={setPage} />
@@ -2003,20 +2081,38 @@ export default function App() {
             {page === 'sale_pv' && hasPerm(user, 'page_finance') && (
               <PurchasePage section="PV" currentUser={user} notify={notify} onNavigate={setPage} />
             )}
+            {page === 'sale_wht50' && hasPerm(user, 'page_finance') && (
+              <TaxReportsPage defaultTab="wht" currentUser={user} notify={notify} />
+            )}
             {page === 'sale_finance' && hasPerm(user, 'page_finance') && (
-              <FinanceAdvancedPage currentUser={user} notify={notify} />
+              <FinanceAdvancedPage defaultTab="bank" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_petty_cash' && hasPerm(user, 'page_finance') && (
+              <FinanceAdvancedPage defaultTab="petty_cash" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_cash_advance' && hasPerm(user, 'page_finance') && (
+              <FinanceAdvancedPage defaultTab="cash_advance" currentUser={user} notify={notify} />
             )}
             {page === 'sale_assets' && hasPerm(user, 'page_accounting') && (
               <FinanceAdvancedPage defaultTab="assets" currentUser={user} notify={notify} />
             )}
             {page === 'sale_tax' && hasPerm(user, 'page_accounting') && (
-              <TaxReportsPage currentUser={user} notify={notify} />
+              <TaxReportsPage defaultTab="pp30" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_tax_rd' && hasPerm(user, 'page_accounting') && (
+              <TaxReportsPage defaultTab="wht" currentUser={user} notify={notify} />
             )}
             {page === 'sale_coa' && hasPerm(user, 'page_accounting') && (
               <AccountingPage defaultTab="coa" currentUser={user} notify={notify} />
             )}
             {page === 'sale_accounting' && hasPerm(user, 'page_accounting') && (
               <AccountingPage defaultTab="journals" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_gl' && hasPerm(user, 'page_accounting') && (
+              <AccountingPage defaultTab="gl" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_tb' && hasPerm(user, 'page_accounting') && (
+              <AccountingPage defaultTab="tb" currentUser={user} notify={notify} />
             )}
             {page === 'sale_statements' && hasPerm(user, 'page_accounting') && (
               <AccountingPage defaultTab="statements" currentUser={user} notify={notify} />

@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 16:52 เวลาไทย · แยกเมนูย่อยหมวด 2–5 และเรียงตาม Workflow
+
+- เสร็จ · แยกเมนูเดี่ยวและเรียงลำดับหมวด 2–5 ใน `App.jsx` และ `centralData.js`
+- เสร็จ · รองรับหน้าแยก `IV`, `BL`, `TX`, `RC`, `CN`, `DN`, `WO`, `ISS`, `50 ทวิ`, `Petty Cash`, `Cash Advance`, `GL`, `TB`, `RD` พร้อมลิงก์ใน `DocumentCenterPage.jsx`
+- เสร็จ · `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules)
+
 ## 2026-12-15 16:08 เวลาไทย · อัปเกรดสคีมาฐานแยกบน Production (r4)
 
 - เสร็จ · เพิ่ม `ensureSaleScheduleSchema('sale')` ใน `server/db.js`

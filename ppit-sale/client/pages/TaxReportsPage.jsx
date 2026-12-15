@@ -7,10 +7,14 @@ import { hasPerm } from '../../../client/src/utils/permissions';
 import Wht50TawiPrintModal from '../components/Wht50TawiPrintModal';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 
-export default function TaxReportsPage({ currentUser, notify }) {
+export default function TaxReportsPage({ defaultTab = '', currentUser, notify }) {
   const canExport = hasPerm(currentUser, 'can_export');
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
-  const [tab, setTab] = useState('pp30'); // 'pp30' | 'sales_vat' | 'purchase_vat' | 'wht'
+  const [tab, setTab] = useState(defaultTab || 'pp30'); // 'pp30' | 'sales_vat' | 'purchase_vat' | 'wht'
+
+  useEffect(() => {
+    if (defaultTab) setTab(defaultTab);
+  }, [defaultTab]);
   const [vatData, setVatData] = useState(null);
   const [whtData, setWhtData] = useState(null);
   const [loading, setLoading] = useState(true);

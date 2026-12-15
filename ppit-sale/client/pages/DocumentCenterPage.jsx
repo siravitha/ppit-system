@@ -7,10 +7,10 @@ import PrintTemplatesManager from '../components/PrintTemplatesManager';
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
 
 const routes = {
-  QT:'sale_quotations',SO:'sale_orders',DO:'sale_deliveries',BL:'sale_billing',IV:'sale_billing',
-  TX:'sale_invoices',RC:'sale_invoices',CN:'sale_adjustments',DN:'sale_adjustments',
-  PR:'sale_pr',PO:'sale_po',WO:'sale_po',GR:'sale_gr',ISS:'sale_inventory',
-  EXP:'sale_purchases',EXP_CN:'sale_purchases',PV:'sale_pv',PCV:'sale_finance',ADV:'sale_finance'
+  QT:'sale_quotations',SO:'sale_orders',DO:'sale_deliveries',IV:'sale_iv',BL:'sale_billing',
+  TX:'sale_invoices',RC:'sale_receipts',CN:'sale_cn',DN:'sale_dn',
+  PR:'sale_pr',PO:'sale_po',WO:'sale_wo',GR:'sale_gr',ISS:'sale_iss',
+  EXP:'sale_purchases',EXP_CN:'sale_purchases',PV:'sale_pv',PCV:'sale_petty_cash',ADV:'sale_cash_advance'
 };
 const groups = ['ภาพรวมและรายงาน','งานขายและโครงการ','จัดซื้อและคลังสินค้า','ค่าใช้จ่ายและการเงิน','บัญชีและภาษี'];
 export default function DocumentCenterPage({currentUser,notify,onNavigate,permissions}) {
