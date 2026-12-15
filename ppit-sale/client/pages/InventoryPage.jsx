@@ -485,26 +485,26 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                                 <button
                                   type="button"
                                   onClick={() => setGrModal({ initialProduct: item })}
-                                  title="รับสินค้าเข้าคลัง (GR)"
-                                  className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold cursor-pointer"
                                 >
                                   <PackageCheck className="w-3.5 h-3.5" />
+                                  รับเข้า
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setIssueModal({ mode: 'OUT', initialProduct: item })}
-                                  title="เบิกสินค้าออก"
-                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold cursor-pointer"
                                 >
                                   <ArrowUpRight className="w-3.5 h-3.5" />
+                                  เบิกออก
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleReorderPo(item)}
-                                  title="สั่งซื้อเพิ่ม (สร้าง PO)"
-                                  className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
                                 >
                                   <ShoppingCart className="w-3.5 h-3.5" />
+                                  สั่งซื้อ
                                 </button>
                               </>
                             )}
@@ -514,10 +514,10 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                                 setSearch(item.product_code || item.sku);
                                 setTab('movements');
                               }}
-                              title="ดูบัตรคุมสต๊อค"
-                              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer"
                             >
                               <History className="w-3.5 h-3.5" />
+                              ประวัติ
                             </button>
                           </div>
                         </td>
@@ -576,17 +576,17 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                         </span>
                       </td>
                       <td className="py-2 px-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button type="button" onClick={() => setPrintDoc({ mode: 'GR', doc: gr })} title="พิมพ์ใบรับสินค้า A4" className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer">
-                            <Printer className="w-3.5 h-3.5" />
+                        <div className="inline-flex items-center gap-1.5">
+                          <button type="button" onClick={() => setPrintDoc({ mode: 'GR', doc: gr })} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer">
+                            <Printer className="w-3.5 h-3.5" /> พิมพ์
                           </button>
                           {canWrite && gr.status !== 'ยกเลิก' && (
                             <>
-                              <button type="button" onClick={() => handleCreateExpenseFromGr(gr)} title="ตั้งหนี้ / สร้างบิลค่าใช้จ่าย (EXP)" className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer">
-                                <Receipt className="w-3.5 h-3.5" />
+                              <button type="button" onClick={() => handleCreateExpenseFromGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer">
+                                <Receipt className="w-3.5 h-3.5" /> ลงบิล EXP
                               </button>
-                              <button type="button" onClick={() => handleVoidGr(gr)} title="ยกเลิกใบรับสินค้า (Void)" className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer">
-                                <Ban className="w-3.5 h-3.5" />
+                              <button type="button" onClick={() => handleVoidGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+                                <Ban className="w-3.5 h-3.5" /> ยกเลิก
                               </button>
                             </>
                           )}
@@ -646,13 +646,13 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                         </span>
                       </td>
                       <td className="py-2 px-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button type="button" onClick={() => setPrintDoc({ mode: 'DO', doc: d })} title="พิมพ์ใบส่งสินค้า A4" className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer">
-                            <Printer className="w-3.5 h-3.5" />
+                        <div className="inline-flex items-center gap-1.5">
+                          <button type="button" onClick={() => setPrintDoc({ mode: 'DO', doc: d })} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer">
+                            <Printer className="w-3.5 h-3.5" /> พิมพ์
                           </button>
                           {canWrite && d.status !== 'ยกเลิก' && (
-                            <button type="button" onClick={() => handleVoidDo(d)} title="ยกเลิกใบส่งสินค้า (Void)" className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer">
-                              <Ban className="w-3.5 h-3.5" />
+                            <button type="button" onClick={() => handleVoidDo(d)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+                              <Ban className="w-3.5 h-3.5" /> ยกเลิก
                             </button>
                           )}
                         </div>

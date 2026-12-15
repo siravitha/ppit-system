@@ -1995,6 +1995,7 @@ export default function App() {
             )}
             {page === 'sale_quotations' && hasPerm(user, 'page_sale') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="quotations"
                 currentUser={user}
                 notify={notify}
@@ -2010,6 +2011,7 @@ export default function App() {
             )}
             {page === 'sale_iv' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="iv"
                 currentUser={user}
                 notify={notify}
@@ -2019,6 +2021,7 @@ export default function App() {
             )}
             {page === 'sale_billing' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="bl"
                 currentUser={user}
                 notify={notify}
@@ -2028,6 +2031,7 @@ export default function App() {
             )}
             {page === 'sale_invoices' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="tx"
                 currentUser={user}
                 notify={notify}
@@ -2037,6 +2041,7 @@ export default function App() {
             )}
             {page === 'sale_receipts' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="rc"
                 currentUser={user}
                 notify={notify}
@@ -2046,6 +2051,7 @@ export default function App() {
             )}
             {page === 'sale_cn' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="cn"
                 currentUser={user}
                 notify={notify}
@@ -2055,6 +2061,7 @@ export default function App() {
             )}
             {page === 'sale_dn' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="dn"
                 currentUser={user}
                 notify={notify}
@@ -2064,6 +2071,7 @@ export default function App() {
             )}
             {page === 'sale_adjustments' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
+                onNavigate={setPage}
                 section="adjustments"
                 currentUser={user}
                 notify={notify}

@@ -1,5 +1,11 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 17:08 เวลาไทย · ปรับปุ่มจัดการเอกสารให้มีข้อความชัดเจนและเชื่อมข้ามหมวด
+
+- ปรับคอลัมน์ "จัดการ" ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx) และ [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx) จากปุ่มไอคอนล้วนเป็นปุ่มที่มีข้อความภาษาไทยชัดเจน (`รับชำระ`, `งวดชำระ`, `ส่งอนุมัติ`, `อนุมัติ`, `ออกต่อ ▾`, `ออก PO`, `ออก WO`, `ตรวจรับ`, `ลงบิล`, `จ่ายเงิน`, `พิมพ์`, `จัดการ ▾`)
+- เชื่อมโยงข้ามหน้าใน [App.jsx](../client/src/App.jsx) และ `SaleDocumentsPage.jsx` / `PurchasePage.jsx`: คลิกเลขอ้างอิงต้นทาง (`จาก QT-xxx`) หรือแถบเปิดหน้าเอกสารใหม่หลังแปลงเอกสารเพื่อกระโดดไปยังเมนูย่อยของเอกสารนั้นทันที
+- รัน `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules, 4.05s)
+
 ## 2026-12-15 16:57 เวลาไทย · แยกเมนูย่อยหมวด 7 การตั้งค่าระบบ PPIT Sale
 
 - แยกเมนูหมวด 7 (`การตั้งค่าระบบ PPIT Sale`) ใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js) ออกเป็น 5 เมนูย่อย: `ศูนย์แบบพิมพ์และฟอร์มเอกสาร`, `แบบพิมพ์เอกสาร Sale`, `เลขรันเอกสาร Sale`, `บัญชีรับเงิน & เงื่อนไขขาย`, และ `ล้างข้อมูลระบบ Sale`

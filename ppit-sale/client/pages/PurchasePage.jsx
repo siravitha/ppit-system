@@ -14,7 +14,8 @@ import {
   X,
   PackageCheck,
   Send,
-  CheckCircle2
+  CheckCircle2,
+  MoreVertical
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
@@ -88,6 +89,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   });
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState('');
+  const [moreMenuId, setMoreMenuId] = useState(null);
 
   const docTypeQuery = tab === 'PR' ? 'PR' : tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : 'EXP,AP,EXP_CN';
 
@@ -294,7 +296,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
         body: { target_type: targetType }
       });
       notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย (สถานะร่าง รอส่งขออนุมัติ)`);
-      setTab('PO');
+      if (onNavigate) onNavigate(targetType === 'WO' ? 'sale_wo' : 'sale_po');
+      else setTab(targetType === 'WO' ? 'WO' : 'PO');
       notifyCentralUpdate('SALE_DOCS');
     } catch (err) {
       notify?.(err.message, 'error');
@@ -620,14 +623,14 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                       </span>
                     </td>
                     <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setPrintPoTarget({ ...pv, doc_type: 'PV' })}
-                          title="พิมพ์ใบสำคัญจ่าย (PV) A4"
-                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" />
+                          พิมพ์ PV
                         </button>
                         {Number(pv.wht_amount) > 0 && pv.status !== 'ยกเลิก' && (
                           <button
@@ -642,20 +645,20 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                 price_before_vat: pv.gross_amount
                               })
                             }
-                            title="พิมพ์หนังสือรับรอง 50 ทวิ"
-                            className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
+                            50 ทวิ
                           </button>
                         )}
                         {canWrite && pv.status !== 'ยกเลิก' && (
                           <button
                             type="button"
                             onClick={() => handleVoidPv(pv)}
-                            title="ยกเลิกใบสำคัญจ่าย (Void PV)"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer"
                           >
                             <Ban className="w-3.5 h-3.5" />
+                            ยกเลิก
                           </button>
                         )}
                       </div>
@@ -708,8 +711,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
+                      <div className="inline-flex items-center gap-1.5">
                         {canWrite && ['PR', 'PO', 'WO'].includes(d.doc_type) && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && (
                           <button
                             type="button"
@@ -723,20 +726,20 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                 notify?.(err.message, 'error');
                               }
                             }}
-                            title="ส่งขออนุมัติออนไลน์ (Mobile)"
-                            className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
                           >
-                            <Send className="w-3.5 h-3.5" />
+                            <Send className="w-3 h-3" />
+                            ส่งอนุมัติ
                           </button>
                         )}
                         {canApprove && ['PR', 'PO', 'WO'].includes(d.doc_type) && ['ร่าง', 'รออนุมัติ', 'ส่งกลับแก้ไข'].includes(d.status) && (
                           <button
                             type="button"
                             onClick={() => handleInlineApprove(d)}
-                            title="อนุมัติเอกสารทันที"
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
+                            อนุมัติ
                           </button>
                         )}
                         {canWrite && d.doc_type === 'PR' && d.status !== 'ยกเลิก' && d.status !== 'ดำเนินการแล้ว' && (
@@ -744,48 +747,29 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                             <button
                               type="button"
                               onClick={() => handleConvertPr(d, 'PO')}
-                              title="แปลง PR เป็นใบสั่งซื้อ (PO)"
-                              className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-semibold cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
                             >
-                              → PO
+                              ออก PO
                             </button>
                             <button
                               type="button"
                               onClick={() => handleConvertPr(d, 'WO')}
-                              title="แปลง PR เป็นใบสั่งจ้างเหมาช่วง (WO)"
-                              className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-semibold cursor-pointer"
                             >
-                              → WO
+                              ออก WO
                             </button>
                           </>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => setPrintPoTarget(d)}
-                          title={`พิมพ์${
-                            d.doc_type === 'PR'
-                              ? 'ใบขอซื้อ (PR)'
-                              : d.doc_type === 'WO'
-                              ? 'ใบสั่งจ้าง (WO)'
-                              : d.doc_type === 'PO'
-                              ? 'ใบสั่งซื้อ (PO)'
-                              : d.doc_type === 'EXP_CN'
-                              ? 'ใบลดหนี้ฝั่งซื้อ (EXP_CN)'
-                              : 'ใบสำคัญบันทึกค่าใช้จ่าย / บิลซื้อ (EXP)'
-                          } A4`}
-                          className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                        </button>
                         {canWrite && ['PO', 'WO'].includes(d.doc_type) && !['ยกเลิก', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว'].includes(d.status) && (
                           <button
                             type="button"
                             disabled={!isOrderApproved(d)}
                             onClick={() => setGrPoTarget(d)}
                             title={isOrderApproved(d) ? 'ตรวจรับสินค้า / งานจ้าง (GR)' : 'ต้องอนุมัติ PO/WO ก่อนจึงจะตรวจรับ (GR) ได้'}
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
                           >
                             <PackageCheck className="w-3.5 h-3.5" />
+                            ตรวจรับ
                           </button>
                         )}
                         {canWrite && ['PO', 'WO'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
@@ -794,9 +778,10 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                             disabled={!isOrderApproved(d)}
                             onClick={() => handleConvertPoToExp(d)}
                             title={isOrderApproved(d) ? 'แปลงเป็นบิลค่าใช้จ่าย (EXP)' : 'ต้องอนุมัติ PO/WO ก่อนจึงจะแปลงเป็นบิล (EXP) ได้'}
-                            className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
                           >
-                            <ArrowRightLeft className="w-3.5 h-3.5" />
+                            <ArrowRightLeft className="w-3 h-3" />
+                            ลงบิล
                           </button>
                         )}
                         {canWrite && !['PR', 'PO', 'WO'].includes(d.doc_type) && d.status !== 'ยกเลิก' && Number(d.balance_due) > 0 && (
@@ -831,65 +816,95 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                 cash_receiver: d.vendor_name || ''
                               });
                             }}
-                            title="บันทึกจ่ายเงิน"
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
                           >
                             <Banknote className="w-3.5 h-3.5" />
+                            จ่ายเงิน
                           </button>
                         )}
-                        {Number(d.wht_amount) > 0 && d.status !== 'ยกเลิก' && (
+                        <button
+                          type="button"
+                          onClick={() => setPrintPoTarget(d)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          พิมพ์
+                        </button>
+                        <div className="relative">
                           <button
                             type="button"
-                            onClick={() => setWhtDoc(d)}
-                            title="พิมพ์หนังสือรับรอง 50 ทวิ"
-                            className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer"
+                            onClick={() => setMoreMenuId(moreMenuId === d.id ? null : d.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <MoreVertical className="w-3.5 h-3.5" />
+                            จัดการ
                           </button>
-                        )}
-                        {d.attachment_path && (
-                          <button
-                            type="button"
-                            onClick={() => openWithTicket(`/api/files?path=${encodeURIComponent(d.attachment_path)}`)}
-                            title="ดูไฟล์บิลแนบ"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canWrite && d.status !== 'ยกเลิก' && (
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(d)}
-                            title="แก้ไข"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canWrite && d.status !== 'ยกเลิก' && d.status !== 'ร่าง' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVoidTarget(d);
-                              setVoidReason('');
-                            }}
-                            title="ยกเลิกเอกสาร (Void)"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {canDelete && (d.status === 'ร่าง' || ['PR', 'PO', 'WO'].includes(d.doc_type)) && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDoc(d)}
-                            title="ลบ"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                          {moreMenuId === d.id && (
+                            <div className="absolute right-0 mt-1 w-48 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                              {canWrite && d.status !== 'ยกเลิก' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoreMenuId(null);
+                                    handleEdit(d);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" /> แก้ไขเอกสาร
+                                </button>
+                              )}
+                              {Number(d.wht_amount) > 0 && d.status !== 'ยกเลิก' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoreMenuId(null);
+                                    setWhtDoc(d);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-amber-700 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5" /> พิมพ์ 50 ทวิ
+                                </button>
+                              )}
+                              {d.attachment_path && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoreMenuId(null);
+                                    openWithTicket(`/api/files?path=${encodeURIComponent(d.attachment_path)}`);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-indigo-700 hover:bg-indigo-50 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" /> ดูไฟล์บิลแนบ
+                                </button>
+                              )}
+                              {canWrite && d.status !== 'ยกเลิก' && d.status !== 'ร่าง' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoreMenuId(null);
+                                    setVoidTarget(d);
+                                    setVoidReason('');
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Ban className="w-3.5 h-3.5" /> ยกเลิกเอกสาร (Void)
+                                </button>
+                              )}
+                              {canDelete && (d.status === 'ร่าง' || ['PR', 'PO', 'WO'].includes(d.doc_type)) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setMoreMenuId(null);
+                                    handleDeleteDoc(d);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> ลบเอกสาร
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                   </tr>

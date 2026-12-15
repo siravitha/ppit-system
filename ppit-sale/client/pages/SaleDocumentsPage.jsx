@@ -22,7 +22,10 @@ import {
   FileCode2,
   Sparkles,
   Copy,
-  CalendarRange
+  CalendarRange,
+  MoreVertical,
+  ChevronDown,
+  ExternalLink
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
@@ -126,10 +129,23 @@ const SECTION_CONFIG = {
   }
 };
 
+const DOC_TYPE_TO_PAGE = {
+  QT: 'sale_quotations',
+  SO: 'sale_orders',
+  DO: 'sale_deliveries',
+  IV: 'sale_iv',
+  BL: 'sale_billing',
+  TX: 'sale_invoices',
+  RC: 'sale_receipts',
+  CN: 'sale_cn',
+  DN: 'sale_dn'
+};
+
 export default function SaleDocumentsPage({
   section = 'quotations',
   currentUser,
   notify,
+  onNavigate,
   pendingSaleDraft = null,
   onClearPendingSaleDraft
 }) {
@@ -144,6 +160,8 @@ export default function SaleDocumentsPage({
   const [docs, setDocs] = useState([]);
   const [scheduleModalDoc, setScheduleModalDoc] = useState(null);
   const [scheduleBillingId, setScheduleBillingId] = useState(null);
+  const [moreMenuDocId, setMoreMenuDocId] = useState(null);
+  const [lastCreatedLink, setLastCreatedLink] = useState(null);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -257,6 +275,7 @@ export default function SaleDocumentsPage({
       notify?.(`สร้าง ${res.data.doc_number} จาก ${srcDoc.doc_number} เรียบร้อย`);
       notifyCentralUpdate('SALE_DOCS');
       loadDocs();
+      setLastCreatedLink({ docNumber: res.data.doc_number, docType: targetType, page: DOC_TYPE_TO_PAGE[targetType] });
       setPrintDoc(res.data);
     } catch (err) {
       notify?.(err.message, 'error');
@@ -346,6 +365,30 @@ export default function SaleDocumentsPage({
   return (
     <div className="page-fit-hd">
       {/* Page Title & Primary CTAs */}
+      {lastCreatedLink?.page && onNavigate && (
+        <div className="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-emerald-900 font-medium">
+            สร้างเอกสารใหม่ <strong className="font-mono">{lastCreatedLink.docNumber}</strong> เรียบร้อยแล้ว
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const targetPage = lastCreatedLink.page;
+                setLastCreatedLink(null);
+                onNavigate(targetPage);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              เปิดหน้า {lastCreatedLink.docType}
+            </button>
+            <button type="button" onClick={() => setLastCreatedLink(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
@@ -640,7 +683,19 @@ export default function SaleDocumentsPage({
 
                       <td className="py-2 px-3 align-middle text-[11px] text-slate-600 whitespace-nowrap">
                         {d.contract_no && <div className="font-medium text-indigo-700">{d.contract_no}</div>}
-                        {d.source_doc_number && <div className="text-slate-400 font-mono">จาก {d.source_doc_number}</div>}
+                        {d.source_doc_number && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prefix = String(d.source_doc_number).split('-')[0];
+                              if (DOC_TYPE_TO_PAGE[prefix] && onNavigate) onNavigate(DOC_TYPE_TO_PAGE[prefix]);
+                            }}
+                            title="คลิกเพื่อไปยังเอกสารต้นทาง"
+                            className="text-indigo-600 hover:underline font-mono cursor-pointer block"
+                          >
+                            จาก {d.source_doc_number}
+                          </button>
+                        )}
                         {!d.contract_no && !d.source_doc_number && (d.reference_no || '—')}
                       </td>
 
@@ -677,28 +732,15 @@ export default function SaleDocumentsPage({
                       </td>
 
                       <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
-                        <div className="inline-flex items-center gap-1">
-                          {section === 'quotations' && canWrite && d.doc_type === 'QT' && d.status !== 'ยกเลิก' && (
-                            <button
-                              type="button"
-                              onClick={() => handleGenerateFollowUpDraft(d)}
-                              disabled={followUpLoading}
-                              title={`ร่างข้อความติดตาม ${d.doc_number} ด้วย Local AI`}
-                              aria-label={`ร่างข้อความติดตาม ${d.doc_number} ด้วย Local AI`}
-                              className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
-                            >
-                              <Sparkles className={`w-3.5 h-3.5 ${followUpLoading ? 'animate-pulse' : ''}`} />
-                            </button>
-                          )}
-
+                        <div className="inline-flex items-center gap-1.5">
                           {canPay && (
                             <button
                               type="button"
                               onClick={() => setPayDoc(d)}
-                              title="บันทึกรับชำระเงิน / ออกใบเสร็จ"
-                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
                             >
                               <Banknote className="w-3.5 h-3.5" />
+                              รับชำระ
                             </button>
                           )}
 
@@ -713,10 +755,40 @@ export default function SaleDocumentsPage({
                                   notify?.(err.message, 'error');
                                 }
                               }}
-                              title="ดูตารางงวดชำระ / ออกบิลรายงวด"
-                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
                             >
                               <CalendarRange className="w-3.5 h-3.5" />
+                              งวดชำระ
+                            </button>
+                          )}
+
+                          {canWrite && d.doc_type === 'QT' && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && !d.approved_at && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await apiRequest(`/api/sale/documents/${d.id}/request-approval`, { method: 'POST' });
+                                  notify?.(`ส่ง ${d.doc_number} เข้าคิวอนุมัติออนไลน์แล้ว`);
+                                  loadDocs();
+                                } catch (err) {
+                                  notify?.(err.message, 'error');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Send className="w-3 h-3" />
+                              ส่งอนุมัติ
+                            </button>
+                          )}
+
+                          {canDoApprove && (
+                            <button
+                              type="button"
+                              onClick={() => handleApprove(d)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              อนุมัติ
                             </button>
                           )}
 
@@ -724,14 +796,18 @@ export default function SaleDocumentsPage({
                             <div className="relative">
                               <button
                                 type="button"
-                                onClick={() => setConvertMenuDocId(convertMenuDocId === d.id ? null : d.id)}
-                                title="แปลงเป็นเอกสารขั้นถัดไป (1 คลิก)"
-                                className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                onClick={() => {
+                                  setMoreMenuDocId(null);
+                                  setConvertMenuDocId(convertMenuDocId === d.id ? null : d.id);
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer"
                               >
-                                <ArrowRightLeft className="w-3.5 h-3.5" />
+                                <ArrowRightLeft className="w-3 h-3" />
+                                ออกต่อ
+                                <ChevronDown className="w-3 h-3" />
                               </button>
                               {convertMenuDocId === d.id && (
-                                <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                                <div className="absolute right-0 mt-1 w-56 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
                                   {convertTargets.map((t) => (
                                     <button
                                       key={t.type}
@@ -747,102 +823,106 @@ export default function SaleDocumentsPage({
                             </div>
                           )}
 
-                          {canWrite && d.doc_type === 'QT' && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && !d.approved_at && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await apiRequest(`/api/sale/documents/${d.id}/request-approval`, { method: 'POST' });
-                                  notify?.(`ส่ง ${d.doc_number} เข้าคิวอนุมัติออนไลน์แล้ว`);
-                                  loadDocs();
-                                } catch (err) {
-                                  notify?.(err.message, 'error');
-                                }
-                              }}
-                              title="ส่งขออนุมัติออนไลน์ (Mobile)"
-                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canWrite && ['QT', 'BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
-                            <button
-                              type="button"
-                              onClick={() => setDoTarget(d)}
-                              title="ออกใบส่งสินค้า (DO) & ตัดสต๊อค"
-                              className="p-1.5 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 cursor-pointer"
-                            >
-                              <Truck className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canDoApprove && (
-                            <button
-                              type="button"
-                              onClick={() => handleApprove(d)}
-                              title="อนุมัติ / ลงนามเอกสาร"
-                              className="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canExport && ['TX', 'RC', 'IV', 'CN', 'DN'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
-                            <button
-                              type="button"
-                              onClick={() => openWithTicket(`/api/sale/documents/${d.id}/etax-xml`).catch((e) => notify?.(e.message, 'error'))}
-                              title="ดาวน์โหลด e-Tax XML (ETDA)"
-                              className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
-                            >
-                              <FileCode2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
                           <button
                             type="button"
                             onClick={() => setPrintDoc(d)}
-                            title="พิมพ์แบบฟอร์ม A4"
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
+                            พิมพ์
                           </button>
 
-                          {canWrite && d.status !== 'ยกเลิก' && (
-                            <button
-                              type="button"
-                              onClick={() => setFormModal({ doc: d, defaultDocType: d.doc_type })}
-                              title="ดู / แก้ไขเอกสาร"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          {canWrite && d.status !== 'ยกเลิก' && d.status !== 'ร่าง' && (
+                          <div className="relative">
                             <button
                               type="button"
                               onClick={() => {
-                                setVoidTarget(d);
-                                setVoidReason('');
+                                setConvertMenuDocId(null);
+                                setMoreMenuDocId(moreMenuDocId === d.id ? null : d.id);
                               }}
-                              title="ยกเลิกเอกสาร (Void)"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-[11px] font-semibold cursor-pointer"
                             >
-                              <Ban className="w-3.5 h-3.5" />
+                              <MoreVertical className="w-3.5 h-3.5" />
+                              จัดการ
                             </button>
-                          )}
-
-                          {canDelete && d.status === 'ร่าง' && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDraft(d)}
-                              title="ลบร่างเอกสาร"
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                            {moreMenuDocId === d.id && (
+                              <div className="absolute right-0 mt-1 w-52 bg-white rounded-xl border border-slate-200 shadow-xl z-40 py-1 text-left">
+                                {canWrite && d.status !== 'ยกเลิก' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      setFormModal({ doc: d, defaultDocType: d.doc_type });
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" /> ดู / แก้ไขเอกสาร
+                                  </button>
+                                )}
+                                {canWrite && ['QT', 'BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      setDoTarget(d);
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-sky-700 hover:bg-sky-50 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Truck className="w-3.5 h-3.5" /> ออกใบส่งสินค้า (DO)
+                                  </button>
+                                )}
+                                {section === 'quotations' && canWrite && d.doc_type === 'QT' && d.status !== 'ยกเลิก' && (
+                                  <button
+                                    type="button"
+                                    disabled={followUpLoading}
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      handleGenerateFollowUpDraft(d);
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5" /> ร่างข้อความติดตาม (AI)
+                                  </button>
+                                )}
+                                {canExport && ['TX', 'RC', 'IV', 'CN', 'DN'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      openWithTicket(`/api/sale/documents/${d.id}/etax-xml`).catch((e) => notify?.(e.message, 'error'));
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-indigo-700 hover:bg-indigo-50 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <FileCode2 className="w-3.5 h-3.5" /> ดาวน์โหลด e-Tax XML
+                                  </button>
+                                )}
+                                {canWrite && d.status !== 'ยกเลิก' && d.status !== 'ร่าง' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      setVoidTarget(d);
+                                      setVoidReason('');
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Ban className="w-3.5 h-3.5" /> ยกเลิกเอกสาร (Void)
+                                  </button>
+                                )}
+                                {canDelete && d.status === 'ร่าง' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMoreMenuDocId(null);
+                                      handleDeleteDraft(d);
+                                    }}
+                                    className="w-full px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" /> ลบร่างเอกสาร
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
                     </tr>
