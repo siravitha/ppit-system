@@ -169,6 +169,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   const [coaSearch, setCoaSearch] = useState('');
   const [expandedCodes, setExpandedCodes] = useState(() => new Set(['10000', '20000', '30000', '40000', '50000']));
   const [inspectorMode, setInspectorMode] = useState('edit'); // 'edit' | 'create'
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCode, setSelectedCode] = useState('10000');
   const [showEnDesc, setShowEnDesc] = useState(false);
   const [coaModal, setCoaModal] = useState(null); // null | { mode: 'create' | 'edit', account?: object } (used in table view)
@@ -332,6 +333,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       notes: acc.notes || '',
       is_active: Boolean(acc.is_active)
     });
+    setInspectorOpen(true);
   }, []);
 
   // Keep side inspector synced when accounts list loads/refreshes
@@ -380,6 +382,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
     });
     if (coaViewMode === 'table') {
       setCoaModal({ mode: 'create' });
+    } else {
+      setInspectorOpen(true);
     }
   }
 
@@ -707,67 +711,93 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         <div className="flex flex-wrap items-center gap-2">
           <AccountingPrintCenter initial={({coa:'COA',journals:'GJ',gl:'GL',tb:'TB',statements:'PL',contract_pnl:'PL-PROJ',periods:'CLOSE'})[tab] || 'COA'}
             from={dateFrom} to={dateTo} currentUser={currentUser} />
-          <ThaiDateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
-          <span className="text-xs text-slate-400">ถึง</span>
-          <ThaiDateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
-          {isAdmin && (
-            <button type="button" onClick={handleBackfill} className="btn-secondary">
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-600" /> ลงบัญชีย้อนหลัง
-            </button>
-          )}
-          {canWrite && (
-            <button type="button" onClick={() => setJvModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <Plus className="w-3.5 h-3.5" /> ลงรายวันทั่วไป (JV)
-            </button>
+          {tab !== 'coa' && (
+            <>
+              <ThaiDateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
+              <span className="text-xs text-slate-400">ถึง</span>
+              <ThaiDateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
+              {isAdmin && (
+                <button type="button" onClick={handleBackfill} className="btn-secondary">
+                  <RefreshCw className="w-3.5 h-3.5 text-indigo-600" /> ลงบัญชีย้อนหลัง
+                </button>
+              )}
+              {canWrite && (
+                <button type="button" onClick={() => setJvModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+                  <Plus className="w-3.5 h-3.5" /> ลงรายวันทั่วไป (JV)
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
 
       <div className="card-fit-hd">
-        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 print:hidden!">
-          <div className="inline-flex flex-wrap bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
-            {[
-              { id: 'coa', label: `ผังบัญชี (${accounts.length})` },
-              { id: 'journals', label: 'สมุดรายวัน (JV)' },
-              { id: 'gl', label: 'แยกประเภท (GL)' },
-              { id: 'tb', label: 'งบทดลอง (Trial Balance)' },
-              { id: 'statements', label: 'งบกำไรขาดทุน & งบดุล' },
-              { id: 'contract_pnl', label: 'กำไรขาดทุนรายสัญญา' },
-              { id: 'periods', label: 'ปิดงวดบัญชี' }
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                  tab === t.id ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        {(!defaultTab || ['gl', 'periods', 'statements', 'contract_pnl'].includes(tab)) && (
+          <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 print:hidden!">
+            {!defaultTab ? (
+              <div className="inline-flex flex-wrap bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
+                {[
+                  { id: 'coa', label: `ผังบัญชี (${accounts.length})` },
+                  { id: 'journals', label: 'สมุดรายวัน (JV)' },
+                  { id: 'gl', label: 'แยกประเภท (GL)' },
+                  { id: 'tb', label: 'งบทดลอง (Trial Balance)' },
+                  { id: 'statements', label: 'งบกำไรขาดทุน & งบดุล' },
+                  { id: 'contract_pnl', label: 'กำไรขาดทุนรายสัญญา' },
+                  { id: 'periods', label: 'ปิดงวดบัญชี' }
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      tab === t.id ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            ) : ['gl', 'periods'].includes(tab) ? (
+              <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
+                <button type="button" onClick={() => setTab('gl')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'gl' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+                  แยกประเภท (GL)
+                </button>
+                <button type="button" onClick={() => setTab('periods')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'periods' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+                  ปิดงวดบัญชี
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
+                <button type="button" onClick={() => setTab('statements')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'statements' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+                  งบกำไรขาดทุน & งบดุล
+                </button>
+                <button type="button" onClick={() => setTab('contract_pnl')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'contract_pnl' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+                  กำไรขาดทุนรายสัญญา
+                </button>
+              </div>
+            )}
 
-          {tab === 'gl' && (
-            <select
-              value={glAccount}
-              onChange={(e) => setGlAccount(e.target.value)}
-              className="px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white"
-            >
-              <option value="">ทุกหมวดบัญชี</option>
-              {accounts.map((a) => (
-                <option key={a.code} value={a.code}>
-                  {a.code} - {a.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {tab === 'statements' && (
-            <button type="button" onClick={() => window.print()} className="btn-secondary py-1! min-h-7!">
-              <Printer className="w-3.5 h-3.5" /> พิมพ์งบการเงิน
-            </button>
-          )}
-        </div>
+            {tab === 'gl' && (
+              <select
+                value={glAccount}
+                onChange={(e) => setGlAccount(e.target.value)}
+                className="px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white"
+              >
+                <option value="">ทุกหมวดบัญชี</option>
+                {accounts.map((a) => (
+                  <option key={a.code} value={a.code}>
+                    {a.code} - {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {tab === 'statements' && (
+              <button type="button" onClick={() => window.print()} className="btn-secondary py-1! min-h-7!">
+                <Printer className="w-3.5 h-3.5" /> พิมพ์งบการเงิน
+              </button>
+            )}
+          </div>
+        )}
 
         <div ref={tableRef} className="table-fit-hd p-3">
           {loading ? (
@@ -1099,7 +1129,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
               {coaViewMode === 'tree' ? (
                 <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
                   {/* LEFT PANE: Hierarchical 5-Digit Tree View (FlowAccount / DBD Style) */}
-                  <div className="lg:col-span-7 border border-slate-200 rounded-2xl bg-white flex flex-col min-h-[380px] overflow-hidden">
+                  <div className={`${inspectorOpen ? 'lg:col-span-7' : 'lg:col-span-12'} border border-slate-200 rounded-2xl bg-white flex flex-col min-h-[380px] overflow-hidden`}>
                     <div className="shrink-0 px-3.5 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px]">
                       <div className="flex items-center gap-3 text-slate-600">
                         <span className="inline-flex items-center gap-1 font-semibold">
@@ -1259,7 +1289,16 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                   </div>
 
                   {/* RIGHT PANE: Side Inspector (แก้ไขผังบัญชี / สร้างผังบัญชี) */}
-                  <div className="lg:col-span-5 border border-slate-200 rounded-2xl bg-white flex flex-col min-h-[380px] overflow-hidden">
+                  {inspectorOpen && (
+                  <div className="lg:col-span-5 border border-slate-200 rounded-2xl bg-white flex flex-col min-h-[380px] overflow-hidden relative">
+                    <button
+                      type="button"
+                      onClick={() => setInspectorOpen(false)}
+                      title="ปิดแผงแก้ไข"
+                      className="absolute right-3 top-3 z-10 p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                     {(() => {
                       const activeAcc = inspectorMode === 'edit' ? accountByCode.get(selectedCode) : null;
                       const lockStructural = Boolean(
@@ -1537,6 +1576,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                       );
                     })()}
                   </div>
+                  )}
                 </div>
               ) : (
                 /* TABLE VIEW (Summary & Roll-up Balances) */

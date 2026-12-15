@@ -1144,99 +1144,11 @@ export default function App() {
           )}
         </div>
 
-        {/* 3-Mode Workspace Switcher */}
-        <div className="px-2.5 pt-2.5 shrink-0">
-          {sidebarCollapsed ? (
-            <div className="flex flex-col gap-1 bg-white/6 p-1 rounded-xl border border-white/10">
-              <button
-                type="button"
-                onClick={() => switchWorkspace('docs')}
-                title="PPIT Doc — เอกสาร & สัญญา"
-                aria-label="PPIT Doc"
-                className={`w-full py-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                  workspaceMode === 'docs' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <FileStack className="w-4 h-4" aria-hidden="true" />
-              </button>
-              {hasPerm(user, 'workspace_sale') && (
-                <button
-                  type="button"
-                  onClick={() => switchWorkspace('sale')}
-                  title="PPIT Sale — งานขาย & บัญชีบิล"
-                  aria-label="PPIT Sale"
-                  className={`w-full py-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    workspaceMode === 'sale' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <TrendingUp className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
-              {hasPerm(user, 'workspace_egp') && (
-                <button
-                  type="button"
-                  onClick={() => switchWorkspace('egp')}
-                  title="PPIT e-GP — ติดตามประกาศจัดซื้อจัดจ้างภาครัฐ"
-                  aria-label="PPIT e-GP"
-                  className={`w-full py-1.5 rounded-lg flex items-center justify-center transition cursor-pointer ${
-                    workspaceMode === 'egp' ? 'bg-orange-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <Rss className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-1 bg-white/6 p-1 rounded-xl border border-white/10 text-[10.5px] font-semibold">
-              <button
-                type="button"
-                onClick={() => switchWorkspace('docs')}
-                className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg transition cursor-pointer ${
-                  workspaceMode === 'docs'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white hover:bg-white/6'
-                }`}
-              >
-                <FileStack className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span className="truncate">Doc</span>
-              </button>
-              {hasPerm(user, 'workspace_sale') && (
-                <button
-                  type="button"
-                  onClick={() => switchWorkspace('sale')}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg transition cursor-pointer ${
-                    workspaceMode === 'sale'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-white/6'
-                  }`}
-                >
-                  <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Sale</span>
-                </button>
-              )}
-              {hasPerm(user, 'workspace_egp') && (
-                <button
-                  type="button"
-                  onClick={() => switchWorkspace('egp')}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg transition cursor-pointer ${
-                    workspaceMode === 'egp'
-                      ? 'bg-orange-600 text-white shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-white/6'
-                  }`}
-                >
-                  <Rss className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">e-GP</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Navigation Groups: Main Menu + Auto-Accordion Sub-menu Dropdown */}
         <nav
           aria-label="เมนูหลัก"
           className={`flex-1 px-2.5 py-2 space-y-1.5 ${
-            sidebarCollapsed ? 'overflow-visible' : 'md:overflow-y-hidden overflow-y-auto'
+            sidebarCollapsed ? 'overflow-visible' : 'overflow-y-auto'
           }`}
         >
           {sidebarCollapsed && (
