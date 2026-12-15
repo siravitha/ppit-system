@@ -41,7 +41,10 @@ import {
   Rss,
   Briefcase,
   Wallet,
-  Coins
+  Coins,
+  Printer,
+  Hash,
+  Trash2
 } from 'lucide-react';
 import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
@@ -143,7 +146,11 @@ const PAGE_META = {
   sale_tb: { title: 'งบทดลอง (Trial Balance)', subtitle: 'งบทดลองเปรียบเทียบยอดเดบิต-เครดิตตามผังบัญชี 5 หลัก' },
   sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
   sale_print_center: { title: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
-  sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' }
+  sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' },
+  sale_settings_templates: { title: 'แบบพิมพ์เอกสาร Sale', subtitle: 'จัดการและออกแบบผังหน้าพิมพ์ A4/A5 สำหรับเอกสาร PPIT Sale' },
+  sale_settings_sequences: { title: 'เลขรันเอกสาร Sale', subtitle: 'ตั้งค่ารูปแบบเลขที่เอกสารอัตโนมัติ (QT, SO, IV, BL, TX, RC, PO, PV)' },
+  sale_settings_bank: { title: 'บัญชีรับเงิน & เงื่อนไขขาย', subtitle: 'ตั้งค่าบัญชีธนาคารรับเงิน PromptPay และเงื่อนไขท้ายเอกสาร' },
+  sale_settings_reset: { title: 'ล้างข้อมูลระบบ Sale', subtitle: 'ล้างข้อมูลรายหมวดหรือรีเซ็ตข้อมูลทดสอบสำหรับผู้ดูแลระบบ' }
 };
 
 const PAGE_PERMISSION_MAP = {
@@ -195,7 +202,11 @@ const PAGE_PERMISSION_MAP = {
   sale_tb: 'page_accounting',
   sale_statements: 'page_accounting',
   sale_print_center: 'page_sale',
-  sale_settings: null
+  sale_settings: null,
+  sale_settings_templates: null,
+  sale_settings_sequences: null,
+  sale_settings_bank: null,
+  sale_settings_reset: null
 };
 
 function getThaiTodayLabel() {
@@ -231,7 +242,7 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_purchases', 'sale_pv', 'sale_wht50', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
     if (['sale_coa', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tax', 'sale_tax_rd', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['partners', 'products', 'employees'].includes(pageId)) return 'sale_master';
-    if (['sale_settings','sale_print_center'].includes(pageId)) return 'sale_settings';
+    if (['sale_settings', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
   }
   if (['dashboard', 'reports'].includes(pageId)) return 'docs_main';
@@ -973,7 +984,10 @@ export default function App() {
       icon: Settings,
       items: [
         { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', icon: ClipboardList },
-        { id: 'sale_settings', label: 'ตั้งค่าเอกสาร บัญชีรับเงิน และเงื่อนไขขาย', icon: Settings }
+        { id: 'sale_settings_templates', label: 'แบบพิมพ์เอกสาร Sale', icon: Printer },
+        ...(user?.role === 'admin' ? [{ id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale', icon: Hash }] : []),
+        { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
+        ...(user?.role === 'admin' ? [{ id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale', icon: Trash2 }] : [])
       ]
     }
   ];
@@ -2132,6 +2146,43 @@ export default function App() {
                 currentUser={user}
                 notify={notify}
                 initialSection="sale"
+                defaultSubTab="sale_bank"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_templates' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="templates"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_sequences' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="sequences"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_bank' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="sale_bank"
+                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
+              />
+            )}
+            {page === 'sale_settings_reset' && (
+              <UsersSettingsPage
+                currentUser={user}
+                notify={notify}
+                initialSection="sale"
+                defaultSubTab="data_reset"
                 onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
               />
             )}

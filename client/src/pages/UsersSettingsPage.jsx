@@ -76,7 +76,7 @@ function formatEpochThai(ms) {
   return res === '-' ? '' : res;
 }
 
-export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, initialSection = 'system' }) {
+export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, initialSection = 'system', defaultSubTab = '' }) {
   const isAdmin = currentUser?.role === 'admin';
   const isSaleSettings = initialSection === 'sale';
   const isAccountSettings = initialSection === 'accounts';
@@ -250,9 +250,9 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
   useEffect(() => {
     if (isSaleSettings) {
       setActiveTab('org');
-      setOrgSubTab('sale_bank');
+      setOrgSubTab(defaultSubTab || 'sale_bank');
     }
-  }, [isSaleSettings]);
+  }, [isSaleSettings, defaultSubTab]);
 
   // Employee NFC / Thai National ID Auth Cards management
   const [authCardsTargetUid, setAuthCardsTargetUid] = useState('');

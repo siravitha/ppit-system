@@ -48,7 +48,11 @@ export const SALE_PAGE_IDS = [
   'sale_tb',
   'sale_statements',
   'sale_print_center',
-  'sale_settings'
+  'sale_settings',
+  'sale_settings_templates',
+  'sale_settings_sequences',
+  'sale_settings_bank',
+  'sale_settings_reset'
 ];
 
 export const EGP_PAGE_IDS = ['egp_feed', 'egp_reports'];

@@ -1,5 +1,11 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 16:57 เวลาไทย · แยกเมนูย่อยหมวด 7 การตั้งค่าระบบ PPIT Sale
+
+- แยกเมนูหมวด 7 (`การตั้งค่าระบบ PPIT Sale`) ใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js) ออกเป็น 5 เมนูย่อย: `ศูนย์แบบพิมพ์และฟอร์มเอกสาร`, `แบบพิมพ์เอกสาร Sale`, `เลขรันเอกสาร Sale`, `บัญชีรับเงิน & เงื่อนไขขาย`, และ `ล้างข้อมูลระบบ Sale`
+- เพิ่ม prop `defaultSubTab` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เพื่อเปิดตรงไปยังแท็บย่อยที่เลือก
+- รัน `npm.cmd --prefix client run build` ผ่าน (`vite build` 1762 modules, 4.20s)
+
 ## 2026-12-15 16:52 เวลาไทย · แยกเมนูย่อยหมวด 2–5 และเรียงลำดับตามกระบวนการทำงาน
 
 - แยกและจัดเรียงเมนูแถบซ้ายใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js) ครบทั้ง 4 หมวด:
