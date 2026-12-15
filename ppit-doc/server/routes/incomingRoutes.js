@@ -4,7 +4,7 @@ const multer = require('multer');
 const { db, logActivity, generateNextIncomingNumber, resolveValidPartnerId, findPartnerIdByName } = require('../../../server/db');
 const { authenticate, requirePermission } = require('../../../server/auth');
 
-const ROOT_DIR = path.resolve(__dirname, '../../../..');
+const ROOT_DIR = path.resolve(__dirname, '../../..');
 
 function registerIncomingRoutes(app, { adminOnly }) {
   const INCOMING_DIR = path.join(ROOT_DIR, 'uploads', 'incoming');

@@ -1,5 +1,10 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-15 15:46 เวลาไทย · แก้ ROOT_DIR ของ uploads ใน routes ที่ย้ายโฟลเดอร์ (r3)
+
+- แก้ `ROOT_DIR` จาก `../../../..` เป็น `../../..` ใน [incomingRoutes.js](../ppit-doc/server/routes/incomingRoutes.js), [productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) หลังพบข้อทดสอบที่ 3 (`GET /api/files?path=uploads/incoming/...`) ได้ 404 บน VM
+- Commit, push ขึ้น GitHub และสร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215-r3\ppit-release.tar.gz` พร้อม `.sha256`
+
 ## 2026-12-15 14:30 เวลาไทย · แก้สิทธิ์เจ้าของตาราง sale_document_schedules และจัดชุด Deploy r2
 
 - เพิ่ม `sale_document_schedules` ใน `saleTables` ของ [workspaceDatabases.js](../server/workspaceDatabases.js) หลังพบ `Error: No workspace owner for table sale_document_schedules` ระหว่างรัน `install-release.cjs --test` บน VM

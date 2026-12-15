@@ -22,7 +22,7 @@ const { extractPurchaseBillWithAi } = require('../../../server/aiClient');
 const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 const { toThaiDate, toThaiMonthYear } = require('../../../server/thaiDate');
 
-const ROOT_DIR = path.resolve(__dirname, '../../../..');
+const ROOT_DIR = path.resolve(__dirname, '../../..');
 const EXP_UPLOAD_DIR = path.join(ROOT_DIR, 'uploads', 'expenses');
 if (!fs.existsSync(EXP_UPLOAD_DIR)) {
   fs.mkdirSync(EXP_UPLOAD_DIR, { recursive: true });

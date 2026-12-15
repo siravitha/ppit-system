@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-15 15:46 เวลาไทย · แก้ ROOT_DIR ของ uploads (r3)
+
+- เสร็จ · แก้ `ROOT_DIR` เป็น `../../..` ใน `incomingRoutes.js`, `productAdvancedRoutes.js` และ `purchaseTaxRoutes.js`
+- เสร็จ · Commit, `git push origin main` และสร้างชุดติดตั้ง `D:\PPIT-Deploy-20261215-r3\ppit-release.tar.gz`
+- รออัปโหลดและทดสอบ `install-release.cjs --test` บน VM `10.188.120.149`
+
 ## 2026-12-15 14:30 เวลาไทย · แก้ตารางแยกฐาน sale_document_schedules และชุด Deploy r2
 
 - เสร็จ · เพิ่ม `sale_document_schedules` ใน `saleTables` ของ `server/workspaceDatabases.js`

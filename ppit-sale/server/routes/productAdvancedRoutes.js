@@ -5,7 +5,7 @@ const ExcelJS = require('exceljs');
 const { db, logActivity, withImmediateTx, generateNextProductCode } = require('../../../server/db');
 const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 
-const ROOT_DIR = path.resolve(__dirname, '../../../..');
+const ROOT_DIR = path.resolve(__dirname, '../../..');
 const PRODUCTS_UPLOAD_DIR = path.join(ROOT_DIR, 'uploads', 'products');
 if (!fs.existsSync(PRODUCTS_UPLOAD_DIR)) {
   fs.mkdirSync(PRODUCTS_UPLOAD_DIR, { recursive: true });
