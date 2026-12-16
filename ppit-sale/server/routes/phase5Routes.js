@@ -4,6 +4,7 @@ const { authenticate, authenticateDownload, requirePermission } = require('../..
 const { consumeStepUpProof } = require('../../../server/stepUpStore');
 const { verifyUserCardAndPin } = require('../../../server/routes/authCardRoutes');
 const { buildEtaxXml } = require('../../../server/etaxGenerator');
+const { notifyApprovalPendingAsync, registerApprovalHandlers } = require('../../../server/telegramApprovalBot');
 
 function verifyApprovalAuth(req) {
   const userPinRow = db.prepare(`SELECT approval_pin_hash FROM users WHERE id = ?`).get(req.user.id);
@@ -177,6 +178,12 @@ function registerPhase5Routes(app) {
       `UPDATE sale_documents SET status = 'รออนุมัติ', approval_status = 'pending_approval', rejection_reason = '', updated_at = datetime('now', 'localtime') WHERE id = ?`
     ).run(id);
     logActivity(req.user, 'REQUEST_APPROVAL', 'sale_documents', id, `ส่งขออนุมัติเอกสาร ${doc.doc_number}`, req);
+    notifyApprovalPendingAsync({
+      kind: 'sale',
+      doc,
+      requester: req.user,
+      baseUrl: `${req.protocol}://${req.get('host')}`
+    });
     res.json({ ok: true, status: 'รออนุมัติ' });
   });
 
@@ -215,6 +222,12 @@ function registerPhase5Routes(app) {
       `UPDATE purchase_documents SET status = 'รออนุมัติ', approval_status = 'pending_approval', rejection_reason = '', updated_at = datetime('now', 'localtime') WHERE id = ?`
     ).run(id);
     logActivity(req.user, 'REQUEST_APPROVAL', 'purchase_documents', id, `ส่งขออนุมัติเอกสาร ${po.doc_number}`, req);
+    notifyApprovalPendingAsync({
+      kind: 'purchase',
+      doc: po,
+      requester: req.user,
+      baseUrl: `${req.protocol}://${req.get('host')}`
+    });
     res.json({ ok: true, status: 'รออนุมัติ', approval_status: 'pending_approval' });
   });
 
@@ -279,6 +292,43 @@ function registerPhase5Routes(app) {
     ).run(reason, id);
     logActivity(req.user, 'REJECT', 'purchase_documents', id, `ส่งกลับแก้ไข ${po.doc_number}: ${reason}`, req);
     res.json({ ok: true, status: 'ส่งกลับแก้ไข', approval_status: 'rejected' });
+  });
+
+  registerApprovalHandlers({
+    purchase: {
+      approve: async ({ docId, actor, tgLabel }) => {
+        const po = db.prepare(`SELECT * FROM purchase_documents WHERE id = ? AND doc_type IN ('PR', 'PO', 'WO')`).get(docId);
+        if (!po) throw new Error('ไม่พบเอกสารจัดซื้อ (PR/PO/WO)');
+        if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+          throw new Error(`เอกสารสถานะ "${po.status}" ไม่สามารถอนุมัติได้`);
+        }
+        if (po.approved_at || po.approval_status === 'approved') {
+          throw new Error(`เอกสาร ${po.doc_number} อนุมัติไปแล้ว`);
+        }
+        const approvedStatus = po.doc_type === 'PR' ? 'อนุมัติแล้ว' : 'อนุมัติสั่งซื้อ';
+        db.prepare(
+          `UPDATE purchase_documents
+           SET status = ?, approval_status = 'approved', approved_at = datetime('now', 'localtime'),
+               approved_by_user_id = ?, rejection_reason = '', updated_at = datetime('now', 'localtime')
+           WHERE id = ?`
+        ).run(approvedStatus, actor?.id || null, docId);
+        logActivity(actor, 'APPROVE', 'purchase_documents', docId, `อนุมัติเอกสาร ${po.doc_number} ผ่าน Telegram (${tgLabel})`);
+        return { toast: `✅ อนุมัติ ${po.doc_number} เรียบร้อยแล้ว` };
+      },
+      reject: async ({ docId, actor, tgLabel }) => {
+        const po = db.prepare(`SELECT * FROM purchase_documents WHERE id = ? AND doc_type IN ('PR', 'PO', 'WO')`).get(docId);
+        if (!po) throw new Error('ไม่พบเอกสารจัดซื้อ (PR/PO/WO)');
+        if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+          throw new Error(`เอกสารสถานะ "${po.status}" ไม่สามารถส่งกลับแก้ไขได้`);
+        }
+        const reason = `ส่งกลับแก้ไขผ่าน Telegram (${tgLabel})`;
+        db.prepare(
+          `UPDATE purchase_documents SET status = 'ส่งกลับแก้ไข', approval_status = 'rejected', rejection_reason = ?, approved_at = '', updated_at = datetime('now', 'localtime') WHERE id = ?`
+        ).run(reason, docId);
+        logActivity(actor, 'REJECT', 'purchase_documents', docId, `ส่งกลับแก้ไข ${po.doc_number} ผ่าน Telegram (${tgLabel})`);
+        return { toast: `❌ ส่งกลับแก้ไข ${po.doc_number} แล้ว` };
+      }
+    }
   });
 }
 

@@ -292,6 +292,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       notify_channel: getSetting('notify_channel', 'telegram'),
       telegram_bot_token: getSetting('telegram_bot_token', ''),
       telegram_chat_id: getSetting('telegram_chat_id', ''),
+      telegram_approval_enabled: getSetting('telegram_approval_enabled', '1') !== '0',
+      telegram_approver_user_ids: getSetting('telegram_approver_user_ids', ''),
       line_channel_token: getSetting('line_channel_token', ''),
       line_target_id: getSetting('line_target_id', ''),
       notify_hour: getSetting('notify_hour', '8'),
@@ -310,7 +312,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       setSetting('app_public_url', urlVal);
     }
     if (b.notify_enabled !== undefined) setSetting('notify_enabled', b.notify_enabled ? '1' : '0');
-    for (const k of ['notify_channel', 'telegram_bot_token', 'telegram_chat_id', 'line_channel_token', 'line_target_id', 'notify_hour']) {
+    if (b.telegram_approval_enabled !== undefined) setSetting('telegram_approval_enabled', b.telegram_approval_enabled ? '1' : '0');
+    for (const k of ['notify_channel', 'telegram_bot_token', 'telegram_chat_id', 'telegram_approver_user_ids', 'line_channel_token', 'line_target_id', 'notify_hour']) {
       if (b[k] !== undefined) setSetting(k, String(b[k]).trim());
     }
     logActivity(req.user, 'UPDATE', 'settings', null, 'อัปเดตการตั้งค่าแจ้งเตือนอัตโนมัติ (Telegram / LINE)', req);

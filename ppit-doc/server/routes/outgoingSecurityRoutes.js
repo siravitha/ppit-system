@@ -5,6 +5,7 @@ const { authenticate } = require('../../../server/auth');
 const { consumeStepUpProof } = require('../../../server/stepUpStore');
 const { verifyUserCardAndPin } = require('../../../server/routes/authCardRoutes');
 const notifier = require('../../../server/notifier');
+const { registerApprovalHandlers } = require('../../../server/telegramApprovalBot');
 
 const verifyHits = new Map();
 
@@ -354,6 +355,61 @@ function registerOutgoingSecurityRoutes(app, { adminOnly, badImage }) {
 
     logActivity(req.user, 'REJECT', 'outgoing', id, `ส่งกลับแก้ไขเอกสาร ${doc.doc_number}: ${reason}`, req);
     res.json({ ok: true });
+  });
+
+  registerApprovalHandlers({
+    outgoing: {
+      approve: async ({ docId, actor, tgLabel }) => {
+        const doc = getDoc(docId);
+        if (!doc) throw new Error('ไม่พบเอกสารออก');
+        if (doc.voided_at) throw new Error('เอกสารนี้ถูกยกเลิกแล้ว');
+        if (doc.approval_status === 'อนุมัติแล้ว') throw new Error('เอกสารนี้อนุมัติไปแล้ว');
+        const approver = doc.approver_employee_id
+          ? db.prepare(`SELECT * FROM employees WHERE id = ?`).get(doc.approver_employee_id)
+          : db
+              .prepare(
+                `SELECT * FROM employees WHERE is_approver = 1 ORDER BY CASE WHEN COALESCE(signature_data, '') != '' THEN 0 ELSE 1 END ASC, id ASC LIMIT 1`
+              )
+              .get();
+        const approverId = approver?.id || doc.approver_employee_id || null;
+        const signature = String(approver?.signature_data || '').trim();
+        db.prepare(
+          `UPDATE outgoing_documents
+           SET approver_employee_id = ?, approval_status = 'อนุมัติแล้ว',
+               approved_at = datetime('now', 'localtime'), approved_by_user_id = ?,
+               signed_signature_snapshot = ?,
+               approval_auth_method = 'TELEGRAM_BOT',
+               status = CASE WHEN status = 'ร่าง' THEN 'รอส่ง' ELSE status END,
+               updated_at = datetime('now', 'localtime')
+           WHERE id = ?`
+        ).run(approverId, actor?.id || null, signature, doc.id);
+        const fresh = getDoc(doc.id);
+        const hash = computeDocHash(fresh);
+        db.prepare(`UPDATE outgoing_documents SET approval_hash = ? WHERE id = ?`).run(hash, doc.id);
+        logActivity(
+          actor,
+          'APPROVE',
+          'outgoing',
+          doc.id,
+          `อนุมัติเอกสาร ${doc.doc_number} ผ่าน Telegram (${tgLabel}) รหัสตรวจสอบ ${formatVerifyCode(hash)}`
+        );
+        return { toast: `✅ อนุมัติ ${doc.doc_number} เรียบร้อยแล้ว` };
+      },
+      reject: async ({ docId, actor, tgLabel }) => {
+        const doc = getDoc(docId);
+        if (!doc) throw new Error('ไม่พบเอกสารออก');
+        if (doc.voided_at) throw new Error('เอกสารนี้ถูกยกเลิกแล้ว');
+        if (doc.approval_status === 'อนุมัติแล้ว') throw new Error('เอกสารนี้อนุมัติไปแล้ว');
+        const reason = `ส่งกลับแก้ไขผ่าน Telegram (${tgLabel})`;
+        db.prepare(
+          `UPDATE outgoing_documents
+           SET approval_status = 'ส่งกลับแก้ไข', rejection_reason = ?, updated_at = datetime('now', 'localtime')
+           WHERE id = ?`
+        ).run(reason, doc.id);
+        logActivity(actor, 'REJECT', 'outgoing', doc.id, `ส่งกลับแก้ไข ${doc.doc_number} ผ่าน Telegram (${tgLabel})`);
+        return { toast: `❌ ส่งกลับแก้ไข ${doc.doc_number} แล้ว` };
+      }
+    }
   });
 
   // Public verification of a signed document (no login)

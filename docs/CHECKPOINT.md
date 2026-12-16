@@ -1,5 +1,14 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 19:16 เวลาไทย · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram (`20261216-r26`)
+
+- **งานที่เสร็จ**:
+  - สร้าง [telegramApprovalBot.js](../server/telegramApprovalBot.js) สำหรับส่งแจ้งเตือนพร้อมปุ่ม **Inline Keyboard (`✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` / `🔗 เปิดดูในระบบ`)** และ Long Polling (`getUpdates` + คำสั่ง `/pending`) เพื่อกดอนุมัติหรือส่งกลับแก้ไขได้ทันทีจาก Telegram
+  - เชื่อม [notifier.js](../server/notifier.js), [outgoingSecurityRoutes.js](../ppit-doc/server/routes/outgoingSecurityRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้แจ้งเตือนเข้า Telegram ทันทีเมื่อส่งขออนุมัติหรือบันทึกสถานะ `รออนุมัติ` ครบทั้ง **หนังสือส่งออก (PPIT Doc)**, **เอกสารขาย (QT/SO)** และ **เอกสารจัดซื้อ/จ้างเหมา (PR/PO/WO)**
+  - เพิ่มการตั้งค่า `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+  - ตรวจ `node --check`, `npm.cmd --prefix client run build` (`1769 modules`, `4.47s`) และรัน `install-release.cjs --test` (`20261216-r26`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r26` แล้วทดสอบส่งขออนุมัติและกดอนุมัติผ่าน Telegram
+
 ## 2026-12-16 19:08 เวลาไทย · ปรับ UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
 
 - **งานที่เสร็จ**:

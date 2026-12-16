@@ -172,6 +172,8 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     notify_channel: 'telegram',
     telegram_bot_token: '',
     telegram_chat_id: '',
+    telegram_approval_enabled: true,
+    telegram_approver_user_ids: '',
     line_channel_token: '',
     line_target_id: '',
     notify_hour: '8',
@@ -2121,6 +2123,27 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           value={notifyCfg.telegram_chat_id}
                           onChange={(e) => setNotifyCfg({ ...notifyCfg, telegram_chat_id: e.target.value })}
                           placeholder="-1001234567890"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-sky-900 pt-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={notifyCfg.telegram_approval_enabled !== false}
+                          onChange={(e) => setNotifyCfg({ ...notifyCfg, telegram_approval_enabled: e.target.checked })}
+                          className="rounded border-slate-300 text-sky-600"
+                        />
+                        <span>ส่งปุ่มอนุมัติ/ส่งกลับแก้ไขเข้า Telegram ทันทีเมื่อมีเอกสารขออนุมัติ (Doc / Sale / Purchase)</span>
+                      </label>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
+                          Telegram User ID ผู้อนุมัติ (ไม่บังคับ — เว้นว่างเพื่อให้ผู้ที่อยู่ใน Chat ID กดอนุมัติได้)
+                        </label>
+                        <input
+                          type="text"
+                          value={notifyCfg.telegram_approver_user_ids || ''}
+                          onChange={(e) => setNotifyCfg({ ...notifyCfg, telegram_approver_user_ids: e.target.value })}
+                          placeholder="เช่น 123456789, 987654321"
                           className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
                         />
                       </div>

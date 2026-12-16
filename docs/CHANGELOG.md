@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (r26) · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram แบบโต้ตอบได้
+
+- **Telegram Approval Bot**: เพิ่ม [telegramApprovalBot.js](../server/telegramApprovalBot.js) รองรับการส่งข้อความพร้อมปุ่ม `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` / `🔗 เปิดดูในระบบ`, Long Polling `getUpdates`, ตรวจสิทธิ์ `telegram_chat_id` + `telegram_approver_user_ids`, อัปเดตสถานะข้อความเมื่อกดอนุมัติแล้ว, และคำสั่ง `/pending`
+- **ครอบคลุมทุกจุดขออนุมัติ**: เชื่อมต่อหนังสือส่งออก ([outgoingSecurityRoutes.js](../ppit-doc/server/routes/outgoingSecurityRoutes.js)), เอกสารขาย ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js)) และจัดซื้อ PR/PO/WO ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js))
+- **ตั้งค่าและ UI**: เพิ่ม `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- **Verification (`20261216-r26`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-16 (r25) · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ
 
 - **Layout & Overflow**: แก้ปัญหา `md:overflow-hidden` เป็น `overflow-y-auto` ใน `ApprovalsPage`, `AlertsPage`, `DashboardPage`, `UsersSettingsPage` และเพิ่ม `overflow-x-auto` ให้ตารางใน `SaleDocumentsPage`, `PurchasePage`, `StockIssueModal`, `PeriodicReportPage`, `PrintTemplatesManager`, `PurchaseGrPrintModal`, `EgpFeedPage`, `EgpReportsPage`, `UsersSettingsPage`

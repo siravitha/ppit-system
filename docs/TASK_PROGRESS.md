@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 19:16 เวลาไทย · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram (`20261216-r26`)
+
+- [x] สร้าง [telegramApprovalBot.js](../server/telegramApprovalBot.js) และเชื่อมกับ [notifier.js](../server/notifier.js) (Inline Keyboard `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` + `/pending`)
+- [x] เชื่อมจุดส่งขออนุมัติและตัวจัดการอนุมัติสำหรับ `outgoing` (`PPIT Doc`), `sale` (`QT/SO`) และ `purchase` (`PR/PO/WO`)
+- [x] เพิ่มตัวเลือก `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r26`
+
 ## 2026-12-16 19:10 เวลาไทย · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
 
 - [x] ตรวจสอบและปรับ Layout & Overflow (`overflow-y-auto`, `overflow-x-auto`) ใน `PPIT Doc`, `PPIT Sale` และ `PPIT e-GP`

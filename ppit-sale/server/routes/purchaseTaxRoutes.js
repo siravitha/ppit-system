@@ -18,6 +18,7 @@ const {
   autoPostPaymentVoucher,
   voidSourceJournals
 } = require('../../../server/accountingEngine');
+const { notifyApprovalPendingAsync } = require('../../../server/telegramApprovalBot');
 const { extractPurchaseBillWithAi } = require('../../../server/aiClient');
 const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 const { toThaiDate, toThaiMonthYear } = require('../../../server/thaiDate');
@@ -541,6 +542,14 @@ function registerPurchaseTaxRoutes(app) {
 
       const created = buildPurchaseDetail(createdId);
       logActivity(req.user, 'CREATE', 'purchase_documents', createdId, `สร้าง ${created.doc_number}: ${created.vendor_name}`, req);
+      if (['PR', 'PO', 'WO'].includes(created.doc_type) && created.status === 'รออนุมัติ') {
+        notifyApprovalPendingAsync({
+          kind: 'purchase',
+          doc: created,
+          requester: req.user,
+          baseUrl: `${req.protocol}://${req.get('host')}`
+        });
+      }
       res.status(201).json({ data: created });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -684,6 +693,14 @@ function registerPurchaseTaxRoutes(app) {
 
       const updated = buildPurchaseDetail(id);
       logActivity(req.user, 'UPDATE', 'purchase_documents', id, `แก้ไข ${ex.doc_number}`, req);
+      if (['PR', 'PO', 'WO'].includes(updated.doc_type) && ex.status !== 'รออนุมัติ' && updated.status === 'รออนุมัติ') {
+        notifyApprovalPendingAsync({
+          kind: 'purchase',
+          doc: updated,
+          requester: req.user,
+          baseUrl: `${req.protocol}://${req.get('host')}`
+        });
+      }
       res.json({ data: updated });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
