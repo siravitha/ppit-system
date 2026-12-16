@@ -80,6 +80,8 @@ export default function SaleDocFormModal({
   const [showCostMode, setShowCostMode] = useState(docType === 'QT' && canViewCost);
   const [productPickerRow, setProductPickerRow] = useState(null);
   const [productSearch, setProductSearch] = useState('');
+  const [productHighlightIdx, setProductHighlightIdx] = useState(0);
+  const [productCategoryFilter, setProductCategoryFilter] = useState('');
   const [barcodeInput, setBarcodeInput] = useState('');
   const [aiDraftOpen, setAiDraftOpen] = useState(false);
   const [aiDraftText, setAiDraftText] = useState('');
@@ -287,15 +289,74 @@ export default function SaleDocFormModal({
 
   const totals = useMemo(() => computeSaleTotals(form, items), [form, items]);
 
+  const productCategories = useMemo(() => {
+    const cats = new Set();
+    for (const p of products) {
+      if (p.category) cats.add(p.category);
+    }
+    return [...cats].sort((a, b) => a.localeCompare(b, 'th'));
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
-    if (!q) return products.slice(0, 25);
+    const tokens = productSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return products
-      .filter((p) =>
-        [p.product_code, p.sku, p.barcode, p.name, p.description, p.brand, p.model, p.category].filter(Boolean).join(' ').toLowerCase().includes(q)
-      )
-      .slice(0, 25);
-  }, [products, productSearch]);
+      .filter((p) => {
+        if (productCategoryFilter && p.category !== productCategoryFilter) return false;
+        if (tokens.length === 0) return true;
+        const hay = [p.product_code, p.sku, p.barcode, p.name, p.description, p.brand, p.model, p.category]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return tokens.every((tk) => hay.includes(tk));
+      })
+      .slice(0, 30);
+  }, [products, productSearch, productCategoryFilter]);
+
+  function handleProductKeyDown(e, idx, isSkuField = false) {
+    if (e.key === 'Escape') {
+      if (productPickerRow === idx) {
+        e.preventDefault();
+        setProductPickerRow(null);
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (productPickerRow !== idx) {
+        setProductPickerRow(idx);
+        setProductHighlightIdx(0);
+      } else if (filteredProducts.length > 0) {
+        setProductHighlightIdx((prev) => (prev + 1) % filteredProducts.length);
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp' && productPickerRow === idx && filteredProducts.length > 0) {
+      e.preventDefault();
+      setProductHighlightIdx((prev) => (prev - 1 + filteredProducts.length) % filteredProducts.length);
+      return;
+    }
+    if (e.key === 'Enter' && productPickerRow === idx) {
+      if (isSkuField) {
+        const code = String(items[idx]?.sku || '').trim().toLowerCase();
+        const exact = products.find(
+          (p) =>
+            String(p.sku || '').toLowerCase() === code ||
+            String(p.product_code || '').toLowerCase() === code ||
+            String(p.barcode || '').toLowerCase() === code
+        );
+        if (exact) {
+          e.preventDefault();
+          pickProductForRow(idx, exact);
+          return;
+        }
+      }
+      const chosen = filteredProducts[productHighlightIdx] || filteredProducts[0];
+      if (chosen) {
+        e.preventDefault();
+        pickProductForRow(idx, chosen);
+      }
+    }
+  }
 
   function handleSelectPartner(p) {
     if (!p) {
@@ -1135,28 +1196,56 @@ export default function SaleDocFormModal({
                               type="text"
                               disabled={isPartiallyOrFullyPaid}
                               value={it.sku}
-                              onChange={(e) => updateItem(idx, { sku: e.target.value.toUpperCase() })}
+                              onChange={(e) => {
+                                const val = e.target.value.toUpperCase();
+                                updateItem(idx, { sku: val });
+                                if (!isPartiallyOrFullyPaid && products.length > 0) {
+                                  setProductPickerRow(idx);
+                                  setProductSearch(val);
+                                  setProductHighlightIdx(0);
+                                }
+                              }}
+                              onKeyDown={(e) => handleProductKeyDown(e, idx, true)}
                               placeholder="รหัส/SKU"
-                              className="w-24 px-2 py-1.5 text-[11px] font-mono rounded-lg border border-slate-200 bg-slate-50/60"
+                              className="w-24 px-2 py-1.5 text-[11px] font-mono rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-violet-400 focus:outline-none"
                             />
                             <input
                               type="text"
                               disabled={isPartiallyOrFullyPaid}
                               value={it.item_name}
-                              onChange={(e) => updateItem(idx, { item_name: e.target.value })}
-                              placeholder="พิมพ์รายการสินค้า/บริการ หรือเลือกจากคลัง..."
-                              className="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300"
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateItem(idx, { item_name: val });
+                                if (!isPartiallyOrFullyPaid && products.length > 0) {
+                                  if (val.trim()) {
+                                    setProductPickerRow(idx);
+                                    setProductSearch(val);
+                                    setProductHighlightIdx(0);
+                                  } else if (productPickerRow === idx) {
+                                    setProductSearch('');
+                                  }
+                                }
+                              }}
+                              onKeyDown={(e) => handleProductKeyDown(e, idx, false)}
+                              placeholder="พิมพ์ชื่อ / รหัส / ยี่ห้อ เพื่อค้นหาอัตโนมัติ หรือกดเลือกคลัง..."
+                              className="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
                               required
                             />
                             {!isPartiallyOrFullyPaid && products.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setProductPickerRow(productPickerRow === idx ? null : idx);
+                                  const next = productPickerRow === idx ? null : idx;
+                                  setProductPickerRow(next);
                                   setProductSearch('');
+                                  setProductHighlightIdx(0);
                                 }}
-                                title="เลือกจากทะเบียนสินค้ากลาง"
-                                className="px-2 py-1.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 text-[11px] font-semibold shrink-0 cursor-pointer"
+                                title="เปิด/ปิดรายการสินค้าจากคลังกลาง"
+                                className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer ${
+                                  productPickerRow === idx
+                                    ? 'bg-violet-600 text-white border-violet-600'
+                                    : 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+                                }`}
                               >
                                 คลังสินค้า
                               </button>
@@ -1173,50 +1262,104 @@ export default function SaleDocFormModal({
 
                           {productPickerRow === idx && (
                             <div className="mt-1 bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative">
-                              <input
-                                type="text"
-                                autoFocus
-                                value={productSearch}
-                                onChange={(e) => setProductSearch(e.target.value)}
-                                placeholder="พิมพ์ชื่อ รหัสสินค้า บาร์โค้ด หรือ SKU เพื่อค้นหา..."
-                                className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300"
-                              />
-                              <div className="max-h-40 overflow-y-auto divide-y divide-slate-100">
-                                {filteredProducts.map((p) => (
-                                  <div
-                                    key={p.id}
-                                    className="px-2 py-1.5 hover:bg-violet-50 rounded flex items-center justify-between gap-2"
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  value={productSearch}
+                                  onChange={(e) => {
+                                    setProductSearch(e.target.value);
+                                    setProductHighlightIdx(0);
+                                  }}
+                                  onKeyDown={(e) => handleProductKeyDown(e, idx, false)}
+                                  placeholder="ค้นหาหลายคำได้ (เช่น hp 107 หรือ รหัส/บาร์โค้ด) · ↑↓ เลือก · Enter ตกลง"
+                                  className="flex-1 px-2.5 py-1 text-xs rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
+                                />
+                                {productCategories.length > 0 && (
+                                  <select
+                                    value={productCategoryFilter}
+                                    onChange={(e) => {
+                                      setProductCategoryFilter(e.target.value);
+                                      setProductHighlightIdx(0);
+                                    }}
+                                    className="px-2 py-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 max-w-[140px]"
                                   >
-                                    <button
-                                      type="button"
-                                      onClick={() => pickProductForRow(idx, p)}
-                                      className="flex-1 text-left min-w-0 cursor-pointer"
+                                    <option value="">ทุกหมวดหมู่</option>
+                                    {productCategories.map((cat) => (
+                                      <option key={cat} value={cat}>
+                                        {cat}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setProductPickerRow(null)}
+                                  className="px-2 py-1 rounded-lg text-[11px] text-slate-500 hover:bg-slate-100 cursor-pointer"
+                                >
+                                  ปิด
+                                </button>
+                              </div>
+                              <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                                {filteredProducts.map((p, pIdx) => {
+                                  const isHighlighted = pIdx === productHighlightIdx;
+                                  const isService = p.item_type === 'service' || Number(p.track_stock) === 0;
+                                  const stockQty = Number(p.stock_qty || 0);
+                                  return (
+                                    <div
+                                      key={p.id}
+                                      className={`px-2 py-1.5 rounded flex items-center justify-between gap-2 ${
+                                        isHighlighted ? 'bg-violet-50 ring-1 ring-violet-300' : 'hover:bg-violet-50/60'
+                                      }`}
                                     >
-                                      <div>
-                                        <span className="font-mono text-[10px] font-semibold text-violet-700 mr-1.5">{p.product_code || p.sku}</span>
-                                        {p.sku && p.sku !== p.product_code && (
-                                          <span className="font-mono text-[10px] text-slate-500 mr-1.5">({p.sku})</span>
+                                      <button
+                                        type="button"
+                                        onMouseEnter={() => setProductHighlightIdx(pIdx)}
+                                        onClick={() => pickProductForRow(idx, p)}
+                                        className="flex-1 text-left min-w-0 cursor-pointer"
+                                      >
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="font-mono text-[10px] font-semibold text-violet-700">{p.product_code || p.sku}</span>
+                                          {p.sku && p.sku !== p.product_code && (
+                                            <span className="font-mono text-[10px] text-slate-500">({p.sku})</span>
+                                          )}
+                                          <span className="font-medium text-slate-900">{p.name}</span>
+                                          {isService ? (
+                                            <span className="px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-semibold">บริการ</span>
+                                          ) : (
+                                            <span
+                                              className={`px-1.5 py-0.2 rounded border text-[9px] font-semibold tabular-nums ${
+                                                stockQty > 0
+                                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                                              }`}
+                                            >
+                                              คงเหลือ {stockQty.toLocaleString('th-TH')} {p.unit || 'ชิ้น'}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {(p.brand || p.model || p.description) && (
+                                          <div className="text-[10px] text-slate-400 truncate">
+                                            {[p.brand, p.model, p.description].filter(Boolean).join(' · ')}
+                                          </div>
                                         )}
-                                        <span className="font-medium text-slate-900">{p.name}</span>
+                                      </button>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        {p.item_type === 'bundle' && (
+                                          <button
+                                            type="button"
+                                            onClick={() => explodeBundleAtRow(idx, p)}
+                                            className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 hover:bg-violet-200 text-[10px] font-semibold cursor-pointer"
+                                          >
+                                            แตกชุด BOQ
+                                          </button>
+                                        )}
+                                        <span className="font-mono font-semibold text-emerald-700">
+                                          ฿{formatCurrency(resolveProductTierPrice(p))}
+                                        </span>
                                       </div>
-                                      {p.description && <div className="text-[10px] text-slate-400 truncate">{p.description}</div>}
-                                    </button>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {p.item_type === 'bundle' && (
-                                        <button
-                                          type="button"
-                                          onClick={() => explodeBundleAtRow(idx, p)}
-                                          className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 hover:bg-violet-200 text-[10px] font-semibold cursor-pointer"
-                                        >
-                                          แตกชุด BOQ
-                                        </button>
-                                      )}
-                                      <span className="font-mono font-semibold text-emerald-700">
-                                        ฿{formatCurrency(resolveProductTierPrice(p))}
-                                      </span>
                                     </div>
-                                  </div>
-                                ))}
+                                  );
+                                })}
                                 {filteredProducts.length === 0 && (
                                   <div className="py-2 text-center text-[11px] text-slate-400">ไม่พบสินค้าที่ตรงกัน</div>
                                 )}
