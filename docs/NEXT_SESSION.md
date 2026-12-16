@@ -2,6 +2,11 @@
 
 # เริ่มงานรอบถัดไป
 
+## 2026-12-16 19:38 เวลาไทย · Cutover รุ่น 20261216-r31
+
+- แพ็กเกจ `20261216-r31` (รวมงาน UI/UX `r25`, Telegram Approval `r26`, ล้างข้อมูล Sale ครบ 8 หมวด + ปุ่ม `Factory Reset (ล้างทุกอย่างของ PPIT Sale)` `r27-r31`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว
+- รอบถัดไปให้รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r31`
+
 ## 2026-12-16 19:34 เวลาไทย · Cutover รุ่น 20261216-r30
 
 - แพ็กเกจ `20261216-r30` (รวมงาน UI/UX `r25`, Telegram Approval `r26`, ล้างข้อมูล Sale ครบ 8 หัวข้อ + ยืนยัน 2 ชั้นเฉพาะ PPIT Sale `r27-r30`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว

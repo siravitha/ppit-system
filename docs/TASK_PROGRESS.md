@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) (`20261216-r31`)
+
+- [x] เพิ่ม `sale_factory_reset` (บังคับ `RESET SALE`) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ล้างทั้ง 8 หมวดของ Sale + ตั้งค่าเฉพาะของ Sale
+- [x] เพิ่มปุ่ม **`Factory Reset (ล้างทุกอย่างของ PPIT Sale)`** + ยืนยัน 2 ชั้นใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM (`20261216-r31`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r31`
+
 ## 2026-12-16 19:34 เวลาไทย · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด เฉพาะระบบ Sale (`20261216-r30`)
 
 - [x] ปรับ `Reset ข้อมูล PPIT Sale ทั้งหมด` (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะ PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น

@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (r31) · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) พร้อมยืนยัน 2 ชั้น
+
+- **Sale Factory Reset API**: เพิ่ม `targets: ['sale_factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET SALE'` เพื่อล้างครบทั้ง 8 หมวดของ PPIT Sale + ตั้งค่าเฉพาะของ Sale (`company_bank_accounts`, `sale_menu_visibility`, `product_master_options`, `system_master_options`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
+- **UI 3 ปุ่มครบในหน้าล้างข้อมูล PPIT Sale**: คงปุ่ม `ล้างข้อมูลที่เลือก`, `ล้างข้อมูล PPIT Sale ทั้งหมด` และเพิ่ม **`Factory Reset (ล้างทุกอย่างของ PPIT Sale)`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) พร้อมยืนยัน 2 ชั้น
+- **Verification (`20261216-r31`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-16 (r30) · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด (เฉพาะระบบ Sale + ยืนยัน 2 ชั้น)
 
 - **Reset เฉพาะ PPIT Sale**: ปรับปุ่ม **`Reset ข้อมูล PPIT Sale ทั้งหมด`** (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะข้อมูล PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
