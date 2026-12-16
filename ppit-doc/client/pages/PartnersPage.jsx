@@ -144,6 +144,7 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
   const [taxBatchImportingId, setTaxBatchImportingId] = useState('');
   const [taxBatchImportedMap, setTaxBatchImportedMap] = useState({});
   const [taxBatchErrorMap, setTaxBatchErrorMap] = useState({});
+  const [branchPicker, setBranchPicker] = useState(null);
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
@@ -323,8 +324,36 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
         } else {
           notify('ดึงข้อมูลนิติบุคคลจากกรมพัฒนาธุรกิจการค้า (DBD) เรียบร้อยแล้ว');
         }
+        if (Array.isArray(res.branches) && res.branches.length > 1) {
+          setBranchPicker({
+            taxId: digits,
+            companyName: d.name || '',
+            branches: res.branches,
+            hasMore: Boolean(res.branches_has_more),
+            nextStart: res.branches_next_start || 0,
+            loadingMore: false,
+            filterText: '',
+            searchBranchNo: '',
+            mode: 'form',
+            bulkItem: null
+          });
+        }
       } else if (res.existing?.length > 0) {
         notify('พบเลขผู้เสียภาษีนี้ในฐานข้อมูลระบบแล้ว', 'error');
+        if (Array.isArray(res.branches) && res.branches.length > 1) {
+          setBranchPicker({
+            taxId: digits,
+            companyName: res.existing[0]?.name || '',
+            branches: res.branches,
+            hasMore: Boolean(res.branches_has_more),
+            nextStart: res.branches_next_start || 0,
+            loadingMore: false,
+            filterText: '',
+            searchBranchNo: '',
+            mode: 'form',
+            bulkItem: null
+          });
+        }
       }
     } catch (err) {
       notify(err.message, 'error');
@@ -545,20 +574,141 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     return { valid, invalidCount };
   }
 
-  function buildPartnerPayloadFromDbd(item, role) {
-    const d = item?.data || {};
+  function applyBranchToForm(branch) {
+    if (!branch) return;
     const formattedAddr = formatThaiAddress(
       {
-        house_no: d.address_no || '',
-        building: d.address_building || '',
-        moo: d.address_moo || '',
-        soi: d.address_soi || '',
-        road: d.address_road || '',
-        address_line: d.address_line || '',
-        subdistrict: d.address_subdistrict || '',
-        district: d.address_district || '',
-        province: d.province || '',
-        postal_code: d.postal_code || ''
+        house_no: branch.address_no || '',
+        building: branch.address_building || '',
+        moo: branch.address_moo || '',
+        soi: branch.address_soi || '',
+        road: branch.address_road || '',
+        address_line: branch.address_line || '',
+        subdistrict: branch.address_subdistrict || '',
+        district: branch.address_district || '',
+        province: branch.province || '',
+        postal_code: branch.postal_code || ''
+      },
+      { multiline: false }
+    );
+    setForm((prev) => ({
+      ...prev,
+      branch_code: branch.branch_code || prev.branch_code || 'สำนักงานใหญ่',
+      address_no: branch.address_no || '',
+      address_building: branch.address_building || '',
+      address_moo: branch.address_moo || '',
+      address_soi: branch.address_soi || '',
+      address_road: branch.address_road || '',
+      address_line: branch.address_line || '',
+      address_subdistrict: branch.address_subdistrict || '',
+      address_district: branch.address_district || '',
+      province: branch.province || '',
+      postal_code: branch.postal_code || '',
+      address: formattedAddr || branch.address || ''
+    }));
+    notify(`เลือก ${branch.branch_code} เรียบร้อยแล้ว`);
+  }
+
+  async function openBranchPickerForBulkItem(item) {
+    if (!item?.tax_id) return;
+    setBranchPicker({
+      taxId: item.tax_id,
+      companyName: item.data?.name || '',
+      branches: [],
+      hasMore: false,
+      nextStart: 0,
+      loadingMore: true,
+      filterText: '',
+      searchBranchNo: '',
+      mode: 'bulk',
+      bulkItem: item
+    });
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${item.tax_id}?start=0&limit=15`);
+      setBranchPicker((prev) =>
+        prev && prev.taxId === item.tax_id
+          ? {
+              ...prev,
+              branches: res.branches || [],
+              hasMore: Boolean(res.has_more),
+              nextStart: res.next_start || 0,
+              loadingMore: false
+            }
+          : prev
+      );
+    } catch (err) {
+      notify(err.message || 'ดึงข้อมูลสาขาไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  async function loadMoreBranches() {
+    if (!branchPicker || branchPicker.loadingMore || !branchPicker.hasMore) return;
+    const { taxId, nextStart } = branchPicker;
+    setBranchPicker((prev) => (prev ? { ...prev, loadingMore: true } : null));
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${taxId}?start=${nextStart}&limit=15`);
+      setBranchPicker((prev) => {
+        if (!prev || prev.taxId !== taxId) return prev;
+        const existingNos = new Set(prev.branches.map((b) => b.branch_no));
+        const appended = (res.branches || []).filter((b) => !existingNos.has(b.branch_no));
+        return {
+          ...prev,
+          branches: [...prev.branches, ...appended],
+          hasMore: Boolean(res.has_more),
+          nextStart: res.next_start || 0,
+          loadingMore: false
+        };
+      });
+    } catch (err) {
+      notify(err.message || 'โหลดสาขาเพิ่มเติมไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  async function searchSpecificBranchNo() {
+    if (!branchPicker || branchPicker.loadingMore) return;
+    const digits = String(branchPicker.searchBranchNo || '').replace(/\D/g, '');
+    if (!digits) return;
+    const taxId = branchPicker.taxId;
+    setBranchPicker((prev) => (prev ? { ...prev, loadingMore: true } : null));
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${taxId}?branch_no=${digits}`);
+      const hits = res.branches || [];
+      if (hits.length === 0) {
+        notify(`ไม่พบสาขาที่ ${digits.padStart(5, '0')} ในระบบกรมสรรพากร`, 'error');
+      }
+      setBranchPicker((prev) => {
+        if (!prev || prev.taxId !== taxId) return prev;
+        const existingNos = new Set(prev.branches.map((b) => b.branch_no));
+        const appended = hits.filter((b) => !existingNos.has(b.branch_no));
+        return {
+          ...prev,
+          branches: [...appended, ...prev.branches],
+          loadingMore: false
+        };
+      });
+    } catch (err) {
+      notify(err.message || 'ค้นหาสาขาไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  function buildPartnerPayloadFromDbd(item, role, branchOverride = null) {
+    const d = item?.data || {};
+    const addrSrc = branchOverride || d;
+    const formattedAddr = formatThaiAddress(
+      {
+        house_no: addrSrc.address_no || '',
+        building: addrSrc.address_building || '',
+        moo: addrSrc.address_moo || '',
+        soi: addrSrc.address_soi || '',
+        road: addrSrc.address_road || '',
+        address_line: addrSrc.address_line || '',
+        subdistrict: addrSrc.address_subdistrict || '',
+        district: addrSrc.address_district || '',
+        province: addrSrc.province || '',
+        postal_code: addrSrc.postal_code || ''
       },
       { multiline: false }
     );
@@ -570,18 +720,18 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
       name_en: d.name_en || '',
       short_name: '',
       tax_id: item.tax_id,
-      branch_code: d.branch_code || 'สำนักงานใหญ่',
-      address_no: d.address_no || '',
-      address_building: d.address_building || '',
-      address_moo: d.address_moo || '',
-      address_soi: d.address_soi || '',
-      address_road: d.address_road || '',
-      address_line: d.address_line || '',
-      address_subdistrict: d.address_subdistrict || '',
-      address_district: d.address_district || '',
-      province: d.province || '',
-      postal_code: d.postal_code || '',
-      address: formattedAddr || d.address || '',
+      branch_code: branchOverride?.branch_code || d.branch_code || 'สำนักงานใหญ่',
+      address_no: addrSrc.address_no || '',
+      address_building: addrSrc.address_building || '',
+      address_moo: addrSrc.address_moo || '',
+      address_soi: addrSrc.address_soi || '',
+      address_road: addrSrc.address_road || '',
+      address_line: addrSrc.address_line || '',
+      address_subdistrict: addrSrc.address_subdistrict || '',
+      address_district: addrSrc.address_district || '',
+      province: addrSrc.province || '',
+      postal_code: addrSrc.postal_code || '',
+      address: formattedAddr || addrSrc.address || d.address || '',
       dbd_status: d.dbd_status || item.meta?.status || '',
       register_date: d.register_date || '',
       register_capital: d.register_capital ?? null,
@@ -629,7 +779,7 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     }
   }
 
-  async function importSingleDbdItem(item) {
+  async function importSingleDbdItem(item, branchOverride = null) {
     if (!item?.tax_id || !item?.found || !item?.data) return;
     setTaxBatchImportingId(item.tax_id);
     setTaxBatchErrorMap((prev) => {
@@ -638,14 +788,14 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
       return next;
     });
     try {
-      const payload = buildPartnerPayloadFromDbd(item, taxBatchRole);
+      const payload = buildPartnerPayloadFromDbd(item, taxBatchRole, branchOverride);
       const res = await apiRequest(apiBase, { method: 'POST', body: payload });
       const createdCode = res?.partner?.partner_code || res?.data?.partner_code || '';
       setTaxBatchImportedMap((prev) => ({
         ...prev,
-        [item.tax_id]: { partner_code: createdCode, name: item.data.name }
+        [item.tax_id]: { partner_code: createdCode, name: item.data.name, branch_code: payload.branch_code }
       }));
-      notify(`นำเข้า "${item.data.name}" เรียบร้อยแล้ว`);
+      notify(`นำเข้า "${item.data.name}" (${payload.branch_code}) เรียบร้อยแล้ว`);
       notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
@@ -1116,6 +1266,15 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                         )}
                       </div>
                       <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                        {p.branch_code && (
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                            p.branch_code === 'สำนักงานใหญ่'
+                              ? 'bg-slate-100 text-slate-600'
+                              : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          }`}>
+                            {p.branch_code}
+                          </span>
+                        )}
                         {p.org_type && <span>{p.org_type}</span>}
                         {p.province && (
                           <span className="inline-flex items-center gap-0.5">
@@ -1199,6 +1358,7 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                     )}
                     <th className="py-2.5 px-3 whitespace-nowrap">รหัส / สถานะ</th>
                     <th className="py-2.5 px-3">ชื่อหน่วยงาน / บริษัท</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">สาขา</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ภาคส่วน / บทบาท</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">เลขผู้เสียภาษี / รหัส e-GP</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ผู้ติดต่อหลัก</th>
@@ -1265,6 +1425,15 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                          !p.branch_code || p.branch_code === 'สำนักงานใหญ่'
+                            ? 'bg-slate-100 text-slate-700'
+                            : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                        }`}>
+                          {p.branch_code || 'สำนักงานใหญ่'}
+                        </span>
                       </td>
                       <td className="py-2 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1">
@@ -1832,12 +2001,13 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                         <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
                           <div className="font-semibold flex items-center gap-1.5">
                             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                            พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:
+                            {isSaleScope ? 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Sale แล้ว:' : 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:'}
                           </div>
                           {taxLookupInfo.existing.map((dup) => (
                             <div key={dup.id} className="flex flex-wrap items-center justify-between gap-2 pl-5">
                               <span>
-                                <span className="font-mono font-semibold">{dup.partner_code}</span> — {dup.name}
+                                <span className="font-mono font-semibold">{dup.partner_code}</span> — {dup.name}{' '}
+                                <span className="text-[11px] text-rose-700">({dup.branch_code || 'สำนักงานใหญ่'})</span>
                               </span>
                               <button
                                 type="button"
@@ -2029,7 +2199,31 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">สาขา</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block font-semibold text-slate-700">สาขา</label>
+                      {Array.isArray(taxLookupInfo?.branches) && taxLookupInfo.branches.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBranchPicker({
+                              taxId: String(form.tax_id || '').replace(/\D/g, ''),
+                              companyName: form.name || '',
+                              branches: taxLookupInfo.branches,
+                              hasMore: Boolean(taxLookupInfo.branches_has_more),
+                              nextStart: taxLookupInfo.branches_next_start || 0,
+                              loadingMore: false,
+                              filterText: '',
+                              searchBranchNo: '',
+                              mode: 'form',
+                              bulkItem: null
+                            })
+                          }
+                          className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          เลือกสาขาอื่น ({taxLookupInfo.branches.length}{taxLookupInfo.branches_has_more ? '+' : ''})
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={form.branch_code}
@@ -2530,15 +2724,28 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                                   ไม่พบใน DBD
                                 </span>
                               ) : canImport ? (
-                                <button
-                                  type="button"
-                                  onClick={() => importSingleDbdItem(it)}
-                                  disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
-                                  className="btn-secondary py-1! px-3! min-h-7! text-indigo-700 border-indigo-200 hover:bg-indigo-50"
-                                >
-                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                                  {taxBatchImportingId === it.tax_id ? 'กำลังนำเข้า...' : 'นำเข้า'}
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  {it.has_branches && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openBranchPickerForBulkItem(it)}
+                                      disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
+                                      className="btn-secondary py-1! px-2.5! min-h-7! text-violet-700 border-violet-200 hover:bg-violet-50"
+                                      title="นิติบุคคลนี้มีหลายสาขา คลิกเพื่อเลือกสาขา"
+                                    >
+                                      เลือกสาขา
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => importSingleDbdItem(it)}
+                                    disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
+                                    className="btn-secondary py-1! px-3! min-h-7! text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                    {taxBatchImportingId === it.tax_id ? 'กำลังนำเข้า...' : 'นำเข้า'}
+                                  </button>
+                                </div>
                               ) : null}
                             </div>
                           </div>
@@ -2566,6 +2773,148 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
               <button
                 type="button"
                 onClick={() => setTaxBatchOpen(false)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Branch Picker Pop-up (from Revenue Department VAT Service) */}
+      {branchPicker && (
+        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-[1px] flex items-start justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl my-8 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900 truncate">
+                  เลือกสาขาของนิติบุคคล ({branchPicker.taxId})
+                </h2>
+                {branchPicker.companyName && (
+                  <p className="text-xs text-slate-600 truncate mt-0.5">{branchPicker.companyName}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchPicker(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                aria-label="ปิดหน้าต่างเลือกสาขา"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={branchPicker.filterText}
+                    onChange={(e) => setBranchPicker((prev) => (prev ? { ...prev, filterText: e.target.value } : null))}
+                    placeholder="กรองชื่อสาขา / จังหวัด / รหัสสาขา..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={branchPicker.searchBranchNo}
+                    onChange={(e) => setBranchPicker((prev) => (prev ? { ...prev, searchBranchNo: e.target.value } : null))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        searchSpecificBranchNo();
+                      }
+                    }}
+                    placeholder="ระบุเลขสาขา เช่น 00025"
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={searchSpecificBranchNo}
+                    disabled={branchPicker.loadingMore || !String(branchPicker.searchBranchNo || '').trim()}
+                    className="btn-secondary py-1.5! px-3! min-h-8!"
+                  >
+                    ค้นหาสาขา
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const q = String(branchPicker.filterText || '').trim().toLowerCase();
+                const filteredBranches = branchPicker.branches.filter((b) => {
+                  if (!q) return true;
+                  return [b.branch_no, b.branch_code, b.branch_label, b.province, b.address]
+                    .filter(Boolean)
+                    .some((v) => String(v).toLowerCase().includes(q));
+                });
+                return (
+                  <div className="max-h-[360px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    {branchPicker.loadingMore && branchPicker.branches.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-500">กำลังดึงข้อมูลสาขาจากกรมสรรพากร...</div>
+                    ) : filteredBranches.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-500">ไม่พบรายการสาขาที่ตรงกับคำค้น</div>
+                    ) : (
+                      filteredBranches.map((b) => (
+                        <div
+                          key={b.branch_no}
+                          className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-indigo-50/40"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                                {b.branch_no}
+                              </span>
+                              <span className="font-semibold text-indigo-700">{b.branch_code}</span>
+                              <span className="font-medium text-slate-900">{b.branch_label}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {b.address || [b.address_no, b.address_district, b.province, b.postal_code].filter(Boolean).join(' ') || '-'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const picked = b;
+                              const mode = branchPicker.mode;
+                              const bulkItem = branchPicker.bulkItem;
+                              setBranchPicker(null);
+                              if (mode === 'bulk' && bulkItem) {
+                                importSingleDbdItem(bulkItem, picked);
+                              } else {
+                                applyBranchToForm(picked);
+                              }
+                            }}
+                            className="btn-primary py-1! px-3! min-h-7! shrink-0"
+                          >
+                            เลือกสาขานี้
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <div>
+                {branchPicker.hasMore && (
+                  <button
+                    type="button"
+                    onClick={loadMoreBranches}
+                    disabled={branchPicker.loadingMore}
+                    className="btn-secondary py-1.5! px-3! min-h-8!"
+                  >
+                    {branchPicker.loadingMore ? 'กำลังโหลด...' : 'โหลดสาขาเพิ่มเติม'}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchPicker(null)}
                 className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 ปิด

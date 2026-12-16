@@ -6,6 +6,7 @@ const {
 } = require('../../../server/db');
 const { authenticate, requirePermission } = require('../../../server/auth');
 const { lookupDbdByTaxId, normalizeTaxIdDigits } = require('../../../server/dbdLookup');
+const { lookupRdVatBranches, hasMultipleRdBranches } = require('../../../server/rdVatLookup');
 
 function registerSalePartnerRoutes(app) {
   const requireSalePartnersRead = [authenticate, requirePermission('page_partners')];
@@ -74,10 +75,43 @@ function registerSalePartnerRoutes(app) {
         });
       }
 
-      const dbd = await lookupDbdByTaxId(digits);
-      res.json({ ok: true, tax_id: digits, existing, ...dbd });
+      const [dbd, rd] = await Promise.all([
+        lookupDbdByTaxId(digits),
+        lookupRdVatBranches(digits, { start: 0, limit: 15 })
+      ]);
+      res.json({
+        ok: true,
+        tax_id: digits,
+        existing,
+        ...dbd,
+        branches: rd.branches || [],
+        branches_has_more: Boolean(rd.has_more),
+        branches_next_start: rd.next_start || 0
+      });
     } catch (err) {
       res.status(400).json({ error: err.message || 'ค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้าไม่สำเร็จ' });
+    }
+  });
+
+  app.get('/api/sale/partners/lookup-branches/:taxId', ...requireSalePartnersRead, async (req, res) => {
+    try {
+      const digits = normalizeTaxIdDigits(req.params.taxId);
+      if (digits.length !== 13) {
+        return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลักให้ครบถ้วน' });
+      }
+      const start = Math.max(0, parseInt(req.query.start || '0', 10) || 0);
+      const limit = Math.min(25, Math.max(1, parseInt(req.query.limit || '15', 10) || 15));
+      const branchNo = req.query.branch_no !== undefined ? String(req.query.branch_no).trim() : null;
+      const rd = await lookupRdVatBranches(digits, { start, limit, branchNo });
+      res.json({
+        ok: true,
+        tax_id: digits,
+        branches: rd.branches || [],
+        has_more: Boolean(rd.has_more),
+        next_start: rd.next_start || 0
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'ค้นหาสาขาจากกรมสรรพากรไม่สำเร็จ' });
     }
   });
 
@@ -111,8 +145,11 @@ function registerSalePartnerRoutes(app) {
           chunk.map(async (digits) => {
             const existing = stmtExisting.all(digits);
             try {
-              const dbd = await lookupDbdByTaxId(digits);
-              return { tax_id: digits, existing, ...dbd };
+              const [dbd, rdCheck] = await Promise.all([
+                lookupDbdByTaxId(digits),
+                hasMultipleRdBranches(digits)
+              ]);
+              return { tax_id: digits, existing, has_branches: rdCheck.has_branches, ...dbd };
             } catch (err) {
               return {
                 tax_id: digits,

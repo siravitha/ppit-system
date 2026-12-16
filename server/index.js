@@ -14,6 +14,7 @@ const egpRssService = require('../ppit-egp/server/egpRssService');
 const aiClient = require('./aiClient');
 const { lookupByPostalCode } = require('./thaiAddress');
 const { lookupDbdByTaxId, normalizeTaxIdDigits } = require('./dbdLookup');
+const { lookupRdVatBranches, hasMultipleRdBranches } = require('./rdVatLookup');
 const { computeFileSha256 } = require('./pdfExtractor');
 
 const {
@@ -2156,8 +2157,37 @@ app.get('/api/partners/lookup-tax-id/:taxId', authenticate, async (req, res) => 
     });
   }
 
-  const dbd = await lookupDbdByTaxId(taxId);
-  res.json({ ok: true, tax_id: taxId, existing, ...dbd });
+  const [dbd, rd] = await Promise.all([
+    lookupDbdByTaxId(taxId),
+    lookupRdVatBranches(taxId, { start: 0, limit: 15 })
+  ]);
+  res.json({
+    ok: true,
+    tax_id: taxId,
+    existing,
+    ...dbd,
+    branches: rd.branches || [],
+    branches_has_more: Boolean(rd.has_more),
+    branches_next_start: rd.next_start || 0
+  });
+});
+
+app.get('/api/partners/lookup-branches/:taxId', authenticate, async (req, res) => {
+  const taxId = normalizeTaxIdDigits(req.params.taxId);
+  if (!/^\d{13}$/.test(taxId)) {
+    return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลักให้ครบถ้วน' });
+  }
+  const start = Math.max(0, parseInt(req.query.start || '0', 10) || 0);
+  const limit = Math.min(25, Math.max(1, parseInt(req.query.limit || '15', 10) || 15));
+  const branchNo = req.query.branch_no !== undefined ? String(req.query.branch_no).trim() : null;
+  const rd = await lookupRdVatBranches(taxId, { start, limit, branchNo });
+  res.json({
+    ok: true,
+    tax_id: taxId,
+    branches: rd.branches || [],
+    has_more: Boolean(rd.has_more),
+    next_start: rd.next_start || 0
+  });
 });
 
 app.post('/api/partners/bulk-lookup-tax-id', authenticate, async (req, res) => {
@@ -2190,8 +2220,11 @@ app.post('/api/partners/bulk-lookup-tax-id', authenticate, async (req, res) => {
         chunk.map(async (digits) => {
           const existing = stmtExisting.all(digits);
           try {
-            const dbd = await lookupDbdByTaxId(digits);
-            return { tax_id: digits, existing, ...dbd };
+            const [dbd, rdCheck] = await Promise.all([
+              lookupDbdByTaxId(digits),
+              hasMultipleRdBranches(digits)
+            ]);
+            return { tax_id: digits, existing, has_branches: rdCheck.has_branches, ...dbd };
           } catch (err) {
             return {
               tax_id: digits,

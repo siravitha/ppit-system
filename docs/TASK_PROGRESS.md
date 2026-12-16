@@ -1,5 +1,16 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 23:06 เวลาไทย · เพิ่มคอลัมน์แสดงสาขาในตารางคู่ค้าและลูกค้า (`20261215-r22`)
+
+- [x] เพิ่มคอลัมน์ **`สาขา`** ต่อจาก `ชื่อหน่วยงาน / บริษัท` และป้ายสาขาบน Mobile Card ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r22\ppit-release.tar.gz`
+
+## 2026-12-16 23:02 เวลาไทย · สืบค้นสาขาจากกรมสรรพากร (RD VAT) และ Pop-up เลือกสาขา (`20261215-r21`)
+
+- [x] สร้าง [rdVatLookup.js](../server/rdVatLookup.js) และเชื่อมใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) + [index.js](../server/index.js)
+- [x] เพิ่ม Branch Picker Pop-up (เด้งอัตโนมัติเมื่อมีหลายสาขา, กรองชื่อ/จังหวัด, ค้นหาเลขสาขาตรง, โหลดเพิ่มเติม และเลือกสาขาตอนนำเข้าหลายรายการ) ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- server ppit-sale ppit-doc` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r21\ppit-release.tar.gz`
+
 ## 2026-12-16 22:36 เวลาไทย · นำเข้าคู่ค้า/ลูกค้าหลายรายการด้วยเลขผู้เสียภาษี (DBD) (`20261215-r20`)
 
 - [x] เพิ่ม `POST /api/sale/partners/bulk-lookup-tax-id` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ `POST /api/partners/bulk-lookup-tax-id` ใน [index.js](../server/index.js)

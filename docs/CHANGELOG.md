@@ -1,5 +1,16 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (20261215-r22) · เพิ่มคอลัมน์แสดงสาขาในตารางคู่ค้าและลูกค้า
+
+- **Frontend**: เพิ่มคอลัมน์ **`สาขา`** ต่อจากคอลัมน์ `ชื่อหน่วยงาน / บริษัท` ในตาราง Desktop และเพิ่มป้ายแสดงสาขาบน Mobile Card ใน `PartnersPage.jsx`
+- **Verification**: `git diff --check -- ppit-doc/client/pages/PartnersPage.jsx` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r22\ppit-release.tar.gz`
+
+## 2026-12-16 (20261215-r21) · สืบค้นสาขาจากกรมสรรพากร (RD VAT) และ Pop-up เลือกสาขา
+
+- **Backend**: สร้าง `server/rdVatLookup.js` เชื่อม Web Service กรมสรรพากร (`vatserviceRD3.asmx`) ดึงรายการสาขา + ที่อยู่แยกตามสาขาใน `lookup-tax-id/:taxId`, `bulk-lookup-tax-id` และ endpoint `lookup-branches/:taxId`
+- **Frontend**: เพิ่ม Pop-up เลือกสาขาใน `PartnersPage.jsx` เมื่อนิติบุคคลมีมากกว่า 1 สาขา (พร้อมค้นหาเลขสาขา, กรองจังหวัด/ชื่อสาขา, โหลดเพิ่ม และเลือกสาขาตอนนำเข้าหลายรายการ) รวมถึงปรับข้อความเตือนซ้ำใน PPIT Sale ให้แสดงสาขา
+- **Verification**: `node --check` ผ่าน 3 ไฟล์, `git diff --check -- server ppit-sale ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r21\ppit-release.tar.gz`
+
 ## 2026-12-16 (20261215-r20) · นำเข้าคู่ค้า/ลูกค้าหลายรายการด้วยเลขผู้เสียภาษี (DBD)
 
 - **Backend**: เพิ่ม `POST /api/sale/partners/bulk-lookup-tax-id` (`salePartnerRoutes.js`) และ `POST /api/partners/bulk-lookup-tax-id` (`server/index.js`) ค้นหาหลายเลขพร้อมกัน ตรวจซ้ำ และสรุปจำนวน
