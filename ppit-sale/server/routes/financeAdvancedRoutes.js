@@ -32,6 +32,12 @@ function parseDateFlexible(raw) {
     if (y > 2400) y -= 543;
     return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
   }
+  m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2})(?:\s|$)/);
+  if (m) {
+    let y = parseInt(m[3], 10);
+    y = y >= 50 ? 2500 + y - 543 : 2000 + y;
+    return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+  }
   return '';
 }
 
@@ -302,39 +308,85 @@ function registerFinanceAdvancedRoutes(app) {
       );
       for (const tx of unmatched) {
         if (round2(tx.deposit) > 0) {
+          const depAmt = round2(tx.deposit);
+          // 1) Try combined/single Receipt (RC) first (handles multi-bill batch payments)
+          const rcCand = db
+            .prepare(
+              `SELECT id, doc_number, customer_name, net_receivable
+               FROM sale_documents
+               WHERE doc_type = 'RC' AND status != 'ยกเลิก'
+                 AND ABS(net_receivable - ?) <= 0.01
+                 AND ABS(julianday(doc_date) - julianday(?)) <= 30
+                 AND NOT EXISTS (
+                   SELECT 1 FROM bank_transactions bt2
+                   WHERE bt2.matched_type = 'sale_receipt' AND bt2.matched_id = sale_documents.id AND bt2.reconcile_status = 'matched'
+                 )
+               ORDER BY ABS(julianday(doc_date) - julianday(?)) ASC LIMIT 1`
+            )
+            .get(depAmt, tx.tx_date, tx.tx_date);
+          if (rcCand) {
+            upd.run('sale_receipt', rcCand.id, `รับเงิน ${rcCand.doc_number} (${rcCand.customer_name})`, req.user.id, tx.id);
+            matched += 1;
+            continue;
+          }
+
+          // 2) Fallback: individual sale_payment (when RC wasn't created)
           const cand = db
             .prepare(
               `SELECT sp.id, sp.amount, s.doc_number, s.customer_name
                FROM sale_payments sp
                JOIN sale_documents s ON sp.doc_id = s.id
                WHERE ABS(sp.amount - ?) <= 0.01
-                 AND ABS(julianday(sp.payment_date) - julianday(?)) <= 5
+                 AND ABS(julianday(sp.payment_date) - julianday(?)) <= 30
                  AND NOT EXISTS (
                    SELECT 1 FROM bank_transactions bt2
                    WHERE bt2.matched_type = 'sale_payment' AND bt2.matched_id = sp.id AND bt2.reconcile_status = 'matched'
                  )
                ORDER BY ABS(julianday(sp.payment_date) - julianday(?)) ASC LIMIT 1`
             )
-            .get(round2(tx.deposit), tx.tx_date, tx.tx_date);
+            .get(depAmt, tx.tx_date, tx.tx_date);
           if (cand) {
             upd.run('sale_payment', cand.id, `รับเงิน ${cand.doc_number} (${cand.customer_name})`, req.user.id, tx.id);
             matched += 1;
           }
         } else if (round2(tx.withdrawal) > 0) {
+          const wAmt = round2(tx.withdrawal);
+          // 1) Try Payment Voucher (PV) first
+          const pvCand = db
+            .prepare(
+              `SELECT id, pv_number, vendor_name
+               FROM payment_vouchers
+               WHERE status != 'ยกเลิก'
+                 AND (ABS(net_paid_amount - ?) <= 0.01 OR ABS(total_amount - ?) <= 0.01)
+                 AND ABS(julianday(pv_date) - julianday(?)) <= 30
+                 AND NOT EXISTS (
+                   SELECT 1 FROM bank_transactions bt2
+                   WHERE bt2.matched_type = 'payment_voucher' AND bt2.matched_id = payment_vouchers.id AND bt2.reconcile_status = 'matched'
+                 )
+               ORDER BY ABS(julianday(pv_date) - julianday(?)) ASC LIMIT 1`
+            )
+            .get(wAmt, wAmt, tx.tx_date, tx.tx_date);
+          if (pvCand) {
+            upd.run('payment_voucher', pvCand.id, `จ่าย ${pvCand.pv_number} (${pvCand.vendor_name})`, req.user.id, tx.id);
+            matched += 1;
+            continue;
+          }
+
+          // 2) Fallback: purchase_documents (EXP / AP)
           const cand = db
             .prepare(
               `SELECT id, doc_number, vendor_name
                FROM purchase_documents
                WHERE doc_type IN ('EXP', 'AP') AND ABS(paid_amount - ?) <= 0.01
                  AND payment_date != ''
-                 AND ABS(julianday(payment_date) - julianday(?)) <= 5
+                 AND ABS(julianday(payment_date) - julianday(?)) <= 30
                  AND NOT EXISTS (
                    SELECT 1 FROM bank_transactions bt2
                    WHERE bt2.matched_type = 'purchase_document' AND bt2.matched_id = purchase_documents.id AND bt2.reconcile_status = 'matched'
                  )
                ORDER BY ABS(julianday(payment_date) - julianday(?)) ASC LIMIT 1`
             )
-            .get(round2(tx.withdrawal), tx.tx_date, tx.tx_date);
+            .get(wAmt, tx.tx_date, tx.tx_date);
           if (cand) {
             upd.run('purchase_document', cand.id, `จ่าย ${cand.doc_number} (${cand.vendor_name})`, req.user.id, tx.id);
             matched += 1;
