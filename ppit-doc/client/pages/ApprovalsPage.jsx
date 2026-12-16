@@ -113,12 +113,16 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
 
   useEffect(() => {
     loadAll();
-    const unsub = subscribeCentralUpdate('EMPLOYEES', () => {
+    const unsubEmp = subscribeCentralUpdate('EMPLOYEES', () => {
       fetchCentralEmployees({ activeOnly: true, force: true })
         .then((list) => setApprovers(list.filter((e) => e.is_approver)))
         .catch(() => {});
     });
-    return unsub;
+    const unsubSale = subscribeCentralUpdate('SALE_DOCS', loadAll);
+    return () => {
+      unsubEmp();
+      unsubSale();
+    };
   }, [initialDocId]);
 
   const activeQueueList = approvalTab === 'qt' ? qtItems : approvalTab === 'po' ? poItems : items;

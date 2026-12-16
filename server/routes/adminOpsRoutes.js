@@ -79,9 +79,9 @@ const RESET_CATEGORY_META = [
   {
     key: 'finance',
     group: 'PPIT Sale — การเงิน & บัญชี',
-    label: 'ธนาคาร เงินสดย่อย เงินทดรอง & สินทรัพย์ถาวร',
-    description: 'บัญชีธนาคาร Statement กระทบยอด วงเงินสดย่อย เงินทดรองหน้างาน และทะเบียนสินทรัพย์/ค่าเสื่อมราคา',
-    tables: ['bank_accounts', 'bank_transactions', 'petty_cash_funds', 'petty_cash_vouchers', 'cash_advances', 'fixed_assets', 'asset_depreciation_logs'],
+    label: 'ธนาคาร เงินสดย่อย เงินทดรอง สินทรัพย์ & รายงานประจำ',
+    description: 'บัญชีธนาคาร Statement กระทบยอด วงเงินสดย่อย เงินทดรองหน้างาน ทะเบียนสินทรัพย์/ค่าเสื่อมราคา และรายการรายงานประจำ',
+    tables: ['bank_accounts', 'bank_transactions', 'petty_cash_funds', 'petty_cash_vouchers', 'cash_advances', 'fixed_assets', 'asset_depreciation_logs', 'periodic_report_items'],
     uploadSubdir: null
   },
   {
@@ -422,8 +422,10 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
               countRows('bank_accounts') +
               countRows('petty_cash_funds') +
               countRows('cash_advances') +
-              countRows('fixed_assets');
+              countRows('fixed_assets') +
+              countRows('periodic_report_items');
             db.exec(`UPDATE payment_vouchers SET bank_account_id = NULL, petty_cash_fund_id = NULL`);
+            db.exec(`DELETE FROM periodic_report_items`);
             db.exec(`DELETE FROM asset_depreciation_logs`);
             db.exec(`DELETE FROM fixed_assets`);
             db.exec(`DELETE FROM cash_advances`);
@@ -433,6 +435,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`DELETE FROM bank_accounts`);
             resetDocSeq.run('ADV');
             for (const tbl of [
+              'periodic_report_items',
               'asset_depreciation_logs',
               'fixed_assets',
               'cash_advances',
@@ -589,13 +592,15 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`UPDATE goods_receipt_items SET product_id = NULL WHERE product_id IS NOT NULL`);
             db.exec(`UPDATE delivery_order_items SET product_id = NULL WHERE product_id IS NOT NULL`);
             db.exec(`UPDATE stock_issue_items SET product_id = NULL WHERE product_id IS NOT NULL`);
+            db.exec(`DELETE FROM stock_transfer_items`);
+            db.exec(`DELETE FROM warehouse_stocks`);
             db.exec(`DELETE FROM product_price_history`);
             db.exec(`DELETE FROM product_bundle_items`);
             db.exec(`DELETE FROM product_vendors`);
             db.exec(`DELETE FROM product_serials`);
             db.exec(`DELETE FROM product_stock_movements`);
             db.exec(`DELETE FROM products`);
-            for (const tbl of ['product_price_history', 'product_bundle_items', 'product_vendors', 'product_serials', 'product_stock_movements', 'products']) {
+            for (const tbl of ['stock_transfer_items', 'warehouse_stocks', 'product_price_history', 'product_bundle_items', 'product_vendors', 'product_serials', 'product_stock_movements', 'products']) {
               seqTables.add(tbl);
             }
             cleared.products = prodCount;

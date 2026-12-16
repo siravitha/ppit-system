@@ -324,3 +324,43 @@ export function fetchCentralProducts({ activeOnly = true, force = false } = {}) 
   const qs = activeOnly ? '?active_only=1' : '';
   return cachedFetch(`PRODUCTS:${activeOnly ? 'active' : 'all'}`, `/api/products${qs}`, (r) => r.data || [], force);
 }
+
+export function parseCompanyBankAccounts(settings) {
+  const s = settings || {};
+  let list = [];
+  if (Array.isArray(s.company_bank_accounts)) {
+    list = s.company_bank_accounts;
+  } else if (typeof s.company_bank_accounts === 'string' && s.company_bank_accounts.trim()) {
+    try {
+      const parsed = JSON.parse(s.company_bank_accounts);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {}
+  }
+  const normalized = list
+    .map((b, idx) => ({
+      id: b?.id || `bank-${idx + 1}`,
+      bank_name: String(b?.bank_name || '').trim(),
+      branch: String(b?.branch || '').trim(),
+      account_no: String(b?.account_no || '').trim(),
+      account_name: String(b?.account_name || '').trim(),
+      promptpay_id: String(b?.promptpay_id || '').trim(),
+      is_default: Boolean(b?.is_default)
+    }))
+    .filter((b) => b.bank_name || b.account_no || b.account_name || b.promptpay_id);
+
+  if (normalized.length === 0 && (s.company_bank_name || s.company_bank_account_no || s.company_promptpay_id)) {
+    normalized.push({
+      id: 'bank-1',
+      bank_name: String(s.company_bank_name || '').trim(),
+      branch: String(s.company_bank_branch || '').trim(),
+      account_no: String(s.company_bank_account_no || '').trim(),
+      account_name: String(s.company_bank_account_name || '').trim(),
+      promptpay_id: String(s.company_promptpay_id || '').trim(),
+      is_default: true
+    });
+  }
+  if (normalized.length > 0 && !normalized.some((b) => b.is_default)) {
+    normalized[0].is_default = true;
+  }
+  return normalized;
+}

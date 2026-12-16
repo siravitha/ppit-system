@@ -18,6 +18,7 @@ import {
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
+import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 import { fetchCentralSettings } from '../../../client/src/utils/centralData';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import PaginationBar, { useAutoFitPageSize, usePageSize } from '../../../client/src/components/PaginationBar';
@@ -139,6 +140,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
 
   useEffect(() => {
     loadData();
+    return subscribeCentralUpdate('SALE_DOCS', loadData);
   }, [loadData]);
 
   async function handleProjectAiReview(row) {

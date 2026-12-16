@@ -5,7 +5,7 @@ import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import { buildPromptPayPayload, numberToThaiBahtText } from '../utils/saleCalc';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchCentralSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
 import { applyPrintLayout, escapePrintHtml as esc } from '../utils/printLayout';
 import PrintPaperPreview from './PrintPaperPreview';
 
@@ -21,6 +21,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   const [detailStatus, setDetailStatus] = useState('');
   const [templates, setTemplates] = useState([]);
   const [selectedTplId, setSelectedTplId] = useState('');
+  const [selectedBankKey, setSelectedBankKey] = useState('default');
 
   const embedded = Boolean(templatePreview);
   const showPromptPayQr = embedded ? Boolean(templatePreview.show_qr_promptpay) : showQr;
@@ -71,7 +72,19 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   const showTax = Number(activeTpl?.show_tax_id ?? 1)!==0;
   const accent = /^#[0-9a-f]{6}$/i.test(activeTpl?.accent_color) ? activeTpl.accent_color : '#065f46';
   const extras = Array.isArray(activeTpl?.custom_fields) ? activeTpl.custom_fields : [];
-  const promptPayTarget = settings.company_promptpay_id || settings.company_tax_id || '';
+  const companyBanks = useMemo(() => parseCompanyBankAccounts(settings), [settings]);
+  const activeBanks = useMemo(() => {
+    if (companyBanks.length === 0) return [];
+    if (selectedBankKey === 'all') return companyBanks;
+    if (selectedBankKey === 'default') {
+      const def = companyBanks.find((b) => b.is_default) || companyBanks[0];
+      return def ? [def] : [];
+    }
+    const found = companyBanks.find((b) => String(b.id) === String(selectedBankKey));
+    return found ? [found] : [companyBanks[0]];
+  }, [companyBanks, selectedBankKey]);
+  const primaryActiveBank = activeBanks[0] || {};
+  const promptPayTarget = primaryActiveBank.promptpay_id || settings.company_promptpay_id || settings.company_tax_id || '';
   const qrAmount = detail?.doc_type === 'RC' ? 0 : Number(detail?.balance_due || detail?.net_receivable || 0);
 
   useEffect(() => {
@@ -164,12 +177,19 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       .join('');
 
     const bankHtml =
-      showBank && (settings.company_bank_name || settings.company_bank_account_no)
+      showBank && activeBanks.length > 0
         ? `<div class="bank-box">
              <div class="box-title">ช่องทางชำระเงิน / โอนเงินเข้าบัญชี</div>
-             <div><strong>${esc(settings.company_bank_name)}</strong> ${settings.company_bank_branch ? `สาขา${esc(settings.company_bank_branch)}` : ''}</div>
-             <div>เลขที่บัญชี: <strong class="mono">${esc(settings.company_bank_account_no)}</strong></div>
-             <div>ชื่อบัญชี: ${esc(settings.company_bank_account_name || orgName)}</div>
+             ${activeBanks
+               .map(
+                 (bk, idx) => `
+               <div style="${idx > 0 ? 'margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;' : ''}">
+                 <div><strong>${esc(bk.bank_name)}</strong> ${bk.branch ? `สาขา${esc(bk.branch)}` : ''}</div>
+                 <div>เลขที่บัญชี: <strong class="mono">${esc(bk.account_no)}</strong></div>
+                 <div>ชื่อบัญชี: ${esc(bk.account_name || orgName)}</div>
+               </div>`
+               )
+               .join('')}
            </div>`
         : '';
 
@@ -484,6 +504,22 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
               <input type="checkbox" checked={showBank} onChange={(e) => setShowBank(e.target.checked)} />
               บัญชีธนาคาร
             </label>
+            {showBank && companyBanks.length > 1 && (
+              <select
+                value={selectedBankKey}
+                onChange={(e) => setSelectedBankKey(e.target.value)}
+                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-medium"
+                title="เลือกบัญชีธนาคารที่แสดงบนเอกสาร"
+              >
+                <option value="default">บัญชีหลัก ({(companyBanks.find((b) => b.is_default) || companyBanks[0])?.bank_name || 'หลัก'})</option>
+                <option value="all">แสดงทุกบัญชี ({companyBanks.length} บัญชี)</option>
+                {companyBanks.map((bk) => (
+                  <option key={bk.id} value={bk.id}>
+                    {bk.bank_name} {bk.account_no ? `(${bk.account_no})` : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" checked={showPromptPayQr} onChange={(e) => setShowPromptPayQr(e.target.checked)} />
               <QrCode className="w-3.5 h-3.5 text-indigo-600" /> QR พร้อมเพย์
@@ -646,12 +682,18 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                   </div>
                 )}
                 <div className="flex items-center gap-2">
-                  {showBank && (settings.company_bank_name || settings.company_bank_account_no) && (
-                    <div className="flex-1 px-3 py-2 rounded-lg border border-slate-300">
+                  {showBank && activeBanks.length > 0 && (
+                    <div className="flex-1 px-3 py-2 rounded-lg border border-slate-300 space-y-1.5">
                       <div className="font-bold text-[10px] text-slate-500">โอนเงินเข้าบัญชี</div>
-                      <div className="font-semibold">{settings.company_bank_name}</div>
-                      <div className="font-mono font-bold text-indigo-700">{settings.company_bank_account_no}</div>
-                      <div>{settings.company_bank_account_name || settings.company_name}</div>
+                      {activeBanks.map((bk, idx) => (
+                        <div key={bk.id || idx} className={idx > 0 ? 'pt-1.5 border-t border-dashed border-slate-200' : ''}>
+                          <div className="font-semibold">
+                            {bk.bank_name} {bk.branch ? `สาขา${bk.branch}` : ''}
+                          </div>
+                          <div className="font-mono font-bold text-indigo-700">{bk.account_no}</div>
+                          <div>{bk.account_name || settings.company_name}</div>
+                        </div>
+                      ))}
                     </div>
                   )}
                   {showPromptPayQr && qrDataUrl && (

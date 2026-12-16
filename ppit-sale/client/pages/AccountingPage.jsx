@@ -1,5 +1,6 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 import {
   BookOpen,
   Plus,
@@ -261,6 +262,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   useEffect(() => {
     loadData();
     setPage(1);
+    return subscribeCentralUpdate('SALE_DOCS', loadData);
   }, [loadData]);
 
   async function handleBackfill() {

@@ -1,5 +1,32 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 · อัปเดตข้อมูลและซิงก์แบบเรียลไทม์ในหมวด 1. ภาพรวม & รายงาน
+
+- ตัด `[CONSOLIDATED_BL]` และ `TX` ที่แปลงจาก `IV` ออกจาก `GET /api/sale/dashboard` (`saleRoutes.js`) และ `buildArApAgingData` (`accountingRoutes.js`) ไม่ให้นับยอดขายและลูกหนี้ซ้ำ
+- เพิ่ม `subscribeCentralUpdate('SALE_DOCS', ...)` ใน `ErpReportsPage.jsx`, `AccountingPage.jsx` และ `ApprovalsPage.jsx` ให้ข้อมูลในหมวด `1. ภาพรวม & รายงาน` รีเฟรชเป็นปัจจุบันอัตโนมัติ
+
+## 2026-12-16 · เชื่อมบัญชีธนาคารบริษัทกับหน้า "บัญชีธนาคาร & กระทบยอด" แบบ 2 ทาง
+
+- เพิ่ม `syncCompanySettingsToBankAccounts()` ใน `GET /api/finance/bank-accounts` และซิงก์กลับ `company_bank_accounts` ใน `POST /api/finance/bank-accounts` (`financeAdvancedRoutes.js`)
+
+## 2026-12-16 · แก้ปัญหาเนื้อหาล้นขอบล่างในหน้าเปิด-ปิดหัวข้อเมนู / ล้างข้อมูล / บัญชีรับเงิน
+
+- เพิ่ม `flex-1 min-h-0 overflow-y-auto` ในแท็บ `menus`, `data_reset` และ `sale_bank` ของ `UsersSettingsPage.jsx` เพื่อไม่ให้หัวข้อหมวด 5–11 ด้านล่างถูกตัดขอบ
+
+## 2026-12-16 · อัปเดตตัวล้างข้อมูลระบบ Sale ให้เป็นปัจจุบัน
+
+- เพิ่มตาราง `periodic_report_items` (รายงานประจำหมวด 11) เข้าในหมวดล้างข้อมูล `finance` และเพิ่มการลบ `stock_transfer_items` กับ `warehouse_stocks` ในหมวด `products` (`adminOpsRoutes.js`)
+
+## 2026-12-16 · รองรับบัญชีธนาคารหลายบัญชีในข้อมูลบริษัทและเชื่อมใช้งานทั่วระบบ
+
+- เพิ่ม `company_bank_accounts` ใน `server/db.js`, `server/index.js` (`PUT /api/settings` ซิงก์เข้า `bank_accounts` อัตโนมัติ) และ `parseCompanyBankAccounts` ใน `centralData.js`
+- อัปเกรด `UsersSettingsPage.jsx` ให้เพิ่ม/ลบ/เลือก `บัญชีหลัก` ได้หลายบัญชีในหน้า `ข้อมูลบริษัทที่ใช้งานระบบ`
+- เชื่อมใช้งานใน `SaleDocPrintModal.jsx` (เลือกแสดงบัญชีหลัก/ทุกบัญชี/เฉพาะบัญชี + PromptPay QR) และ `SalePaymentModal.jsx` (เลือกบัญชีรับเงินของบริษัทได้ใน 1 คลิก)
+
+## 2026-12-16 · เพิ่มหัวข้อบัญชีธนาคารในหน้า "ข้อมูลบริษัทที่ใช้งานระบบ"
+
+- เพิ่มส่วนกรอก **`บัญชีธนาคาร`** (`ธนาคาร`, `สาขาธนาคาร`, `เลขที่บัญชี`, `ชื่อบัญชี`, `รหัสพร้อมเพย์`) ในแท็บ `ข้อมูลบริษัทที่ใช้งานระบบ` (`UsersSettingsPage.jsx`) ให้แก้ไขและบันทึกได้จากหน้าข้อมูลบริษัทโดยตรง
+
 ## 2026-12-16 · ปรับปรุงระบบค้นหาสินค้าในฟอร์มเอกสารขาย (Autocomplete + คีย์บอร์ด + สต็อกคงเหลือ)
 
 - ปรับช่อง `รหัส/SKU` และ `รายการสินค้า/บริการ` ใน `SaleDocFormModal.jsx` ให้เด้งรายการสินค้าแนะนำอัตโนมัติขณะพิมพ์ รองรับการค้นหาหลายคำ (เช่น `hp 107`), ตัวกรองหมวดหมู่, ป้ายสต็อกคงเหลือ, และการเลือกด้วยคีย์บอร์ด (`↑`/`↓`/`Enter`/`Esc`)

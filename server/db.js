@@ -581,6 +581,7 @@ function initDatabase() {
     ['company_bank_account_no', ''],
     ['company_bank_account_name', ''],
     ['company_promptpay_id', ''],
+    ['company_bank_accounts', '[]'],
     ['sale_prefix', 'PPIT'],
     ['sale_default_qt_terms', 'ยืนราคา 30 วัน นับจากวันที่เสนอราคา\nกำหนดส่งมอบภายใน 30 วันหลังได้รับใบสั่งซื้อ/สัญญา'],
     ['sale_default_iv_terms', 'กรุณาชำระเงินภายในกำหนด หากชำระเงินแล้วโปรดส่งหลักฐานการโอนเงินพร้อมหนังสือรับรองหัก ณ ที่จ่าย (ถ้ามี)']

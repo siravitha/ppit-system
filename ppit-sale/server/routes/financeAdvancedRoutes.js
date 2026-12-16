@@ -49,7 +49,50 @@ function registerFinanceAdvancedRoutes(app) {
   // =====================================
   // PHASE 4A: BANK RECONCILIATION
   // =====================================
+  function syncCompanySettingsToBankAccounts() {
+    try {
+      const rows = db
+        .prepare(
+          `SELECT key, value FROM settings WHERE key IN ('company_bank_accounts', 'company_bank_name', 'company_bank_branch', 'company_bank_account_no', 'company_bank_account_name')`
+        )
+        .all();
+      const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      let list = [];
+      if (map.company_bank_accounts) {
+        try {
+          const parsed = JSON.parse(map.company_bank_accounts);
+          if (Array.isArray(parsed)) list = parsed;
+        } catch {}
+      }
+      if (list.length === 0 && (map.company_bank_name || map.company_bank_account_no)) {
+        list.push({
+          bank_name: map.company_bank_name || '',
+          branch: map.company_bank_branch || '',
+          account_no: map.company_bank_account_no || '',
+          account_name: map.company_bank_account_name || ''
+        });
+      }
+      for (const b of list) {
+        const bName = String(b?.bank_name || '').trim();
+        const bNo = String(b?.account_no || '').trim();
+        const bBranch = String(b?.branch || '').trim();
+        const bAccName = String(b?.account_name || '').trim();
+        if (!bName && !bNo) continue;
+        const existing = bNo
+          ? db.prepare(`SELECT id FROM bank_accounts WHERE account_no = ? LIMIT 1`).get(bNo)
+          : db.prepare(`SELECT id FROM bank_accounts WHERE bank_name = ? AND account_name = ? LIMIT 1`).get(bName, bAccName);
+        if (!existing) {
+          db.prepare(
+            `INSERT INTO bank_accounts (bank_name, branch, account_no, account_name, account_code, opening_balance)
+             VALUES (?, ?, ?, ?, '11120', 0)`
+          ).run(bName || 'ธนาคาร', bBranch, bNo, bAccName);
+        }
+      }
+    } catch {}
+  }
+
   app.get('/api/finance/bank-accounts', ...requireRead, (req, res) => {
+    syncCompanySettingsToBankAccounts();
     const accounts = db.prepare(`SELECT * FROM bank_accounts ORDER BY id ASC`).all();
     const withStats = accounts.map((a) => {
       const stats = db
@@ -93,6 +136,31 @@ function registerFinanceAdvancedRoutes(app) {
         round2(Number(b.opening_balance) || 0)
       );
     const created = db.prepare(`SELECT * FROM bank_accounts WHERE id = ?`).get(Number(ins.lastInsertRowid));
+    try {
+      const row = db.prepare(`SELECT value FROM settings WHERE key = 'company_bank_accounts'`).get();
+      let list = [];
+      if (row?.value) {
+        try {
+          const parsed = JSON.parse(row.value);
+          if (Array.isArray(parsed)) list = parsed;
+        } catch {}
+      }
+      if (!list.some((x) => String(x?.account_no || '').trim() === accountNo)) {
+        list.push({
+          id: `bank-${created.id}`,
+          bank_name: bankName,
+          branch: String(b.branch || '').trim(),
+          account_no: accountNo,
+          account_name: String(b.account_name || '').trim(),
+          promptpay_id: '',
+          is_default: list.length === 0
+        });
+        db.prepare(
+          `INSERT INTO settings (key, value) VALUES ('company_bank_accounts', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+        ).run(JSON.stringify(list));
+      }
+    } catch {}
     res.status(201).json({ data: created });
   });
 

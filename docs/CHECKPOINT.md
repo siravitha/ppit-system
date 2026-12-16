@@ -1,5 +1,52 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 18:40 เวลาไทย · อัปเดตข้อมูลและซิงก์แบบเรียลไทม์ในหมวด 1. ภาพรวม & รายงาน
+
+- **งานที่เสร็จ**:
+  1. **Backend**: ปรับ `GET /api/sale/dashboard` ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js)) และ `buildArApAgingData` ([accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)) ให้ตัด `[CONSOLIDATED_BL]` และ `TX` ที่แปลงจาก `IV` ออก เพื่อไม่ให้นับยอดขายและลูกหนี้ซ้ำกับ `IV` ต้นทาง
+  2. **Frontend**: เพิ่ม `subscribeCentralUpdate('SALE_DOCS', ...)` ใน [ErpReportsPage.jsx](../ppit-sale/client/pages/ErpReportsPage.jsx) (Aging / Costing / Milestone & Retention / ยอดขาย / จัดซื้อ / คลัง / กระแสเงินสด), [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) (กำไรขาดทุนรายสัญญา / GL / งบการเงิน) และ [ApprovalsPage.jsx](../ppit-doc/client/pages/ApprovalsPage.jsx) (อนุมัติเอกสาร) ให้รีเฟรชข้อมูลเป็นปัจจุบันอัตโนมัติ
+- **การตรวจสอบ**: `node --check ppit-sale/server/routes/saleRoutes.js`, `node --check ppit-sale/server/routes/accountingRoutes.js`, `npm.cmd --prefix client run build` (`1769 modules`, `4.30s`), `C:\PPIT-Deploy-20261216-r23\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7617.81ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r23` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-16 18:35 เวลาไทย · เชื่อมบัญชีธนาคารบริษัทกับหน้า "บัญชีธนาคาร & กระทบยอด" แบบ 2 ทาง
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `syncCompanySettingsToBankAccounts()` ใน `GET /api/finance/bank-accounts` ([financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js)) เพื่อนำเข้าบัญชีธนาคารจาก `settings.company_bank_accounts` (และ `company_bank_*` เดิม) เข้า `bank_accounts` อัตโนมัติทันทีที่เปิดหน้า `บัญชีธนาคาร & กระทบยอด`
+  2. อัปเดต `POST /api/finance/bank-accounts` ให้ซิงก์บัญชีที่สร้างใหม่กลับเข้า `settings.company_bank_accounts` ด้วย
+- **การตรวจสอบ**: `node --check ppit-sale/server/routes/financeAdvancedRoutes.js` ผ่าน; อัปโหลด `C:\PPIT-Deploy-20261216-r22\ppit-release.tar.gz` ขึ้น VM (`sha256sum -c`: `OK`) แต่รัน `install-release.cjs --test` ติด `ENOSPC` (พื้นที่ดิสก์ `/` เหลือ `338M` / `99%`)
+- **งานค้าง**: รอผู้ใช้ล้าง release เก่าบน VM (`sudo`) แล้วรัน `install-release.cjs --test` สำหรับ `r22`
+
+## 2026-12-16 18:28 เวลาไทย · แก้ปัญหาเนื้อหาล้นขอบล่างในหน้าเปิด-ปิดหัวข้อเมนู / ล้างข้อมูล / บัญชีรับเงิน
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `flex-1 min-h-0 overflow-y-auto` ให้แท็บ `เปิด-ปิดหัวข้อเมนู` (`menus`), `ล้างข้อมูล` (`data_reset`) และ `บัญชีรับเงิน & เงื่อนไขขาย` (`sale_bank`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เพื่อให้มีสกอร์บาร์เลื่อนดูรายการหมวด 5–11 ด้านล่างได้ครบถ้วนโดยไม่ถูก `.card-fit-hd` ตัดขอบ
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.36s`), `C:\PPIT-Deploy-20261216-r21\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7500.35ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r21` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-16 18:25 เวลาไทย · อัปเดตตัวล้างข้อมูลระบบ Sale ให้ครอบคลุมตารางล่าสุด
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `periodic_report_items` (รายการเงินกู้/ลูกหนี้บุคคล/รอวางบิลในหมวด `11. รายงานประจำ`) เข้าในหมวด `finance` ของ `RESET_CATEGORY_META` และ `POST /api/admin/data-reset` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+  2. เพิ่มการลบ `stock_transfer_items` และ `warehouse_stocks` ก่อนลบ `products` ในหมวด `products` เพื่อไม่ให้ติด FK error เมื่อล้างเฉพาะทะเบียนสินค้า
+- **การตรวจสอบ**: `node --check server/routes/adminOpsRoutes.js`, `C:\PPIT-Deploy-20261216-r20\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7646.11ms` รวมถึงข้อ `27. System Data Reset`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r20` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-16 18:20 เวลาไทย · รองรับบัญชีธนาคารหลายบัญชีในข้อมูลบริษัทและเชื่อมใช้งานทั่วระบบ
+
+- **งานที่เสร็จ**:
+  1. เพิ่มคีย์ `company_bank_accounts` ใน [db.js](../server/db.js) และ [index.js](../server/index.js) (`PUT /api/settings` ซิงก์บัญชีธนาคารเข้า `bank_accounts` อัตโนมัติสำหรับเมนูกระทบยอด, จ่ายชำระ, รายงานประจำ และ Cashflow) พร้อม helper `parseCompanyBankAccounts` ใน [centralData.js](../client/src/utils/centralData.js)
+  2. อัปเกรด [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) ให้เพิ่ม/แก้ไข/ลบ **หลายบัญชีธนาคาร** และเลือก **`บัญชีหลัก`** ได้ในหน้า `ข้อมูลบริษัทที่ใช้งานระบบ` (ซิงก์กับ `company_bank_*` เดิมอัตโนมัติ)
+  3. เชื่อมใช้งานในหน้าพิมพ์เอกสารขาย [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) (เลือกแสดงบัญชีหลัก, เลือกเฉพาะบัญชี, หรือแสดงทุกบัญชีบน A4 พร้อม QR พร้อมเพย์ตามบัญชีที่เลือก) และหน้าบันทึกการรับชำระ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) (Dropdown เลือกบัญชีรับเงินของบริษัทได้ใน 1 คลิก)
+- **การตรวจสอบ**: `node --check server/index.js`, `node --check server/db.js`, `npm.cmd --prefix client run build` (`1769 modules`, `4.34s`), `C:\PPIT-Deploy-20261216-r19\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7585.14ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r19` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-16 18:15 เวลาไทย · เพิ่มหัวข้อบัญชีธนาคารในหน้า "ข้อมูลบริษัทที่ใช้งานระบบ"
+
+- **งานที่เสร็จ**:
+  1. เพิ่มส่วน **`บัญชีธนาคาร (สำหรับรับเงิน & แสดงบนเอกสารขาย / QR พร้อมเพย์)`** (`ธนาคาร`, `สาขาธนาคาร`, `เลขที่บัญชี`, `ชื่อบัญชี`, `รหัสพร้อมเพย์`) ลงในแท็บ `ข้อมูลบริษัทที่ใช้งานระบบ` (`orgSubTab === 'company'`) ของ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) โดยเชื่อมกับ `settings.company_bank_*` และ `company_promptpay_id` ชุดเดียวกับระบบพิมพ์เอกสารและแท็บ `บัญชีรับเงิน & เงื่อนไขขาย`
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.38s`), `C:\PPIT-Deploy-20261216-r18\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7557.92ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r18` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
 ## 2026-12-16 16:55 เวลาไทย · ปรับปรุงการค้นหาสินค้าในฟอร์มเอกสารขายให้ค้นหาอัตโนมัติและกดคีย์บอร์ดได้ทันที
 
 - **งานที่เสร็จ**:

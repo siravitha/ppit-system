@@ -4,6 +4,7 @@ import { apiRequest } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import { fetchCentralSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
 
 const PAYMENT_METHODS = [
   'โอนเงินธนาคาร',
@@ -73,6 +74,19 @@ export default function SalePaymentModal({
   });
 
   const [whtRatePreset, setWhtRatePreset] = useState(() => Number(doc?.wht_rate || 0));
+  const [companyBanks, setCompanyBanks] = useState([]);
+  useEffect(() => {
+    let active = true;
+    fetchCentralSettings()
+      .then((s) => {
+        if (!active) return;
+        setCompanyBanks(parseCompanyBankAccounts(s));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [form, setForm] = useState({
     payment_date: new Date().toISOString().slice(0, 10),
     amount: String(Number(doc?.balance_due ?? doc?.net_receivable ?? 0).toFixed(2)),
@@ -758,6 +772,25 @@ export default function SalePaymentModal({
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">ธนาคาร / บัญชีรับเงิน</label>
+                  {companyBanks.length > 0 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) setForm({ ...form, bank_name: e.target.value });
+                      }}
+                      className="w-full mb-1.5 px-2.5 py-1 text-[11px] rounded-lg border border-emerald-200 bg-emerald-50/50 text-emerald-800 font-medium"
+                    >
+                      <option value="">-- เลือกบัญชีธนาคารของบริษัท ({companyBanks.length} บัญชี) --</option>
+                      {companyBanks.map((bk, i) => {
+                        const label = `${bk.bank_name}${bk.account_no ? ` (${bk.account_no})` : ''}`;
+                        return (
+                          <option key={bk.id || i} value={label}>
+                            {label}{bk.is_default ? ' [บัญชีหลัก]' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
                   <input
                     type="text"
                     value={form.bank_name}

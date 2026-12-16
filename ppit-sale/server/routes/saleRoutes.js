@@ -891,6 +891,12 @@ function registerSaleRoutes(app) {
           WHERE c.source_doc_id = s.id AND c.doc_type IN ('IV', 'TX') AND c.status != 'ยกเลิก'
         )
       )
+      AND NOT (s.doc_type = 'BL' AND COALESCE(s.internal_notes, '') = '[CONSOLIDATED_BL]')
+      AND NOT (
+        s.doc_type = 'TX' AND s.source_doc_id IN (
+          SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'
+        )
+      )
     `;
 
     const monthSalesRow = db

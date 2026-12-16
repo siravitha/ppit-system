@@ -1892,6 +1892,7 @@ app.put('/api/settings', authenticate, requireAdmin, (req, res) => {
     'company_bank_account_no',
     'company_bank_account_name',
     'company_promptpay_id',
+    'company_bank_accounts',
     'sale_prefix',
     'sale_default_qt_terms',
     'sale_default_iv_terms',
@@ -1900,8 +1901,40 @@ app.put('/api/settings', authenticate, requireAdmin, (req, res) => {
   ];
   for (const k of allowed) {
     if (req.body && req.body[k] !== undefined) {
-      setSetting(k, req.body[k]);
+      const val =
+        k === 'company_bank_accounts' && typeof req.body[k] !== 'string'
+          ? JSON.stringify(req.body[k])
+          : req.body[k];
+      setSetting(k, val);
     }
+  }
+  if (req.body && req.body.company_bank_accounts !== undefined) {
+    try {
+      const list = Array.isArray(req.body.company_bank_accounts)
+        ? req.body.company_bank_accounts
+        : JSON.parse(String(req.body.company_bank_accounts || '[]'));
+      if (Array.isArray(list)) {
+        for (const b of list) {
+          const bName = String(b?.bank_name || '').trim();
+          const bNo = String(b?.account_no || '').trim();
+          const bBranch = String(b?.branch || '').trim();
+          const bAccName = String(b?.account_name || '').trim();
+          if (!bName && !bNo) continue;
+          const existing = bNo
+            ? db.prepare(`SELECT id FROM bank_accounts WHERE account_no = ? LIMIT 1`).get(bNo)
+            : db.prepare(`SELECT id FROM bank_accounts WHERE bank_name = ? AND account_name = ? LIMIT 1`).get(bName, bAccName);
+          if (existing) {
+            db.prepare(
+              `UPDATE bank_accounts SET bank_name = COALESCE(NULLIF(?, ''), bank_name), branch = COALESCE(NULLIF(?, ''), branch), account_name = COALESCE(NULLIF(?, ''), account_name) WHERE id = ?`
+            ).run(bName, bBranch, bAccName, existing.id);
+          } else {
+            db.prepare(
+              `INSERT INTO bank_accounts (bank_name, branch, account_no, account_name, opening_balance) VALUES (?, ?, ?, ?, 0)`
+            ).run(bName || 'ธนาคาร', bBranch, bNo, bAccName);
+          }
+        }
+      }
+    } catch {}
   }
   logActivity(req.user, 'UPDATE', 'settings', null, 'อัปเดตการตั้งค่าระบบ');
   res.json({ ok: true });

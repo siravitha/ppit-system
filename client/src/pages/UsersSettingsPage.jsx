@@ -57,7 +57,7 @@ import { formatThaiAddress, parseStreetLine, parseThaiAddress } from '../utils/a
 import { checkCardAgentStatus, readThaiIdFromAgent } from '../utils/authCards';
 import PaginationBar, { useAutoFitPageSize } from '../components/PaginationBar';
 import PrintTemplatesManager from '../../../ppit-sale/client/components/PrintTemplatesManager';
-import { notifyCentralUpdate, SALE_MENU_CATALOG, parseSaleMenuVisibility } from '../utils/centralData';
+import { notifyCentralUpdate, SALE_MENU_CATALOG, parseSaleMenuVisibility, parseCompanyBankAccounts } from '../utils/centralData';
 import { setAppLang } from '../utils/i18n';
 import ThaiDateInput from '../components/ThaiDateInput';
 import { formatThaiDateTime } from '../utils/format';
@@ -209,6 +209,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     company_bank_account_no: '',
     company_bank_account_name: '',
     company_promptpay_id: '',
+    company_bank_accounts: '[]',
     sale_prefix: 'PPIT',
     sale_default_qt_terms: '',
     sale_default_iv_terms: '',
@@ -671,6 +672,33 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     } finally {
       setTestingNotify(false);
     }
+  }
+
+  const companyBanks = parseCompanyBankAccounts(settings);
+
+  function updateCompanyBanks(nextList) {
+    const cleaned = nextList.map((b, i) => ({
+      id: b.id || `bank-${Date.now()}-${i}`,
+      bank_name: b.bank_name || '',
+      branch: b.branch || '',
+      account_no: b.account_no || '',
+      account_name: b.account_name || '',
+      promptpay_id: b.promptpay_id || '',
+      is_default: Boolean(b.is_default)
+    }));
+    if (cleaned.length > 0 && !cleaned.some((b) => b.is_default)) {
+      cleaned[0].is_default = true;
+    }
+    const def = cleaned.find((b) => b.is_default) || cleaned[0] || {};
+    setSettings((prev) => ({
+      ...prev,
+      company_bank_accounts: JSON.stringify(cleaned),
+      company_bank_name: def.bank_name || '',
+      company_bank_branch: def.branch || '',
+      company_bank_account_no: def.account_no || '',
+      company_bank_account_name: def.account_name || '',
+      company_promptpay_id: def.promptpay_id || ''
+    }));
   }
 
   async function handleSaveSettings(e) {
@@ -1140,7 +1168,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab 1: Company Info & Address (Compact 2-Column Layout) */}
           {orgSubTab === 'company' && (
-            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 md:overflow-hidden p-4 flex flex-col justify-between gap-3">
+            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* Left Column (5/12): Identity, Contact, Tax & Policy */}
                 <div className="lg:col-span-5 space-y-2.5">
@@ -1414,6 +1442,160 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 </div>
               </div>
 
+              {/* Multi-Bank Account Section inside Company Info */}
+              <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Landmark className="w-4 h-4 text-emerald-600" />
+                    บัญชีธนาคารของบริษัท ({companyBanks.length} บัญชี) — ใช้แสดงบนเอกสารขาย, QR พร้อมเพย์, รับชำระ และจ่ายชำระ
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateCompanyBanks([
+                          ...companyBanks,
+                          {
+                            id: `bank-${Date.now()}`,
+                            bank_name: '',
+                            branch: '',
+                            account_no: '',
+                            account_name: settings.company_name || '',
+                            promptpay_id: '',
+                            is_default: companyBanks.length === 0
+                          }
+                        ])
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      เพิ่มบัญชีธนาคาร
+                    </button>
+                  )}
+                </div>
+
+                {companyBanks.length === 0 ? (
+                  <div className="text-xs text-slate-400 py-3 text-center bg-white rounded-xl border border-dashed border-slate-200">
+                    ยังไม่มีบัญชีธนาคาร กด &quot;+ เพิ่มบัญชีธนาคาร&quot; เพื่อเพิ่มบัญชีรับ-จ่ายของบริษัท
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {companyBanks.map((bank, bIdx) => (
+                      <div key={bank.id || bIdx} className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="company_default_bank"
+                              disabled={!isAdmin}
+                              checked={Boolean(bank.is_default)}
+                              onChange={() =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => ({ ...x, is_default: xi === bIdx }))
+                                )
+                              }
+                              className="text-emerald-600"
+                            />
+                            <span>บัญชี #{bIdx + 1}</span>
+                            {bank.is_default && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                บัญชีหลัก (แสดงบนเอกสาร)
+                              </span>
+                            )}
+                          </label>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => updateCompanyBanks(companyBanks.filter((_, xi) => xi !== bIdx))}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" /> ลบ
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">ธนาคาร</label>
+                            <input
+                              type="text"
+                              disabled={!isAdmin}
+                              value={bank.bank_name}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, bank_name: e.target.value } : x))
+                                )
+                              }
+                              placeholder="เช่น ธนาคารกรุงไทย"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">สาขาธนาคาร</label>
+                            <input
+                              type="text"
+                              disabled={!isAdmin}
+                              value={bank.branch}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, branch: e.target.value } : x))
+                                )
+                              }
+                              placeholder="เช่น สาขาอุดรธานี"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">เลขที่บัญชี</label>
+                            <input
+                              type="text"
+                              disabled={!isAdmin}
+                              value={bank.account_no}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, account_no: e.target.value } : x))
+                                )
+                              }
+                              placeholder="xxx-x-xxxxx-x"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">ชื่อบัญชี</label>
+                            <input
+                              type="text"
+                              disabled={!isAdmin}
+                              value={bank.account_name}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, account_name: e.target.value } : x))
+                                )
+                              }
+                              placeholder="ชื่อบัญชีบริษัท/ห้างฯ"
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">รหัสพร้อมเพย์ (เบอร์/Tax ID)</label>
+                            <input
+                              type="text"
+                              disabled={!isAdmin}
+                              value={bank.promptpay_id}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, promptpay_id: e.target.value } : x))
+                                )
+                              }
+                              placeholder="ว่าง = ใช้ Tax ID 13 หลัก"
+                              className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {isAdmin && (
                 <div className="shrink-0 pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">
@@ -1429,7 +1611,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab: Bank Account & PPIT Sale Config */}
           {orgSubTab === 'sale_bank' && (
-            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 md:overflow-hidden p-4 flex flex-col justify-between gap-3">
+            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 <div className="lg:col-span-6 space-y-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -1597,7 +1779,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
             };
 
             return (
-              <div className="p-6 space-y-5">
+              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-indigo-950">เปิด-ปิดหัวข้อหลักและหัวข้อย่อยของ PPIT Sale</p>
@@ -1709,7 +1891,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
             const saleAllKeys = saleCategories.map((c) => c.key);
 
             return (
-              <div className="p-6 space-y-5">
+              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
                 <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 flex items-start gap-3">
                   <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div className="text-xs text-rose-900 space-y-1">
