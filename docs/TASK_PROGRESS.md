@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 19:10 เวลาไทย · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
+
+- [x] ตรวจสอบและปรับ Layout & Overflow (`overflow-y-auto`, `overflow-x-auto`) ใน `PPIT Doc`, `PPIT Sale` และ `PPIT e-GP`
+- [x] อัปเกรดการ์ด KPI เป็น `rounded-2xl border-l-4` และปรับคอลัมน์ตัวเลข 27 ไฟล์ + `EgpReportsPage` เป็น `font-mono tabular-nums` ชิดขวา
+- [x] ปรับ Modal ชิดบน (`items-start`), เพิ่ม `sticky bottom-0` Save Footer + `disabled={saving}` ในฟอร์ม/Modal ยาว และ `print:hidden` ใน `ThaiDateInput`
+- [x] รัน `npm.cmd --prefix client run build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r25`
+
 ## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี)
 
 - [x] เพิ่มตาราง `periodic_report_items` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js)
