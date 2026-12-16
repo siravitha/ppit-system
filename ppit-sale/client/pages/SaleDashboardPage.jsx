@@ -331,7 +331,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             </button>
           </div>
 
-          <div className="table-fit-hd">
+          <div className="table-fit-hd overflow-y-auto!">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">

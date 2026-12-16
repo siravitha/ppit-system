@@ -1,11 +1,12 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, Download, Printer, Receipt, Landmark } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate, formatThaiMonthYear } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import Wht50TawiPrintModal from '../components/Wht50TawiPrintModal';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
+import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 
 export default function TaxReportsPage({ defaultTab = '', currentUser, notify }) {
   const canExport = hasPerm(currentUser, 'can_export');
@@ -19,6 +20,19 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
   const [whtData, setWhtData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [whtDoc, setWhtDoc] = useState(null);
+  const tableRef = useRef(null);
+  const [page, setPage] = useState(1);
+
+  const pageSize = useAutoFitPageSize(tableRef, {
+    rowHeight: 40,
+    headerHeight: 40,
+    minRows: 6,
+    watch: `${tab}:${period}:${loading}`
+  });
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, period]);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -42,6 +56,17 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
 
   const pp30 = vatData?.pp30 || {};
   const whtSum = whtData?.summary || {};
+  const activeRows =
+    tab === 'sales_vat'
+      ? vatData?.sales_vat || []
+      : tab === 'purchase_vat'
+        ? vatData?.purchase_vat || []
+        : tab === 'wht'
+          ? whtData?.rows || []
+          : [];
+  const totalPages = Math.max(1, Math.ceil(activeRows.length / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const pagedRows = activeRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <div className="page-fit-hd">
@@ -133,7 +158,7 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
           </div>
         </div>
 
-        <div className="table-fit-hd p-4">
+        <div ref={tableRef} className={`table-fit-hd p-4 ${tab === 'pp30' ? 'overflow-y-auto!' : ''}`}>
           {loading ? (
             <div className="py-10 text-center text-xs text-slate-400">กำลังประมวลผลรายงานภาษี...</div>
           ) : tab === 'pp30' ? (
@@ -196,7 +221,7 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(vatData?.sales_vat || []).map((r) => (
+                {pagedRows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2 px-3">{formatThaiDate(r.doc_date)}</td>
                     <td className="py-2 px-3 font-mono font-bold">{r.doc_number}</td>
@@ -222,7 +247,7 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(vatData?.purchase_vat || []).map((r) => (
+                {pagedRows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2 px-3">{formatThaiDate(r.tax_invoice_date || r.doc_date)}</td>
                     <td className="py-2 px-3 font-mono font-bold">{r.tax_invoice_no || r.doc_number}</td>
@@ -248,7 +273,7 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(whtData?.rows || []).map((r) => (
+                {pagedRows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2 px-3">{formatThaiDate(r.payment_date || r.doc_date)}</td>
                     <td className="py-2 px-3 font-mono font-bold">{r.wht_cert_no || r.doc_number}</td>
@@ -271,6 +296,16 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
             </table>
           )}
         </div>
+        {!loading && tab !== 'pp30' && (
+          <PaginationBar
+            totalItems={activeRows.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            autoFit
+            compact
+          />
+        )}
       </div>
 
       {whtDoc && <Wht50TawiPrintModal doc={whtDoc} onClose={() => setWhtDoc(null)} notify={notify} />}

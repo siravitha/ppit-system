@@ -20,6 +20,7 @@ import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { fetchCentralSettings } from '../../../client/src/utils/centralData';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import PaginationBar, { useAutoFitPageSize, usePageSize } from '../../../client/src/components/PaginationBar';
 
 const REPORT_TABS = [
   { id: 'aging', label: '1. AR/AP Aging & Retention', icon: Clock },
@@ -57,6 +58,42 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
   const [aiError, setAiError] = useState('');
   const [aiProject, setAiProject] = useState(null);
   const printAreaRef = useRef(null);
+  const tableRef = useRef(null);
+  const [page, setPage] = useState(1);
+  const [subPages, setSubPages] = useState({});
+  const [subPageSize, setSubPageSize] = usePageSize('erp_reports_sub', 10);
+
+  const autoPageSize = useAutoFitPageSize(tableRef, {
+    rowHeight: 52,
+    headerHeight: 36,
+    minRows: 5,
+    watch: `${mode}:${agingSubTab}:${loading}`
+  });
+
+  useEffect(() => {
+    setPage(1);
+    setSubPages({});
+  }, [mode, agingSubTab, asOf, dateFrom, dateTo]);
+
+  function getSubPage(key) {
+    return subPages[key] || 1;
+  }
+
+  function setSubPage(key, nextPage) {
+    setSubPages((prev) => ({ ...prev, [key]: nextPage }));
+  }
+
+  function paginateRows(rows, currentPage, size) {
+    const list = Array.isArray(rows) ? rows : [];
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const safe = Math.min(Math.max(1, currentPage), totalPages);
+    const start = (safe - 1) * size;
+    return {
+      rows: list.slice(start, start + size),
+      total: list.length,
+      page: safe
+    };
+  }
 
   useEffect(() => {
     setMode(section === 'costing' ? 'costing' : 'aging');
@@ -192,6 +229,23 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
   const retInfo = agingData?.retention || {};
   const costSum = costingData?.summary || {};
 
+  const agingRows = agingSubTab === 'ar' ? agingData?.ar?.rows || [] : agingData?.ap?.rows || [];
+  const agingPaged = paginateRows(agingRows, page, autoPageSize);
+  const retArPaged = paginateRows(retInfo.ar_receivable || [], getSubPage('ret_ar'), subPageSize);
+  const retApPaged = paginateRows(retInfo.ap_payable || [], getSubPage('ret_ap'), subPageSize);
+  const costingPaged = paginateRows(costingData.data || [], page, autoPageSize);
+  const salesCustomerPaged = paginateRows(salesData?.by_customer || [], getSubPage('sales_customer'), subPageSize);
+  const salesMonthPaged = paginateRows(salesData?.by_month || [], getSubPage('sales_month'), subPageSize);
+  const purchasingPaged = paginateRows(purchasingData?.open_orders || [], page, autoPageSize);
+  const invLowPaged = paginateRows(inventoryData?.low_stock || [], getSubPage('inv_low'), subPageSize);
+  const invProjPaged = paginateRows(inventoryData?.by_project || [], getSubPage('inv_proj'), subPageSize);
+  const cfMonthPaged = paginateRows(cashflowData?.by_month || [], getSubPage('cf_month'), subPageSize);
+  const cfLiquidityAll = [
+    ...(cashflowData?.liquidity?.bank_accounts || []).map((b) => ({ ...b, _kind: 'bank' })),
+    ...(cashflowData?.liquidity?.petty_cash_funds || []).map((f) => ({ ...f, _kind: 'petty' }))
+  ];
+  const cfLiquidityPaged = paginateRows(cfLiquidityAll, getSubPage('cf_liq'), subPageSize);
+
   return (
     <div className="page-fit-hd">
       <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
@@ -307,73 +361,93 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                 </div>
               </div>
 
-              <div className="table-fit-hd">
+              <div ref={tableRef} className={`table-fit-hd ${agingSubTab === 'retention' ? 'overflow-y-auto!' : ''}`}>
                 {loading ? (
                   <div className="py-12 text-center text-xs text-slate-400">กำลังคำนวณรายงาน...</div>
                 ) : agingSubTab === 'retention' ? (
-                  <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                  <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs items-start">
+                    <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                       <div className="px-3.5 py-2 bg-emerald-50/80 border-b border-slate-200 font-bold text-emerald-900 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4" /> เงินประกันผลงานรอรับคืน (AR Retention)
                       </div>
-                      <table className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                          <tr>
-                            <th className="py-2 px-3">โครงการ / ลูกค้า</th>
-                            <th className="py-2 px-3 text-right">ถูกหักสะสม</th>
-                            <th className="py-2 px-3 text-right">รับคืนแล้ว</th>
-                            <th className="py-2 px-3 text-right">คงเหลือรอรับ</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {(retInfo.ar_receivable || []).length === 0 ? (
-                            <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการเงินประกันผลงาน</td></tr>
-                          ) : (
-                            retInfo.ar_receivable.map((r) => (
-                              <tr key={r.project_id}>
-                                <td className="py-2 px-3">
-                                  <div className="font-semibold text-slate-900">{r.project_code} — {r.project_name}</div>
-                                  <div className="text-[10px] text-slate-500">{r.customer_name}</div>
-                                </td>
-                                <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.withheld)}</td>
-                                <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(r.released)}</td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(r.balance)}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                            <tr>
+                              <th className="py-2 px-3">โครงการ / ลูกค้า</th>
+                              <th className="py-2 px-3 text-right">ถูกหักสะสม</th>
+                              <th className="py-2 px-3 text-right">รับคืนแล้ว</th>
+                              <th className="py-2 px-3 text-right">คงเหลือรอรับ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {retArPaged.total === 0 ? (
+                              <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการเงินประกันผลงาน</td></tr>
+                            ) : (
+                              retArPaged.rows.map((r) => (
+                                <tr key={r.project_id}>
+                                  <td className="py-2 px-3">
+                                    <div className="font-semibold text-slate-900">{r.project_code} — {r.project_name}</div>
+                                    <div className="text-[10px] text-slate-500">{r.customer_name}</div>
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.withheld)}</td>
+                                  <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(r.released)}</td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(r.balance)}</td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <PaginationBar
+                        totalItems={retArPaged.total}
+                        currentPage={retArPaged.page}
+                        pageSize={subPageSize}
+                        onPageChange={(p) => setSubPage('ret_ar', p)}
+                        onPageSizeChange={setSubPageSize}
+                        compact
+                      />
                     </div>
 
-                    <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                    <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                       <div className="px-3.5 py-2 bg-amber-50/80 border-b border-slate-200 font-bold text-amber-900 flex items-center gap-1.5">
                         <FileSignature className="w-4 h-4" /> เงินประกันผลงานผู้รับเหมาช่วง (AP Retention)
                       </div>
-                      <table className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                          <tr>
-                            <th className="py-2 px-3">เลขที่บิล / ผู้รับเหมา</th>
-                            <th className="py-2 px-3 text-right">อัตรา %</th>
-                            <th className="py-2 px-3 text-right">ยอดประกันผลงาน</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {(retInfo.ap_payable || []).length === 0 ? (
-                            <tr><td colSpan={3} className="py-8 text-center text-slate-400">ยังไม่มีรายการหักประกันผลงานผู้รับเหมาช่วง</td></tr>
-                          ) : (
-                            retInfo.ap_payable.map((r) => (
-                              <tr key={r.id}>
-                                <td className="py-2 px-3">
-                                  <div className="font-mono font-bold text-slate-900">{r.doc_number}</div>
-                                  <div className="text-[10px] text-slate-500">{r.vendor_name}</div>
-                                </td>
-                                <td className="py-2 px-3 text-right font-mono">{r.retention_rate || 0}%</td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.retention_amount)}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                            <tr>
+                              <th className="py-2 px-3">เลขที่บิล / ผู้รับเหมา</th>
+                              <th className="py-2 px-3 text-right">อัตรา %</th>
+                              <th className="py-2 px-3 text-right">ยอดประกันผลงาน</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {retApPaged.total === 0 ? (
+                              <tr><td colSpan={3} className="py-8 text-center text-slate-400">ยังไม่มีรายการหักประกันผลงานผู้รับเหมาช่วง</td></tr>
+                            ) : (
+                              retApPaged.rows.map((r) => (
+                                <tr key={r.id}>
+                                  <td className="py-2 px-3">
+                                    <div className="font-mono font-bold text-slate-900">{r.doc_number}</div>
+                                    <div className="text-[10px] text-slate-500">{r.vendor_name}</div>
+                                  </td>
+                                  <td className="py-2 px-3 text-right font-mono">{r.retention_rate || 0}%</td>
+                                  <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.retention_amount)}</td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                      <PaginationBar
+                        totalItems={retApPaged.total}
+                        currentPage={retApPaged.page}
+                        pageSize={subPageSize}
+                        onPageChange={(p) => setSubPage('ret_ap', p)}
+                        onPageSizeChange={setSubPageSize}
+                        compact
+                      />
                     </div>
                   </div>
                 ) : (
@@ -391,10 +465,10 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {(agingSubTab === 'ar' ? agingData?.ar?.rows || [] : agingData?.ap?.rows || []).length === 0 ? (
+                      {agingPaged.total === 0 ? (
                         <tr><td colSpan={8} className="py-10 text-center text-slate-400">ไม่มีรายการค้างชำระ</td></tr>
                       ) : (
-                        (agingSubTab === 'ar' ? agingData?.ar?.rows || [] : agingData?.ap?.rows || []).map((r) => (
+                        agingPaged.rows.map((r) => (
                           <tr key={r.id} className="hover:bg-slate-50">
                             <td className="py-2 px-3">
                               <div className="font-mono font-bold text-slate-900">{r.doc_number}</div>
@@ -419,6 +493,16 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                   </table>
                 )}
               </div>
+              {agingSubTab !== 'retention' && !loading && (
+                <PaginationBar
+                  totalItems={agingPaged.total}
+                  currentPage={agingPaged.page}
+                  pageSize={autoPageSize}
+                  onPageChange={setPage}
+                  autoFit
+                  compact
+                />
+              )}
             </div>
           </>
         )}
@@ -455,7 +539,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
             </div>
 
             <div className="card-fit-hd">
-              <div className="table-fit-hd">
+              <div ref={tableRef} className="table-fit-hd">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
@@ -472,10 +556,10 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                   <tbody className="divide-y divide-slate-100">
                     {loading ? (
                       <tr><td colSpan={8} className="py-10 text-center text-slate-400">กำลังคำนวณต้นทุนโครงการ...</td></tr>
-                    ) : costingData.data.length === 0 ? (
+                    ) : costingPaged.total === 0 ? (
                       <tr><td colSpan={8} className="py-10 text-center text-slate-400">ยังไม่มีแฟ้มโครงการ</td></tr>
                     ) : (
-                      costingData.data.map((r) => (
+                      costingPaged.rows.map((r) => (
                         <tr key={r.project_id} className="hover:bg-indigo-50/30">
                           <td className="py-2 px-3.5">
                             <div className="font-bold text-slate-900">
@@ -526,6 +610,16 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                   </tbody>
                 </table>
               </div>
+              {!loading && (
+                <PaginationBar
+                  totalItems={costingPaged.total}
+                  currentPage={costingPaged.page}
+                  pageSize={autoPageSize}
+                  onPageChange={setPage}
+                  autoFit
+                  compact
+                />
+              )}
             </div>
             {aiProject && (
               <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/30 p-4" onMouseDown={(event) => {
@@ -628,51 +722,71 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
               </div>
             </div>
 
-            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs">
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs items-start">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-bold text-slate-800">ยอดขายแยกตามลูกค้า</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">ลูกค้า</th><th className="py-2 px-3 text-center">บิล</th><th className="py-2 px-3 text-right">ยอดขายสุทธิ</th><th className="py-2 px-3 text-right">คงค้าง</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(salesData?.by_customer || []).length === 0 ? (
-                      <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีข้อมูลยอดขาย</td></tr>
-                    ) : (
-                      salesData.by_customer.map((c, idx) => (
-                        <tr key={idx}>
-                          <td className="py-2 px-3 font-semibold text-slate-900">{c.customer_name}</td>
-                          <td className="py-2 px-3 text-center font-mono">{c.doc_count}</td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(c.net_sales)}</td>
-                          <td className="py-2 px-3 text-right font-mono text-rose-600">฿{formatCurrency(c.balance_due)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">ลูกค้า</th><th className="py-2 px-3 text-center">บิล</th><th className="py-2 px-3 text-right">ยอดขายสุทธิ</th><th className="py-2 px-3 text-right">คงค้าง</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {salesCustomerPaged.total === 0 ? (
+                        <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีข้อมูลยอดขาย</td></tr>
+                      ) : (
+                        salesCustomerPaged.rows.map((c, idx) => (
+                          <tr key={idx}>
+                            <td className="py-2 px-3 font-semibold text-slate-900">{c.customer_name}</td>
+                            <td className="py-2 px-3 text-center font-mono">{c.doc_count}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(c.net_sales)}</td>
+                            <td className="py-2 px-3 text-right font-mono text-rose-600">฿{formatCurrency(c.balance_due)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={salesCustomerPaged.total}
+                  currentPage={salesCustomerPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('sales_customer', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
 
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-bold text-slate-800">ยอดขายรายเดือน (พ.ศ.)</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">เดือน (ค.ศ./พ.ศ.)</th><th className="py-2 px-3 text-center">จำนวนบิล</th><th className="py-2 px-3 text-right">ก่อน VAT</th><th className="py-2 px-3 text-right">รวมทั้งสิ้น</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(salesData?.by_month || []).length === 0 ? (
-                      <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีข้อมูลรายเดือน</td></tr>
-                    ) : (
-                      salesData.by_month.map((m) => (
-                        <tr key={m.month}>
-                          <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
-                          <td className="py-2 px-3 text-center font-mono">{m.doc_count}</td>
-                          <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(m.price_before_vat)}</td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(m.grand_total)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">เดือน (ค.ศ./พ.ศ.)</th><th className="py-2 px-3 text-center">จำนวนบิล</th><th className="py-2 px-3 text-right">ก่อน VAT</th><th className="py-2 px-3 text-right">รวมทั้งสิ้น</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {salesMonthPaged.total === 0 ? (
+                        <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีข้อมูลรายเดือน</td></tr>
+                      ) : (
+                        salesMonthPaged.rows.map((m) => (
+                          <tr key={m.month}>
+                            <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
+                            <td className="py-2 px-3 text-center font-mono">{m.doc_count}</td>
+                            <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(m.price_before_vat)}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(m.grand_total)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={salesMonthPaged.total}
+                  currentPage={salesMonthPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('sales_month', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
             </div>
           </>
@@ -700,7 +814,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
             </div>
 
             <div className="card-fit-hd">
-              <div className="table-fit-hd">
+              <div ref={tableRef} className="table-fit-hd">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
@@ -713,10 +827,10 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(purchasingData?.open_orders || []).length === 0 ? (
+                    {purchasingPaged.total === 0 ? (
                       <tr><td colSpan={6} className="py-10 text-center text-slate-400">ไม่มีใบขอซื้อหรือใบสั่งซื้อค้างดำเนินการ</td></tr>
                     ) : (
-                      purchasingData.open_orders.map((o) => (
+                      purchasingPaged.rows.map((o) => (
                         <tr key={o.id} className="hover:bg-slate-50">
                           <td className="py-2 px-3.5"><div className="font-mono font-bold">{o.doc_number}</div><div className="text-[10px] text-slate-400">{formatThaiDate(o.doc_date)}</div></td>
                           <td className="py-2 px-3 font-semibold text-slate-900">{o.vendor_name}</td>
@@ -730,6 +844,16 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                   </tbody>
                 </table>
               </div>
+              {!loading && (
+                <PaginationBar
+                  totalItems={purchasingPaged.total}
+                  currentPage={purchasingPaged.page}
+                  pageSize={autoPageSize}
+                  onPageChange={setPage}
+                  autoFit
+                  compact
+                />
+              )}
             </div>
           </>
         )}
@@ -759,50 +883,70 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
               </div>
             </div>
 
-            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs">
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs items-start">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-rose-50/70 border-b border-slate-200 font-bold text-rose-900">สินค้าถึงจุดสั่งซื้อ (Reorder Point)</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">SKU / สินค้า</th><th className="py-2 px-3 text-right">คงเหลือ</th><th className="py-2 px-3 text-right">ขั้นต่ำ</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(inventoryData?.low_stock || []).length === 0 ? (
-                      <tr><td colSpan={3} className="py-8 text-center text-slate-400">สต๊อคทุกรายการอยู่ในเกณฑ์ปกติ</td></tr>
-                    ) : (
-                      inventoryData.low_stock.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-2 px-3"><span className="font-mono text-indigo-700 mr-1.5">{p.sku}</span><span className="font-semibold">{p.name}</span></td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">{p.stock_qty} {p.unit}</td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-500">{p.min_stock_qty} {p.unit}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">SKU / สินค้า</th><th className="py-2 px-3 text-right">คงเหลือ</th><th className="py-2 px-3 text-right">ขั้นต่ำ</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {invLowPaged.total === 0 ? (
+                        <tr><td colSpan={3} className="py-8 text-center text-slate-400">สต๊อคทุกรายการอยู่ในเกณฑ์ปกติ</td></tr>
+                      ) : (
+                        invLowPaged.rows.map((p) => (
+                          <tr key={p.id}>
+                            <td className="py-2 px-3"><span className="font-mono text-indigo-700 mr-1.5">{p.sku}</span><span className="font-semibold">{p.name}</span></td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">{p.stock_qty} {p.unit}</td>
+                            <td className="py-2 px-3 text-right font-mono text-slate-500">{p.min_stock_qty} {p.unit}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={invLowPaged.total}
+                  currentPage={invLowPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('inv_low', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
 
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-bold text-slate-800">สรุปเบิกใช้วัสดุแยกตามโครงการ (ISS)</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">โครงการ</th><th className="py-2 px-3 text-right">ใบเบิก</th><th className="py-2 px-3 text-right">จำนวน</th>{canViewCost && <th className="py-2 px-3 text-right">ต้นทุนรวม</th>}</tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(inventoryData?.by_project || []).length === 0 ? (
-                      <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการเบิกวัสดุ</td></tr>
-                    ) : (
-                      inventoryData.by_project.map((r, idx) => (
-                        <tr key={idx}>
-                          <td className="py-2 px-3 font-semibold text-slate-900">{r.project_code} — {r.project_name}</td>
-                          <td className="py-2 px-3 text-right font-mono">{r.issue_count}</td>
-                          <td className="py-2 px-3 text-right font-mono">{r.total_qty}</td>
-                          {canViewCost && <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.total_cost || 0)}</td>}
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">โครงการ</th><th className="py-2 px-3 text-right">ใบเบิก</th><th className="py-2 px-3 text-right">จำนวน</th>{canViewCost && <th className="py-2 px-3 text-right">ต้นทุนรวม</th>}</tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {invProjPaged.total === 0 ? (
+                        <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการเบิกวัสดุ</td></tr>
+                      ) : (
+                        invProjPaged.rows.map((r, idx) => (
+                          <tr key={idx}>
+                            <td className="py-2 px-3 font-semibold text-slate-900">{r.project_code} — {r.project_name}</td>
+                            <td className="py-2 px-3 text-right font-mono">{r.issue_count}</td>
+                            <td className="py-2 px-3 text-right font-mono">{r.total_qty}</td>
+                            {canViewCost && <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.total_cost || 0)}</td>}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={invProjPaged.total}
+                  currentPage={invProjPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('inv_proj', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
             </div>
           </>
@@ -837,53 +981,78 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
               </div>
             </div>
 
-            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs">
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="card-fit-hd p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-y-auto text-xs items-start">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-bold text-slate-800">กระแสเงินสดรับ-จ่าย รายเดือน</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">เดือน</th><th className="py-2 px-3 text-right">รับเข้า (+)</th><th className="py-2 px-3 text-right">จ่ายออก (-)</th><th className="py-2 px-3 text-right">สุทธิ</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(cashflowData?.by_month || []).length === 0 ? (
-                      <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการรับ-จ่ายเงิน</td></tr>
-                    ) : (
-                      cashflowData.by_month.map((m) => (
-                        <tr key={m.month}>
-                          <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
-                          <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(m.inflow)}</td>
-                          <td className="py-2 px-3 text-right font-mono text-rose-700">฿{formatCurrency(m.outflow)}</td>
-                          <td className={`py-2 px-3 text-right font-mono font-bold ${m.net >= 0 ? 'text-indigo-700' : 'text-rose-700'}`}>฿{formatCurrency(m.net)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">เดือน</th><th className="py-2 px-3 text-right">รับเข้า (+)</th><th className="py-2 px-3 text-right">จ่ายออก (-)</th><th className="py-2 px-3 text-right">สุทธิ</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cfMonthPaged.total === 0 ? (
+                        <tr><td colSpan={4} className="py-8 text-center text-slate-400">ยังไม่มีรายการรับ-จ่ายเงิน</td></tr>
+                      ) : (
+                        cfMonthPaged.rows.map((m) => (
+                          <tr key={m.month}>
+                            <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
+                            <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(m.inflow)}</td>
+                            <td className="py-2 px-3 text-right font-mono text-rose-700">฿{formatCurrency(m.outflow)}</td>
+                            <td className={`py-2 px-3 text-right font-mono font-bold ${m.net >= 0 ? 'text-indigo-700' : 'text-rose-700'}`}>฿{formatCurrency(m.net)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={cfMonthPaged.total}
+                  currentPage={cfMonthPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('cf_month', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
 
-              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 font-bold text-slate-800">ยอดคงเหลือสภาพคล่อง (ธนาคาร & เงินสดย่อย)</div>
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                    <tr><th className="py-2 px-3">บัญชี / วงเงิน</th><th className="py-2 px-3">เลขบัญชี / รหัส</th><th className="py-2 px-3 text-right">คงเหลือ</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(cashflowData?.liquidity?.bank_accounts || []).map((b) => (
-                      <tr key={`ba-${b.id}`}>
-                        <td className="py-2 px-3 font-semibold">{b.bank_name} — {b.account_name}</td>
-                        <td className="py-2 px-3 font-mono text-slate-500">{b.account_no}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(b.computed_balance)}</td>
-                      </tr>
-                    ))}
-                    {(cashflowData?.liquidity?.petty_cash_funds || []).map((f) => (
-                      <tr key={`pf-${f.id}`}>
-                        <td className="py-2 px-3 font-semibold text-emerald-800">[สดย่อย] {f.fund_name}</td>
-                        <td className="py-2 px-3 font-mono text-slate-500">{f.fund_code}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(f.current_balance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                      <tr><th className="py-2 px-3">บัญชี / วงเงิน</th><th className="py-2 px-3">เลขบัญชี / รหัส</th><th className="py-2 px-3 text-right">คงเหลือ</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {cfLiquidityPaged.total === 0 ? (
+                        <tr><td colSpan={3} className="py-8 text-center text-slate-400">ยังไม่มีบัญชีธนาคารหรือวงเงินสดย่อย</td></tr>
+                      ) : (
+                        cfLiquidityPaged.rows.map((item) =>
+                          item._kind === 'bank' ? (
+                            <tr key={`ba-${item.id}`}>
+                              <td className="py-2 px-3 font-semibold">{item.bank_name} — {item.account_name}</td>
+                              <td className="py-2 px-3 font-mono text-slate-500">{item.account_no}</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(item.computed_balance)}</td>
+                            </tr>
+                          ) : (
+                            <tr key={`pf-${item.id}`}>
+                              <td className="py-2 px-3 font-semibold text-emerald-800">[สดย่อย] {item.fund_name}</td>
+                              <td className="py-2 px-3 font-mono text-slate-500">{item.fund_code}</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(item.current_balance)}</td>
+                            </tr>
+                          )
+                        )
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={cfLiquidityPaged.total}
+                  currentPage={cfLiquidityPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={(p) => setSubPage('cf_liq', p)}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
             </div>
           </>

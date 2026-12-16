@@ -1,5 +1,27 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิลพร้อมกัน + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
+
+- **งานที่เสร็จ**:
+  1. **Backend ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js))**:
+     - อัปเดต `recomputeDocPaymentState(docId)` ให้คำนวณยอดหัก ณ ที่จ่าย/ประกันผลงาน/ค่าปรับส่วนเพิ่มที่หัก ณ วันรับชำระ (`extraWht`, `extraRet`, `extraPen`) เพื่อปิดยอด `balance_due` และสถานะ `รับชำระครบแล้ว` ได้ถูกต้องแม้บิลต้นทางไม่ได้ตั้งหัก ณ ที่จ่ายไว้ล่วงหน้า (สอดคล้องกับ `autoPostSalePayment` ใน `server/accountingEngine.js`)
+     - เพิ่มตัวกรอง `unpaid_only=1` และ `customer_name` ใน `GET /api/sale/documents`
+     - เพิ่ม API `POST /api/sale/payments/batch` สำหรับรับชำระหลายบิลพร้อมกันใน Transaction เดียว (สร้างใบเสร็จรับเงิน `RC` รวม 1 ฉบับพร้อมรายการอ้างอิงทุกบิลที่ชำระ, บันทึก `sale_payments` แยกตามบิล, อัปเดตสถานะบิล/งวดสัญญา และลงบัญชี GL อัตโนมัติ)
+  2. **Frontend ([SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx), [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))**:
+     - เพิ่มปุ่มเลือกอัตราหัก ณ ที่จ่ายด่วน (`ไม่หัก 0%`, **`หน่วยงานรัฐ (1%)`**, `บริการ 3%`, `ค่าเช่า 5%`) และช่องกรอก `หัก ณ ที่จ่าย (บาท)` ที่คำนวณยอดรับโอนสุทธิอัตโนมัติ (พร้อมเลือก `กรมบัญชีกลาง (GFMIS / KTB Corporate)` ให้อัตโนมัติเมื่อเลือก 1%)
+     - เพิ่มโหมด **`ชำระบิลเดียว` / `ชำระหลายบิล`** ใน `SalePaymentModal.jsx` และช่องติ๊กเลือกบิลค้างชำระของลูกค้ารายเดียวกัน + ปุ่ม **`รับชำระรวม (N บิล)`** ใน `SaleDocumentsPage.jsx`
+- **การตรวจสอบ**: `node --check ppit-sale/server/routes/saleRoutes.js`, `npm.cmd --prefix client run build` (`1768 modules`, `4.55s`) และ `git diff --check` ผ่าน
+- **งานค้าง**: รอผล `tests/run-isolated.js` (เครื่องนี้ใช้ Node `v22.11.0`) และ deploy บน VM หากผู้ใช้สั่ง
+
+## 2026-12-16 12:10 เวลาไทย · เพิ่มระบบแบ่งหน้า (Pagination) และ Scrollbar ให้หน้าศูนย์รายงาน ERP และหน้าที่เกี่ยวข้องใน PPIT Sale
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `PaginationBar` (`useAutoFitPageSize` / `usePageSize`) ครบทั้ง 6 แท็บใน [ErpReportsPage.jsx](../ppit-sale/client/pages/ErpReportsPage.jsx) ได้แก่ `AR/AP Aging & Retention` (รวมตาราง AR Retention และ AP Retention), `Project Costing (BOQ+VO)`, `ยอดขาย & อัตราปิดการขาย`, `จัดซื้อ & ค้างรับ PO/WO`, `คลังสินค้า & เบิกเข้าโครงการ` และ `กระแสเงินสด & สภาพคล่อง` พร้อมเปิด `overflow-y-auto!` สำหรับกริดตารางคู่
+  2. เพิ่ม `PaginationBar` ให้ตารางที่ยังไม่มีการแบ่งหน้าใน [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx) (`sales_vat`, `purchase_vat`, `wht` + `overflow-y-auto!` ใน `pp30`), [FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx) (`bankTxs`, `assets`, `pettyVouchers`, `cashAdvances`), [BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx) (`branches`, `filteredStock`, `transfers`) และ [OpeningBalancesPage.jsx](../ppit-sale/client/pages/OpeningBalancesPage.jsx) (แบ่งหน้าสินค้าคงเหลือ + `overflow-y-auto!` สำหรับฟอร์มยอดยกมา)
+  3. เพิ่ม `overflow-y-auto!` สำหรับมุมมองที่ไม่ได้แบ่งหน้าใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) (ผังบัญชีแบบ Tree, งบการเงิน, ปิดงวดบัญชี) และ [SaleDashboardPage.jsx](../ppit-sale/client/pages/SaleDashboardPage.jsx)
+- **การตรวจสอบ**: รัน `npm.cmd --prefix client run build` ผ่าน (`1768 modules transformed`, `✓ built in 4.73s`) และ `git diff --check` ผ่าน
+- **งานค้าง**: รอทดสอบ integration (`tests/run-isolated.js`) และ deploy บน VM หากผู้ใช้สั่ง
+
 ## 2026-12-15 21:55 เวลาไทย · เพิ่มตั้งค่าข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตตัวล้างข้อมูล Sale
 
 - **งานที่เสร็จ**:

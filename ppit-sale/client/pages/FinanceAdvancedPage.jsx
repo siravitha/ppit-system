@@ -1,5 +1,5 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Landmark,
   Building,
@@ -22,6 +22,7 @@ import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 import EditableSelect from '../../../client/src/components/EditableSelect';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
+import PaginationBar, { useAutoFitPageSize, usePageSize } from '../../../client/src/components/PaginationBar';
 
 export default function FinanceAdvancedPage({ defaultTab = '', currentUser, notify }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
@@ -43,6 +44,33 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
   const [pettyVouchers, setPettyVouchers] = useState([]);
   const [cashAdvances, setCashAdvances] = useState([]);
   const [projects, setProjects] = useState([]);
+  const tableRef = useRef(null);
+  const [page, setPage] = useState(1);
+  const [subPageSize, setSubPageSize] = usePageSize('finance_adv_sub', 10);
+
+  const autoPageSize = useAutoFitPageSize(tableRef, {
+    rowHeight: 48,
+    headerHeight: 38,
+    minRows: 5,
+    watch: `${tab}:${selectedBankId}`
+  });
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, selectedBankId]);
+
+  function slicePaged(rows, size) {
+    const list = Array.isArray(rows) ? rows : [];
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const start = (safePage - 1) * size;
+    return { rows: list.slice(start, start + size), total: list.length, page: safePage };
+  }
+
+  const bankPaged = slicePaged(bankTxs, autoPageSize);
+  const assetPaged = slicePaged(assets, autoPageSize);
+  const pettyPaged = slicePaged(pettyVouchers, subPageSize);
+  const advancePaged = slicePaged(cashAdvances, subPageSize);
 
   const [fundForm, setFundForm] = useState({ fund_name: '', limit_amount: '10000' });
   const [pcvForm, setPcvForm] = useState({
@@ -261,7 +289,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
               )}
             </div>
 
-            <div className="table-fit-hd">
+            <div ref={tableRef} className="table-fit-hd">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -273,14 +301,14 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {bankTxs.length === 0 ? (
+                  {bankPaged.total === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-10 text-center text-slate-400">
                         ยังไม่มีรายการเดินบัญชี กด "+ เพิ่มบัญชีธนาคาร" แล้วนำเข้าไฟล์ CSV/Excel Statement (คอลัมน์: วันที่, รายการ, อ้างอิง, เงินเข้า, เงินออก, คงเหลือ)
                       </td>
                     </tr>
                   ) : (
-                    bankTxs.map((tx) => (
+                    bankPaged.rows.map((tx) => (
                       <tr key={tx.id}>
                         <td className="py-2 px-3 whitespace-nowrap">{formatThaiDate(tx.tx_date)}</td>
                         <td className="py-2 px-3">
@@ -310,6 +338,14 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              totalItems={bankPaged.total}
+              currentPage={bankPaged.page}
+              pageSize={autoPageSize}
+              onPageChange={setPage}
+              autoFit
+              compact
+            />
           </>
         )}
 
@@ -330,7 +366,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
               )}
             </div>
 
-            <div className="table-fit-hd">
+            <div ref={tableRef} className="table-fit-hd">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -345,7 +381,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {assets.map((a) => (
+                  {assetPaged.rows.map((a) => (
                     <tr key={a.id}>
                       <td className="py-2 px-3 font-mono font-bold text-indigo-700">{a.asset_code}</td>
                       <td className="py-2 px-3">
@@ -377,6 +413,14 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                 </tbody>
               </table>
             </div>
+            <PaginationBar
+              totalItems={assetPaged.total}
+              currentPage={assetPaged.page}
+              pageSize={autoPageSize}
+              onPageChange={setPage}
+              autoFit
+              compact
+            />
           </>
         )}
 
@@ -532,8 +576,9 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                 )}
               </div>
 
-              <div className="lg:col-span-8 border border-slate-200 rounded-2xl overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="lg:col-span-8 border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
                     <tr>
                       <th className="py-2 px-3">เลขที่ / วันที่</th>
@@ -544,12 +589,12 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {pettyVouchers.length === 0 ? (
+                    {pettyPaged.total === 0 ? (
                       <tr>
                         <td colSpan={5} className="py-8 text-center text-slate-400">ยังไม่มีรายการเบิกจ่ายเงินสดย่อย</td>
                       </tr>
                     ) : (
-                      pettyVouchers.map((v) => (
+                      pettyPaged.rows.map((v) => (
                         <tr key={v.id}>
                           <td className="py-2 px-3">
                             <div className="font-mono font-bold">{v.voucher_no}</div>
@@ -584,6 +629,15 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                     )}
                   </tbody>
                 </table>
+                </div>
+                <PaginationBar
+                  totalItems={pettyPaged.total}
+                  currentPage={pettyPaged.page}
+                  pageSize={subPageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={setSubPageSize}
+                  compact
+                />
               </div>
             </div>
           </div>
@@ -657,8 +711,9 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
               </form>
             )}
 
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
                   <tr>
                     <th className="py-2 px-3">เลขที่ / วันที่</th>
@@ -670,12 +725,12 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {cashAdvances.length === 0 ? (
+                  {advancePaged.total === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400">ยังไม่มีรายการเบิกเงินทดรองหน้างาน</td>
                     </tr>
                   ) : (
-                    cashAdvances.map((ca) => (
+                    advancePaged.rows.map((ca) => (
                       <tr key={ca.id}>
                         <td className="py-2 px-3">
                           <div className="font-mono font-bold">{ca.advance_no}</div>
@@ -750,6 +805,15 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                   )}
                 </tbody>
               </table>
+              </div>
+              <PaginationBar
+                totalItems={advancePaged.total}
+                currentPage={advancePaged.page}
+                pageSize={subPageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setSubPageSize}
+                compact
+              />
             </div>
 
             {settleTarget && (

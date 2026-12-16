@@ -799,7 +799,12 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
           </div>
         )}
 
-        <div ref={tableRef} className="table-fit-hd p-3">
+        <div
+          ref={tableRef}
+          className={`table-fit-hd p-3 ${
+            (tab === 'coa' && coaViewMode === 'tree') || tab === 'statements' || tab === 'periods' ? 'overflow-y-auto!' : ''
+          }`}
+        >
           {loading ? (
             <div className="py-10 text-center text-xs text-slate-400">กำลังประมวลผลข้อมูลบัญชี...</div>
           ) : tab === 'journals' ? (

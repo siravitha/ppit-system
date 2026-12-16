@@ -4,6 +4,7 @@ import { apiRequest } from '../../../client/src/api';
 import { formatCurrency } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import PaginationBar, { usePageSize } from '../../../client/src/components/PaginationBar';
 
 export default function OpeningBalancesPage({ currentUser, notify }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
@@ -19,6 +20,8 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
     { account_code: '31000', description: 'ยอดยกมาทุนเรือนหุ้น', debit: '', credit: '' }
   ]);
   const [saving, setSaving] = useState(false);
+  const [stockPage, setStockPage] = useState(1);
+  const [stockPageSize, setStockPageSize] = usePageSize('opening_stock', 20);
 
   useEffect(() => {
     Promise.all([
@@ -113,7 +116,7 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
           )}
         </div>
 
-        <div className="table-fit-hd p-4">
+        <div className="table-fit-hd p-4 overflow-y-auto!">
           {tab === 'stock' ? (
             <form onSubmit={handleSaveStockOpening} className="space-y-3">
               <table className="w-full text-left border-collapse text-xs">
@@ -126,7 +129,11 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map((p) => (
+                  {(() => {
+                    const totalPages = Math.max(1, Math.ceil(products.length / stockPageSize));
+                    const safePage = Math.min(Math.max(1, stockPage), totalPages);
+                    return products.slice((safePage - 1) * stockPageSize, safePage * stockPageSize);
+                  })().map((p) => (
                     <tr key={p.id}>
                       <td className="py-1.5 px-3 font-mono text-indigo-700">{p.product_code || p.sku}</td>
                       <td className="py-1.5 px-3 font-medium text-slate-900 flex items-center gap-1.5">
@@ -148,6 +155,14 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
                   ))}
                 </tbody>
               </table>
+              <PaginationBar
+                totalItems={products.length}
+                currentPage={stockPage}
+                pageSize={stockPageSize}
+                onPageChange={setStockPage}
+                onPageSizeChange={setStockPageSize}
+                compact
+              />
               {canWrite && (
                 <div className="flex justify-end">
                   <button type="submit" disabled={saving} className="btn-primary bg-emerald-600 hover:bg-emerald-700">

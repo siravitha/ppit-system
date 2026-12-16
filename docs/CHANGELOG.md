@@ -1,5 +1,15 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 · ปรับปรุงการรับชำระเงิน (บิลเดียว / หลายบิลพร้อมกัน และหัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
+
+- เพิ่ม `POST /api/sale/payments/batch` และปรับ `recomputeDocPaymentState` ใน `saleRoutes.js` ให้รองรับการรับชำระหลายบิลในครั้งเดียวพร้อมออกใบเสร็จ `RC` รวม 1 ฉบับ และปิดยอดหนี้เมื่อหัก ณ ที่จ่าย ณ วันรับเงินได้ถูกต้องตรงกับ GL
+- อัปเกรด `SalePaymentModal.jsx` และ `SaleDocumentsPage.jsx` ให้สลับได้ทั้งโหมดชำระบิลเดียวและชำระหลายบิล พร้อมปุ่มลัดหัก ณ ที่จ่าย **`หน่วยงานรัฐ (1%)`** และคำนวณยอดรับโอนสุทธิอัตโนมัติ
+
+## 2026-12-16 · เพิ่มระบบแบ่งหน้า (Pagination) และ Scrollbar ให้ศูนย์รายงาน ERP และหน้าที่เกี่ยวข้องใน PPIT Sale
+
+- เพิ่ม `PaginationBar` (`useAutoFitPageSize` / `usePageSize`) ครบทุกแท็บและตารางย่อยใน `ErpReportsPage.jsx`, `TaxReportsPage.jsx`, `FinanceAdvancedPage.jsx`, `BranchWarehousePage.jsx` และ `OpeningBalancesPage.jsx`
+- เปิด `overflow-y-auto!` ในมุมมองที่ไม่เหมาะกับการแบ่งหน้า (เช่น ฟอร์มยอดยกมาผังบัญชี, งบการเงิน, ผังบัญชีแบบ Tree, สรุป ภ.พ.30 และตารางสรุป Dashboard) เพื่อไม่ให้ข้อมูลถูกตัดขอบ
+
 ## 2026-12-15 · เพิ่มเมนูข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตล้างข้อมูลระบบ Sale
 
 - **ตั้งค่า PPIT Sale**: เพิ่มเมนู `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company`), `ตั้งค่า Local AI (DGX)` (`sale_settings_ai`) และ `เปิด-ปิดหัวข้อเมนู Sale` (`sale_settings_menus` / `sale_menu_visibility`) ในหมวด 7 พร้อมเปิดแท็บ `company`, `ai` และ `menus` ใน `UsersSettingsPage.jsx` และกรอง Sidebar ของ PPIT Sale ตามการตั้งค่า

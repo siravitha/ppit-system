@@ -1,5 +1,18 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิล + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
+
+- [x] อัปเดต `recomputeDocPaymentState` และเพิ่ม `POST /api/sale/payments/batch` + ตัวกรอง `unpaid_only` / `customer_name` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js)
+- [x] เพิ่มช่องหัก ณ ที่จ่าย + ปุ่มลัด **`หน่วยงานรัฐ (1%)`** และโหมด **`ชำระบิลเดียว` / `ชำระหลายบิล`** ใน [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx)
+- [x] เพิ่มช่องเลือกหลายบิลและปุ่ม `รับชำระรวม (N บิล)` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)
+- [x] ตรวจ `node --check ppit-sale/server/routes/saleRoutes.js`, `npm.cmd --prefix client run build` (`1768 modules`, `4.55s`) และ `git diff --check` ผ่าน
+
+## 2026-12-16 12:10 เวลาไทย · เพิ่มระบบแบ่งหน้า (Pagination) และ Scrollbar ให้ศูนย์รายงาน ERP และหน้าที่เกี่ยวข้องใน PPIT Sale
+
+- [x] เพิ่ม `PaginationBar` (`1, 2, 3, 4...`) ครบทั้ง 6 แท็บและตารางย่อยทั้งหมดใน [ErpReportsPage.jsx](../ppit-sale/client/pages/ErpReportsPage.jsx)
+- [x] เพิ่ม `PaginationBar` และ/หรือ `overflow-y-auto!` ใน [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx), [FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx), [BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx), [OpeningBalancesPage.jsx](../ppit-sale/client/pages/OpeningBalancesPage.jsx), [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) และ [SaleDashboardPage.jsx](../ppit-sale/client/pages/SaleDashboardPage.jsx)
+- [x] รัน `npm.cmd --prefix client run build` (`1768 modules`, `4.73s`) และ `git diff --check` ผ่าน
+
 ## 2026-12-15 21:55 เวลาไทย · เพิ่มตั้งค่าข้อมูลบริษัท, Local AI, เปิด-ปิดหัวข้อเมนู ใน PPIT Sale และอัปเดตตัวล้างข้อมูล Sale
 
 - [x] เพิ่มเมนู `ข้อมูลบริษัทที่ใช้งานระบบ` (`sale_settings_company`) และ `ตั้งค่า Local AI (DGX)` (`sale_settings_ai`) ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)

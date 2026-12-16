@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, Warehouse, ArrowLeftRight, Plus, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 
 export default function BranchWarehousePage({ defaultTab = 'branches', currentUser, notify }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
@@ -16,6 +17,19 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
   const [selectedWh, setSelectedWh] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const tableRef = useRef(null);
+  const [page, setPage] = useState(1);
+
+  const pageSize = useAutoFitPageSize(tableRef, {
+    rowHeight: 44,
+    headerHeight: 38,
+    minRows: 6,
+    watch: `${tab}:${selectedWh}:${search}:${loading}`
+  });
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, selectedWh, search]);
 
   const [branchForm, setBranchForm] = useState({ code: '', name: '', tax_id: '', address: '', phone: '', is_headquarters: false });
   const [showBranchModal, setShowBranchModal] = useState(false);
@@ -190,7 +204,7 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
           )}
         </div>
 
-        <div className="table-fit-hd p-3">
+        <div ref={tableRef} className="table-fit-hd p-3">
           {loading ? (
             <div className="py-10 text-center text-xs text-slate-400">กำลังโหลดข้อมูลสาขาและคลังสินค้า...</div>
           ) : tab === 'branches' ? (
@@ -205,7 +219,11 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {branches.map((b) => (
+                {(() => {
+                  const totalPages = Math.max(1, Math.ceil(branches.length / pageSize));
+                  const safePage = Math.min(Math.max(1, page), totalPages);
+                  return branches.slice((safePage - 1) * pageSize, safePage * pageSize);
+                })().map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50/70">
                     <td className="py-2 px-3 font-mono font-bold text-indigo-700">{b.code}</td>
                     <td className="py-2 px-3 font-semibold text-slate-900">
@@ -240,7 +258,11 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStock.map((r, idx) => (
+                {(() => {
+                  const totalPages = Math.max(1, Math.ceil(filteredStock.length / pageSize));
+                  const safePage = Math.min(Math.max(1, page), totalPages);
+                  return filteredStock.slice((safePage - 1) * pageSize, safePage * pageSize);
+                })().map((r, idx) => (
                   <tr key={`${r.warehouse_id}-${r.product_id}-${idx}`} className="hover:bg-slate-50/70">
                     <td className="py-2 px-3">
                       <div className="font-semibold text-slate-800">{r.warehouse_name}</div>
@@ -275,7 +297,11 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                     <td colSpan={6} className="py-8 text-center text-slate-400">ยังไม่มีรายการโอนย้ายระหว่างคลัง</td>
                   </tr>
                 ) : (
-                  transfers.map((t) => (
+                  (() => {
+                    const totalPages = Math.max(1, Math.ceil(transfers.length / pageSize));
+                    const safePage = Math.min(Math.max(1, page), totalPages);
+                    return transfers.slice((safePage - 1) * pageSize, safePage * pageSize);
+                  })().map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50/70">
                       <td className="py-2 px-3">
                         <div className="font-mono font-bold text-indigo-700">{t.transfer_no}</div>
@@ -293,6 +319,16 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
             </table>
           )}
         </div>
+        {!loading && (
+          <PaginationBar
+            totalItems={tab === 'branches' ? branches.length : tab === 'warehouses' ? filteredStock.length : transfers.length}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            autoFit
+            compact
+          />
+        )}
       </div>
 
       {showBranchModal && (
