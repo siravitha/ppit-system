@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 22:25 เวลาไทย · แก้ไขระบบสืบค้นและซิงก์ DBD ใน PPIT Sale Partners (`20261215-r19`)
+
+- [x] แก้ไข `lookup-tax-id/:taxId`, `sync-dbd`, `search` และ `copy-from-doc` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- [x] เพิ่มการสลับรหัส `SGOV-` เป็น `SCUS-` อัตโนมัติหลังสืบค้น DBD ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- ppit-sale ppit-doc` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r19\ppit-release.tar.gz`
+
 ## 2026-12-16 22:18 เวลาไทย · เพิ่มฟังก์ชันเลือกและลบคู่ค้า/ลูกค้าหลายรายการ
 
 - [x] เพิ่ม `POST /api/sale/partners/bulk-delete` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ `POST /api/partners/bulk-delete` ใน [index.js](../server/index.js)

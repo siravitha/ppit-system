@@ -47,20 +47,42 @@ function registerSalePartnerRoutes(app) {
     try {
       const digits = normalizeTaxIdDigits(req.params.taxId);
       if (digits.length !== 13) {
-        return res.status(400).json({ error: 'กรุณาระบุเลขประจำตัวผู้เสียภาษี 13 หลัก' });
+        return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลักให้ครบถ้วน' });
       }
-      const data = await lookupDbdByTaxId(digits);
-      if (!data) {
-        return res.status(404).json({ error: `ไม่พบข้อมูลนิติบุคคลเลขประจำตัวผู้เสียภาษี ${digits} ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า` });
+      const excludeId = Number(req.query.exclude_id || 0);
+      const existing = db
+        .prepare(
+          `SELECT id, partner_code, name, sector, org_type, tax_id, branch_code, is_active
+           FROM sale_partners
+           WHERE REPLACE(REPLACE(COALESCE(tax_id, ''), '-', ''), ' ', '') = ?
+             AND (? = 0 OR id != ?)
+           ORDER BY id ASC
+           LIMIT 5`
+        )
+        .all(digits, excludeId, excludeId);
+
+      if (req.query.skip_external === '1') {
+        return res.json({
+          ok: true,
+          tax_id: digits,
+          existing,
+          found: false,
+          source: 'local',
+          data: null,
+          meta: null,
+          message: existing.length ? 'พบเลขผู้เสียภาษีนี้ในระบบแล้ว' : 'ยังไม่พบในระบบ'
+        });
       }
-      res.json({ data });
+
+      const dbd = await lookupDbdByTaxId(digits);
+      res.json({ ok: true, tax_id: digits, existing, ...dbd });
     } catch (err) {
       res.status(400).json({ error: err.message || 'ค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้าไม่สำเร็จ' });
     }
   });
 
   app.get('/api/sale/partners', ...requireSalePartnersRead, (req, res) => {
-    const { q = '', sector = '', partner_role = '', active_only = '' } = req.query;
+    const { q = '', search = '', sector = '', partner_role = '', active_only = '' } = req.query;
     const where = ['1=1'];
     const params = [];
     if (active_only === '1' || active_only === 'true') {
@@ -74,8 +96,9 @@ function registerSalePartnerRoutes(app) {
       where.push('(p.partner_role = ? OR p.partner_role = \'both\' OR p.partner_role = \'all\')');
       params.push(partner_role);
     }
-    if (String(q).trim()) {
-      const like = `%${String(q).trim()}%`;
+    const keyword = String(search || q || '').trim();
+    if (keyword) {
+      const like = `%${keyword}%`;
       where.push('(p.name LIKE ? OR p.short_name LIKE ? OR p.partner_code LIKE ? OR p.tax_id LIKE ? OR p.province LIKE ?)');
       params.push(like, like, like, like, like);
     }
@@ -272,21 +295,51 @@ function registerSalePartnerRoutes(app) {
       if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า' });
       const digits = normalizeTaxIdDigits(req.body?.tax_id || existing.tax_id);
       if (digits.length !== 13) return res.status(400).json({ error: 'กรุณาระบุเลขประจำตัวผู้เสียภาษี 13 หลัก' });
-      const data = await lookupDbdByTaxId(digits);
-      if (!data) return res.status(404).json({ error: 'ไม่พบข้อมูลนิติบุคคลในระบบ DBD' });
+      const dbd = await lookupDbdByTaxId(digits);
+      if (!dbd?.found || !dbd?.data) {
+        return res.json({ ok: false, message: dbd?.message || 'ไม่พบข้อมูลนิติบุคคลในระบบ DBD' });
+      }
+      const d = dbd.data;
+      const fullAddr =
+        d.address ||
+        [
+          d.address_no,
+          d.address_building,
+          d.address_moo ? `หมู่ ${d.address_moo}` : '',
+          d.address_soi ? `ซอย ${d.address_soi}` : '',
+          d.address_road ? `ถนน ${d.address_road}` : '',
+          d.address_subdistrict,
+          d.address_district,
+          d.province,
+          d.postal_code
+        ]
+          .filter(Boolean)
+          .join(' ');
 
       db.prepare(
         `UPDATE sale_partners
          SET name = COALESCE(NULLIF(?, ''), name),
+             sector = COALESCE(NULLIF(?, ''), sector),
+             org_type = COALESCE(NULLIF(?, ''), org_type),
              tax_id = ?,
+             branch_code = COALESCE(NULLIF(?, ''), branch_code),
              address = COALESCE(NULLIF(?, ''), address),
              province = COALESCE(NULLIF(?, ''), province),
              updated_at = datetime('now', 'localtime')
          WHERE id = ?`
-      ).run(data.name || '', digits, data.address || '', data.province || '', existing.id);
+      ).run(
+        d.name || '',
+        d.sector || '',
+        d.org_type || '',
+        digits,
+        d.branch_code || '',
+        fullAddr || '',
+        d.province || '',
+        existing.id
+      );
 
       const updated = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(existing.id);
-      res.json({ partner: updated, dbd: data, message: 'ซิงค์ข้อมูล DBD สำเร็จ' });
+      res.json({ ok: true, data: updated, partner: updated, dbd, message: 'อัปเดตข้อมูลล่าสุดจาก DBD เรียบร้อยแล้ว' });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -326,7 +379,7 @@ function registerSalePartnerRoutes(app) {
       }
     });
     logActivity(req.user, 'IMPORT', 'sale_partners', null, `คัดลอกคู่ค้าจาก PPIT Doc เข้า PPIT Sale: เพิ่ม ${copied} ราย (ซ้ำข้าม ${skipped} ราย)`, req);
-    res.json({ ok: true, copied, skipped, message: `คัดลอกคู่ค้าจาก PPIT Doc สำเร็จ ${copied} ราย (ซ้ำข้าม ${skipped} ราย)` });
+    res.json({ ok: true, inserted: copied, copied, skipped, message: `คัดลอกคู่ค้าจาก PPIT Doc สำเร็จ ${copied} ราย (ซ้ำข้าม ${skipped} ราย)` });
   });
 
   app.post('/api/sale/partners/bulk-delete', ...requireDelete, (req, res) => {

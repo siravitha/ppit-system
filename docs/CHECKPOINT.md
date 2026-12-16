@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 22:25 เวลาไทย · แก้ไขระบบสืบค้นและซิงก์ DBD ใน PPIT Sale Partners (`20261215-r19`)
+
+- **งานที่เสร็จ**:
+  - **DBD Lookup & Sync** ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)): แก้ไข `GET /api/sale/partners/lookup-tax-id/:taxId` และ `POST /api/sale/partners/:id/sync-dbd` ให้ตรวจซ้ำใน `sale_partners` และกระจายโครงสร้างผลลัพธ์ `lookupDbdByTaxId` (`ok, found, data, meta, source, message, existing`) ให้ตรงกับฝั่ง Frontend (`PartnersPage.jsx`), รองรับพารามิเตอร์ `search` ใน `GET /api/sale/partners` และส่ง `inserted` ใน `POST /api/sale/partners/copy-from-doc`
+  - **Auto Code Switch** ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)): รองรับการสลับรหัส `SGOV-` เป็น `SCUS-` อัตโนมัติเมื่อสืบค้น DBD แล้วพบว่าเป็นนิติบุคคลเอกชน
+- **การตรวจสอบ**:
+  - `node --check ppit-sale/server/routes/salePartnerRoutes.js` และ `git diff --check -- ppit-sale ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r19\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r19` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-16 22:18 เวลาไทย · เพิ่มฟังก์ชันเลือกและลบคู่ค้า/ลูกค้าหลายรายการ (`20261215-r18`)
 
 - **งานที่เสร็จ**:

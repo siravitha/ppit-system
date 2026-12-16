@@ -263,7 +263,7 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
 
       if (res.found && res.data) {
         let nextCode = null;
-        if (!editing && form.sector !== 'private' && (!form.partner_code || form.partner_code.startsWith('GOV-'))) {
+        if (!editing && form.sector !== 'private' && (!form.partner_code || form.partner_code.startsWith('GOV-') || form.partner_code.startsWith('SGOV-'))) {
           nextCode = await fetchNextCode('private');
         }
         const d = res.data;
