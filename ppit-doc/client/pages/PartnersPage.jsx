@@ -21,7 +21,8 @@ import {
   UserCheck,
   GitMerge,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  Copy
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
@@ -128,9 +129,13 @@ const EMPTY_FORM = {
   contacts: []
 };
 
-export default function PartnersPage({ currentUser, notify }) {
+export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
+  const isSaleScope = scope === 'sale';
+  const apiBase = isSaleScope ? '/api/sale/partners' : '/api/partners';
+  const centralEvent = isSaleScope ? 'SALE_PARTNERS' : 'PARTNERS';
   const isAdmin = currentUser?.role === 'admin';
-  const canWrite = hasPerm(currentUser, 'can_write_docs');
+  const canWrite = hasPerm(currentUser, isSaleScope ? 'can_write_sale' : 'can_write_docs');
+  const [copyingFromDoc, setCopyingFromDoc] = useState(false);
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
@@ -175,7 +180,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setDupOpen(true);
     setDupLoading(true);
     try {
-      const res = await apiRequest('/api/partners/duplicates');
+      const res = await apiRequest(`${apiBase}/duplicates`);
       setDupPairs(res.data || []);
     } catch (err) {
       notify(err.message, 'error');
@@ -194,10 +199,10 @@ export default function PartnersPage({ currentUser, notify }) {
       return;
     }
     try {
-      await apiRequest(`/api/partners/${keep.id}/merge`, { method: 'POST', body: { drop_id: drop.id } });
+      await apiRequest(`${apiBase}/${keep.id}/merge`, { method: 'POST', body: { drop_id: drop.id } });
       notify('รวมรายการคู่ค้าเรียบร้อยแล้ว');
-      notifyCentralUpdate('PARTNERS');
-      const res = await apiRequest('/api/partners/duplicates');
+      notifyCentralUpdate(centralEvent);
+      const res = await apiRequest(`${apiBase}/duplicates`);
       setDupPairs(res.data || []);
       loadData();
     } catch (err) {
@@ -215,8 +220,8 @@ export default function PartnersPage({ currentUser, notify }) {
       if (activeOnly) qs.set('active_only', '1');
 
       const [listRes, sumRes] = await Promise.all([
-        apiRequest(`/api/partners?${qs.toString()}`),
-        apiRequest('/api/partners/summary')
+        apiRequest(`${apiBase}?${qs.toString()}`),
+        apiRequest(`${apiBase}/summary`)
       ]);
       setPartners(listRes.data || []);
       if (sumRes.summary) setSummary(sumRes.summary);
@@ -225,7 +230,7 @@ export default function PartnersPage({ currentUser, notify }) {
     } finally {
       setLoading(false);
     }
-  }, [sectorFilter, roleFilter, search, activeOnly, notify]);
+  }, [apiBase, sectorFilter, roleFilter, search, activeOnly, notify]);
 
   useEffect(() => {
     const t = setTimeout(loadData, 150);
@@ -234,7 +239,7 @@ export default function PartnersPage({ currentUser, notify }) {
 
   async function fetchNextCode(sector) {
     try {
-      const res = await apiRequest(`/api/partners/next-code?sector=${sector}`);
+      const res = await apiRequest(`${apiBase}/next-code?sector=${sector}`);
       return res.partner_code || '';
     } catch {
       return '';
@@ -251,7 +256,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setTaxLookupInfo(null);
     try {
       const qs = editing?.id ? `?exclude_id=${editing.id}` : '';
-      const res = await apiRequest(`/api/partners/lookup-tax-id/${digits}${qs}`);
+      const res = await apiRequest(`${apiBase}/lookup-tax-id/${digits}${qs}`);
       setTaxLookupInfo(res);
 
       if (res.found && res.data) {
@@ -337,7 +342,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setTaxLookupBusy(false);
     setTaxLookupInfo(null);
     try {
-      const res = await apiRequest(`/api/partners/${row.id}`);
+      const res = await apiRequest(`${apiBase}/${row.id}`);
       const d = res.data || row;
       const hasStructured = Boolean(
         d.address_line ||
@@ -409,7 +414,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setDetailPartner(row);
     setDetailLoading(true);
     try {
-      const res = await apiRequest(`/api/partners/${row.id}`);
+      const res = await apiRequest(`${apiBase}/${row.id}`);
       setDetailPartner(res.data);
     } catch (err) {
       notify(err.message, 'error');
@@ -422,11 +427,11 @@ export default function PartnersPage({ currentUser, notify }) {
     if (!partner?.id) return;
     setSyncingDbdId(partner.id);
     try {
-      const res = await apiRequest(`/api/partners/${partner.id}/sync-dbd`, { method: 'POST', body: {} });
+      const res = await apiRequest(`${apiBase}/${partner.id}/sync-dbd`, { method: 'POST', body: {} });
       if (res.ok && res.data) {
         setDetailPartner((prev) => (prev && prev.id === partner.id ? { ...prev, ...res.data } : res.data));
         notify(res.message || 'อัปเดตข้อมูลล่าสุดจาก DBD เรียบร้อยแล้ว');
-        notifyCentralUpdate('PARTNERS');
+        notifyCentralUpdate(centralEvent);
         loadData();
       } else {
         notify(res.message || 'ไม่สามารถดึงข้อมูลจาก DBD ได้', 'error');
@@ -479,14 +484,14 @@ export default function PartnersPage({ currentUser, notify }) {
     setSaving(true);
     try {
       if (editing) {
-        await apiRequest(`/api/partners/${editing.id}`, { method: 'PUT', body: form });
+        await apiRequest(`${apiBase}/${editing.id}`, { method: 'PUT', body: form });
         notify('อัปเดตข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว');
       } else {
-        await apiRequest('/api/partners', { method: 'POST', body: form });
+        await apiRequest(apiBase, { method: 'POST', body: form });
         notify('เพิ่มข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว');
       }
       setModalOpen(false);
-      notifyCentralUpdate('PARTNERS');
+      notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
       notify(err.message, 'error');
@@ -498,13 +503,29 @@ export default function PartnersPage({ currentUser, notify }) {
   async function handleDelete(row) {
     if (!window.confirm(`ยืนยันการลบ "${row.name}" (${row.partner_code}) ออกจากฐานข้อมูล ?`)) return;
     try {
-      await apiRequest(`/api/partners/${row.id}`, { method: 'DELETE' });
+      await apiRequest(`${apiBase}/${row.id}`, { method: 'DELETE' });
       notify('ลบข้อมูลเรียบร้อยแล้ว');
       if (detailPartner?.id === row.id) setDetailPartner(null);
-      notifyCentralUpdate('PARTNERS');
+      notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
       notify(err.message, 'error');
+    }
+  }
+
+  async function handleCopyFromDoc() {
+    if (!isSaleScope) return;
+    if (!window.confirm('คัดลอกรายชื่อคู่ค้า/ลูกค้าจากฐานข้อมูล PPIT Doc เข้ามาใน PPIT Sale (เฉพาะรายการที่ยังไม่มี)?')) return;
+    setCopyingFromDoc(true);
+    try {
+      const res = await apiRequest('/api/sale/partners/copy-from-doc', { method: 'POST', body: {} });
+      notify(`คัดลอกจาก PPIT Doc สำเร็จ: เพิ่มใหม่ ${res.inserted || 0} รายการ (ข้ามที่มีแล้ว ${res.skipped || 0} รายการ)`);
+      notifyCentralUpdate('SALE_PARTNERS');
+      loadData();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setCopyingFromDoc(false);
     }
   }
 
@@ -587,7 +608,7 @@ export default function PartnersPage({ currentUser, notify }) {
               ฐานข้อมูลคู่ค้า & ลูกค้า (หน่วยงานรัฐ / เอกชน)
             </h1>
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
-              ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล
+              {isSaleScope ? 'ฐานข้อมูลแยกเฉพาะ PPIT Sale' : 'ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล'}
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block truncate">
@@ -613,6 +634,18 @@ export default function PartnersPage({ currentUser, notify }) {
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               ส่งออก CSV
+            </button>
+          )}
+          {isSaleScope && canWrite && (
+            <button
+              type="button"
+              onClick={handleCopyFromDoc}
+              disabled={copyingFromDoc}
+              className="btn-secondary py-1.5! min-h-8!"
+              title="คัดลอกรายชื่อคู่ค้า/ลูกค้าจากฐานข้อมูล PPIT Doc เข้ามาใน PPIT Sale"
+            >
+              <Copy className="w-3.5 h-3.5 mr-1" />
+              {copyingFromDoc ? 'กำลังคัดลอก...' : 'คัดลอกจาก PPIT Doc'}
             </button>
           )}
           {canWrite && (

@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (20261215-r17) · แยกฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc
+
+- **Database & API**: เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` ใน `ppit-sale.db` พร้อมคอลัมน์ `sale_partner_id` ในตารางเอกสาร Sale/Purchase/GR/DO/PV/Journal และชุด API `/api/sale/partners*` (รวม `POST /api/sale/partners/copy-from-doc`)
+- **Import & Reset**: ปรับการนำเข้า FlowAccount (`flowaccountImportRoutes.js`) และการบันทึกเอกสาร (`saleRoutes.js`, `purchaseTaxRoutes.js`, `inventoryRoutes.js`) ให้ใช้ `sale_partners`/`sale_partner_id` รวมถึงอัปเดตตัวล้างข้อมูล (`adminOpsRoutes.js`)
+- **Frontend**: เพิ่ม `scope="sale"` ใน `PartnersPage.jsx`, `PartnerPicker.jsx`, `centralData.js`, `App.jsx` และ Modal ทั้ง 4 (`SaleDocFormModal`, `PurchaseFormModal`, `DeliveryOrderModal`, `GoodsReceiptModal`)
+- **Verification**: `node --check` 9 ไฟล์ฝั่งเซิร์ฟเวอร์และ `git diff --check` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz`
+
 ## 2026-12-16 (r25) · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ
 
 - **Layout & Overflow**: แก้ปัญหา `md:overflow-hidden` เป็น `overflow-y-auto` ใน `ApprovalsPage`, `AlertsPage`, `DashboardPage`, `UsersSettingsPage` และเพิ่ม `overflow-x-auto` ให้ตารางใน `SaleDocumentsPage`, `PurchasePage`, `StockIssueModal`, `PeriodicReportPage`, `PrintTemplatesManager`, `PurchaseGrPrintModal`, `EgpFeedPage`, `EgpReportsPage`, `UsersSettingsPage`

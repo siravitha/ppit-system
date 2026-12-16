@@ -44,6 +44,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
       tax_period: s.tax_period || (s.doc_date || today).slice(0, 7),
       status: s.status || defaultStatus,
       partner_id: s.partner_id ? String(s.partner_id) : '',
+      sale_partner_id: s.sale_partner_id ? String(s.sale_partner_id) : '',
       vendor_name: s.vendor_name || '',
       vendor_tax_id: s.vendor_tax_id || '',
       vendor_branch: s.vendor_branch || 'สำนักงานใหญ่',
@@ -187,13 +188,14 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
 
   function handleSelectPartner(p) {
     if (!p) {
-      setForm((prev) => ({ ...prev, partner_id: '' }));
+      setForm((prev) => ({ ...prev, partner_id: '', sale_partner_id: '' }));
       return;
     }
     const tax = String(p.tax_id || '').replace(/\D/g, '');
     setForm((prev) => ({
       ...prev,
-      partner_id: String(p.id),
+      partner_id: '',
+      sale_partner_id: String(p.id),
       vendor_name: p.name || prev.vendor_name,
       vendor_tax_id: p.tax_id || '',
       vendor_branch: p.branch_code || 'สำนักงานใหญ่',
@@ -363,7 +365,8 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
               <PartnerPicker
-                selectedPartnerId={form.partner_id}
+                scope="sale"
+                selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.vendor_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, vendor_name: v }))}
                 onSelectPartner={handleSelectPartner}

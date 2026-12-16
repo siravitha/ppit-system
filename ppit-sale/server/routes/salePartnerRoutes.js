@@ -1,0 +1,341 @@
+const {
+  db,
+  logActivity,
+  withImmediateTx,
+  generateNextSalePartnerCode
+} = require('../../../server/db');
+const { authenticate, requirePermission } = require('../../../server/auth');
+const { lookupDbdByTaxId, normalizeTaxIdDigits } = require('../../../server/dbdLookup');
+
+function registerSalePartnerRoutes(app) {
+  const requireSalePartnersRead = [authenticate, requirePermission('page_partners')];
+  const requireSalePartnersWrite = [authenticate, requirePermission('can_write_sale')];
+  const requireDelete = [authenticate, requirePermission('can_delete')];
+
+  app.get('/api/sale/partners/next-code', ...requireSalePartnersRead, (req, res) => {
+    const sector = req.query.sector === 'government' ? 'government' : 'private';
+    res.json({ partner_code: generateNextSalePartnerCode(sector) });
+  });
+
+  app.get('/api/sale/partners/summary', ...requireSalePartnersRead, (req, res) => {
+    const row = db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total,
+           SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_count,
+           SUM(CASE WHEN sector = 'government' THEN 1 ELSE 0 END) AS gov_count,
+           SUM(CASE WHEN sector = 'private' THEN 1 ELSE 0 END) AS private_count
+         FROM sale_partners`
+      )
+      .get();
+    res.json({ summary: row || { total: 0, active_count: 0, gov_count: 0, private_count: 0 } });
+  });
+
+  app.get('/api/sale/partners/duplicates', ...requireSalePartnersRead, (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT LOWER(TRIM(name)) AS norm_name, COUNT(*) AS cnt, GROUP_CONCAT(id) AS ids
+         FROM sale_partners
+         GROUP BY norm_name
+         HAVING cnt > 1`
+      )
+      .all();
+    res.json({ duplicates: rows });
+  });
+
+  app.get('/api/sale/partners/lookup-tax-id/:taxId', ...requireSalePartnersRead, async (req, res) => {
+    try {
+      const digits = normalizeTaxIdDigits(req.params.taxId);
+      if (digits.length !== 13) {
+        return res.status(400).json({ error: 'กรุณาระบุเลขประจำตัวผู้เสียภาษี 13 หลัก' });
+      }
+      const data = await lookupDbdByTaxId(digits);
+      if (!data) {
+        return res.status(404).json({ error: `ไม่พบข้อมูลนิติบุคคลเลขประจำตัวผู้เสียภาษี ${digits} ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า` });
+      }
+      res.json({ data });
+    } catch (err) {
+      res.status(400).json({ error: err.message || 'ค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้าไม่สำเร็จ' });
+    }
+  });
+
+  app.get('/api/sale/partners', ...requireSalePartnersRead, (req, res) => {
+    const { q = '', sector = '', partner_role = '', active_only = '' } = req.query;
+    const where = ['1=1'];
+    const params = [];
+    if (active_only === '1' || active_only === 'true') {
+      where.push('p.is_active = 1');
+    }
+    if (sector === 'government' || sector === 'private') {
+      where.push('p.sector = ?');
+      params.push(sector);
+    }
+    if (partner_role) {
+      where.push('(p.partner_role = ? OR p.partner_role = \'both\' OR p.partner_role = \'all\')');
+      params.push(partner_role);
+    }
+    if (String(q).trim()) {
+      const like = `%${String(q).trim()}%`;
+      where.push('(p.name LIKE ? OR p.short_name LIKE ? OR p.partner_code LIKE ? OR p.tax_id LIKE ? OR p.province LIKE ?)');
+      params.push(like, like, like, like, like);
+    }
+
+    const partners = db
+      .prepare(
+        `SELECT p.*,
+                (SELECT COUNT(*) FROM sale_partner_contacts c WHERE c.partner_id = p.id) AS contact_count
+         FROM sale_partners p
+         WHERE ${where.join(' AND ')}
+         ORDER BY p.is_active DESC, p.name ASC`
+      )
+      .all(...params);
+    res.json({ partners, data: partners });
+  });
+
+  app.get('/api/sale/partners/:id', ...requireSalePartnersRead, (req, res) => {
+    const partner = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
+    if (!partner) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale' });
+    const contacts = db.prepare(`SELECT * FROM sale_partner_contacts WHERE partner_id = ? ORDER BY is_primary DESC, id ASC`).all(partner.id);
+    const aliases = db.prepare(`SELECT * FROM sale_partner_aliases WHERE partner_id = ? ORDER BY id ASC`).all(partner.id);
+    const saleDocs = db
+      .prepare(
+        `SELECT id, doc_type, doc_number, doc_date, status, grand_total, balance_due
+         FROM sale_documents
+         WHERE sale_partner_id = ? OR LOWER(TRIM(customer_name)) = LOWER(TRIM(?))
+         ORDER BY doc_date DESC, id DESC LIMIT 30`
+      )
+      .all(partner.id, partner.name);
+    res.json({ partner, contacts, aliases, documents: saleDocs });
+  });
+
+  app.post('/api/sale/partners', ...requireSalePartnersWrite, (req, res) => {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'กรุณาระบุชื่อคู่ค้า / ลูกค้า' });
+
+    const sector = b.sector === 'government' ? 'government' : 'private';
+    const validRoles = new Set(['customer', 'vendor', 'both', 'subcontractor', 'all']);
+    const partnerRole = validRoles.has(b.partner_role) ? b.partner_role : 'customer';
+    const partnerCode = String(b.partner_code || '').trim() || generateNextSalePartnerCode(sector);
+    const taxDigits = String(b.tax_id || '').replace(/\D/g, '');
+
+    if (taxDigits) {
+      const dupTax = db.prepare(`SELECT id, name FROM sale_partners WHERE tax_id = ? AND branch_code = ?`).get(taxDigits, String(b.branch_code || 'สำนักงานใหญ่').trim());
+      if (dupTax) {
+        return res.status(409).json({ error: `มีเลขประจำตัวผู้เสียภาษี ${taxDigits} (${dupTax.name}) ในฐานข้อมูล Sale แล้ว` });
+      }
+    }
+
+    try {
+      let newId = null;
+      withImmediateTx(() => {
+        const info = db
+          .prepare(
+            `INSERT INTO sale_partners (
+               partner_code, sector, org_type, partner_role, name, short_name,
+               tax_id, branch_code, dept_code, address, province, phone, email, website,
+               credit_days, notes, is_active, created_by
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            partnerCode,
+            sector,
+            String(b.org_type || '').trim(),
+            partnerRole,
+            name,
+            String(b.short_name || '').trim(),
+            taxDigits,
+            String(b.branch_code || 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่',
+            String(b.dept_code || '').trim(),
+            String(b.address || '').trim(),
+            String(b.province || '').trim(),
+            String(b.phone || '').trim(),
+            String(b.email || '').trim(),
+            String(b.website || '').trim(),
+            Number(b.credit_days) || 30,
+            String(b.notes || '').trim(),
+            b.is_active === false || b.is_active === 0 ? 0 : 1,
+            req.user?.id || null
+          );
+        newId = info.lastInsertRowid;
+
+        const contacts = Array.isArray(b.contacts) ? b.contacts : [];
+        const insContact = db.prepare(
+          `INSERT INTO sale_partner_contacts (partner_id, contact_name, position, department, phone, email, line_id, is_primary, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const c of contacts) {
+          const cName = String(c?.contact_name || '').trim();
+          if (!cName) continue;
+          insContact.run(
+            newId, cName, String(c.position || ''), String(c.department || ''),
+            String(c.phone || ''), String(c.email || ''), String(c.line_id || ''),
+            c.is_primary ? 1 : 0, String(c.notes || '')
+          );
+        }
+
+        const aliases = Array.isArray(b.aliases) ? b.aliases : [];
+        const insAlias = db.prepare(`INSERT INTO sale_partner_aliases (partner_id, alias_name, normalized_alias) VALUES (?, ?, ?)`);
+        for (const al of aliases) {
+          const aName = String(al?.alias_name || al || '').trim();
+          if (!aName) continue;
+          insAlias.run(newId, aName, aName.toLowerCase());
+        }
+      });
+
+      const created = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(newId);
+      logActivity(req.user, 'CREATE', 'sale_partners', newId, `เพิ่มคู่ค้า Sale: ${created.partner_code} ${created.name}`, req);
+      res.status(201).json({ partner: created, id: newId, message: 'บันทึกข้อมูลคู่ค้า PPIT Sale เรียบร้อยแล้ว' });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.put('/api/sale/partners/:id', ...requireSalePartnersWrite, (req, res) => {
+    const existing = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale' });
+
+    const b = req.body || {};
+    const name = String(b.name || existing.name).trim();
+    if (!name) return res.status(400).json({ error: 'กรุณาระบุชื่อคู่ค้า / ลูกค้า' });
+    const sector = b.sector === 'government' || b.sector === 'private' ? b.sector : existing.sector;
+    const taxDigits = b.tax_id !== undefined ? String(b.tax_id || '').replace(/\D/g, '') : existing.tax_id;
+
+    try {
+      withImmediateTx(() => {
+        db.prepare(
+          `UPDATE sale_partners
+           SET sector = ?, org_type = ?, partner_role = ?, name = ?, short_name = ?,
+               tax_id = ?, branch_code = ?, dept_code = ?, address = ?, province = ?,
+               phone = ?, email = ?, website = ?, credit_days = ?, notes = ?, is_active = ?,
+               updated_at = datetime('now', 'localtime')
+           WHERE id = ?`
+        ).run(
+          sector,
+          b.org_type !== undefined ? String(b.org_type || '').trim() : existing.org_type,
+          b.partner_role || existing.partner_role,
+          name,
+          b.short_name !== undefined ? String(b.short_name || '').trim() : existing.short_name,
+          taxDigits,
+          b.branch_code !== undefined ? String(b.branch_code || 'สำนักงานใหญ่').trim() : existing.branch_code,
+          b.dept_code !== undefined ? String(b.dept_code || '').trim() : existing.dept_code,
+          b.address !== undefined ? String(b.address || '').trim() : existing.address,
+          b.province !== undefined ? String(b.province || '').trim() : existing.province,
+          b.phone !== undefined ? String(b.phone || '').trim() : existing.phone,
+          b.email !== undefined ? String(b.email || '').trim() : existing.email,
+          b.website !== undefined ? String(b.website || '').trim() : existing.website,
+          b.credit_days !== undefined ? Number(b.credit_days) || 30 : existing.credit_days,
+          b.notes !== undefined ? String(b.notes || '').trim() : existing.notes,
+          b.is_active === false || b.is_active === 0 ? 0 : 1,
+          existing.id
+        );
+
+        if (Array.isArray(b.contacts)) {
+          db.prepare(`DELETE FROM sale_partner_contacts WHERE partner_id = ?`).run(existing.id);
+          const insContact = db.prepare(
+            `INSERT INTO sale_partner_contacts (partner_id, contact_name, position, department, phone, email, line_id, is_primary, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          );
+          for (const c of b.contacts) {
+            const cName = String(c?.contact_name || '').trim();
+            if (!cName) continue;
+            insContact.run(
+              existing.id, cName, String(c.position || ''), String(c.department || ''),
+              String(c.phone || ''), String(c.email || ''), String(c.line_id || ''),
+              c.is_primary ? 1 : 0, String(c.notes || '')
+            );
+          }
+        }
+
+        if (Array.isArray(b.aliases)) {
+          db.prepare(`DELETE FROM sale_partner_aliases WHERE partner_id = ?`).run(existing.id);
+          const insAlias = db.prepare(`INSERT INTO sale_partner_aliases (partner_id, alias_name, normalized_alias) VALUES (?, ?, ?)`);
+          for (const al of b.aliases) {
+            const aName = String(al?.alias_name || al || '').trim();
+            if (!aName) continue;
+            insAlias.run(existing.id, aName, aName.toLowerCase());
+          }
+        }
+      });
+
+      const updated = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(existing.id);
+      logActivity(req.user, 'UPDATE', 'sale_partners', existing.id, `แก้ไขคู่ค้า Sale: ${updated.partner_code} ${updated.name}`, req);
+      res.json({ partner: updated, message: 'อัปเดตข้อมูลคู่ค้า PPIT Sale เรียบร้อยแล้ว' });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/sale/partners/:id/sync-dbd', ...requireSalePartnersWrite, async (req, res) => {
+    try {
+      const existing = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
+      if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า' });
+      const digits = normalizeTaxIdDigits(req.body?.tax_id || existing.tax_id);
+      if (digits.length !== 13) return res.status(400).json({ error: 'กรุณาระบุเลขประจำตัวผู้เสียภาษี 13 หลัก' });
+      const data = await lookupDbdByTaxId(digits);
+      if (!data) return res.status(404).json({ error: 'ไม่พบข้อมูลนิติบุคคลในระบบ DBD' });
+
+      db.prepare(
+        `UPDATE sale_partners
+         SET name = COALESCE(NULLIF(?, ''), name),
+             tax_id = ?,
+             address = COALESCE(NULLIF(?, ''), address),
+             province = COALESCE(NULLIF(?, ''), province),
+             updated_at = datetime('now', 'localtime')
+         WHERE id = ?`
+      ).run(data.name || '', digits, data.address || '', data.province || '', existing.id);
+
+      const updated = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(existing.id);
+      res.json({ partner: updated, dbd: data, message: 'ซิงค์ข้อมูล DBD สำเร็จ' });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/sale/partners/copy-from-doc', ...requireSalePartnersWrite, (req, res) => {
+    let copied = 0;
+    let skipped = 0;
+    withImmediateTx(() => {
+      const docPartners = db.prepare(`SELECT * FROM partners ORDER BY id ASC`).all();
+      const existingNames = new Set(
+        db.prepare(`SELECT LOWER(TRIM(name)) AS n FROM sale_partners`).all().map((r) => r.n)
+      );
+      const insert = db.prepare(
+        `INSERT INTO sale_partners (
+           partner_code, sector, org_type, partner_role, name, short_name,
+           tax_id, branch_code, dept_code, address, province, phone, email, website,
+           credit_days, notes, is_active, created_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const p of docPartners) {
+        const key = String(p.name || '').trim().toLowerCase();
+        if (!key || existingNames.has(key)) {
+          skipped++;
+          continue;
+        }
+        const code = generateNextSalePartnerCode(p.sector === 'government' ? 'government' : 'private');
+        insert.run(
+          code, p.sector || 'private', p.org_type || '', p.partner_role || 'both',
+          p.name, p.short_name || '', p.tax_id || '', p.branch_code || 'สำนักงานใหญ่',
+          p.dept_code || '', p.address || '', p.province || '', p.phone || '',
+          p.email || '', p.website || '', p.credit_days || 30, p.notes || '',
+          p.is_active ?? 1, req.user?.id || null
+        );
+        existingNames.add(key);
+        copied++;
+      }
+    });
+    logActivity(req.user, 'IMPORT', 'sale_partners', null, `คัดลอกคู่ค้าจาก PPIT Doc เข้า PPIT Sale: เพิ่ม ${copied} ราย (ซ้ำข้าม ${skipped} ราย)`, req);
+    res.json({ ok: true, copied, skipped, message: `คัดลอกคู่ค้าจาก PPIT Doc สำเร็จ ${copied} ราย (ซ้ำข้าม ${skipped} ราย)` });
+  });
+
+  app.delete('/api/sale/partners/:id', ...requireDelete, (req, res) => {
+    const existing = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale' });
+    db.prepare(`DELETE FROM sale_partners WHERE id = ?`).run(existing.id);
+    logActivity(req.user, 'DELETE', 'sale_partners', existing.id, `ลบคู่ค้า Sale: ${existing.partner_code} ${existing.name}`, req);
+    res.json({ message: 'ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว' });
+  });
+}
+
+module.exports = { registerSalePartnerRoutes };

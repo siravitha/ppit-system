@@ -620,11 +620,20 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`UPDATE delivery_orders SET partner_id = NULL WHERE partner_id IS NOT NULL`);
             db.exec(`UPDATE payment_vouchers SET partner_id = NULL WHERE partner_id IS NOT NULL`);
             db.exec(`UPDATE journal_lines SET partner_id = NULL WHERE partner_id IS NOT NULL`);
+            db.exec(`UPDATE sale_documents SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE purchase_documents SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE goods_receipts SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE delivery_orders SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE payment_vouchers SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE journal_lines SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
             db.exec(`DELETE FROM product_vendors`);
+            db.exec(`DELETE FROM sale_partner_aliases`);
+            db.exec(`DELETE FROM sale_partner_contacts`);
+            db.exec(`DELETE FROM sale_partners`);
             db.exec(`DELETE FROM partner_aliases`);
             db.exec(`DELETE FROM partner_contacts`);
             db.exec(`DELETE FROM partners`);
-            for (const tbl of ['partners', 'partner_contacts', 'partner_aliases']) {
+            for (const tbl of ['partners', 'partner_contacts', 'partner_aliases', 'sale_partners', 'sale_partner_contacts', 'sale_partner_aliases']) {
               seqTables.add(tbl);
             }
             cleared.partners = pCount;

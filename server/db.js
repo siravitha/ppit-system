@@ -30,6 +30,7 @@ function initDatabase() {
     ensureSaleScheduleSchema('sale');
     ensureMultiBranchSchema('sale');
     ensurePeriodicReportSchema('sale');
+    ensureSalePartnersSchema('sale');
     seedDefaultEgpWatchlists();
     normalizeChartOfAccounts();
     return;
@@ -2442,6 +2443,7 @@ function initProjectsAndDocumentTables() {
   db.prepare(`UPDATE petty_cash_funds SET account_code = '11102' WHERE account_code = '1103'`).run();
   ensureMultiBranchSchema('main');
   ensurePeriodicReportSchema('main');
+  ensureSalePartnersSchema('main');
 }
 
 function ensurePrintLayoutColumn(schema) {
@@ -2652,6 +2654,83 @@ function ensureMultiBranchSchema(schema) {
       }
     }
   });
+}
+
+function ensureSalePartnersSchema(schema = 'main') {
+  withImmediateTx(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_code TEXT UNIQUE NOT NULL,
+        sector TEXT NOT NULL CHECK(sector IN ('government', 'private')) DEFAULT 'private',
+        org_type TEXT DEFAULT '',
+        partner_role TEXT NOT NULL CHECK(partner_role IN ('customer', 'vendor', 'both', 'subcontractor', 'all')) DEFAULT 'customer',
+        name TEXT NOT NULL,
+        short_name TEXT DEFAULT '',
+        tax_id TEXT DEFAULT '',
+        branch_code TEXT DEFAULT 'สำนักงานใหญ่',
+        dept_code TEXT DEFAULT '',
+        address TEXT DEFAULT '',
+        province TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        website TEXT DEFAULT '',
+        credit_days INTEGER DEFAULT 30,
+        notes TEXT DEFAULT '',
+        is_active INTEGER DEFAULT 1,
+        created_by INTEGER NULL,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_id INTEGER NOT NULL,
+        contact_name TEXT NOT NULL,
+        position TEXT DEFAULT '',
+        department TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        line_id TEXT DEFAULT '',
+        is_primary INTEGER DEFAULT 0,
+        notes TEXT DEFAULT '',
+        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_aliases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_id INTEGER NOT NULL,
+        alias_name TEXT NOT NULL,
+        normalized_alias TEXT NOT NULL,
+        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partners_name ON sale_partners(name);
+      CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partners_tax ON sale_partners(tax_id);
+      CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partner_aliases_norm ON sale_partner_aliases(normalized_alias);
+    `);
+
+    for (const tbl of ['sale_documents', 'purchase_documents', 'delivery_orders', 'goods_receipts', 'payment_vouchers', 'journal_lines']) {
+      const existing = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
+      if (!existing.has('sale_partner_id')) {
+        db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL`);
+      }
+    }
+  });
+}
+
+function generateNextSalePartnerCode(sector = 'private') {
+  const prefix = sector === 'government' ? 'SGOV' : 'SCUS';
+  const rows = db.prepare(`SELECT partner_code FROM sale_partners WHERE partner_code LIKE ?`).all(`${prefix}-%`);
+  let maxNum = 0;
+  for (const r of rows) {
+    const m = String(r.partner_code || '').match(/(\d+)$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
 function seedDefaultEgpWatchlists() {
@@ -3397,6 +3476,7 @@ module.exports = {
   normalizeContractRefCodes,
   generateNextIncomingNumber,
   generateNextPartnerCode,
+  generateNextSalePartnerCode,
   generateNextProductCode,
   generateNextProductSku,
   generateNextSaleNumber,

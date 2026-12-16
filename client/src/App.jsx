@@ -60,6 +60,7 @@ import {
   parseSaleMenuVisibility,
   subscribeCentralUpdate,
   fetchCentralPartners,
+  fetchCentralSalePartners,
   fetchCentralEmployees,
   fetchCentralProducts,
   fetchCentralSettings
@@ -333,7 +334,7 @@ export default function App() {
     ['partners', 'products', 'employees', 'settings'].includes(initialPage) ? 'sale' : getWorkspaceMode(initialPage)
   );
   const lang = useAppLang();
-  const [centralCounts, setCentralCounts] = useState({ partners: null, employees: null, products: null });
+  const [centralCounts, setCentralCounts] = useState({ partners: null, salePartners: null, employees: null, products: null });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1100
   );
@@ -560,6 +561,9 @@ export default function App() {
         fetchCentralPartners({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, partners: list.length })))
           .catch(() => {});
+        fetchCentralSalePartners({ activeOnly: true, force })
+          .then((list) => setCentralCounts((prev) => ({ ...prev, salePartners: list.length })))
+          .catch(() => {});
       }
       if (hasPerm(user, 'page_employees')) {
         fetchCentralEmployees({ activeOnly: true, force })
@@ -584,7 +588,7 @@ export default function App() {
     refreshSettings(false);
     refreshCentralCounts(false);
     const unsubSettings = subscribeCentralUpdate('SETTINGS', () => refreshSettings(true));
-    const unsubMaster = subscribeCentralUpdate(['PARTNERS', 'EMPLOYEES', 'PRODUCTS'], () => refreshCentralCounts(true));
+    const unsubMaster = subscribeCentralUpdate(['PARTNERS', 'SALE_PARTNERS', 'EMPLOYEES', 'PRODUCTS'], () => refreshCentralCounts(true));
     const unsubSaleDocs = subscribeCentralUpdate('SALE_DOCS', refreshApprovalsCount);
     return () => {
       unsubSettings();
@@ -1031,7 +1035,7 @@ export default function App() {
       label: '9. ข้อมูลหลัก PPIT Sale',
       icon: Settings,
       items: [
-        { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.partners },
+        { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.salePartners },
         { id: 'products', label: 'สินค้า บริการ และชุด BOQ', icon: Package, count: centralCounts.products },
         { id: 'employees', label: 'พนักงานและผู้มีอำนาจลงนาม', icon: UserSquare2, count: centralCounts.employees },
         { id: 'sale_branches', label: 'สาขา & คลังสินค้า', icon: Building2 }
@@ -2008,6 +2012,7 @@ export default function App() {
               <PartnersPage
                 currentUser={user}
                 notify={notify}
+                scope={activeWorkspace === 'sale' ? 'sale' : 'doc'}
                 onOpenContract={handleOpenContractFromAlert}
               />
             )}

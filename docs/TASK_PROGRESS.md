@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 22:15 เวลาไทย · แยกฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc
+
+- [x] เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` และคอลัมน์ `sale_partner_id` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js)
+- [x] สร้าง [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) (`/api/sale/partners*` + `copy-from-doc`) และลงทะเบียนใน [hardening.js](../server/hardening.js)
+- [x] อัปเดต [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ใช้/ล้าง `sale_partners` และ `sale_partner_id`
+- [x] อัปเดต [centralData.js](../client/src/utils/centralData.js), [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [App.jsx](../client/src/App.jsx) และ Modal ทั้ง 4 ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx), [DeliveryOrderModal.jsx](../ppit-sale/client/components/DeliveryOrderModal.jsx), [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx)) ให้รองรับ `scope="sale"`
+- [x] ตรวจ `node --check` (9 ไฟล์ backend), `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz`
+
 ## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี)
 
 - [x] เพิ่มตาราง `periodic_report_items` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js)

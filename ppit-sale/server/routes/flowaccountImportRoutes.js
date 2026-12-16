@@ -8,7 +8,8 @@ const {
   db,
   logActivity,
   withImmediateTx,
-  generateNextPartnerCode
+  generateNextPartnerCode,
+  generateNextSalePartnerCode
 } = require('../../../server/db');
 const backup = require('../../../server/backup');
 
@@ -485,7 +486,7 @@ function analyzeParsedData(parsedFiles) {
   const existingPurchaseDocs = new Set(db.prepare(`SELECT doc_number FROM purchase_documents`).all().map((r) => r.doc_number));
   const existingCoa = new Set(db.prepare(`SELECT code FROM chart_of_accounts`).all().map((r) => r.code));
   const existingPartners = new Map(
-    db.prepare(`SELECT id, name FROM partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
+    db.prepare(`SELECT id, name FROM sale_partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
   );
 
   const newCoaMap = new Map();
@@ -717,18 +718,18 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
           if (info.changes > 0) imported.coa_created++;
         }
 
-        // 2. Auto-create missing partners and build lookup map
+        // 2. Auto-create missing Sale partners and build lookup map
         const partnerIdByName = new Map(
-          db.prepare(`SELECT id, name FROM partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
+          db.prepare(`SELECT id, name FROM sale_partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
         );
         const insertPartner = db.prepare(
-          `INSERT INTO partners (partner_code, sector, partner_role, name, branch_code, created_by)
+          `INSERT INTO sale_partners (partner_code, sector, partner_role, name, branch_code, created_by)
            VALUES (?, 'private', ?, ?, 'สำนักงานใหญ่', ?)`
         );
         for (const p of analysis.newPartners) {
           const key = p.name.trim().toLowerCase();
           if (partnerIdByName.has(key)) continue;
-          const pCode = generateNextPartnerCode('private');
+          const pCode = generateNextSalePartnerCode('private');
           const info = insertPartner.run(pCode, p.role || 'both', p.name.trim(), req.user?.id || null);
           partnerIdByName.set(key, info.lastInsertRowid);
           imported.partners_created++;
@@ -741,7 +742,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
            VALUES (?, ?, ?, ?, 'flowaccount_import', ?, ?, ?, ?)`
         );
         const insertLine = db.prepare(
-          `INSERT INTO journal_lines (entry_id, line_no, account_code, description, debit, credit, partner_id)
+          `INSERT INTO journal_lines (entry_id, line_no, account_code, description, debit, credit, sale_partner_id)
            VALUES (?, ?, ?, ?, ?, ?, ?)`
         );
 
@@ -777,7 +778,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         const checkSaleDoc = db.prepare(`SELECT id FROM sale_documents WHERE doc_number = ?`);
         const insertSaleDoc = db.prepare(
           `INSERT INTO sale_documents (
-             doc_type, doc_number, doc_date, due_date, status, partner_id,
+             doc_type, doc_number, doc_date, due_date, status, sale_partner_id,
              customer_name, customer_branch, reference_no, subject,
              vat_mode, vat_rate, subtotal, price_before_vat, vat_amount,
              grand_total, net_receivable, paid_amount, balance_due, notes, created_by
@@ -826,7 +827,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         const checkPurchaseDoc = db.prepare(`SELECT id FROM purchase_documents WHERE doc_number = ?`);
         const insertPurchaseDoc = db.prepare(
           `INSERT INTO purchase_documents (
-             doc_type, doc_number, doc_date, due_date, tax_invoice_no, status, partner_id,
+             doc_type, doc_number, doc_date, due_date, tax_invoice_no, status, sale_partner_id,
              vendor_name, vendor_branch, subject, vat_mode, vat_rate,
              subtotal, price_before_vat, vat_amount, grand_total, net_payable,
              paid_amount, balance_due, notes, created_by
@@ -891,7 +892,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         );
         const insertArchiveDoc = db.prepare(
           `INSERT INTO sale_documents (
-             doc_type, doc_number, doc_date, status, partner_id,
+             doc_type, doc_number, doc_date, status, sale_partner_id,
              customer_name, subject, vat_mode, vat_rate,
              subtotal, price_before_vat, vat_amount, grand_total, wht_amount,
              net_receivable, paid_amount, balance_due,

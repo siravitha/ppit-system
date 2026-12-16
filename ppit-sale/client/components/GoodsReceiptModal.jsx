@@ -34,6 +34,7 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
     gr_date: today,
     purchase_doc_id: initialPo?.id ? String(initialPo.id) : '',
     partner_id: initialPo?.partner_id ? String(initialPo.partner_id) : '',
+    sale_partner_id: initialPo?.sale_partner_id ? String(initialPo.sale_partner_id) : '',
     vendor_name: initialPo?.vendor_name || '',
     contract_id: initialPo?.contract_id ? String(initialPo.contract_id) : '',
     delivery_note_no: '',
@@ -83,6 +84,7 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
       ...prev,
       purchase_doc_id: String(poObj.id),
       partner_id: poObj.partner_id ? String(poObj.partner_id) : '',
+      sale_partner_id: poObj.sale_partner_id ? String(poObj.sale_partner_id) : '',
       vendor_name: poObj.vendor_name || '',
       contract_id: poObj.contract_id ? String(poObj.contract_id) : '',
       notes: prev.notes || `รับสินค้าตาม ${poObj.doc_number}`
@@ -175,6 +177,7 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
           ...form,
           purchase_doc_id: form.purchase_doc_id || null,
           partner_id: form.partner_id || null,
+          sale_partner_id: form.sale_partner_id || null,
           contract_id: form.contract_id || null,
           items: valid.map((it) => ({
             ...it,
@@ -272,13 +275,15 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
 
             <div className="lg:col-span-6">
               <PartnerPicker
-                selectedPartnerId={form.partner_id}
+                scope="sale"
+                selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.vendor_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, vendor_name: v }))}
                 onSelectPartner={(p) =>
                   setForm((prev) => ({
                     ...prev,
-                    partner_id: p ? String(p.id) : '',
+                    partner_id: '',
+                    sale_partner_id: p ? String(p.id) : '',
                     vendor_name: p ? p.name : prev.vendor_name
                   }))
                 }

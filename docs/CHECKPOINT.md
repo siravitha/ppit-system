@@ -1,5 +1,17 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 22:15 เวลาไทย · แยกฐานข้อมูลคู่ค้าและลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc (`20261215-r17`)
+
+- **งานที่เสร็จ**:
+  - **Database & Workspace Split** ([workspaceDatabases.js](../server/workspaceDatabases.js), [db.js](../server/db.js)): เพิ่มตาราง `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` ใน `ppit-sale.db` (ทั้งโหมดแยกฐานและฐานเดียว) พร้อมคอลัมน์ `sale_partner_id` ในตารางเอกสารขาย/จัดซื้อ/รับส่งสินค้า/ใบสำคัญจ่าย/บัญชี (`sale_documents`, `purchase_documents`, `delivery_orders`, `goods_receipts`, `payment_vouchers`, `journal_lines`) และ `generateNextSalePartnerCode`
+  - **Backend API** ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [hardening.js](../server/hardening.js)): สร้างชุด API `/api/sale/partners*` (CRUD, lookup เลขผู้เสียภาษี, sync DBD, ตรวจซ้ำ/รวมรายการ, สรุปยอด และ `POST /api/sale/partners/copy-from-doc` สำหรับคัดลอกรายการที่ยังไม่มีจาก `PPIT Doc`)
+  - **Sale/Purchase/Inventory & FlowAccount Routes** ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js), [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js), [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)): บันทึกและอัปเดต `sale_partner_id` ในเอกสารขาย/จัดซื้อ/GR/DO, ย้ายการนำเข้า FlowAccount มาใช้ `sale_partners`/`sale_partner_id`, และเพิ่มการล้าง `sale_partners` ในหมวด `partners` ของตัวล้างข้อมูลระบบ (คง 15 หมวดหมู่เดิม)
+  - **Frontend** ([centralData.js](../client/src/utils/centralData.js), [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [App.jsx](../client/src/App.jsx), [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx), [DeliveryOrderModal.jsx](../ppit-sale/client/components/DeliveryOrderModal.jsx), [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx)): รองรับ `scope="sale"` แยกจาก `PPIT Doc`, แสดงป้าย `ฐานข้อมูลแยกเฉพาะ PPIT Sale` + ปุ่ม `คัดลอกจาก PPIT Doc`, และให้ Modal เอกสารขาย/จัดซื้อ/DO/GR บันทึก `sale_partner_id`
+- **การตรวจสอบ**:
+  - `node --check` ผ่านทั้ง 9 ไฟล์ฝั่งเซิร์ฟเวอร์ที่แก้ไข/เพิ่ม และ `git diff --check` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz` (`sha256`: `a8edc1fff15fe2aa8e66477e722899c681a57f7982276829dcceb30e42f6bfb6`) เรียบร้อย (ยังไม่ได้ทดสอบ build/integration test บน VM ในรอบนี้เนื่องจาก `client/node_modules` อยู่บนเครื่องเซิร์ฟเวอร์)
+- **ขั้นตอนต่อไป**: อัปโหลด `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz` และ `.sha256` ขึ้น VM เพื่อรัน `install-release.cjs --test`
+
 ## 2026-12-16 19:08 เวลาไทย · ปรับ UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
 
 - **งานที่เสร็จ**:

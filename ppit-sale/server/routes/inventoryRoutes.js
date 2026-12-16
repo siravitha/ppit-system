@@ -377,6 +377,7 @@ function registerInventoryRoutes(app) {
       const headerWh = String(b.warehouse_location || '').trim();
       const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
       const partnerId = resolveValidPartnerId(b.partner_id);
+      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
       const vendorName = String(b.vendor_name || '').trim();
 
       const createdId = withImmediateTx(() => {
@@ -422,15 +423,16 @@ function registerInventoryRoutes(app) {
         const insGr = db
           .prepare(
             `INSERT INTO goods_receipts (
-              gr_number, gr_date, status, purchase_doc_id, partner_id, vendor_name, contract_id,
+              gr_number, gr_date, status, purchase_doc_id, partner_id, sale_partner_id, vendor_name, contract_id,
               delivery_note_no, warehouse_location, total_qty, total_cost, notes, created_by
-            ) VALUES (?, ?, 'รับเข้าแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, 'รับเข้าแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             grNumber,
             grDate,
             purchaseDocId,
             partnerId || linkedPo?.partner_id || null,
+            salePartnerId || linkedPo?.sale_partner_id || null,
             vendorName || linkedPo?.vendor_name || 'รับเข้าคลังทั่วไป',
             contractId || linkedPo?.contract_id || null,
             String(b.delivery_note_no || '').trim(),
@@ -1245,6 +1247,7 @@ function registerInventoryRoutes(app) {
 
       const saleDocId = b.sale_doc_id ? parseInt(b.sale_doc_id, 10) || null : null;
       const partnerId = resolveValidPartnerId(b.partner_id);
+      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
       const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
       const startWarrantyOnDelivery = b.start_warranty_on_delivery !== false && b.start_warranty_on_delivery !== 'false';
 
@@ -1263,17 +1266,18 @@ function registerInventoryRoutes(app) {
         const insDo = db
           .prepare(
             `INSERT INTO delivery_orders (
-              do_number, do_date, status, sale_doc_id, partner_id,
+              do_number, do_date, status, sale_doc_id, partner_id, sale_partner_id,
               customer_name, customer_address, customer_contact, customer_phone,
               contract_id, delivered_by, receiver_name, tracking_no,
               total_qty, total_cogs, notes, created_by
-            ) VALUES (?, ?, 'ส่งมอบแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`
+            ) VALUES (?, ?, 'ส่งมอบแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`
           )
           .run(
             doNumber,
             doDate,
             saleDocId,
             partnerId,
+            salePartnerId,
             customerName,
             String(b.customer_address || '').trim(),
             String(b.customer_contact || '').trim(),
