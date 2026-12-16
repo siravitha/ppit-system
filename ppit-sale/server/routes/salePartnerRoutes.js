@@ -81,6 +81,72 @@ function registerSalePartnerRoutes(app) {
     }
   });
 
+  app.post('/api/sale/partners/bulk-lookup-tax-id', ...requireSalePartnersRead, async (req, res) => {
+    try {
+      const rawList = Array.isArray(req.body?.tax_ids) ? req.body.tax_ids : [];
+      const taxIds = Array.from(
+        new Set(
+          rawList
+            .map((v) => normalizeTaxIdDigits(v))
+            .filter((d) => /^\d{13}$/.test(d))
+        )
+      ).slice(0, 50);
+
+      if (taxIds.length === 0) {
+        return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ' });
+      }
+
+      const stmtExisting = db.prepare(
+        `SELECT id, partner_code, name, sector, org_type, tax_id, branch_code, is_active
+         FROM sale_partners
+         WHERE REPLACE(REPLACE(COALESCE(tax_id, ''), '-', ''), ' ', '') = ?
+         ORDER BY id ASC
+         LIMIT 5`
+      );
+
+      const items = [];
+      for (let i = 0; i < taxIds.length; i += 3) {
+        const chunk = taxIds.slice(i, i + 3);
+        const chunkResults = await Promise.all(
+          chunk.map(async (digits) => {
+            const existing = stmtExisting.all(digits);
+            try {
+              const dbd = await lookupDbdByTaxId(digits);
+              return { tax_id: digits, existing, ...dbd };
+            } catch (err) {
+              return {
+                tax_id: digits,
+                existing,
+                found: false,
+                data: null,
+                meta: null,
+                message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
+              };
+            }
+          })
+        );
+        items.push(...chunkResults);
+      }
+
+      const found_count = items.filter((it) => it.found && it.data).length;
+      const existing_count = items.filter((it) => it.existing && it.existing.length > 0).length;
+      const ready_count = items.filter((it) => it.found && it.data && (!it.existing || it.existing.length === 0)).length;
+      const not_found_count = items.filter((it) => !it.found || !it.data).length;
+
+      res.json({
+        ok: true,
+        total: items.length,
+        found_count,
+        ready_count,
+        existing_count,
+        not_found_count,
+        items
+      });
+    } catch (err) {
+      res.status(500).json({ error: err?.message || 'ค้นหาข้อมูลจาก DBD ไม่สำเร็จ' });
+    }
+  });
+
   app.get('/api/sale/partners', ...requireSalePartnersRead, (req, res) => {
     const { q = '', search = '', sector = '', partner_role = '', active_only = '' } = req.query;
     const where = ['1=1'];

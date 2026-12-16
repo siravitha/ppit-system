@@ -135,7 +135,15 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
   const centralEvent = isSaleScope ? 'SALE_PARTNERS' : 'PARTNERS';
   const isAdmin = currentUser?.role === 'admin';
   const canWrite = hasPerm(currentUser, isSaleScope ? 'can_write_sale' : 'can_write_docs');
-  const [copyingFromDoc, setCopyingFromDoc] = useState(false);
+  const [taxBatchOpen, setTaxBatchOpen] = useState(false);
+  const [taxBatchText, setTaxBatchText] = useState('');
+  const [taxBatchRole, setTaxBatchRole] = useState('customer');
+  const [taxBatchBusy, setTaxBatchBusy] = useState(false);
+  const [taxBatchResult, setTaxBatchResult] = useState(null);
+  const [taxBatchImportingAll, setTaxBatchImportingAll] = useState(false);
+  const [taxBatchImportingId, setTaxBatchImportingId] = useState('');
+  const [taxBatchImportedMap, setTaxBatchImportedMap] = useState({});
+  const [taxBatchErrorMap, setTaxBatchErrorMap] = useState({});
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
@@ -515,19 +523,170 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     }
   }
 
-  async function handleCopyFromDoc() {
-    if (!isSaleScope) return;
-    if (!window.confirm('คัดลอกรายชื่อคู่ค้า/ลูกค้าจากฐานข้อมูล PPIT Doc เข้ามาใน PPIT Sale (เฉพาะรายการที่ยังไม่มี)?')) return;
-    setCopyingFromDoc(true);
+  function parseBatchTaxIds(raw) {
+    const tokens = String(raw || '')
+      .split(/[\r\n,;\t\s]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const valid = [];
+    const seen = new Set();
+    let invalidCount = 0;
+    for (const tok of tokens) {
+      const digits = tok.replace(/\D/g, '');
+      if (digits.length === 13) {
+        if (!seen.has(digits)) {
+          seen.add(digits);
+          valid.push(digits);
+        }
+      } else {
+        invalidCount++;
+      }
+    }
+    return { valid, invalidCount };
+  }
+
+  function buildPartnerPayloadFromDbd(item, role) {
+    const d = item?.data || {};
+    const formattedAddr = formatThaiAddress(
+      {
+        house_no: d.address_no || '',
+        building: d.address_building || '',
+        moo: d.address_moo || '',
+        soi: d.address_soi || '',
+        road: d.address_road || '',
+        address_line: d.address_line || '',
+        subdistrict: d.address_subdistrict || '',
+        district: d.address_district || '',
+        province: d.province || '',
+        postal_code: d.postal_code || ''
+      },
+      { multiline: false }
+    );
+    return {
+      sector: d.sector || 'private',
+      org_type: d.org_type || 'บริษัทจำกัด',
+      partner_role: role || 'customer',
+      name: d.name || '',
+      name_en: d.name_en || '',
+      short_name: '',
+      tax_id: item.tax_id,
+      branch_code: d.branch_code || 'สำนักงานใหญ่',
+      address_no: d.address_no || '',
+      address_building: d.address_building || '',
+      address_moo: d.address_moo || '',
+      address_soi: d.address_soi || '',
+      address_road: d.address_road || '',
+      address_line: d.address_line || '',
+      address_subdistrict: d.address_subdistrict || '',
+      address_district: d.address_district || '',
+      province: d.province || '',
+      postal_code: d.postal_code || '',
+      address: formattedAddr || d.address || '',
+      dbd_status: d.dbd_status || item.meta?.status || '',
+      register_date: d.register_date || '',
+      register_capital: d.register_capital ?? null,
+      paid_up_capital: d.paid_up_capital ?? null,
+      tsic_code: d.tsic_code || '',
+      business_objective: d.business_objective || '',
+      dbd_synced_at: new Date().toISOString(),
+      credit_term_days: 30,
+      is_active: true
+    };
+  }
+
+  function openTaxBatchModal() {
+    setTaxBatchText('');
+    setTaxBatchRole('customer');
+    setTaxBatchResult(null);
+    setTaxBatchImportedMap({});
+    setTaxBatchErrorMap({});
+    setTaxBatchOpen(true);
+  }
+
+  async function handleBulkTaxLookup() {
+    const { valid } = parseBatchTaxIds(taxBatchText);
+    if (valid.length === 0) {
+      notify('กรุณาวางเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ', 'error');
+      return;
+    }
+    if (valid.length > 50) {
+      notify('ค้นหาได้สูงสุดครั้งละ 50 เลข (ระบบจะค้นหา 50 เลขแรกให้)', 'error');
+    }
+    setTaxBatchBusy(true);
+    setTaxBatchResult(null);
+    setTaxBatchImportedMap({});
+    setTaxBatchErrorMap({});
     try {
-      const res = await apiRequest('/api/sale/partners/copy-from-doc', { method: 'POST', body: {} });
-      notify(`คัดลอกจาก PPIT Doc สำเร็จ: เพิ่มใหม่ ${res.inserted || 0} รายการ (ข้ามที่มีแล้ว ${res.skipped || 0} รายการ)`);
-      notifyCentralUpdate('SALE_PARTNERS');
+      const res = await apiRequest(`${apiBase}/bulk-lookup-tax-id`, {
+        method: 'POST',
+        body: { tax_ids: valid.slice(0, 50) }
+      });
+      setTaxBatchResult(res);
+    } catch (err) {
+      notify(err.message || 'ค้นหาข้อมูลจาก DBD ไม่สำเร็จ', 'error');
+    } finally {
+      setTaxBatchBusy(false);
+    }
+  }
+
+  async function importSingleDbdItem(item) {
+    if (!item?.tax_id || !item?.found || !item?.data) return;
+    setTaxBatchImportingId(item.tax_id);
+    setTaxBatchErrorMap((prev) => {
+      const next = { ...prev };
+      delete next[item.tax_id];
+      return next;
+    });
+    try {
+      const payload = buildPartnerPayloadFromDbd(item, taxBatchRole);
+      const res = await apiRequest(apiBase, { method: 'POST', body: payload });
+      const createdCode = res?.partner?.partner_code || res?.data?.partner_code || '';
+      setTaxBatchImportedMap((prev) => ({
+        ...prev,
+        [item.tax_id]: { partner_code: createdCode, name: item.data.name }
+      }));
+      notify(`นำเข้า "${item.data.name}" เรียบร้อยแล้ว`);
+      notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
-      notify(err.message, 'error');
+      setTaxBatchErrorMap((prev) => ({ ...prev, [item.tax_id]: err.message || 'นำเข้าไม่สำเร็จ' }));
+      notify(err.message || 'นำเข้าไม่สำเร็จ', 'error');
     } finally {
-      setCopyingFromDoc(false);
+      setTaxBatchImportingId('');
+    }
+  }
+
+  async function importAllReadyDbdItems() {
+    const items = taxBatchResult?.items || [];
+    const targets = items.filter(
+      (it) => it.found && it.data && (!it.existing || it.existing.length === 0) && !taxBatchImportedMap[it.tax_id]
+    );
+    if (targets.length === 0) return;
+    setTaxBatchImportingAll(true);
+    let successCount = 0;
+    let failCount = 0;
+    for (const item of targets) {
+      try {
+        const payload = buildPartnerPayloadFromDbd(item, taxBatchRole);
+        const res = await apiRequest(apiBase, { method: 'POST', body: payload });
+        const createdCode = res?.partner?.partner_code || res?.data?.partner_code || '';
+        setTaxBatchImportedMap((prev) => ({
+          ...prev,
+          [item.tax_id]: { partner_code: createdCode, name: item.data.name }
+        }));
+        successCount++;
+      } catch (err) {
+        failCount++;
+        setTaxBatchErrorMap((prev) => ({ ...prev, [item.tax_id]: err.message || 'นำเข้าไม่สำเร็จ' }));
+      }
+    }
+    setTaxBatchImportingAll(false);
+    if (successCount > 0) {
+      notify(`นำเข้าคู่ค้า / ลูกค้าสำเร็จ ${successCount} รายการ${failCount > 0 ? ` (ไม่สำเร็จ ${failCount} รายการ)` : ''}`);
+      notifyCentralUpdate(centralEvent);
+      loadData();
+    } else if (failCount > 0) {
+      notify(`นำเข้าไม่สำเร็จ ${failCount} รายการ`, 'error');
     }
   }
 
@@ -704,16 +863,15 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
               ส่งออก CSV
             </button>
           )}
-          {isSaleScope && canWrite && (
+          {canWrite && (
             <button
               type="button"
-              onClick={handleCopyFromDoc}
-              disabled={copyingFromDoc}
+              onClick={openTaxBatchModal}
               className="btn-secondary py-1.5! min-h-8!"
-              title="คัดลอกรายชื่อคู่ค้า/ลูกค้าจากฐานข้อมูล PPIT Doc เข้ามาใน PPIT Sale"
+              title="นำเข้าคู่ค้า / ลูกค้าหลายรายการด้วยการค้นหาเลขผู้เสียภาษี 13 หลักจาก DBD"
             >
-              <Copy className="w-3.5 h-3.5 mr-1" />
-              {copyingFromDoc ? 'กำลังคัดลอก...' : 'คัดลอกจาก PPIT Doc'}
+              <Search className="w-3.5 h-3.5 mr-1" />
+              นำเข้าเลขผู้เสียภาษี (DBD)
             </button>
           )}
           {canWrite && (
@@ -2154,6 +2312,265 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Tax ID (DBD) Import Modal */}
+      {taxBatchOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl my-6 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Search className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                  นำเข้าคู่ค้า / ลูกค้าด้วยเลขผู้เสียภาษีหลายรายการ (DBD)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  วางเลขประจำตัวผู้เสียภาษี 13 หลักหลายๆ เลขเพื่อค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้า (DBD) พร้อมกัน (สูงสุด 50 เลข/ครั้ง)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTaxBatchOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    วางเลขผู้เสียภาษี 13 หลัก (คั่นด้วยขึ้นบรรทัดใหม่, จุลภาค หรือเว้นวรรค)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={taxBatchText}
+                    onChange={(e) => setTaxBatchText(e.target.value)}
+                    placeholder={'ตัวอย่าง:\n0105560000001\n0105561000002\n0413558001059'}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  {(() => {
+                    const parsed = parseBatchTaxIds(taxBatchText);
+                    return (
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                        <span>
+                          พบเลขผู้เสียภาษี 13 หลัก{' '}
+                          <strong className="text-indigo-700 font-mono">{parsed.valid.length}</strong> เลข
+                        </span>
+                        {parsed.invalidCount > 0 && (
+                          <span className="text-amber-600">
+                            (ข้ามรูปแบบไม่ครบ 13 หลัก {parsed.invalidCount} รายการ)
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">บทบาทเมื่อนำเข้า</label>
+                    <select
+                      value={taxBatchRole}
+                      onChange={(e) => setTaxBatchRole(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="customer">ลูกค้า (Customer)</option>
+                      <option value="vendor">คู่ค้า / ผู้ขาย (Vendor)</option>
+                      <option value="both">ทั้งลูกค้าและคู่ค้า</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleBulkTaxLookup}
+                    disabled={taxBatchBusy || parseBatchTaxIds(taxBatchText).valid.length === 0}
+                    className="w-full btn-primary py-2! justify-center"
+                  >
+                    {taxBatchBusy ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        กำลังค้นหาจาก DBD...
+                      </>
+                    ) : (
+                      <>
+                        <Search className="w-4 h-4" aria-hidden="true" />
+                        ค้นหาข้อมูลจาก DBD ({parseBatchTaxIds(taxBatchText).valid.length} เลข)
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {taxBatchResult && (() => {
+                const items = taxBatchResult.items || [];
+                const remainingReady = items.filter(
+                  (it) => it.found && it.data && (!it.existing || it.existing.length === 0) && !taxBatchImportedMap[it.tax_id]
+                );
+                const importedCount = Object.keys(taxBatchImportedMap).length;
+                return (
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    {/* Summary KPI Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <div className="text-[11px] text-slate-500">ค้นหาทั้งหมด</div>
+                        <div className="text-lg font-bold text-slate-900 font-mono tabular-nums">{taxBatchResult.total}</div>
+                      </div>
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                        <div className="text-[11px] text-emerald-700">พร้อมนำเข้าใหม่ (DBD)</div>
+                        <div className="text-lg font-bold text-emerald-800 font-mono tabular-nums">
+                          {remainingReady.length}
+                          {importedCount > 0 && (
+                            <span className="text-[11px] font-normal ml-1 text-emerald-700">
+                              (นำเข้าแล้ว {importedCount})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+                        <div className="text-[11px] text-amber-700">มีในระบบแล้ว (ซ้ำ)</div>
+                        <div className="text-lg font-bold text-amber-800 font-mono tabular-nums">{taxBatchResult.existing_count}</div>
+                      </div>
+                      <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
+                        <div className="text-[11px] text-rose-700">ไม่พบใน DBD</div>
+                        <div className="text-lg font-bold text-rose-800 font-mono tabular-nums">{taxBatchResult.not_found_count}</div>
+                      </div>
+                    </div>
+
+                    {/* Prompt asking Import All vs Import One-by-One */}
+                    {remainingReady.length > 0 && (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                        <div className="text-xs text-indigo-950">
+                          <div className="font-bold">
+                            พบข้อมูลพร้อมนำเข้า {remainingReady.length} รายการ — ต้องการนำเข้าทั้งหมดนี้ หรือเลือกนำเข้าทีละรายการ?
+                          </div>
+                          <div className="text-[11px] text-indigo-700 mt-0.5">
+                            กดปุ่ม &ldquo;นำเข้าทั้งหมดนี้&rdquo; เพื่อบันทึกทุกรายการที่ยังไม่ซ้ำทันที หรือกดปุ่ม &ldquo;นำเข้า&rdquo; ท้ายแถวทีละรายการ
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={importAllReadyDbdItems}
+                          disabled={taxBatchImportingAll || Boolean(taxBatchImportingId)}
+                          className="btn-primary py-1.5! px-4! shrink-0"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          {taxBatchImportingAll ? 'กำลังนำเข้าทั้งหมด...' : `นำเข้าทั้งหมดนี้ (${remainingReady.length} รายการ)`}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Results List */}
+                    <div className="max-h-[340px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                      {items.map((it) => {
+                        const importedInfo = taxBatchImportedMap[it.tax_id];
+                        const errMsg = taxBatchErrorMap[it.tax_id];
+                        const isExisting = it.existing && it.existing.length > 0;
+                        const canImport = Boolean(it.found && it.data && !isExisting && !importedInfo);
+                        return (
+                          <div key={it.tax_id} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50/70">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
+                                  {it.tax_id}
+                                </span>
+                                {it.found && it.data ? (
+                                  <>
+                                    <span className="font-semibold text-slate-900">{it.data.name}</span>
+                                    {it.data.org_type && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                                        {it.data.org_type}
+                                      </span>
+                                    )}
+                                    {it.data.dbd_status && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                        DBD: {it.data.dbd_status}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-rose-600 font-medium">{it.message || 'ไม่พบข้อมูลใน DBD'}</span>
+                                )}
+                              </div>
+                              {it.found && it.data && (
+                                <div className="text-[11px] text-slate-500 truncate">
+                                  {[
+                                    it.data.address_no,
+                                    it.data.address_subdistrict,
+                                    it.data.address_district,
+                                    it.data.province,
+                                    it.data.postal_code
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ') || it.data.address || '-'}
+                                </div>
+                              )}
+                              {isExisting && (
+                                <div className="text-[11px] text-amber-700">
+                                  มีในระบบแล้ว: {it.existing.map((e) => `${e.partner_code} ${e.name}`).join(', ')}
+                                </div>
+                              )}
+                              {errMsg && <div className="text-[11px] text-rose-600">{errMsg}</div>}
+                            </div>
+
+                            <div className="shrink-0 flex items-center gap-2">
+                              {importedInfo ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  นำเข้าแล้ว {importedInfo.partner_code ? `(${importedInfo.partner_code})` : ''}
+                                </span>
+                              ) : isExisting ? (
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                  มีในระบบแล้ว
+                                </span>
+                              ) : !it.found || !it.data ? (
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
+                                  ไม่พบใน DBD
+                                </span>
+                              ) : canImport ? (
+                                <button
+                                  type="button"
+                                  onClick={() => importSingleDbdItem(it)}
+                                  disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
+                                  className="btn-secondary py-1! px-3! min-h-7! text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                                >
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {taxBatchImportingId === it.tax_id ? 'กำลังนำเข้า...' : 'นำเข้า'}
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setTaxBatchText('');
+                  setTaxBatchResult(null);
+                  setTaxBatchImportedMap({});
+                  setTaxBatchErrorMap({});
+                }}
+                className="text-xs text-slate-600 hover:text-slate-900 underline cursor-pointer"
+              >
+                ล้างและค้นหาชุดใหม่
+              </button>
+              <button
+                type="button"
+                onClick={() => setTaxBatchOpen(false)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
           </div>
         </div>
       )}

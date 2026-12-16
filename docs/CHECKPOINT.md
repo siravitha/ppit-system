@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 22:36 เวลาไทย · นำเข้าคู่ค้า/ลูกค้าหลายรายการด้วยการค้นหาเลขผู้เสียภาษีจาก DBD (`20261215-r20`)
+
+- **งานที่เสร็จ**:
+  - **Backend Bulk DBD Lookup** ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [index.js](../server/index.js)): เพิ่ม `POST /api/sale/partners/bulk-lookup-tax-id` และ `POST /api/partners/bulk-lookup-tax-id` ค้นหาเลขผู้เสียภาษี 13 หลักสูงสุด 50 เลขต่อครั้ง (แบ่งชุดละ 3 รายการ), ตรวจซ้ำในฐานข้อมูล, และสรุปยอด `total`, `found_count`, `ready_count`, `existing_count`, `not_found_count`
+  - **Frontend Modal** ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)): แทนที่ปุ่ม `คัดลอกจาก PPIT Doc` ด้วยปุ่ม **`นำเข้าเลขผู้เสียภาษี (DBD)`** พร้อมหน้าต่าง Pop-up แสดงการ์ดสรุปจำนวนตามผลการค้นหา และแถบถามผู้ใช้ว่าต้องการ **`นำเข้าทั้งหมดนี้ (N รายการ)`** หรือกด **`นำเข้า`** ทีละรายการ
+- **การตรวจสอบ**:
+  - `node --check ppit-sale/server/routes/salePartnerRoutes.js`, `node --check server/index.js`, และ `git diff --check -- ppit-sale server ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r20\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r20` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-16 22:25 เวลาไทย · แก้ไขระบบสืบค้นและซิงก์ DBD ใน PPIT Sale Partners (`20261215-r19`)
 
 - **งานที่เสร็จ**:

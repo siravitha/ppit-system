@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 22:36 เวลาไทย · นำเข้าคู่ค้า/ลูกค้าหลายรายการด้วยเลขผู้เสียภาษี (DBD) (`20261215-r20`)
+
+- [x] เพิ่ม `POST /api/sale/partners/bulk-lookup-tax-id` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ `POST /api/partners/bulk-lookup-tax-id` ใน [index.js](../server/index.js)
+- [x] แทนที่ปุ่ม `คัดลอกจาก PPIT Doc` ด้วยปุ่ม **`นำเข้าเลขผู้เสียภาษี (DBD)`** และ Pop-up สรุปจำนวน + เลือก **`นำเข้าทั้งหมดนี้`** หรือ **`นำเข้าทีละรายการ`** ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- ppit-sale server ppit-doc` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r20\ppit-release.tar.gz`
+
 ## 2026-12-16 22:25 เวลาไทย · แก้ไขระบบสืบค้นและซิงก์ DBD ใน PPIT Sale Partners (`20261215-r19`)
 
 - [x] แก้ไข `lookup-tax-id/:taxId`, `sync-dbd`, `search` และ `copy-from-doc` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)

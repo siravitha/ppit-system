@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (20261215-r20) · นำเข้าคู่ค้า/ลูกค้าหลายรายการด้วยเลขผู้เสียภาษี (DBD)
+
+- **Backend**: เพิ่ม `POST /api/sale/partners/bulk-lookup-tax-id` (`salePartnerRoutes.js`) และ `POST /api/partners/bulk-lookup-tax-id` (`server/index.js`) ค้นหาหลายเลขพร้อมกัน ตรวจซ้ำ และสรุปจำนวน
+- **Frontend**: แทนที่ปุ่ม `คัดลอกจาก PPIT Doc` ด้วย **`นำเข้าเลขผู้เสียภาษี (DBD)`** ใน `PartnersPage.jsx` พร้อม Pop-up สรุปจำนวน 4 ช่อง และตัวเลือกนำเข้าทั้งหมดหรือนำเข้าทีละรายการ
+- **Verification**: `node --check` ผ่านทั้ง 2 ไฟล์, `git diff --check -- ppit-sale server ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r20\ppit-release.tar.gz`
+
 ## 2026-12-16 (20261215-r19) · แก้ไขระบบสืบค้นและซิงก์ DBD ใน PPIT Sale Partners
 
 - **Backend**: แก้ไข `GET /api/sale/partners/lookup-tax-id/:taxId` และ `POST /api/sale/partners/:id/sync-dbd` (`salePartnerRoutes.js`) ให้ส่งโครงสร้างข้อมูล DBD (`ok`, `found`, `data`, `meta`, `existing`) ตรงตามที่ `PartnersPage.jsx` คาดหวัง พร้อมรองรับ `search` และส่ง `inserted` ใน `copy-from-doc`
