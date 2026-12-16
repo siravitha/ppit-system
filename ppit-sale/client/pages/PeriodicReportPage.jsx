@@ -2,19 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarRange,
   FileSpreadsheet,
-  Plus,
   RefreshCw,
-  Trash2,
-  Pencil,
-  X,
-  Landmark,
   TrendingUp,
   ChevronDown,
-  ChevronRight
+  ChevronRight,
+  Printer
 } from 'lucide-react';
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
+import { fetchCentralSettings } from '../../../client/src/utils/centralData';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import PaginationBar, { usePageSize } from '../../../client/src/components/PaginationBar';
 
@@ -26,18 +23,14 @@ const PERIOD_TYPES = [
 ];
 
 export default function PeriodicReportPage({ defaultPeriodType = 'daily', currentUser, notify }) {
-  const canWrite = hasPerm(currentUser, 'can_write_sale');
-  const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = currentUser?.role === 'admin' || hasPerm(currentUser, 'can_export');
 
   const [periodType, setPeriodType] = useState(defaultPeriodType || 'daily');
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
   const [expandedRentalIds, setExpandedRentalIds] = useState(() => new Set());
   const [data, setData] = useState(null);
+  const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
-
-  const [itemModal, setItemModal] = useState(null);
-  const [savingItem, setSavingItem] = useState(false);
 
   const [rentalPage, setRentalPage] = useState(1);
   const [rentalPageSize, setRentalPageSize] = usePageSize('periodic_rentals', 10);
@@ -45,6 +38,10 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
   useEffect(() => {
     if (defaultPeriodType) setPeriodType(defaultPeriodType);
   }, [defaultPeriodType]);
+
+  useEffect(() => {
+    fetchCentralSettings().then((s) => s && setSettings(s)).catch(() => {});
+  }, []);
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -76,89 +73,165 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
     }
   }
 
-  function openAddItem(itemType = 'loan_payable') {
-    setItemModal({
-      id: null,
-      item_type: itemType,
-      title: '',
-      notes: '',
-      principal_amount: '',
-      interest_amount: '',
-      total_amount: '',
-      paid_amount: '0',
-      balance_amount: '',
-      installment_amount: '',
-      paid_installments: '0',
-      total_installments: '0',
-      last_paid_date: asOf
-    });
-  }
-
-  function openEditItem(item) {
-    setItemModal({
-      ...item,
-      principal_amount: String(item.principal_amount ?? ''),
-      interest_amount: String(item.interest_amount ?? ''),
-      total_amount: String(item.total_amount ?? ''),
-      paid_amount: String(item.paid_amount ?? ''),
-      balance_amount: String(item.balance_amount ?? ''),
-      installment_amount: String(item.installment_amount ?? ''),
-      paid_installments: String(item.paid_installments ?? '0'),
-      total_installments: String(item.total_installments ?? '0')
-    });
-  }
-
-  async function handleSaveItem(e) {
-    e.preventDefault();
-    if (!itemModal?.title?.trim()) {
-      notify?.('กรุณาระบุชื่อรายการ', 'error');
+  function handlePrintReport() {
+    const periodLabel = PERIOD_TYPES.find((p) => p.id === periodType)?.label || 'รายวัน';
+    const companyName = settings.company_name || 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที';
+    const win = window.open('', '_blank', 'width=1024,height=760');
+    if (!win) {
+      notify?.('เบราว์เซอร์บล็อก Pop-up กรุณาอนุญาตเพื่อพิมพ์รายงาน', 'error');
       return;
     }
-    setSavingItem(true);
-    try {
-      const payload = {
-        ...itemModal,
-        principal_amount: Number(itemModal.principal_amount) || 0,
-        interest_amount: Number(itemModal.interest_amount) || 0,
-        total_amount: Number(itemModal.total_amount) || (Number(itemModal.principal_amount) || 0) + (Number(itemModal.interest_amount) || 0),
-        paid_amount: Number(itemModal.paid_amount) || 0,
-        balance_amount:
-          itemModal.balance_amount !== ''
-            ? Number(itemModal.balance_amount) || 0
-            : Math.max(
-                0,
-                (Number(itemModal.total_amount) || (Number(itemModal.principal_amount) || 0) + (Number(itemModal.interest_amount) || 0)) -
-                  (Number(itemModal.paid_amount) || 0)
-              ),
-        installment_amount: Number(itemModal.installment_amount) || 0,
-        paid_installments: parseInt(itemModal.paid_installments, 10) || 0,
-        total_installments: parseInt(itemModal.total_installments, 10) || 0
-      };
-      if (itemModal.id) {
-        await apiRequest(`/api/sale/periodic-report/items/${itemModal.id}`, { method: 'PUT', body: payload });
-        notify?.('อัปเดตรายการเรียบร้อยแล้ว');
-      } else {
-        await apiRequest('/api/sale/periodic-report/items', { method: 'POST', body: payload });
-        notify?.('เพิ่มรายการเรียบร้อยแล้ว');
-      }
-      setItemModal(null);
-      loadReport();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSavingItem(false);
-    }
-  }
 
-  async function handleDeleteItem(id) {
-    if (!window.confirm('ต้องการลบรายการนี้ใช่หรือไม่?')) return;
-    try {
-      await apiRequest(`/api/sale/periodic-report/items/${id}`, { method: 'DELETE' });
-      notify?.('ลบรายการแล้ว');
-      loadReport();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+    const bankRows = (pos.banks || [])
+      .map(
+        (b) =>
+          `<tr><td>${b.bank_name} (${b.account_no || b.account_name || '-'})</td><td class="num">${formatCurrency(b.balance)}</td><td>${formatThaiDate(b.last_date)}</td></tr>`
+      )
+      .join('');
+    const pendingSoRows = (pos.pending_sos || [])
+      .map(
+        (so) =>
+          `<tr><td>[SO รอเปิดบิล] ${so.doc_number} — ${so.customer_name}</td><td class="num">${formatCurrency(so.grand_total)}</td><td>${so.subject || 'รอส่งมอบ/วางบิล'}</td></tr>`
+      )
+      .join('');
+    const pendingPoRows = (pos.pending_pos || [])
+      .map(
+        (po) =>
+          `<tr><td>[${po.doc_type} ค้างลงบิล] ${po.doc_number} — ${po.vendor_name}</td><td class="num">${formatCurrency(po.grand_total)}</td><td>${po.status}</td></tr>`
+      )
+      .join('');
+    const rentalRowsHtml =
+      rentals.length === 0
+        ? `<tr><td colspan="7" class="center">ยังไม่มีสัญญาเช่า / งวดงานในระบบ</td></tr>`
+        : rentals
+            .map(
+              (r) =>
+                `<tr>
+                  <td>${r.title}<br/><span class="sub">${r.doc_number} • ${r.customer_name}</span></td>
+                  <td class="num">${formatCurrency(r.paid_amount)}</td>
+                  <td class="num">${formatCurrency(r.initial_amount)}</td>
+                  <td class="num">${formatCurrency(r.billed_amount)}</td>
+                  <td class="num bold">${formatCurrency(r.remaining_amount)}</td>
+                  <td>${r.latest_invoice_no || '—'}</td>
+                  <td class="center">งวดที่ ${r.billed_count}/${r.total_schedules}</td>
+                </tr>`
+            )
+            .join('');
+
+    win.document.open();
+    win.document.write(`<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>รายงานประจำ (${periodLabel}) ณ วันที่ ${formatThaiDate(asOf)} — PPIT Sale</title>
+  <style>
+    @page { size: A4 landscape; margin: 11mm; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 11px; margin: 0; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #065f46; padding-bottom: 8px; margin-bottom: 10px; }
+    .hdr-title { font-size: 15px; font-weight: 700; }
+    .hdr-sub { font-size: 12px; font-weight: 700; color: #065f46; margin-top: 2px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .sec-title { font-size: 12px; font-weight: 700; background: #e2e8f0; padding: 5px 8px; border: 1px solid #cbd5e1; border-bottom: none; }
+    .num { text-align: right; font-family: ui-monospace, monospace; }
+    .center { text-align: center; }
+    .bold { font-weight: 700; }
+    .sub { font-size: 9.5px; color: #475569; }
+    .total-row { background: #fef3c7; font-weight: 700; }
+    .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 22px; text-align: center; page-break-inside: avoid; }
+    .sig-line { border-bottom: 1px dotted #475569; height: 32px; width: 220px; margin: 0 auto 6px; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <div class="hdr-title">${companyName}</div>
+      <div class="hdr-sub">รายงานประจำ (${periodLabel}) — สรุปฐานะการเงิน & ทะเบียนงานเช่า</div>
+    </div>
+    <div style="text-align:right;">
+      <div>ณ วันที่: <strong>${formatThaiDate(asOf)}</strong></div>
+      <div class="sub">พิมพ์วันที่: ${formatThaiDate(new Date().toISOString().slice(0, 10))}</div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <div class="sec-title">ลูกหนี้ + เงินค้ำประกัน + เงินสด (แบงก์)</div>
+      <table>
+        <thead><tr><th>รายการ</th><th class="num">จำนวนเงิน (บาท)</th><th>หมายเหตุ</th></tr></thead>
+        <tbody>
+          <tr><td class="bold">ลูกหนี้การค้า (AR)</td><td class="num bold">${formatCurrency(pos.ar_balance || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          ${bankRows}
+          <tr><td>เงินสดย่อยรวม</td><td class="num">${formatCurrency(pos.petty_cash_total || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          <tr><td>เงินทดรองหน้างานค้างเคลียร์</td><td class="num">${formatCurrency(pos.cash_advance_total || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          <tr><td>เงินประกันผลงานรอรับคืน (AR Retention)</td><td class="num">${formatCurrency(pos.retention_ar || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          ${pendingSoRows}
+          <tr class="total-row"><td>รวมลูกหนี้ + เงินสด + ค้ำประกัน</td><td class="num">${formatCurrency(pos.total_receivable_all || 0)}</td><td>บาท</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="sec-title">เจ้าหนี้การค้า + ประกันผลงาน + PO/WO ค้างลงบิล</div>
+      <table>
+        <thead><tr><th>รายการ</th><th class="num">จำนวนเงิน (บาท)</th><th>หมายเหตุ</th></tr></thead>
+        <tbody>
+          <tr><td class="bold">เจ้าหนี้การค้า (AP)</td><td class="num bold">${formatCurrency(pos.ap_balance || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          <tr><td>เงินประกันผลงานผู้รับเหมาช่วง (AP Retention)</td><td class="num">${formatCurrency(pos.retention_ap || 0)}</td><td>${formatThaiDate(asOf)}</td></tr>
+          ${pendingPoRows}
+          <tr class="total-row"><td>รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</td><td class="num">${formatCurrency(pos.total_payable_all || 0)}</td><td>บาท</td></tr>
+        </tbody>
+      </table>
+
+      <div class="sec-title">เปรียบเทียบฐานะสุทธิ (${periodLabel})</div>
+      <table>
+        <thead>
+          <tr><th>สรุป</th><th class="num">${formatThaiDate(cmp.current_as_of)}</th><th class="num">${formatThaiDate(cmp.previous_as_of)}</th><th class="num">ผลต่าง</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>รวมลูกหนี้ + เงินสด</td><td class="num">${formatCurrency(cmp.current_ar || 0)}</td><td class="num">${formatCurrency(cmp.previous_ar || 0)}</td><td class="num">${(cmp.diff_ar || 0) >= 0 ? '+' : ''}${formatCurrency(cmp.diff_ar || 0)}</td></tr>
+          <tr><td>หัก เจ้าหนี้ + ประกันผลงาน</td><td class="num">${formatCurrency(cmp.current_ap || 0)}</td><td class="num">${formatCurrency(cmp.previous_ap || 0)}</td><td class="num">${(cmp.diff_ap || 0) >= 0 ? '+' : ''}${formatCurrency(cmp.diff_ap || 0)}</td></tr>
+          <tr class="total-row"><td>คงเหลือสุทธิ</td><td class="num">${formatCurrency(cmp.current_net || 0)}</td><td class="num">${formatCurrency(cmp.previous_net || 0)}</td><td class="num">${(cmp.diff_net || 0) >= 0 ? '+' : ''}${formatCurrency(cmp.diff_net || 0)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec-title">ทะเบียนงานเช่า / ผ่อนชำระทั้งหมด (${rentals.length} สัญญา)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>งานเช่า / โครงการ</th>
+        <th class="num">ชำระแล้ว</th>
+        <th class="num">ยอดตั้งต้น</th>
+        <th class="num">เปิดบิลแล้ว</th>
+        <th class="num">คงเหลือ</th>
+        <th>เลขที่บิลล่าสุด</th>
+        <th class="center">งวดที่</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rentalRowsHtml}
+      <tr class="total-row">
+        <td>รวมงานเช่าทั้งหมด</td>
+        <td class="num">${formatCurrency(rentalSum.paid_amount || 0)}</td>
+        <td class="num">${formatCurrency(rentalSum.initial_amount || 0)}</td>
+        <td class="num">${formatCurrency(rentalSum.billed_amount || 0)}</td>
+        <td class="num">${formatCurrency(rentalSum.remaining_amount || 0)}</td>
+        <td colspan="2"></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="sigs">
+    <div><div class="sig-line"></div><div>ผู้จัดทำรายงาน</div></div>
+    <div><div class="sig-line"></div><div>ผู้อนุมัติ / ผู้บริหาร</div></div>
+  </div>
+  <script>window.onload=function(){setTimeout(function(){window.print();},180);};</script>
+</body>
+</html>`);
+    win.document.close();
   }
 
   const pos = data?.position || {};
@@ -214,16 +287,14 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
           <button type="button" onClick={loadReport} className="btn-secondary">
             <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช
           </button>
-          {canWrite && (
-            <button type="button" onClick={() => openAddItem('loan_payable')} className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50">
-              <Plus className="w-3.5 h-3.5" /> เพิ่มเงินกู้ / ลูกหนี้บุคคล
-            </button>
-          )}
           {canExport && (
             <button type="button" onClick={handleExportExcel} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
               <FileSpreadsheet className="w-3.5 h-3.5" /> ส่งออก Excel
             </button>
           )}
+          <button type="button" onClick={handlePrintReport} className="btn-primary bg-indigo-600 hover:bg-indigo-700">
+            <Printer className="w-3.5 h-3.5" /> พิมพ์รายงาน A4
+          </button>
         </div>
       </div>
 
@@ -234,7 +305,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(pos.total_receivable_all || 0)}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">รวมเจ้าหนี้ + เงินกู้ยืม</div>
+          <div className="text-[11px] text-slate-500">รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</div>
           <div className="text-lg font-bold text-rose-700 font-mono tabular-nums">฿{formatCurrency(pos.total_payable_all || 0)}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
@@ -299,47 +370,15 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       <tr>
-                        <td className="py-2 px-3">เงินค้ำประกัน / Retention</td>
+                        <td className="py-2 px-3">เงินทดรองหน้างานค้างเคลียร์</td>
+                        <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pos.cash_advance_total || 0)}</td>
+                        <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3">เงินประกันผลงานรอรับคืน (AR Retention)</td>
                         <td className="py-2 px-3 text-right font-mono font-semibold text-emerald-700">฿{formatCurrency(pos.retention_ar || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
-                      <tr className="bg-amber-50/60 font-bold">
-                        <td className="py-2 px-3">ลูกหนี้ รวม (1)</td>
-                        <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pos.ar_group1_total || 0)}</td>
-                        <td className="py-2 px-3" />
-                      </tr>
-                      {(pos.personal_ar || []).map((pa) => (
-                        <tr key={pa.id} className="bg-sky-50/30">
-                          <td className="py-2 px-3">
-                            <span className="font-semibold">[ลูกหนี้บุคคล]</span> {pa.title}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pa.balance_amount)}</td>
-                          <td className="py-2 px-3 flex items-center justify-between gap-1 text-slate-500">
-                            <span>{pa.notes || '—'}</span>
-                            {canWrite && (
-                              <span className="inline-flex items-center gap-1">
-                                <button type="button" onClick={() => openEditItem(pa)} className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer"><Pencil className="w-3 h-3" /></button>
-                                {canDelete && <button type="button" onClick={() => handleDeleteItem(pa.id)} className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"><Trash2 className="w-3 h-3" /></button>}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {(pos.pending_manual || []).map((pb) => (
-                        <tr key={pb.id} className="bg-slate-50/60">
-                          <td className="py-2 px-3"><span className="font-semibold">[รอวางบิล]</span> {pb.title}</td>
-                          <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pb.balance_amount)}</td>
-                          <td className="py-2 px-3 flex items-center justify-between gap-1 text-slate-500">
-                            <span>{pb.notes || '—'}</span>
-                            {canWrite && (
-                              <span className="inline-flex items-center gap-1">
-                                <button type="button" onClick={() => openEditItem(pb)} className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer"><Pencil className="w-3 h-3" /></button>
-                                {canDelete && <button type="button" onClick={() => handleDeleteItem(pb.id)} className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"><Trash2 className="w-3 h-3" /></button>}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
                       {(pos.pending_sos || []).map((so) => (
                         <tr key={`so-${so.id}`}>
                           <td className="py-2 px-3 text-slate-700">[SO รอเปิดบิล] {so.doc_number} — {so.customer_name}</td>
@@ -348,7 +387,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                         </tr>
                       ))}
                       <tr className="bg-orange-50 font-bold text-slate-900">
-                        <td className="py-2 px-3">รวมลูกหนี้ทั้งหมด (1 + 2)</td>
+                        <td className="py-2 px-3">รวมลูกหนี้ + เงินสด + ค้ำประกัน</td>
                         <td className="py-2 px-3 text-right font-mono text-indigo-700">฿{formatCurrency(pos.total_receivable_all || 0)}</td>
                         <td className="py-2 px-3">บาท</td>
                       </tr>
@@ -356,10 +395,10 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                   </table>
                 </div>
 
-                {/* Right: AP + Loans */}
+                {/* Right: AP + Retention + Open PO/WO */}
                 <div className="border border-slate-200 rounded-2xl overflow-hidden">
                   <div className="px-3.5 py-2 bg-rose-50 border-b border-slate-200 font-bold text-rose-900 flex items-center justify-between">
-                    <span>เจ้าหนี้การค้า + เงินกู้ยืม / ภาระผ่อนชำระ</span>
+                    <span>เจ้าหนี้การค้า + ประกันผลงาน + PO/WO ค้างลงบิล</span>
                     <span className="font-mono">฿{formatCurrency(pos.total_payable_all || 0)}</span>
                   </div>
                   <table className="w-full text-left border-collapse">
@@ -367,7 +406,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                       <tr>
                         <th className="py-2 px-3">รายการ</th>
                         <th className="py-2 px-3 text-right">จำนวนเงิน</th>
-                        <th className="py-2 px-3">หมายเหตุ / งวด</th>
+                        <th className="py-2 px-3">หมายเหตุ / สถานะ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -376,41 +415,20 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                         <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(pos.ap_balance || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
-                      {(pos.loans || []).length === 0 ? (
-                        <tr>
-                          <td colSpan={3} className="py-6 text-center text-slate-400">
-                            ยังไม่มีรายการเงินกู้ยืม/ภาระผ่อนชำระ (กด "+ เพิ่มเงินกู้ / ลูกหนี้บุคคล" เพื่อเพิ่ม)
-                          </td>
+                      <tr>
+                        <td className="py-2 px-3">เงินประกันผลงานผู้รับเหมาช่วง (AP Retention)</td>
+                        <td className="py-2 px-3 text-right font-mono font-semibold text-amber-800">฿{formatCurrency(pos.retention_ap || 0)}</td>
+                        <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
+                      </tr>
+                      {(pos.pending_pos || []).map((po) => (
+                        <tr key={`po-${po.id}`}>
+                          <td className="py-2 px-3 text-slate-700">[{po.doc_type} ค้างลงบิล] {po.doc_number} — {po.vendor_name}</td>
+                          <td className="py-2 px-3 text-right font-mono text-slate-500">฿{formatCurrency(po.grand_total)}</td>
+                          <td className="py-2 px-3 text-slate-400">{po.status}</td>
                         </tr>
-                      ) : (
-                        pos.loans.map((ln) => (
-                          <tr key={ln.id}>
-                            <td className="py-2 px-3">
-                              <div className="font-semibold text-slate-900">{ln.title}</div>
-                              {ln.installment_amount > 0 && (
-                                <div className="text-[10px] text-slate-500">งวดละ ฿{formatCurrency(ln.installment_amount)}</div>
-                              )}
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-amber-800">฿{formatCurrency(ln.balance_amount)}</td>
-                            <td className="py-2 px-3">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-slate-600">
-                                  {ln.total_installments > 0 ? `งวดที่ ${ln.paid_installments}/${ln.total_installments} ` : ''}
-                                  {ln.notes}
-                                </span>
-                                {canWrite && (
-                                  <span className="inline-flex items-center gap-1 shrink-0">
-                                    <button type="button" onClick={() => openEditItem(ln)} className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer"><Pencil className="w-3 h-3" /></button>
-                                    {canDelete && <button type="button" onClick={() => handleDeleteItem(ln.id)} className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"><Trash2 className="w-3 h-3" /></button>}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      )}
+                      ))}
                       <tr className="bg-amber-50/70 font-bold">
-                        <td className="py-2 px-3">รวมเจ้าหนี้ + เงินกู้ทั้งหมด</td>
+                        <td className="py-2 px-3">รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</td>
                         <td className="py-2 px-3 text-right font-mono text-rose-700">฿{formatCurrency(pos.total_payable_all || 0)}</td>
                         <td className="py-2 px-3">บาท</td>
                       </tr>
@@ -561,99 +579,6 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
           )}
         </div>
       </div>
-
-      {/* Add/Edit Off-Invoice Item Modal */}
-      {itemModal && (
-        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="รายการเงินกู้ / ลูกหนี้บุคคล">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-md animate-modal-in">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Landmark className="w-4 h-4 text-indigo-600" />
-                {itemModal.id ? 'แก้ไขรายการรายงานประจำ' : 'เพิ่มรายการเงินกู้ / ลูกหนี้บุคคล / รอวางบิล'}
-              </h3>
-              <button type="button" onClick={() => setItemModal(null)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveItem} className="p-5 space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">ประเภท *</label>
-                  <select
-                    value={itemModal.item_type}
-                    disabled={Boolean(itemModal.id)}
-                    onChange={(e) => setItemModal({ ...itemModal, item_type: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white"
-                  >
-                    <option value="loan_payable">เงินกู้ยืม / ภาระผ่อนชำระ (ฝั่งเจ้าหนี้)</option>
-                    <option value="personal_ar">ลูกหนี้บุคคล (ฝั่งลูกหนี้)</option>
-                    <option value="pending_billing">รายการรอวางบิลเพิ่มเติม (ฝั่งลูกหนี้)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">ชื่อรายการ *</label>
-                  <input
-                    type="text"
-                    value={itemModal.title}
-                    onChange={(e) => setItemModal({ ...itemModal, title: e.target.value })}
-                    placeholder="เช่น เงินกู้ธนาคารกรุงศรี / คุณรุ่ง"
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-300"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-slate-600 mb-1">เงินต้น</label>
-                  <input type="number" step="0.01" value={itemModal.principal_amount} onChange={(e) => setItemModal({ ...itemModal, principal_amount: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">ดอกเบี้ยรวม</label>
-                  <input type="number" step="0.01" value={itemModal.interest_amount} onChange={(e) => setItemModal({ ...itemModal, interest_amount: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">ชำระแล้วสะสม</label>
-                  <input type="number" step="0.01" value={itemModal.paid_amount} onChange={(e) => setItemModal({ ...itemModal, paid_amount: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-indigo-700 mb-1">ยอดคงเหลือสุทธิ *</label>
-                  <input type="number" step="0.01" value={itemModal.balance_amount} onChange={(e) => setItemModal({ ...itemModal, balance_amount: e.target.value })} placeholder="คำนวณอัตโนมัติถ้าเว้นว่าง" className="w-full px-2.5 py-1.5 rounded-xl border border-indigo-300 font-mono font-bold text-right" />
-                </div>
-              </div>
-
-              {itemModal.item_type === 'loan_payable' && (
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-slate-600 mb-1">ค่างวดต่อเดือน</label>
-                    <input type="number" step="0.01" value={itemModal.installment_amount} onChange={(e) => setItemModal({ ...itemModal, installment_amount: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 mb-1">จ่ายแล้ว (งวด)</label>
-                    <input type="number" value={itemModal.paid_installments} onChange={(e) => setItemModal({ ...itemModal, paid_installments: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                  </div>
-                  <div>
-                    <label className="block text-slate-600 mb-1">ทั้งหมด (งวด)</label>
-                    <input type="number" value={itemModal.total_installments} onChange={(e) => setItemModal({ ...itemModal, total_installments: e.target.value })} className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 font-mono text-right" />
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-slate-600 mb-1">หมายเหตุ</label>
-                <input type="text" value={itemModal.notes} onChange={(e) => setItemModal({ ...itemModal, notes: e.target.value })} placeholder="เช่น จ่าย 30/11/69" className="w-full px-3 py-1.5 rounded-xl border border-slate-300" />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setItemModal(null)} className="btn-secondary">ยกเลิก</button>
-                <button type="submit" disabled={savingItem} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                  {savingItem ? 'กำลังบันทึก...' : 'บันทึกรายการ'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

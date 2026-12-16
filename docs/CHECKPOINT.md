@@ -10,8 +10,8 @@
      - `GET /api/sale/periodic-report/export`: ส่งออก Excel 3 ชีต (`สรุปฐานะ`, `งานเช่าทั้งหมด`, `รายละเอียดรายงวด`)
   3. สร้าง [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx) และเพิ่มหมวด **`11. รายงานประจำ`** (`รายงานประจำวัน`, `รายงานประจำสัปดาห์`, `รายงานประจำเดือน`, `รายงานประจำปี`) ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [i18n.js](../client/src/utils/i18n.js)
   4. ปรับ `POST /api/finance/bank-transactions/auto-match` ใน [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js) ให้จับคู่ใบเสร็จ `RC` (รวมหลายบิล), `PV` และขยายช่วงวันที่เป็น `±30 วัน`
-- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.22s`), `git diff --check` ผ่าน; รวบรายงานประจำ 3 ชีตเหลือ **1 ชีตเดียว** (`PeriodicReportPage.jsx` + `periodicReportRoutes.js`), สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r10\ppit-release.tar.gz`, อัปโหลดขึ้น VM (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`)
-- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r10` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.31s`), `git diff --check` ผ่าน; เพิ่มปุ่มและแบบพิมพ์รายงาน A4 (`handlePrintReport` ใน `PeriodicReportPage.jsx`), สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r12\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+- **งานค้าง**: รอผล `install-release.cjs --test` (`r12`) และรัน `sudo` สลับเวอร์ชันบน VM
 
 ## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิลพร้อมกัน + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
 

@@ -83,6 +83,18 @@ function computePositionSnapshot(asOf) {
   const pettyFunds = db.prepare(`SELECT * FROM petty_cash_funds ORDER BY id ASC`).all();
   const pettyTotal = round2(pettyFunds.reduce((s, f) => s + round2(f.current_balance || 0), 0));
 
+  let cashAdvanceTotal = 0;
+  try {
+    const caRow = db
+      .prepare(
+        `SELECT COALESCE(SUM(amount_requested), 0) AS total
+         FROM cash_advances
+         WHERE status = 'จ่ายเงินแล้ว' AND advance_date <= ?`
+      )
+      .get(asOf);
+    cashAdvanceTotal = round2(caRow?.total || 0);
+  } catch {}
+
   let retentionAr = 0;
   try {
     const retRow = db
@@ -107,17 +119,17 @@ function computePositionSnapshot(asOf) {
     retentionAr = round2(docRet?.total || 0);
   }
 
-  const manualItems = db
-    .prepare(
-      `SELECT * FROM periodic_report_items
-       WHERE is_active = 1
-       ORDER BY item_type ASC, id ASC`
-    )
-    .all();
-
-  const personalAr = manualItems.filter((i) => i.item_type === 'personal_ar');
-  const pendingManual = manualItems.filter((i) => i.item_type === 'pending_billing');
-  const loans = manualItems.filter((i) => i.item_type === 'loan_payable');
+  let retentionAp = 0;
+  try {
+    const apRet = db
+      .prepare(
+        `SELECT COALESCE(SUM(retention_amount), 0) AS total
+         FROM purchase_documents
+         WHERE doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' AND doc_date <= ?`
+      )
+      .get(asOf);
+    retentionAp = round2(apRet?.total || 0);
+  } catch {}
 
   const pendingSos = db
     .prepare(
@@ -136,14 +148,23 @@ function computePositionSnapshot(asOf) {
     )
     .all(asOf);
 
-  const personalArTotal = round2(personalAr.reduce((s, i) => s + round2(i.balance_amount || i.total_amount || 0), 0));
-  const pendingManualTotal = round2(pendingManual.reduce((s, i) => s + round2(i.balance_amount || i.total_amount || 0), 0));
-  const loanTotal = round2(loans.reduce((s, i) => s + round2(i.balance_amount || i.total_amount || 0), 0));
+  const pendingPos = db
+    .prepare(
+      `SELECT id, doc_type, doc_number, doc_date, vendor_name, grand_total, status
+       FROM purchase_documents
+       WHERE doc_type IN ('PO', 'WO')
+         AND status NOT IN ('ยกเลิก', 'ลงบิลครบแล้ว', 'ปิดงานแล้ว')
+         AND doc_date <= ?
+       ORDER BY doc_date DESC, id DESC`
+    )
+    .all(asOf);
 
-  const arGroup1Total = round2(arBalance + bankTotal + pettyTotal + retentionAr);
-  const arGroup2Total = round2(personalArTotal + pendingManualTotal);
-  const totalReceivableAll = round2(arGroup1Total + arGroup2Total);
-  const totalPayableAll = round2(apBalance + loanTotal);
+  const pendingSoTotal = round2(pendingSos.reduce((s, r) => s + round2(r.grand_total || 0), 0));
+  const pendingPoTotal = round2(pendingPos.reduce((s, r) => s + round2(r.grand_total || 0), 0));
+
+  const arGroup1Total = round2(arBalance + bankTotal + pettyTotal + cashAdvanceTotal + retentionAr);
+  const totalReceivableAll = arGroup1Total;
+  const totalPayableAll = round2(apBalance + retentionAp);
   const netPosition = round2(totalReceivableAll - totalPayableAll);
 
   return {
@@ -152,18 +173,16 @@ function computePositionSnapshot(asOf) {
     banks,
     bank_total: bankTotal,
     petty_cash_total: pettyTotal,
+    cash_advance_total: cashAdvanceTotal,
     retention_ar: retentionAr,
     ar_group1_total: arGroup1Total,
-    personal_ar: personalAr,
-    personal_ar_total: personalArTotal,
-    pending_manual: pendingManual,
-    pending_manual_total: pendingManualTotal,
     pending_sos: pendingSos,
-    ar_group2_total: arGroup2Total,
+    pending_so_total: pendingSoTotal,
     total_receivable_all: totalReceivableAll,
     ap_balance: apBalance,
-    loans,
-    loan_total: loanTotal,
+    retention_ap: retentionAp,
+    pending_pos: pendingPos,
+    pending_po_total: pendingPoTotal,
     total_payable_all: totalPayableAll,
     net_position: netPosition
   };
@@ -439,43 +458,36 @@ function registerPeriodicReportRoutes(app) {
       ws.addRow([`รายงานประจำ (${periodType}) ณ วันที่ ${asOf}`]);
       ws.addRow([]);
 
-      // Section 1: สรุปฐานะ
-      ws.addRow(['ส่วนที่ 1: สรุปฐานะลูกหนี้ - เงินสด - เจ้าหนี้ - เงินกู้ยืม']);
-      ws.addRow(['รายการฝั่งลูกหนี้ / เงินสด / ค้ำประกัน', 'จำนวนเงิน', 'หมายเหตุ', 'รายการฝั่งเจ้าหนี้ / เงินกู้', 'จำนวนเงิน', 'หมายเหตุ']);
+      // Section 1: สรุปฐานะ (ข้อมูลจากระบบจริง 100%)
+      ws.addRow(['ส่วนที่ 1: สรุปฐานะลูกหนี้ - เงินสด - เจ้าหนี้ (ข้อมูลจากระบบ)']);
+      ws.addRow(['รายการฝั่งลูกหนี้ / เงินสด / ค้ำประกัน', 'จำนวนเงิน', 'หมายเหตุ', 'รายการฝั่งเจ้าหนี้ / ผูกพัน', 'จำนวนเงิน', 'หมายเหตุ']);
       ws.addRow(['ลูกหนี้การค้า (AR)', pos.ar_balance, asOf, 'เจ้าหนี้การค้า (AP)', pos.ap_balance, asOf]);
-      const maxLen = Math.max(pos.banks.length + 2, pos.loans.length + 1);
+      const leftExtras = [
+        ...pos.banks.map((b) => [`${b.bank_name} (${b.account_no || '-'})`, b.balance, b.last_date]),
+        ['เงินสดย่อยรวม', pos.petty_cash_total, asOf],
+        ['เงินทดรองหน้างานค้างเคลียร์', pos.cash_advance_total, asOf],
+        ['เงินประกันผลงานรอรับคืน (AR Retention)', pos.retention_ar, asOf]
+      ];
+      const rightExtras = [
+        ['เงินประกันผลงานผู้รับเหมาช่วง (AP Retention)', pos.retention_ap, asOf],
+        ...pos.pending_pos.map((po) => [`[${po.doc_type} ค้างลงบิล] ${po.doc_number} ${po.vendor_name}`, po.grand_total, po.status])
+      ];
+      const maxLen = Math.max(leftExtras.length, rightExtras.length);
       for (let i = 0; i < maxLen; i += 1) {
-        const leftRow =
-          i < pos.banks.length
-            ? [`${pos.banks[i].bank_name} (${pos.banks[i].account_no || '-'})`, pos.banks[i].balance, pos.banks[i].last_date]
-            : i === pos.banks.length
-              ? ['เงินสดย่อยรวม', pos.petty_cash_total, asOf]
-              : i === pos.banks.length + 1
-                ? ['เงินค้ำประกัน / Retention', pos.retention_ar, asOf]
-                : ['', '', ''];
-        const loan = pos.loans[i];
-        const rightRow = loan
-          ? [loan.title, loan.balance_amount, `งวดที่ ${loan.paid_installments}/${loan.total_installments} ${loan.notes || ''}`.trim()]
-          : ['', '', ''];
-        ws.addRow([...leftRow, ...rightRow]);
-      }
-      ws.addRow(['รวมลูกหนี้ (1)', pos.ar_group1_total, '', 'รวมเจ้าหนี้ + เงินกู้', pos.total_payable_all, '']);
-      for (const pa of pos.personal_ar) {
-        ws.addRow([`[ลูกหนี้บุคคล] ${pa.title}`, pa.balance_amount, pa.notes || '', '', '', '']);
-      }
-      for (const pb of pos.pending_manual) {
-        ws.addRow([`[รอวางบิล] ${pb.title}`, pb.balance_amount, pb.notes || '', '', '', '']);
+        const l = leftExtras[i] || ['', '', ''];
+        const r = rightExtras[i] || ['', '', ''];
+        ws.addRow([...l, ...r]);
       }
       for (const so of pos.pending_sos) {
         ws.addRow([`[SO รอเปิดบิล] ${so.doc_number} ${so.customer_name}`, so.grand_total, so.subject || '', '', '', '']);
       }
       ws.addRow([
-        'รวมลูกหนี้ทั้งหมด (1+2)',
+        'รวมลูกหนี้ + เงินสด + ค้ำประกัน',
         pos.total_receivable_all,
         '',
-        'คงเหลือสุทธิ (ลูกหนี้ - เจ้าหนี้)',
-        pos.net_position,
-        `เทียบ ${prevAsOf}: ผลต่าง ${round2(pos.net_position - prev.net_position)}`
+        'รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย',
+        pos.total_payable_all,
+        `คงเหลือสุทธิ: ${pos.net_position} (เทียบ ${prevAsOf}: ผลต่าง ${round2(pos.net_position - prev.net_position)})`
       ]);
 
       // Section 2: งานเช่าทั้งหมด
