@@ -140,6 +140,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
   const [deleteUploadsOnReset, setDeleteUploadsOnReset] = useState(false);
   const [resetModal, setResetModal] = useState(null);
   const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resetDoubleConfirm, setResetDoubleConfirm] = useState(false);
   const [resetRunning, setResetRunning] = useState(false);
   const [aiCfg, setAiCfg] = useState({
     ai_enabled: true,
@@ -396,12 +397,16 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
   function openResetModal(mode, keys) {
     setResetConfirmText('');
+    setResetDoubleConfirm(false);
     setResetModal({ mode, keys });
   }
 
   async function handleConfirmDataReset(e) {
     e.preventDefault();
-    if (!resetModal || resetConfirmText.trim() !== 'RESET') return;
+    const isSaleFactory = resetModal?.mode === 'sale_factory_reset';
+    const expectedConfirm = isSaleFactory ? 'RESET SALE' : 'RESET';
+    if (!resetModal || resetConfirmText.trim() !== expectedConfirm) return;
+    if (isSaleFactory && !resetDoubleConfirm) return;
     setResetRunning(true);
     try {
       const res = await apiRequest('/api/admin/data-reset', {
@@ -1885,7 +1890,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Data Reset Section (Sale Settings) — PPIT Sale only */}
           {orgSubTab === 'data_reset' && isAdmin && (() => {
-            const saleCategories = resetCategories.filter((c) => c.group.startsWith('PPIT Sale'));
+            const saleCategories = resetCategories.filter((c) => c.group.startsWith('PPIT Sale') || c.key === 'products');
             const SALE_RESET_PAGE_SIZE = 4;
             const totalSalePages = Math.max(1, Math.ceil(saleCategories.length / SALE_RESET_PAGE_SIZE));
             const safeSalePage = Math.min(Math.max(1, saleResetPage), totalSalePages);
@@ -1963,11 +1968,20 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   <button
                     type="button"
                     disabled={resetRunning}
-                    onClick={() => openResetModal('all', saleAllKeys)}
+                    onClick={() => openResetModal('all_sale', ['all_sale'])}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     ล้างข้อมูล PPIT Sale ทั้งหมด
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resetRunning}
+                    onClick={() => openResetModal('sale_factory_reset', ['sale_factory_reset'])}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-rose-900 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-300" />
+                    Factory Reset (ล้างทุกอย่างของ PPIT Sale)
                   </button>
                   <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer ml-auto">
                     <input
@@ -3508,7 +3522,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     onClick={() => openResetModal('all_sale', ['all_sale'])}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-orange-600 text-white hover:bg-orange-700 cursor-pointer shadow-xs"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> ล้างข้อมูลระบบ Sale ทั้งหมด
+                    <Trash2 className="w-3.5 h-3.5" /> Reset ข้อมูล PPIT Sale ทั้งหมด
                   </button>
                   <button
                     type="button"
@@ -3940,10 +3954,12 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               <div className="flex items-center gap-2 text-rose-800">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
                 <h3 className="font-bold text-base">
-                  {resetModal.mode === 'all'
+                  {resetModal.mode === 'sale_factory_reset'
+                    ? 'ยืนยันขั้นสุดท้าย: Factory Reset ระบบ PPIT Sale ทั้งหมด'
+                    : resetModal.mode === 'all'
                     ? 'ยืนยันการล้างข้อมูลทั้งหมด'
                     : resetModal.mode === 'all_sale'
-                    ? 'ยืนยันการล้างข้อมูลระบบ PPIT Sale ทั้งหมด'
+                    ? 'ยืนยันการล้างข้อมูล PPIT Sale ทั้งหมด'
                     : 'ยืนยันการล้างข้อมูลที่เลือก'}
                 </h3>
               </div>
@@ -3962,7 +3978,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 <ul className="space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto">
                   {(resetModal.keys.includes('all')
                     ? resetCategories.filter((c) => c.key !== 'ai_embeddings')
-                    : resetModal.keys.includes('all_sale')
+                    : resetModal.keys.includes('all_sale') || resetModal.keys.includes('sale_factory_reset')
                     ? resetCategories.filter((c) => String(c.group || '').startsWith('PPIT Sale') || c.key === 'products')
                     : resetCategories.filter((c) => resetModal.keys.includes(c.key))
                   ).map((cat) => (
@@ -3984,16 +4000,34 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 </p>
               </div>
 
+              {resetModal.mode === 'sale_factory_reset' && (
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={resetDoubleConfirm}
+                    onChange={(e) => setResetDoubleConfirm(e.target.checked)}
+                    className="mt-0.5 rounded border-rose-400 text-rose-700"
+                  />
+                  <span className="font-semibold">
+                    ฉันเข้าใจและยืนยันว่าจะล้างข้อมูลและตั้งค่าของ PPIT Sale ทั้งหมดทุกฟังก์ชัน (บัญชีธนาคารบริษัท, เมนู, ตัวเลือก Dropdown, สินค้า, เอกสาร, คลัง, บัญชี — ไม่กระทบ PPIT Doc และ PPIT e-GP)
+                  </span>
+                </label>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-800 mb-1">
-                  พิมพ์คำว่า <code className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono">RESET</code> เพื่อยืนยัน:
+                  พิมพ์คำว่า{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono">
+                    {resetModal.mode === 'sale_factory_reset' ? 'RESET SALE' : 'RESET'}
+                  </code>{' '}
+                  เพื่อยืนยัน:
                 </label>
                 <input
                   type="text"
                   autoFocus
                   value={resetConfirmText}
                   onChange={(e) => setResetConfirmText(e.target.value)}
-                  placeholder="RESET"
+                  placeholder={resetModal.mode === 'sale_factory_reset' ? 'RESET SALE' : 'RESET'}
                   className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-rose-300 focus:ring-2 focus:ring-rose-500 focus:outline-none"
                 />
               </div>
@@ -4009,7 +4043,11 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 </button>
                 <button
                   type="submit"
-                  disabled={resetRunning || resetConfirmText.trim() !== 'RESET'}
+                  disabled={
+                    resetRunning ||
+                    resetConfirmText.trim() !== (resetModal.mode === 'sale_factory_reset' ? 'RESET SALE' : 'RESET') ||
+                    (resetModal.mode === 'sale_factory_reset' && !resetDoubleConfirm)
+                  }
                   className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >
                   {resetRunning ? 'กำลังสำรองและล้างข้อมูล...' : 'ยืนยันล้างข้อมูล'}

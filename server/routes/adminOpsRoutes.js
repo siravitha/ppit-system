@@ -388,15 +388,17 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
   app.post('/api/admin/data-reset', ...adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      if (body.confirm !== 'RESET') {
-        return res.status(400).json({ error: 'ต้องพิมพ์คำว่า RESET เพื่อยืนยันการล้างข้อมูล' });
-      }
       const rawTargets = Array.isArray(body.targets) ? body.targets : [];
       if (rawTargets.length === 0) {
         return res.status(400).json({ error: 'กรุณาเลือกอย่างน้อย 1 หัวข้อที่ต้องการล้างข้อมูล' });
       }
+      const isSaleFactoryReset = rawTargets.includes('sale_factory_reset');
+      const expectedConfirm = isSaleFactoryReset ? 'RESET SALE' : 'RESET';
+      if (body.confirm !== expectedConfirm) {
+        return res.status(400).json({ error: `ต้องพิมพ์คำว่า ${expectedConfirm} เพื่อยืนยันการล้างข้อมูล` });
+      }
       for (const t of rawTargets) {
-        if (t !== 'all' && t !== 'all_sale' && !RESET_VALID_KEYS.has(t)) {
+        if (t !== 'all' && t !== 'all_sale' && t !== 'sale_factory_reset' && !RESET_VALID_KEYS.has(t)) {
           return res.status(400).json({ error: `หัวข้อล้างข้อมูลไม่ถูกต้อง: ${String(t)}` });
         }
       }
@@ -408,7 +410,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       for (const t of rawTargets) {
         if (t === 'all') {
           for (const k of RESET_ALL_EXPANDED) addUnique(k);
-        } else if (t === 'all_sale') {
+        } else if (t === 'all_sale' || t === 'sale_factory_reset') {
           for (const k of RESET_ALL_SALE_EXPANDED) addUnique(k);
         } else {
           addUnique(t);
@@ -578,7 +580,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`DELETE FROM warehouse_stocks`);
             db.exec(`DELETE FROM warehouses`);
             db.exec(`DELETE FROM branches`);
-            db.exec(`DELETE FROM print_templates`);
+            db.exec(`DELETE FROM print_templates WHERE COALESCE(is_default, 0) = 0`);
             for (const tbl of [
               'stock_transfer_items',
               'stock_transfers',
@@ -699,6 +701,12 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             seqTables.add('contract_embeddings');
             cleared.ai_embeddings = embCount;
           }
+        }
+
+        if (isSaleFactoryReset) {
+          db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('company_bank_accounts', '[]')`).run();
+          db.prepare(`DELETE FROM settings WHERE key IN ('sale_menu_visibility', 'product_master_options', 'system_master_options')`).run();
+          cleared.sale_settings = 1;
         }
 
         if (hasSeqTable || WORKSPACE_DB_DIR) {

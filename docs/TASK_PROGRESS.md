@@ -1,5 +1,25 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 19:34 เวลาไทย · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด เฉพาะระบบ Sale (`20261216-r30`)
+
+- [x] ปรับ `Reset ข้อมูล PPIT Sale ทั้งหมด` (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะ PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261216-r30`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r30`
+
+## 2026-12-16 19:31 เวลาไทย · เพิ่มปุ่ม Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ) (`20261216-r29`)
+
+- [x] เพิ่ม `factory_reset` (บังคับ `RESET ALL`) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- [x] เพิ่มปุ่ม **`Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)`** + ยืนยัน 2 ชั้น (ติ๊กถูก + พิมพ์ `RESET ALL`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r29`
+
+## 2026-12-16 19:24 เวลาไทย · อัปเดตระบบล้างข้อมูล PPIT Sale ครบทุกหัวข้อ (`20261216-r27`)
+
+- [x] เพิ่ม `project_cost_codes` ใน `projects` และหมวด `sale_branches_templates` (`branches`, `warehouses`, `print_templates` กำหนดเอง) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- [x] เพิ่ม `all_sale` ใน API และปุ่ม **`เลือกเฉพาะ PPIT Sale ทั้งหมด`** + **`ล้างข้อมูลระบบ Sale ทั้งหมด`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `vite build`, `next build`, `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r27`
+
 ## 2026-12-16 19:16 เวลาไทย · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram (`20261216-r26`)
 
 - [x] สร้าง [telegramApprovalBot.js](../server/telegramApprovalBot.js) และเชื่อมกับ [notifier.js](../server/notifier.js) (Inline Keyboard `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` + `/pending`)

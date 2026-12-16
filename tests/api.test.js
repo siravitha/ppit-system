@@ -1432,7 +1432,7 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(rstSumRes.status, 200);
     const rstSum = await rstSumRes.json();
     assert.equal(rstSum.ok, true);
-    assert.equal(rstSum.categories.length, 15);
+    assert.equal(rstSum.categories.length, 16);
 
     const rstBadConfirm = await fetch(`${BASE}/api/admin/data-reset`, {
       method: 'POST',
@@ -3785,8 +3785,26 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM project_cost_codes`).get().c, 0);
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM branches`).get().c, 0);
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM warehouses`).get().c, 0);
-    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM print_templates`).get().c, 0);
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM print_templates WHERE COALESCE(is_default, 0) = 0`).get().c, 0);
+    assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM print_templates WHERE COALESCE(is_default, 0) = 1`).get().c > 0);
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM chart_of_accounts`).get().c > 0);
+    assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM users`).get().c > 0);
+
+    // 5. Sale Factory Reset ('sale_factory_reset') requires RESET SALE confirmation and clears Sale settings too
+    const saleFactoryDeny = await fetch(`${BASE}/api/admin/data-reset`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ targets: ['sale_factory_reset'], confirm: 'RESET' })
+    });
+    assert.equal(saleFactoryDeny.status, 400);
+    const saleFactoryOk = await fetch(`${BASE}/api/admin/data-reset`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ targets: ['sale_factory_reset'], confirm: 'RESET SALE' })
+    });
+    assert.equal(saleFactoryOk.status, 200);
+    assert.equal(db.prepare(`SELECT value FROM settings WHERE key = 'company_bank_accounts'`).get().value, '[]');
+    assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM users`).get().c > 0);
   });
 
   await t.test('28. PPIT Sale 5-Digit DBD Tree COA, Control Account guards, Roll-up balances & A4 Print Templates', async () => {

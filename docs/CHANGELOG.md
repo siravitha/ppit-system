@@ -1,5 +1,22 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (r30) · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด (เฉพาะระบบ Sale + ยืนยัน 2 ชั้น)
+
+- **Reset เฉพาะ PPIT Sale**: ปรับปุ่ม **`Reset ข้อมูล PPIT Sale ทั้งหมด`** (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะข้อมูล PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
+- **Verification (`20261216-r30`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r29) · เพิ่มปุ่ม Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ) พร้อมยืนยัน 2 ชั้น
+
+- **Factory Reset API**: เพิ่ม `targets: ['factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET ALL'` เพื่อล้างครบทั้ง 16 หมวด (Doc + Sale + e-GP + คู่ค้า + พนักงาน + สาขา/คลัง + AI Embeddings + Audit Log)
+- **UI ยืนยัน 2 ชั้น**: เพิ่มปุ่ม **`Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)`** ในทั้งหน้าล้างข้อมูล PPIT Sale และ PPIT Doc ของ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) (ต้องติ๊กยืนยัน + พิมพ์ `RESET ALL`)
+- **Verification (`20261216-r29`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r27) · ปรับปรุงระบบล้างข้อมูล PPIT Sale ให้ครอบคลุมทุกหัวข้อหลักและย่อย
+
+- **ครอบคลุมทุกตาราง Sale**: เพิ่ม `project_cost_codes` ใน `projects` และเพิ่มหมวด `sale_branches_templates` (`branches`, `warehouses`, `print_templates` เฉพาะแบบพิมพ์กำหนดเอง) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- **ล้างเฉพาะ PPIT Sale ทั้งหมด**: เพิ่ม `all_sale` ใน API และปุ่ม **`เลือกเฉพาะ PPIT Sale ทั้งหมด`** + **`ล้างข้อมูลระบบ Sale ทั้งหมด`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) (ไม่กระทบ PPIT Doc, PPIT e-GP, ผังบัญชีหลัก และแบบพิมพ์ A4 มาตรฐาน)
+- **Verification (`20261216-r27`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-16 (r26) · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram แบบโต้ตอบได้
 
 - **Telegram Approval Bot**: เพิ่ม [telegramApprovalBot.js](../server/telegramApprovalBot.js) รองรับการส่งข้อความพร้อมปุ่ม `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` / `🔗 เปิดดูในระบบ`, Long Polling `getUpdates`, ตรวจสิทธิ์ `telegram_chat_id` + `telegram_approver_user_ids`, อัปเดตสถานะข้อความเมื่อกดอนุมัติแล้ว, และคำสั่ง `/pending`
