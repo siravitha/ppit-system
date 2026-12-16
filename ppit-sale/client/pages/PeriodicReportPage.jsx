@@ -9,25 +9,20 @@ import {
   X,
   Landmark,
   TrendingUp,
-  Layers
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
-import PaginationBar, { useAutoFitPageSize, usePageSize } from '../../../client/src/components/PaginationBar';
+import PaginationBar, { usePageSize } from '../../../client/src/components/PaginationBar';
 
 const PERIOD_TYPES = [
   { id: 'daily', label: 'รายวัน' },
   { id: 'weekly', label: 'รายสัปดาห์' },
   { id: 'monthly', label: 'รายเดือน' },
   { id: 'yearly', label: 'รายปี' }
-];
-
-const SHEET_TABS = [
-  { id: 'position', label: '1. สรุปฐานะ (AR / ธนาคาร / AP / เงินกู้)' },
-  { id: 'rentals', label: '2. ทะเบียนงานเช่าทั้งหมด' },
-  { id: 'schedules', label: '3. รายละเอียดรายงวด' }
 ];
 
 export default function PeriodicReportPage({ defaultPeriodType = 'daily', currentUser, notify }) {
@@ -37,23 +32,15 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
 
   const [periodType, setPeriodType] = useState(defaultPeriodType || 'daily');
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
-  const [sheetTab, setSheetTab] = useState('position');
+  const [expandedRentalIds, setExpandedRentalIds] = useState(() => new Set());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [itemModal, setItemModal] = useState(null);
   const [savingItem, setSavingItem] = useState(false);
 
-  const tableRef = useRef(null);
   const [rentalPage, setRentalPage] = useState(1);
-  const [schedPage, setSchedPage] = useState(1);
-  const [schedPageSize, setSchedPageSize] = usePageSize('periodic_sched', 4);
-  const rentalPageSize = useAutoFitPageSize(tableRef, {
-    rowHeight: 44,
-    headerHeight: 38,
-    minRows: 6,
-    watch: `${sheetTab}:${loading}`
-  });
+  const [rentalPageSize, setRentalPageSize] = usePageSize('periodic_rentals', 10);
 
   useEffect(() => {
     if (defaultPeriodType) setPeriodType(defaultPeriodType);
@@ -183,9 +170,14 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
   const safeRentalPage = Math.min(Math.max(1, rentalPage), rentalTotalPages);
   const pagedRentals = rentals.slice((safeRentalPage - 1) * rentalPageSize, safeRentalPage * rentalPageSize);
 
-  const schedTotalPages = Math.max(1, Math.ceil(rentals.length / schedPageSize));
-  const safeSchedPage = Math.min(Math.max(1, schedPage), schedTotalPages);
-  const pagedSchedRentals = rentals.slice((safeSchedPage - 1) * schedPageSize, safeSchedPage * schedPageSize);
+  function toggleRentalExpand(id) {
+    setExpandedRentalIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   return (
     <div className="page-fit-hd">
@@ -229,7 +221,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
           )}
           {canExport && (
             <button type="button" onClick={handleExportExcel} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <FileSpreadsheet className="w-3.5 h-3.5" /> ส่งออก Excel (3 ชีต)
+              <FileSpreadsheet className="w-3.5 h-3.5" /> ส่งออก Excel
             </button>
           )}
         </div>
@@ -257,21 +249,10 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
         </div>
       </div>
 
-      {/* Sheet Tabs + Content */}
+      {/* Unified Single-Sheet Content */}
       <div className="card-fit-hd">
-        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
-            {SHEET_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSheetTab(t.id)}
-                className={`px-3 py-1 rounded-lg cursor-pointer ${sheetTab === t.id ? 'bg-emerald-600 text-white' : 'text-slate-600'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-slate-800">รายงานรวม (ฐานะการเงิน + ทะเบียนงานเช่า + รายละเอียดรายงวด)</span>
           {data?.prev_as_of && (
             <span className="text-[11px] text-slate-500">
               เปรียบเทียบ ณ วันที่ <strong>{formatThaiDate(asOf)}</strong> กับ <strong>{formatThaiDate(data.prev_as_of)}</strong>
@@ -279,10 +260,10 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
           )}
         </div>
 
-        <div ref={tableRef} className={`table-fit-hd ${sheetTab !== 'rentals' ? 'overflow-y-auto!' : ''}`}>
+        <div className="table-fit-hd overflow-y-auto!">
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-400">กำลังประมวลผลรายงานประจำ...</div>
-          ) : sheetTab === 'position' ? (
+          ) : (
             <div className="p-4 space-y-4 text-xs">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                 {/* Left: AR + Bank + Guarantee + Personal AR + Pending Billing */}
@@ -480,110 +461,105 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                   </tbody>
                 </table>
               </div>
-            </div>
-          ) : sheetTab === 'rentals' ? (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                  <th className="py-2 px-3">งานเช่า / โครงการ</th>
-                  <th className="py-2 px-3 text-right">ชำระแล้ว</th>
-                  <th className="py-2 px-3 text-right">ยอดตั้งต้น</th>
-                  <th className="py-2 px-3 text-right">เปิดบิลแล้ว</th>
-                  <th className="py-2 px-3 text-right">คงเหลือ</th>
-                  <th className="py-2 px-3">เลขที่บิลล่าสุด</th>
-                  <th className="py-2 px-3 text-center">งวดที่</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rentals.length === 0 ? (
-                  <tr><td colSpan={7} className="py-10 text-center text-slate-400">ยังไม่มีสัญญาเช่า / งวดงานในระบบ</td></tr>
-                ) : (
-                  pagedRentals.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3">
-                        <div className="font-semibold text-slate-900">{r.title}</div>
-                        <div className="text-[10px] text-slate-500">{r.doc_number} • {r.customer_name}</div>
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-emerald-700 font-semibold">฿{formatCurrency(r.paid_amount)}</td>
-                      <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.initial_amount)}</td>
-                      <td className="py-2 px-3 text-right font-mono text-indigo-700">฿{formatCurrency(r.billed_amount)}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-amber-800">฿{formatCurrency(r.remaining_amount)}</td>
-                      <td className="py-2 px-3 font-mono text-slate-700">{r.latest_invoice_no || '—'}</td>
-                      <td className="py-2 px-3 text-center font-mono">
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
-                          งวดที่ {r.billed_count}/{r.total_schedules}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          ) : (
-            <div className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              {pagedSchedRentals.length === 0 ? (
-                <div className="col-span-2 py-10 text-center text-slate-400">ยังไม่มีรายละเอียดงวดงานเช่า</div>
-              ) : (
-                pagedSchedRentals.map((r) => (
-                  <div key={r.id} className="border border-slate-200 rounded-2xl overflow-hidden">
-                    <div className="px-3.5 py-2 bg-sky-50 border-b border-slate-200 font-bold text-sky-950 flex items-center justify-between gap-2">
-                      <span className="truncate">{r.title}</span>
-                      <span className="font-mono text-[11px] shrink-0">งวด {r.billed_count}/{r.total_schedules}</span>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 sticky top-0">
-                          <tr>
-                            <th className="py-1.5 px-2.5">งวดที่</th>
-                            <th className="py-1.5 px-2.5 text-right">ยอด/งวด</th>
-                            <th className="py-1.5 px-2.5">เลขที่ INV</th>
-                            <th className="py-1.5 px-2.5 text-center">วางบิล</th>
-                            <th className="py-1.5 px-2.5 text-center">จ่ายแล้ว</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {r.schedules.map((sc) => (
-                            <tr key={sc.id}>
-                              <td className="py-1.5 px-2.5 font-medium">{sc.title}</td>
-                              <td className="py-1.5 px-2.5 text-right font-mono">฿{formatCurrency(sc.amount)}</td>
-                              <td className="py-1.5 px-2.5 font-mono text-indigo-700">{sc.billed_doc_number || '—'}</td>
-                              <td className="py-1.5 px-2.5 text-center font-mono">{sc.billed_flag}</td>
-                              <td className={`py-1.5 px-2.5 text-center font-mono font-bold ${sc.paid_flag ? 'text-emerald-700' : 'text-rose-600'}`}>
-                                {sc.paid_flag}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ))
-              )}
+
+              {/* Unified Section 2 & 3: ทะเบียนงานเช่า + กางดูรายละเอียดรายงวด */}
+              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="px-3.5 py-2 bg-sky-50 border-b border-slate-200 font-bold text-sky-950 flex flex-wrap items-center justify-between gap-2">
+                  <span>ทะเบียนงานเช่า & รายละเอียดรายงวด ({rentals.length} สัญญา)</span>
+                  <span className="text-[11px] font-normal text-sky-800">คลิกที่แถวสัญญาเพื่อกางดูตารางงวดที่ 1..N ได้ทันที</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="py-2 px-3 w-8" />
+                        <th className="py-2 px-3">งานเช่า / โครงการ</th>
+                        <th className="py-2 px-3 text-right">ชำระแล้ว</th>
+                        <th className="py-2 px-3 text-right">ยอดตั้งต้น</th>
+                        <th className="py-2 px-3 text-right">เปิดบิลแล้ว</th>
+                        <th className="py-2 px-3 text-right">คงเหลือ</th>
+                        <th className="py-2 px-3">เลขที่บิลล่าสุด</th>
+                        <th className="py-2 px-3 text-center">งวดที่</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rentals.length === 0 ? (
+                        <tr><td colSpan={8} className="py-10 text-center text-slate-400">ยังไม่มีสัญญาเช่า / งวดงานในระบบ</td></tr>
+                      ) : (
+                        pagedRentals.map((r) => {
+                          const isOpen = expandedRentalIds.has(r.id);
+                          return (
+                            <React.Fragment key={r.id}>
+                              <tr onClick={() => toggleRentalExpand(r.id)} className="hover:bg-slate-50 cursor-pointer">
+                                <td className="py-2 px-3 text-slate-400">
+                                  {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                                </td>
+                                <td className="py-2 px-3">
+                                  <div className="font-semibold text-slate-900">{r.title}</div>
+                                  <div className="text-[10px] text-slate-500">{r.doc_number} • {r.customer_name}</div>
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono text-emerald-700 font-semibold">฿{formatCurrency(r.paid_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.initial_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono text-indigo-700">฿{formatCurrency(r.billed_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono font-bold text-amber-800">฿{formatCurrency(r.remaining_amount)}</td>
+                                <td className="py-2 px-3 font-mono text-slate-700">{r.latest_invoice_no || '—'}</td>
+                                <td className="py-2 px-3 text-center font-mono">
+                                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                                    งวดที่ {r.billed_count}/{r.total_schedules}
+                                  </span>
+                                </td>
+                              </tr>
+                              {isOpen && (
+                                <tr className="bg-slate-50/70">
+                                  <td colSpan={8} className="p-3">
+                                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                                      <table className="w-full text-left border-collapse text-[11px]">
+                                        <thead className="bg-slate-100 border-b border-slate-200 text-slate-600">
+                                          <tr>
+                                            <th className="py-1.5 px-2.5">งวดที่</th>
+                                            <th className="py-1.5 px-2.5 text-right">ยอด/งวด</th>
+                                            <th className="py-1.5 px-2.5">เลขที่ INV</th>
+                                            <th className="py-1.5 px-2.5 text-center">วางบิล (1/0)</th>
+                                            <th className="py-1.5 px-2.5 text-center">จ่ายแล้ว (1/0)</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                          {r.schedules.map((sc) => (
+                                            <tr key={sc.id}>
+                                              <td className="py-1.5 px-2.5 font-medium">{sc.title}</td>
+                                              <td className="py-1.5 px-2.5 text-right font-mono">฿{formatCurrency(sc.amount)}</td>
+                                              <td className="py-1.5 px-2.5 font-mono text-indigo-700">{sc.billed_doc_number || '—'}</td>
+                                              <td className="py-1.5 px-2.5 text-center font-mono">{sc.billed_flag}</td>
+                                              <td className={`py-1.5 px-2.5 text-center font-mono font-bold ${sc.paid_flag ? 'text-emerald-700' : 'text-rose-600'}`}>
+                                                {sc.paid_flag}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </React.Fragment>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  totalItems={rentals.length}
+                  currentPage={safeRentalPage}
+                  pageSize={rentalPageSize}
+                  onPageChange={setRentalPage}
+                  onPageSizeChange={setRentalPageSize}
+                  compact
+                />
+              </div>
             </div>
           )}
         </div>
-
-        {!loading && sheetTab === 'rentals' && (
-          <PaginationBar
-            totalItems={rentals.length}
-            currentPage={safeRentalPage}
-            pageSize={rentalPageSize}
-            onPageChange={setRentalPage}
-            autoFit
-            compact
-          />
-        )}
-        {!loading && sheetTab === 'schedules' && (
-          <PaginationBar
-            totalItems={rentals.length}
-            currentPage={safeSchedPage}
-            pageSize={schedPageSize}
-            onPageChange={setSchedPage}
-            onPageSizeChange={setSchedPageSize}
-            pageSizeOptions={[4, 8, 12, 20]}
-            compact
-          />
-        )}
       </div>
 
       {/* Add/Edit Off-Invoice Item Modal */}

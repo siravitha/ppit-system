@@ -435,11 +435,14 @@ function registerPeriodicReportRoutes(app) {
       const rentals = computeRentalSummary(asOf);
 
       const wb = new ExcelJS.Workbook();
-      // Sheet 1: สรุปฐานะ
-      const ws1 = wb.addWorksheet('สรุปฐานะ');
-      ws1.addRow([`รายงานประจำ (${periodType}) ณ วันที่ ${asOf}`]);
-      ws1.addRow(['รายการฝั่งลูกหนี้ / เงินสด / ค้ำประกัน', 'จำนวนเงิน', 'หมายเหตุ', 'รายการฝั่งเจ้าหนี้ / เงินกู้', 'จำนวนเงิน', 'หมายเหตุ']);
-      ws1.addRow(['ลูกหนี้การค้า (AR)', pos.ar_balance, asOf, 'เจ้าหนี้การค้า (AP)', pos.ap_balance, asOf]);
+      const ws = wb.addWorksheet('รายงานประจำ');
+      ws.addRow([`รายงานประจำ (${periodType}) ณ วันที่ ${asOf}`]);
+      ws.addRow([]);
+
+      // Section 1: สรุปฐานะ
+      ws.addRow(['ส่วนที่ 1: สรุปฐานะลูกหนี้ - เงินสด - เจ้าหนี้ - เงินกู้ยืม']);
+      ws.addRow(['รายการฝั่งลูกหนี้ / เงินสด / ค้ำประกัน', 'จำนวนเงิน', 'หมายเหตุ', 'รายการฝั่งเจ้าหนี้ / เงินกู้', 'จำนวนเงิน', 'หมายเหตุ']);
+      ws.addRow(['ลูกหนี้การค้า (AR)', pos.ar_balance, asOf, 'เจ้าหนี้การค้า (AP)', pos.ap_balance, asOf]);
       const maxLen = Math.max(pos.banks.length + 2, pos.loans.length + 1);
       for (let i = 0; i < maxLen; i += 1) {
         const leftRow =
@@ -454,26 +457,33 @@ function registerPeriodicReportRoutes(app) {
         const rightRow = loan
           ? [loan.title, loan.balance_amount, `งวดที่ ${loan.paid_installments}/${loan.total_installments} ${loan.notes || ''}`.trim()]
           : ['', '', ''];
-        ws1.addRow([...leftRow, ...rightRow]);
+        ws.addRow([...leftRow, ...rightRow]);
       }
-      ws1.addRow(['รวมลูกหนี้ (1)', pos.ar_group1_total, '', 'รวมเจ้าหนี้ + เงินกู้', pos.total_payable_all, '']);
+      ws.addRow(['รวมลูกหนี้ (1)', pos.ar_group1_total, '', 'รวมเจ้าหนี้ + เงินกู้', pos.total_payable_all, '']);
       for (const pa of pos.personal_ar) {
-        ws1.addRow([`[ลูกหนี้บุคคล] ${pa.title}`, pa.balance_amount, pa.notes || '', '', '', '']);
+        ws.addRow([`[ลูกหนี้บุคคล] ${pa.title}`, pa.balance_amount, pa.notes || '', '', '', '']);
       }
       for (const pb of pos.pending_manual) {
-        ws1.addRow([`[รอวางบิล] ${pb.title}`, pb.balance_amount, pb.notes || '', '', '', '']);
+        ws.addRow([`[รอวางบิล] ${pb.title}`, pb.balance_amount, pb.notes || '', '', '', '']);
       }
       for (const so of pos.pending_sos) {
-        ws1.addRow([`[SO รอเปิดบิล] ${so.doc_number} ${so.customer_name}`, so.grand_total, so.subject || '', '', '', '']);
+        ws.addRow([`[SO รอเปิดบิล] ${so.doc_number} ${so.customer_name}`, so.grand_total, so.subject || '', '', '', '']);
       }
-      ws1.addRow(['รวมลูกหนี้ทั้งหมด (1+2)', pos.total_receivable_all, '', 'คงเหลือสุทธิ (ลูกหนี้ - เจ้าหนี้)', pos.net_position, `เทียบ ${prevAsOf}: ผลต่าง ${round2(pos.net_position - prev.net_position)}`]);
+      ws.addRow([
+        'รวมลูกหนี้ทั้งหมด (1+2)',
+        pos.total_receivable_all,
+        '',
+        'คงเหลือสุทธิ (ลูกหนี้ - เจ้าหนี้)',
+        pos.net_position,
+        `เทียบ ${prevAsOf}: ผลต่าง ${round2(pos.net_position - prev.net_position)}`
+      ]);
 
-      // Sheet 2: งานเช่าทั้งหมด
-      const ws2 = wb.addWorksheet('งานเช่าทั้งหมด');
-      ws2.addRow([`ทะเบียนงานเช่า / ผ่อนชำระทั้งหมด ณ วันที่ ${asOf}`]);
-      ws2.addRow(['โครงการ / สัญญา', 'ลูกค้า', 'ชำระแล้ว', 'ยอดตั้งต้น', 'เปิดบิลแล้ว', 'คงเหลือ', 'เลขที่บิลล่าสุด', 'งวดที่']);
+      // Section 2: งานเช่าทั้งหมด
+      ws.addRow([]);
+      ws.addRow([`ส่วนที่ 2: ทะเบียนงานเช่า / ผ่อนชำระทั้งหมด ณ วันที่ ${asOf}`]);
+      ws.addRow(['โครงการ / สัญญา', 'ลูกค้า', 'ชำระแล้ว', 'ยอดตั้งต้น', 'เปิดบิลแล้ว', 'คงเหลือ', 'เลขที่บิลล่าสุด', 'งวดที่']);
       for (const r of rentals.rows) {
-        ws2.addRow([
+        ws.addRow([
           r.title,
           r.customer_name,
           r.paid_amount,
@@ -484,7 +494,7 @@ function registerPeriodicReportRoutes(app) {
           `งวดที่ ${r.billed_count}/${r.total_schedules}`
         ]);
       }
-      ws2.addRow([
+      ws.addRow([
         'รวมทั้งหมด',
         '',
         rentals.summary.paid_amount,
@@ -495,12 +505,13 @@ function registerPeriodicReportRoutes(app) {
         ''
       ]);
 
-      // Sheet 3: รายละเอียดรายงวด
-      const ws3 = wb.addWorksheet('รายละเอียดรายงวด');
-      ws3.addRow(['เลขที่สัญญา', 'ชื่อโครงการ', 'ลูกค้า', 'งวดที่', 'รายการงวด', 'กำหนดชำระ', 'ยอดต่องวด', 'เลขที่ INV', 'วางบิล (1/0)', 'จ่ายแล้ว (1/0)']);
+      // Section 3: รายละเอียดรายงวด
+      ws.addRow([]);
+      ws.addRow(['ส่วนที่ 3: รายละเอียดรายงวดแต่ละสัญญา']);
+      ws.addRow(['เลขที่สัญญา', 'ชื่อโครงการ', 'ลูกค้า', 'งวดที่', 'รายการงวด', 'กำหนดชำระ', 'ยอดต่องวด', 'เลขที่ INV', 'วางบิล (1/0)', 'จ่ายแล้ว (1/0)']);
       for (const r of rentals.rows) {
         for (const sc of r.schedules) {
-          ws3.addRow([
+          ws.addRow([
             r.doc_number,
             r.title,
             r.customer_name,
