@@ -1812,6 +1812,7 @@ function registerSaleRoutes(app) {
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
+      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const createReceipt = Boolean(b.create_receipt);
 
@@ -1830,6 +1831,7 @@ function registerSaleRoutes(app) {
         }
         const amount = round2(Number(item.amount) || 0);
         const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
+        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
         const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
         const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
         if (amount <= 0) {
@@ -1838,7 +1840,7 @@ function registerSaleRoutes(app) {
         if (amount > round2(doc.balance_due) + 0.01) {
           return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
         }
-        prepared.push({ doc, amount, whtDeducted, retentionDeducted, penaltyDeducted });
+        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
       }
 
       let receiptDocId = null;
@@ -1946,7 +1948,9 @@ function registerSaleRoutes(app) {
               null,
               p.doc.doc_number,
               `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0 ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}` : '',
+              p.whtDeducted > 0
+                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
+                : '',
               1,
               'บิล',
               linePreVat,
@@ -1962,9 +1966,9 @@ function registerSaleRoutes(app) {
         const insPay = db.prepare(
           `INSERT INTO sale_payments (
             doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, retention_deducted, penalty_deducted,
+            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
             payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         for (const p of prepared) {
@@ -1974,6 +1978,7 @@ function registerSaleRoutes(app) {
             paymentDate,
             p.amount,
             p.whtDeducted,
+            p.whtCertNo,
             p.retentionDeducted,
             p.penaltyDeducted,
             paymentMethod,
@@ -2087,6 +2092,7 @@ function registerSaleRoutes(app) {
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
+      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const createReceipt = Boolean(b.create_receipt);
 
@@ -2105,6 +2111,7 @@ function registerSaleRoutes(app) {
         }
         const amount = round2(Number(item.amount) || 0);
         const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
+        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
         const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
         const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
         if (amount <= 0) {
@@ -2113,7 +2120,7 @@ function registerSaleRoutes(app) {
         if (amount > round2(doc.balance_due) + 0.01) {
           return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
         }
-        prepared.push({ doc, amount, whtDeducted, retentionDeducted, penaltyDeducted });
+        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
       }
 
       let receiptDocId = null;
@@ -2221,7 +2228,9 @@ function registerSaleRoutes(app) {
               null,
               p.doc.doc_number,
               `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0 ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}` : '',
+              p.whtDeducted > 0
+                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
+                : '',
               1,
               'บิล',
               linePreVat,
@@ -2237,9 +2246,9 @@ function registerSaleRoutes(app) {
         const insPay = db.prepare(
           `INSERT INTO sale_payments (
             doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, retention_deducted, penalty_deducted,
+            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
             payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         for (const p of prepared) {
@@ -2249,6 +2258,7 @@ function registerSaleRoutes(app) {
             paymentDate,
             p.amount,
             p.whtDeducted,
+            p.whtCertNo,
             p.retentionDeducted,
             p.penaltyDeducted,
             paymentMethod,
@@ -2702,8 +2712,10 @@ function registerSaleRoutes(app) {
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
+      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const whtDeducted = round2(Math.max(0, Number(b.wht_deducted) || 0));
+      const whtCertNo = String(b.wht_cert_no || '').trim();
       const retentionDeducted = round2(Math.max(0, Number(b.retention_deducted) || 0));
       const penaltyDeducted = round2(Math.max(0, Number(b.penalty_deducted) || 0));
       const createReceipt = Boolean(b.create_receipt);
@@ -2836,9 +2848,9 @@ function registerSaleRoutes(app) {
           .prepare(
             `INSERT INTO sale_payments (
               doc_id, receipt_doc_id, payment_date, amount,
-              wht_deducted, retention_deducted, penalty_deducted,
+              wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
               payment_method, bank_name, reference_no, notes, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             id,
@@ -2846,6 +2858,7 @@ function registerSaleRoutes(app) {
             paymentDate,
             amount,
             whtDeducted,
+            whtCertNo,
             retentionDeducted,
             penaltyDeducted,
             paymentMethod,
@@ -2920,6 +2933,7 @@ function registerSaleRoutes(app) {
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
+      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const createReceipt = Boolean(b.create_receipt);
 
@@ -2938,6 +2952,7 @@ function registerSaleRoutes(app) {
         }
         const amount = round2(Number(item.amount) || 0);
         const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
+        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
         const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
         const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
         if (amount <= 0) {
@@ -2946,7 +2961,7 @@ function registerSaleRoutes(app) {
         if (amount > round2(doc.balance_due) + 0.01) {
           return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
         }
-        prepared.push({ doc, amount, whtDeducted, retentionDeducted, penaltyDeducted });
+        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
       }
 
       let receiptDocId = null;
@@ -3054,7 +3069,9 @@ function registerSaleRoutes(app) {
               null,
               p.doc.doc_number,
               `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0 ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}` : '',
+              p.whtDeducted > 0
+                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
+                : '',
               1,
               'บิล',
               linePreVat,
@@ -3070,9 +3087,9 @@ function registerSaleRoutes(app) {
         const insPay = db.prepare(
           `INSERT INTO sale_payments (
             doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, retention_deducted, penalty_deducted,
+            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
             payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         for (const p of prepared) {
@@ -3082,6 +3099,7 @@ function registerSaleRoutes(app) {
             paymentDate,
             p.amount,
             p.whtDeducted,
+            p.whtCertNo,
             p.retentionDeducted,
             p.penaltyDeducted,
             paymentMethod,
@@ -3254,6 +3272,7 @@ function registerSaleRoutes(app) {
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
+      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const createReceipt = Boolean(b.create_receipt);
 
@@ -3272,6 +3291,7 @@ function registerSaleRoutes(app) {
         }
         const amount = round2(Number(item.amount) || 0);
         const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
+        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
         const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
         const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
         if (amount <= 0) {
@@ -3280,7 +3300,7 @@ function registerSaleRoutes(app) {
         if (amount > round2(doc.balance_due) + 0.01) {
           return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
         }
-        prepared.push({ doc, amount, whtDeducted, retentionDeducted, penaltyDeducted });
+        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
       }
 
       let receiptDocId = null;
@@ -3388,7 +3408,9 @@ function registerSaleRoutes(app) {
               null,
               p.doc.doc_number,
               `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0 ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}` : '',
+              p.whtDeducted > 0
+                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
+                : '',
               1,
               'บิล',
               linePreVat,
@@ -3404,9 +3426,9 @@ function registerSaleRoutes(app) {
         const insPay = db.prepare(
           `INSERT INTO sale_payments (
             doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, retention_deducted, penalty_deducted,
+            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
             payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
 
         for (const p of prepared) {
@@ -3416,6 +3438,7 @@ function registerSaleRoutes(app) {
             paymentDate,
             p.amount,
             p.whtDeducted,
+            p.whtCertNo,
             p.retentionDeducted,
             p.penaltyDeducted,
             paymentMethod,

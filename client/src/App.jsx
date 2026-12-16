@@ -1623,10 +1623,20 @@ export default function App() {
                     </button>
 
                     {isDropdownOpen && (
-                      <div className="absolute right-0 top-full pt-1.5 z-50">
+                      <div
+                        className={
+                          tab.wide
+                            ? 'fixed right-4 top-13 pt-1.5 z-50'
+                            : 'absolute right-0 top-full pt-1.5 z-50'
+                        }
+                      >
                         <div
-                          className={`rounded-2xl bg-white border border-slate-200/90 shadow-xl p-2.5 animate-modal-in ${
-                            tab.wide ? 'w-[460px] max-w-[90vw] grid grid-cols-2 gap-2.5' : 'w-64 space-y-2'
+                          className={`rounded-2xl bg-white border border-slate-200/90 shadow-xl animate-modal-in ${
+                            tab.wide
+                              ? `w-[min(calc(100vw-2rem),1120px)] max-h-[82vh] overflow-y-auto p-3.5 grid grid-cols-2 sm:grid-cols-3 ${
+                                  tab.groups.length <= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
+                                } gap-3 items-start`
+                              : 'w-64 p-2.5 space-y-2'
                           }`}
                         >
                           {tab.groups.map((grp) => {

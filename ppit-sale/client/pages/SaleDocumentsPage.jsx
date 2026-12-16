@@ -429,6 +429,19 @@ export default function SaleDocumentsPage({
               สร้างใบเพิ่มหนี้ (DN)
             </button>
           )}
+          {canWrite && (section === 'rc' || section === 'receipts') && (
+            <button
+              type="button"
+              onClick={() => {
+                setMultiPayDocs([]);
+                setPayDoc({ id: null, customer_name: '' });
+              }}
+              className="btn-primary bg-indigo-600 hover:bg-indigo-700"
+            >
+              <Banknote className="w-3.5 h-3.5" />
+              รับชำระเงิน (1 / หลายบิล)
+            </button>
+          )}
           {canWrite && (
             <button
               type="button"
@@ -708,7 +721,7 @@ export default function SaleDocumentsPage({
           <table className="hidden sm:table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                {canWrite && ['billing', 'invoices', 'tax'].includes(section) && (
+                {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
                   <th className="py-2.5 pl-3 pr-1 w-8 text-center">เลือก</th>
                 )}
                 <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>
@@ -771,7 +784,7 @@ export default function SaleDocumentsPage({
 
                   return (
                     <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${selectedPayIds.includes(d.id) ? 'bg-emerald-50/50' : ''}`}>
-                      {canWrite && ['billing', 'invoices', 'tax'].includes(section) && (
+                      {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
                         <td className="py-2 pl-3 pr-1 align-middle text-center">
                           {canPay ? (
                             <input

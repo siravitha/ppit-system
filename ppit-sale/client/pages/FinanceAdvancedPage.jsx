@@ -280,7 +280,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                 <div className="flex items-center gap-2">
                   <label className="btn-secondary py-1! min-h-7! cursor-pointer">
                     <Upload className="w-3.5 h-3.5" /> นำเข้า CSV / Excel Statement
-                    <input type="file" accept=".csv,.xlsx,.txt" onChange={handleImportStatement} className="hidden" />
+                    <input type="file" accept=".csv,.xlsx,.xls,.txt,.tsv" onChange={handleImportStatement} className="hidden" />
                   </label>
                   <button type="button" onClick={handleAutoMatch} className="btn-primary bg-emerald-600 hover:bg-emerald-700 py-1! min-h-7!">
                     <Sparkles className="w-3.5 h-3.5" /> จับคู่อัตโนมัติ (Auto-Match)

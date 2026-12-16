@@ -786,6 +786,7 @@ function initDatabase() {
       payment_date TEXT NOT NULL,
       amount REAL NOT NULL DEFAULT 0,
       wht_deducted REAL DEFAULT 0,
+      wht_cert_no TEXT DEFAULT '',
       retention_deducted REAL DEFAULT 0,
       penalty_deducted REAL DEFAULT 0,
       payment_method TEXT DEFAULT 'โอนเงินธนาคาร',
@@ -2470,11 +2471,14 @@ function ensureSaleScheduleSchema(schema) {
     ['period_count', `INTEGER DEFAULT 1`]
   ].filter(([name]) => !itemCols.has(name));
 
+  const payCols = new Set(db.prepare(`PRAGMA ${schema}.table_info(sale_payments)`).all().map((c) => c.name));
+  const missingPayCols = [['wht_cert_no', `TEXT DEFAULT ''`]].filter(([name]) => !payCols.has(name));
+
   const hasSchedules = db
     .prepare(`SELECT 1 FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'sale_document_schedules'`)
     .get();
 
-  if (!missingDocCols.length && !missingItemCols.length && hasSchedules) return;
+  if (!missingDocCols.length && !missingItemCols.length && !missingPayCols.length && hasSchedules) return;
 
   withImmediateTx(() => {
     for (const [name, def] of missingDocCols) {
@@ -2482,6 +2486,9 @@ function ensureSaleScheduleSchema(schema) {
     }
     for (const [name, def] of missingItemCols) {
       db.exec(`ALTER TABLE ${schema}.sale_document_items ADD COLUMN ${name} ${def}`);
+    }
+    for (const [name, def] of missingPayCols) {
+      db.exec(`ALTER TABLE ${schema}.sale_payments ADD COLUMN ${name} ${def}`);
     }
     db.exec(`
       CREATE TABLE IF NOT EXISTS ${schema}.sale_document_schedules (

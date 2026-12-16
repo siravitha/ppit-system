@@ -44,11 +44,16 @@ export default function SalePaymentModal({
   const canWrite = hasPerm(currentUser, 'can_write_sale');
   const canDelete = hasPerm(currentUser, 'can_delete');
 
-  const isInitialMulti = Array.isArray(initialMultiDocs) && initialMultiDocs.length > 1;
+  const isStandalone = !doc?.id;
+  const isInitialMulti = isStandalone || (Array.isArray(initialMultiDocs) && initialMultiDocs.length > 1);
   const [multiMode, setMultiMode] = useState(isInitialMulti);
   const [detail, setDetail] = useState(doc);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isStandalone);
   const [saving, setSaving] = useState(false);
+
+  // Standalone customer selector (when opened from Receipts page without a specific doc)
+  const [allUnpaidBills, setAllUnpaidBills] = useState([]);
+  const [selectedCustomerKey, setSelectedCustomerKey] = useState('');
 
   // Multi-bill state
   const [openBills, setOpenBills] = useState([]);
@@ -72,6 +77,7 @@ export default function SalePaymentModal({
     payment_date: new Date().toISOString().slice(0, 10),
     amount: String(Number(doc?.balance_due ?? doc?.net_receivable ?? 0).toFixed(2)),
     wht_deducted: String(Number(doc?.paid_amount || 0) === 0 ? Number(doc?.wht_amount || 0).toFixed(2) : '0'),
+    wht_cert_no: '',
     retention_deducted: String(Number(doc?.paid_amount || 0) === 0 ? Number(doc?.retention_amount || 0).toFixed(2) : '0'),
     penalty_deducted: String(Number(doc?.paid_amount || 0) === 0 ? Number(doc?.penalty_amount || 0).toFixed(2) : '0'),
     payment_method: 'โอนเงินธนาคาร',
@@ -82,6 +88,10 @@ export default function SalePaymentModal({
   });
 
   async function loadDetail() {
+    if (!doc?.id) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest(`/api/sale/documents/${doc.id}`);
@@ -102,9 +112,31 @@ export default function SalePaymentModal({
     }
   }
 
+  async function loadAllUnpaidForStandalone() {
+    setLoadingBills(true);
+    try {
+      const res = await apiRequest('/api/sale/documents?doc_type=BL,IV,TX&unpaid_only=1&limit=300');
+      const rows = (res.data || []).filter(
+        (r) => !(r.doc_type === 'BL' && r.status === 'ออกใบแจ้งหนี้แล้ว') && Number(r.balance_due) > 0.009
+      );
+      setAllUnpaidBills(rows);
+      if (rows.length > 0 && !selectedCustomerKey) {
+        const firstKey = rows[0].partner_id ? `p:${rows[0].partner_id}` : `n:${rows[0].customer_name}`;
+        setSelectedCustomerKey(firstKey);
+      }
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setLoadingBills(false);
+    }
+  }
+
   async function loadCustomerOpenBills(targetDoc) {
     const src = targetDoc || detail || doc;
-    if (!src) return;
+    if (!src?.id) {
+      await loadAllUnpaidForStandalone();
+      return;
+    }
     setLoadingBills(true);
     try {
       const params = new URLSearchParams({
@@ -145,13 +177,49 @@ export default function SalePaymentModal({
 
   useEffect(() => {
     loadDetail();
-  }, [doc.id]);
+  }, [doc?.id]);
 
   useEffect(() => {
     if (multiMode) {
       loadCustomerOpenBills(detail || doc);
     }
   }, [multiMode]);
+
+  const standaloneCustomers = useMemo(() => {
+    if (!isStandalone) return [];
+    const map = new Map();
+    for (const r of allUnpaidBills) {
+      const key = r.partner_id ? `p:${r.partner_id}` : `n:${r.customer_name}`;
+      if (!map.has(key)) {
+        map.set(key, { key, name: r.customer_name || 'ไม่ระบุชื่อ', count: 0, total: 0 });
+      }
+      const entry = map.get(key);
+      entry.count += 1;
+      entry.total = round2(entry.total + Number(r.balance_due || 0));
+    }
+    return Array.from(map.values());
+  }, [isStandalone, allUnpaidBills]);
+
+  useEffect(() => {
+    if (!isStandalone || !selectedCustomerKey) return;
+    const filtered = allUnpaidBills.filter((r) => {
+      const key = r.partner_id ? `p:${r.partner_id}` : `n:${r.customer_name}`;
+      return key === selectedCustomerKey;
+    });
+    setOpenBills(filtered);
+    setAllocMap((prev) => {
+      const next = {};
+      for (const r of filtered) {
+        next[r.id] = prev[r.id] || {
+          selected: filtered.length === 1,
+          wht_rate: Number(r.wht_rate || 0),
+          wht_deducted: Number(r.paid_amount || 0) === 0 ? Number(r.wht_amount || 0) : 0,
+          amount: round2(r.balance_due || 0)
+        };
+      }
+      return next;
+    });
+  }, [isStandalone, selectedCustomerKey, allUnpaidBills]);
 
   function applySingleWhtRate(rate) {
     const d = detail || doc;
@@ -274,6 +342,7 @@ export default function SalePaymentModal({
             payment_date: form.payment_date,
             payment_method: form.payment_method,
             bank_name: form.bank_name,
+            wht_cert_no: form.wht_cert_no,
             reference_no: form.reference_no,
             notes: form.notes,
             create_receipt: form.create_receipt
@@ -366,7 +435,7 @@ export default function SalePaymentModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {canWrite && (
+            {canWrite && !isStandalone && (
               <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
                 <button
                   type="button"
@@ -441,6 +510,28 @@ export default function SalePaymentModal({
             <form onSubmit={handleSubmit} className="bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
               {multiMode ? (
                 <div className="space-y-2.5">
+                  {isStandalone && (
+                    <div className="bg-white rounded-xl border border-indigo-200 p-3">
+                      <label className="block text-[11px] font-bold text-indigo-800 mb-1">
+                        เลือกลูกค้า / คู่ค้าที่ต้องการรับชำระเงิน ({standaloneCustomers.length} รายค้างชำระ)
+                      </label>
+                      <select
+                        value={selectedCustomerKey}
+                        onChange={(e) => setSelectedCustomerKey(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-semibold"
+                      >
+                        {standaloneCustomers.length === 0 ? (
+                          <option value="">ไม่มีลูกค้าค้างชำระ</option>
+                        ) : (
+                          standaloneCustomers.map((c) => (
+                            <option key={c.key} value={c.key}>
+                              {c.name} ({c.count} บิล • ค้าง ฿{formatCurrency(c.total)})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-800">
                       เลือกบิลค้างชำระของลูกค้ารายนี้ ({openBills.length} บิล)
@@ -652,7 +743,19 @@ export default function SalePaymentModal({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-indigo-700 mb-1">
+                    เลขที่เอกสาร หัก ณ ที่จ่าย
+                  </label>
+                  <input
+                    type="text"
+                    value={form.wht_cert_no}
+                    onChange={(e) => setForm({ ...form, wht_cert_no: e.target.value })}
+                    placeholder="เช่น 50 ทวิ / เลขที่หนังสือรับรอง"
+                    className="w-full px-3 py-1.5 text-xs font-mono rounded-xl border border-indigo-200 bg-white"
+                  />
+                </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">ธนาคาร / บัญชีรับเงิน</label>
                   <input
@@ -744,7 +847,12 @@ export default function SalePaymentModal({
                             {p.receipt_doc_number || '—'}
                           </td>
                           <td className="py-2 px-3 text-right font-mono text-indigo-700 tabular-nums">
-                            {Number(p.wht_deducted || 0) > 0 ? `฿${formatCurrency(p.wht_deducted)}` : '—'}
+                            {Number(p.wht_deducted || 0) > 0 ? (
+                              <div>
+                                <div>฿{formatCurrency(p.wht_deducted)}</div>
+                                {p.wht_cert_no && <div className="text-[10px] text-slate-500">{p.wht_cert_no}</div>}
+                              </div>
+                            ) : '—'}
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 tabular-nums">
                             ฿{formatCurrency(p.amount)}

@@ -287,9 +287,10 @@ function autoPostSalePayment(paymentId, user = null) {
     });
   }
   if (whtAmt > 0) {
+    const whtCert = pay.wht_cert_no ? ` (${pay.wht_cert_no})` : '';
     lines.push({
       account_code: '17102',
-      description: `ถูกหัก ณ ที่จ่าย ${doc.doc_number}`,
+      description: `ถูกหัก ณ ที่จ่าย ${doc.doc_number}${whtCert}`,
       debit: whtAmt,
       credit: 0,
       partner_id: doc.partner_id,

@@ -145,25 +145,19 @@ function registerFinanceAdvancedRoutes(app) {
       } else if (typeof req.body?.transactions === 'string' && req.body.transactions.trim()) {
         rows = JSON.parse(req.body.transactions);
       } else if (req.file) {
-        const nameLower = req.file.originalname.toLowerCase();
-        if (nameLower.endsWith('.csv') || nameLower.endsWith('.txt')) {
-          const text = req.file.buffer.toString('utf8').replace(/^\uFEFF/, '');
-          const lines = text.split(/\r?\n/).filter((l) => l.trim());
-          for (let i = 1; i < lines.length; i += 1) {
-            const cols = lines[i].split(',').map((c) => c.replace(/^"|"$/g, '').trim());
-            if (cols.length < 4) continue;
-            rows.push({
-              tx_date: parseDateFlexible(cols[0]) || new Date().toISOString().slice(0, 10),
-              description: cols[1] || '',
-              reference_no: cols[2] || '',
-              deposit: Number(String(cols[3] || '0').replace(/,/g, '')) || 0,
-              withdrawal: Number(String(cols[4] || '0').replace(/,/g, '')) || 0,
-              balance: Number(String(cols[5] || '0').replace(/,/g, '')) || 0
-            });
-          }
-        } else {
+        const buf = req.file.buffer;
+        const isZip = buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b;
+        const isOldBinaryXls = buf.length >= 4 && buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
+
+        if (isOldBinaryXls) {
+          return res.status(400).json({
+            error: 'ไฟล์ .xls แบบ Binary รุ่นเก่าไม่รองรับโดยตรง กรุณาเปิดใน Excel แล้ว Save As เป็น .xlsx หรือ .csv'
+          });
+        }
+
+        if (isZip) {
           const wb = new ExcelJS.Workbook();
-          await wb.xlsx.load(req.file.buffer);
+          await wb.xlsx.load(buf);
           const ws = wb.worksheets[0];
           if (ws) {
             for (let r = 2; r <= ws.rowCount; r += 1) {
@@ -179,6 +173,86 @@ function registerFinanceAdvancedRoutes(app) {
                 withdrawal: Number(row.getCell(5).value) || 0,
                 balance: Number(row.getCell(6).value) || 0
               });
+            }
+          }
+        } else {
+          const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+          const trimmedLower = text.slice(0, 500).toLowerCase();
+          if (trimmedLower.includes('<html') || trimmedLower.includes('<table') || trimmedLower.includes('<tr')) {
+            const trMatches = text.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+            for (let i = 0; i < trMatches.length; i += 1) {
+              const tdMatches = trMatches[i].match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || [];
+              const cols = tdMatches.map((cell) =>
+                cell.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim()
+              );
+              if (cols.length < 4) continue;
+              const d = parseDateFlexible(cols[0]);
+              if (!d) continue;
+              rows.push({
+                tx_date: d,
+                description: cols[1] || '',
+                reference_no: cols[2] || '',
+                deposit: Number(String(cols[3] || '0').replace(/,/g, '')) || 0,
+                withdrawal: Number(String(cols[4] || '0').replace(/,/g, '')) || 0,
+                balance: Number(String(cols[5] || '0').replace(/,/g, '')) || 0
+              });
+            }
+          } else {
+            const lines = text.split(/\r?\n/).filter((l) => l.trim());
+            for (let i = 0; i < lines.length; i += 1) {
+              const line = lines[i];
+              const delim = line.includes('\t') ? '\t' : line.includes('|') ? '|' : line.includes(',') ? ',' : null;
+              if (delim) {
+                const cols = line.split(delim).map((c) => c.replace(/^"|"$/g, '').trim());
+                if (cols.length < 4) continue;
+                const d = parseDateFlexible(cols[0]);
+                if (!d && i === 0) continue; // skip header row
+                if (!d) continue;
+                rows.push({
+                  tx_date: d,
+                  description: cols[1] || '',
+                  reference_no: cols[2] || '',
+                  deposit: Number(String(cols[3] || '0').replace(/,/g, '')) || 0,
+                  withdrawal: Number(String(cols[4] || '0').replace(/,/g, '')) || 0,
+                  balance: Number(String(cols[5] || '0').replace(/,/g, '')) || 0
+                });
+              } else {
+                // Fixed-width / space-separated eStatement text layout
+                const dateMatch = line.match(/^\s*(\d{1,4}[-/]\d{1,2}[-/]\d{1,4})(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?\s+(.+)$/);
+                if (!dateMatch) continue;
+                const d = parseDateFlexible(dateMatch[1]);
+                if (!d) continue;
+                const rest = dateMatch[2].trim();
+                const nums = rest.match(/[-+]?\d[\d,]*\.\d{2}/g) || [];
+                const descPart = rest.replace(/[-+]?\d[\d,]*\.\d{2}/g, ' ').replace(/\s+/g, ' ').trim();
+                const toNum = (s) => Number(String(s || '0').replace(/,/g, '')) || 0;
+                let deposit = 0;
+                let withdrawal = 0;
+                let balance = 0;
+                if (nums.length >= 3) {
+                  withdrawal = Math.max(0, toNum(nums[nums.length - 3]));
+                  deposit = Math.max(0, toNum(nums[nums.length - 2]));
+                  balance = toNum(nums[nums.length - 1]);
+                } else if (nums.length === 2) {
+                  const amt = toNum(nums[0]);
+                  if (amt < 0) withdrawal = Math.abs(amt);
+                  else deposit = amt;
+                  balance = toNum(nums[1]);
+                } else if (nums.length === 1) {
+                  const amt = toNum(nums[0]);
+                  if (amt < 0) withdrawal = Math.abs(amt);
+                  else deposit = amt;
+                }
+                if (deposit === 0 && withdrawal === 0 && balance === 0) continue;
+                rows.push({
+                  tx_date: d,
+                  description: descPart,
+                  reference_no: '',
+                  deposit,
+                  withdrawal,
+                  balance
+                });
+              }
             }
           }
         }

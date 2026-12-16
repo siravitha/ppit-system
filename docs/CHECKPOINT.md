@@ -8,10 +8,10 @@
      - เพิ่มตัวกรอง `unpaid_only=1` และ `customer_name` ใน `GET /api/sale/documents`
      - เพิ่ม API `POST /api/sale/payments/batch` สำหรับรับชำระหลายบิลพร้อมกันใน Transaction เดียว (สร้างใบเสร็จรับเงิน `RC` รวม 1 ฉบับพร้อมรายการอ้างอิงทุกบิลที่ชำระ, บันทึก `sale_payments` แยกตามบิล, อัปเดตสถานะบิล/งวดสัญญา และลงบัญชี GL อัตโนมัติ)
   2. **Frontend ([SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx), [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))**:
-     - เพิ่มปุ่มเลือกอัตราหัก ณ ที่จ่ายด่วน (`ไม่หัก 0%`, **`หน่วยงานรัฐ (1%)`**, `บริการ 3%`, `ค่าเช่า 5%`) และช่องกรอก `หัก ณ ที่จ่าย (บาท)` ที่คำนวณยอดรับโอนสุทธิอัตโนมัติ (พร้อมเลือก `กรมบัญชีกลาง (GFMIS / KTB Corporate)` ให้อัตโนมัติเมื่อเลือก 1%)
-     - เพิ่มโหมด **`ชำระบิลเดียว` / `ชำระหลายบิล`** ใน `SalePaymentModal.jsx` และช่องติ๊กเลือกบิลค้างชำระของลูกค้ารายเดียวกัน + ปุ่ม **`รับชำระรวม (N บิล)`** ใน `SaleDocumentsPage.jsx`
-- **การตรวจสอบ**: `node --check ppit-sale/server/routes/saleRoutes.js`, `npm.cmd --prefix client run build` (`1768 modules`, `4.55s`) และ `git diff --check` ผ่าน; สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r1\ppit-release.tar.gz` (SHA-256: `5062e3f3735aab46864f4e9fbd2125ff3072d2dedbdb10f9675140befda5d96f`), อัปโหลดไปยัง `siravith@10.188.120.149:~/ppit-release.tar.gz` (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`)
-- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+     - เพิ่มปุ่มเลือกอัตราหัก ณ ที่จ่ายด่วน (`ไม่หัก 0%`, **`หน่วยงานรัฐ (1%)`**, `บริการ 3%`, `ค่าเช่า 5%`), ช่องกรอก `หัก ณ ที่จ่าย (บาท)` และช่อง **`เลขที่เอกสาร หัก ณ ที่จ่าย`** (`wht_cert_no` ใน `sale_payments` + แสดงในรายการประวัติและสมุดรายวัน 17102) ที่คำนวณยอดรับโอนสุทธิอัตโนมัติ (พร้อมเลือก `กรมบัญชีกลาง (GFMIS / KTB Corporate)` ให้อัตโนมัติเมื่อเลือก 1%)
+     - เพิ่มโหมด **`ชำระบิลเดียว` / `ชำระหลายบิล`** ใน `SalePaymentModal.jsx`, ช่องติ๊กเลือกบิลค้างชำระของลูกค้ารายเดียวกัน + ปุ่ม **`รับชำระรวม (N บิล)`** ใน `SaleDocumentsPage.jsx` และปุ่ม **`รับชำระเงิน (1 / หลายบิล)`** ในหน้า `ใบเสร็จรับเงิน (RC)` (เลือกลูกค้าค้างชำระแล้วตัดจ่าย 1 หรือหลายบิลได้ทันที)
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1768 modules`, `4.55s`) และ `git diff --check` ผ่าน; สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r6\ppit-release.tar.gz`, อัปโหลดขึ้น VM (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`) (รวมเมนูบนแนวนอน 5 คอลัมน์ใน `App.jsx` และตัวนำเข้า Statement `.xlsx` / `.xls` HTML / `.csv` / `.tsv` / eStatement Text Layout ใน `financeAdvancedRoutes.js`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r6` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
 
 ## 2026-12-16 12:10 เวลาไทย · เพิ่มระบบแบ่งหน้า (Pagination) และ Scrollbar ให้หน้าศูนย์รายงาน ERP และหน้าที่เกี่ยวข้องใน PPIT Sale
 
