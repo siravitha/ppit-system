@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 16:48 เวลาไทย · เพิ่มตัวนับจำนวนรอบการวางบิล (BL) ของแต่ละใบแจ้งหนี้
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `bl_count` (จำนวนใบวางบิล `BL` ที่ยังไม่ยกเลิกซึ่งอ้างอิงบิลนี้) และ `bl_numbers` (เลขที่ `BL` ทั้งหมดที่วางบิลแล้ว) ใน `GET /api/sale/documents` ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js))
+  2. แสดงป้าย **`วางบิลแล้ว X รอบ`** (พร้อม tooltip รายชื่อเลขที่ใบวางบิล) ในตารางหน้า `IV`/`TX` (ทั้ง Desktop และ Mobile) และเพิ่มคอลัมน์ **`ประวัติวางบิล`** ใน Modal `รวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL)` ([SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))
+- **การตรวจสอบ**: `node --check ppit-sale/server/routes/saleRoutes.js`, `npm.cmd --prefix client run build` (`1769 modules`, `4.59s`), `C:\PPIT-Deploy-20261216-r16\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7548.28ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r16` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
 ## 2026-12-16 16:40 เวลาไทย · เพิ่มระบบรวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL) และปรับแบบพิมพ์ BL
 
 - **งานที่เสร็จ**:
