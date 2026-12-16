@@ -1272,7 +1272,17 @@ function registerSaleRoutes(app) {
              (SELECT COUNT(*) FROM sale_document_items it WHERE it.doc_id = s.id) AS item_count,
              (SELECT COUNT(*) FROM sale_documents ch WHERE ch.source_doc_id = s.id AND ch.status != 'ยกเลิก') AS child_count,
              (SELECT COUNT(*) FROM sale_document_schedules sc WHERE sc.doc_id = s.id) AS schedule_count,
-             (SELECT COUNT(*) FROM sale_document_schedules sc WHERE sc.doc_id = s.id AND sc.status != 'pending') AS billed_schedule_count
+             (SELECT COUNT(*) FROM sale_document_schedules sc WHERE sc.doc_id = s.id AND sc.status != 'pending') AS billed_schedule_count,
+             (SELECT COUNT(DISTINCT b.id)
+              FROM sale_document_items bi
+              JOIN sale_documents b ON b.id = bi.doc_id
+              WHERE b.doc_type = 'BL' AND b.status != 'ยกเลิก' AND s.doc_type IN ('IV', 'TX')
+                AND ((b.internal_notes = '[CONSOLIDATED_BL]' AND bi.source_item_id = s.id) OR bi.sku = s.doc_number)) AS bl_count,
+             (SELECT GROUP_CONCAT(DISTINCT b.doc_number)
+              FROM sale_document_items bi
+              JOIN sale_documents b ON b.id = bi.doc_id
+              WHERE b.doc_type = 'BL' AND b.status != 'ยกเลิก' AND s.doc_type IN ('IV', 'TX')
+                AND ((b.internal_notes = '[CONSOLIDATED_BL]' AND bi.source_item_id = s.id) OR bi.sku = s.doc_number)) AS bl_numbers
       FROM sale_documents s
       LEFT JOIN partners p ON s.partner_id = p.id
       LEFT JOIN contracts c ON s.contract_id = c.id

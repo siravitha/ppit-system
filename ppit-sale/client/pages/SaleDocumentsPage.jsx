@@ -789,9 +789,16 @@ export default function SaleDocumentsPage({
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">{formatThaiDate(d.doc_date)}</div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${saleStatusBadgeClass(d.status)}`}>
-                        {d.status}
-                      </span>
+                      <div className="flex flex-col items-end gap-0.5 shrink-0">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${saleStatusBadgeClass(d.status)}`}>
+                          {d.status}
+                        </span>
+                        {['IV', 'TX'].includes(d.doc_type) && Number(d.bl_count) > 0 && (
+                          <span title={d.bl_numbers || ''} className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-semibold">
+                            วางบิลแล้ว {d.bl_count} รอบ
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-slate-900 line-clamp-1">{d.customer_name}</div>
@@ -1016,6 +1023,14 @@ export default function SaleDocumentsPage({
                         </span>
                         {isOverdue && (
                           <div className="text-[10px] font-bold text-rose-600 mt-0.5">เกินกำหนด</div>
+                        )}
+                        {['IV', 'TX'].includes(d.doc_type) && Number(d.bl_count) > 0 && (
+                          <div
+                            title={d.bl_numbers ? `ใบวางบิล: ${d.bl_numbers}` : ''}
+                            className="inline-block mt-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold"
+                          >
+                            วางบิลแล้ว {d.bl_count} รอบ
+                          </div>
                         )}
                       </td>
 
@@ -1390,6 +1405,7 @@ export default function SaleDocumentsPage({
                           <th className="py-2 px-3 w-10 text-center">เลือก</th>
                           <th className="py-2 px-3">เลขที่เอกสาร</th>
                           <th className="py-2 px-3">วันที่</th>
+                          <th className="py-2 px-3 text-center">ประวัติวางบิล</th>
                           <th className="py-2 px-3 text-right">ยอดค้างวางบิล</th>
                         </tr>
                       </thead>
@@ -1417,6 +1433,15 @@ export default function SaleDocumentsPage({
                                 </td>
                                 <td className="py-2 px-3 font-mono font-semibold text-slate-800">{d.doc_number}</td>
                                 <td className="py-2 px-3 text-slate-600">{formatThaiDate(d.doc_date)}</td>
+                                <td className="py-2 px-3 text-center">
+                                  {Number(d.bl_count) > 0 ? (
+                                    <span title={d.bl_numbers || ''} className="inline-block px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">
+                                      วางบิลแล้ว {d.bl_count} รอบ
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400">ยังไม่เคยวางบิล</span>
+                                  )}
+                                </td>
                                 <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
                                   ฿{formatCurrency(d.balance_due)}
                                 </td>
