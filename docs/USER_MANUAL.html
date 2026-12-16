@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>คู่มือการใช้งานระบบ PPIT System (User Manual v2.0.0)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-soft: #f0fdfa;
+      --indigo: #4338ca;
+      --indigo-soft: #eef2ff;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --rose: #be123c;
+      --rose-soft: #fff1f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Sarabun", "Noto Sans Thai", "Tahoma", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.65;
+      font-size: 14px;
+    }
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 290px;
+      flex-shrink: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 20px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand {
+      font-size: 17px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+    .search-box {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 12px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .search-box::placeholder { color: #94a3b8; }
+    .btn-print {
+      width: 100%;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 10px;
+      background: #10b981;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      margin-bottom: 16px;
+    }
+    .btn-print:hover { background: #059669; }
+    nav a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 12.5px;
+      margin-bottom: 2px;
+    }
+    nav a:hover { background: #1e293b; color: #fff; }
+    nav a.sub { padding-left: 22px; font-size: 11.5px; color: #94a3b8; }
+    nav a.sub:hover { color: #e2e8f0; }
+
+    main {
+      flex: 1;
+      padding: 28px 36px 64px;
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+      color: #fff;
+      padding: 28px 32px;
+      border-radius: 18px;
+      margin-bottom: 24px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 24px; }
+    .hero p { margin: 0; font-size: 13px; color: #cbd5e1; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 26px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      color: #0f172a;
+      border-bottom: 2px solid var(--primary-soft);
+      padding-bottom: 6px;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      color: var(--primary);
+    }
+    ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+    li { margin-bottom: 4px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f1f5f9; font-weight: 700; }
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .flow .step {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 8px;
+      color: #0f172a;
+    }
+    .flow .arrow { color: var(--primary); }
+    .callout {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    .callout.tip { background: var(--primary-soft); border: 1px solid #99f6e4; color: #115e59; }
+    .callout.warn { background: var(--amber-soft); border: 1px solid #fde68a; color: #92400e; }
+    .callout.danger { background: var(--rose-soft); border: 1px solid #fecdd3; color: #9f1239; }
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 12px;
+      color: #334155;
+    }
+    @media (max-width: 900px) {
+      aside { display: none; }
+      main { padding: 16px; }
+    }
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #fff; font-size: 12px; }
+      aside { display: none !important; }
+      main { max-width: 100%; padding: 0; }
+      section { box-shadow: none; break-inside: avoid-page; page-break-inside: avoid; }
+      .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="brand">PPIT System</div>
+    <div class="brand-sub">User Manual v2.0.0 · คู่มือใช้งานฉบับสมบูรณ์</div>
+    <input id="tocSearch" class="search-box" type="text" placeholder="ค้นหาหัวข้อในคู่มือ..." oninput="filterManual(this.value)" />
+    <button class="btn-print" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF (A4)</button>
+    <nav id="tocNav">
+      <a href="#sec-overview">1. ภาพรวมและการเริ่มต้นใช้งาน</a>
+      <a href="#sec-roles" class="sub">บทบาทและสิทธิ์ 4 ระดับ</a>
+      <a href="#sec-doc">2. ระบบสารบรรณ &amp; สัญญา (PPIT Doc)</a>
+      <a href="#sec-sale">3. ระบบ PPIT Sale (11 หมวด)</a>
+      <a href="#sec-sale-1" class="sub">หมวด 1: ภาพรวม &amp; รายงาน</a>
+      <a href="#sec-sale-2" class="sub">หมวด 2: ขายหน้าร้าน (POS)</a>
+      <a href="#sec-sale-3" class="sub">หมวด 3: งานขาย &amp; โครงการ [AR]</a>
+      <a href="#sec-sale-4" class="sub">หมวด 4: จัดซื้อ &amp; จ้างเหมา [PO]</a>
+      <a href="#sec-sale-5" class="sub">หมวด 5: คลังสินค้า &amp; สต็อก</a>
+      <a href="#sec-sale-6" class="sub">หมวด 6: ค่าใช้จ่าย &amp; การเงิน [AP]</a>
+      <a href="#sec-sale-7" class="sub">หมวด 7: บัญชี &amp; งบการเงิน [GL]</a>
+      <a href="#sec-sale-8" class="sub">หมวด 8: ภาษี &amp; สรรพากร [Tax]</a>
+      <a href="#sec-sale-9" class="sub">หมวด 9: ข้อมูลหลัก PPIT Sale</a>
+      <a href="#sec-sale-10" class="sub">หมวด 10: ตั้งค่าระบบ &amp; ล้างข้อมูล</a>
+      <a href="#sec-sale-11" class="sub">หมวด 11: รายงานประจำ (วัน/สัปดาห์/เดือน/ปี)</a>
+      <a href="#sec-egp">4. ระบบติดตาม e-GP (PPIT e-GP)</a>
+      <a href="#sec-best">5. ข้อควรระวังและแนวปฏิบัติสำคัญ</a>
+    </nav>
+  </aside>
+
+  <main id="manualMain">
+    <div class="hero">
+      <h1>คู่มือการใช้งานระบบ PPIT System</h1>
+      <p>รวมระบบสารบรรณและสัญญา (PPIT Doc) · ระบบขาย บัญชี คลัง และโครงการ (PPIT Sale) · ระบบติดตามจัดซื้อจัดจ้างภาครัฐ (PPIT e-GP)</p>
+      <div class="pill-row">
+        <span class="pill">เวอร์ชัน v2.0.0</span>
+        <span class="pill">อัปเดต 16 ธันวาคม 2569</span>
+        <span class="pill">รองรับ Desktop · Tablet · Mobile</span>
+      </div>
+    </div>
+
+    <section id="sec-overview">
+      <h2>1. ภาพรวมและการเริ่มต้นใช้งาน</h2>
+      <p>หลังเข้าสู่ระบบ สามารถสลับระบบงานได้ทันทีจากปุ่มมุมขวาบน (<strong>PPIT Doc</strong> | <strong>PPIT Sale</strong> | <strong>PPIT e-GP</strong>) พร้อมปุ่มสลับภาษา <strong>TH / EN</strong> และปุ่ม <strong>ผู้ช่วย AI</strong></p>
+      <table>
+        <thead>
+          <tr><th>ระบบ</th><th>ขอบเขตงานหลัก</th><th>ผู้ใช้งานหลัก</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>PPIT Doc</strong></td><td>หนังสือรับ–หนังสือออก, ลงนามดิจิทัล, อนุมัติออนไลน์, ทะเบียนสัญญา, คู่ค้า, พนักงาน</td><td>ธุรการ, สารบรรณ, ผู้บริหาร</td></tr>
+          <tr><td><strong>PPIT Sale</strong></td><td>งานขาย (QT–RC), POS, จัดซื้อ (PR–PV), คลังสินค้า &amp; Serial, บัญชีคู่ GL, ภาษี, รายงานประจำ</td><td>ขาย, จัดซื้อ, คลัง, บัญชี, การเงิน</td></tr>
+          <tr><td><strong>PPIT e-GP</strong></td><td>ดึงประกาศ e-GP รายวัน (RSS), Watchlist คำค้น, รายงานแนวโน้มประกาศภาครัฐ</td><td>ฝ่ายขายภาครัฐ, ผู้บริหาร</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="sec-roles">1.1 บทบาทสิทธิ์การใช้งาน (4 ระดับ) และ MFA</h3>
+      <ul>
+        <li><strong>ผู้ดูแลระบบ (Admin)</strong>: ตั้งค่าองค์กร, ผู้ใช้, สิทธิ์รายเมนู/รายฟังก์ชัน, เปิด-ปิดเมนู Sale, สำรอง/ล้างข้อมูล</li>
+        <li><strong>ผู้อนุมัติ / ผู้บริหาร</strong>: อนุมัติหนังสือออก, ใบเสนอราคา (<code>QT</code>), ใบสั่งซื้อ (<code>PO</code>), ใบสั่งจ้างเหมา (<code>WO</code>) ด้วย PIN / บัตร NFC / บัตรประชาชน / Passkey</li>
+        <li><strong>บัญชี / การเงิน</strong>: บันทึกรับ-จ่าย, ใบสำคัญจ่าย (<code>PV</code>), กระทบยอดธนาคาร, สมุดรายวัน, ปิดงวดบัญชี, ภาษี</li>
+        <li><strong>พนักงานทั่วไป</strong>: สร้างและติดตามเอกสารตามสิทธิ์ที่ได้รับ (สิทธิ์ดูต้นทุน-กำไร <code>view_cost_margin</code> ควบคุมแยกต่างหาก)</li>
+      </ul>
+    </section>
+
+    <section id="sec-doc">
+      <h2>2. ระบบสารบรรณและสัญญา (PPIT Doc)</h2>
+      <ul>
+        <li><strong>ภาพรวม (Dashboard) &amp; รายงาน</strong>: สรุปยอดหนังสือรับ-ออก, สัญญาใกล้ครบกำหนด และสถิติการทำงาน</li>
+        <li><strong>ทะเบียนหนังสือรับ</strong>: กด <strong>+ ลงรับหนังสือ</strong> เพื่อออกเลข <code>PPIT-RC</code> อัตโนมัติ แนบ PDF และผูกคู่ค้า/สัญญา</li>
+        <li><strong>ทะเบียนเอกสารออก</strong>: ออกเลขตามหมวดหนังสือ, ส่งอนุมัติลงนามดิจิทัล, ล็อกเอกสาร, และสร้าง QR ตรวจสอบความถูกต้อง (เอกสารที่ล็อกแล้วให้ใช้ <strong>ยกเลิก/Void</strong> แทนการลบ)</li>
+        <li><strong>อนุมัติออนไลน์ (Mobile)</strong>: รวมเอกสารรออนุมัติจากทั้ง PPIT Doc และ PPIT Sale ไว้ในหน้าเดียว</li>
+        <li><strong>ทะเบียนสัญญา</strong>: จัดการสัญญา, งวดงาน, แนบไฟล์ PDF (รองรับอัปโหลด PDF แบบกลุ่มที่อ่านชื่อไฟล์อัตโนมัติ)</li>
+        <li><strong>คู่ค้า &amp; ลูกค้า</strong>: ค้นหาข้อมูลนิติบุคคล 13 หลักจาก <strong>DBD</strong> อัตโนมัติ, เก็บผู้ติดต่อหลายคน, รวมชื่อเรียกซ้ำ</li>
+      </ul>
+    </section>
+
+    <section id="sec-sale">
+      <h2>3. ระบบขาย บัญชี คลัง และโครงการ (PPIT Sale — 11 หมวด)</h2>
+
+      <h3 id="sec-sale-1">หมวด 1. ภาพรวม &amp; รายงาน</h3>
+      <ul>
+        <li><strong>ภาพรวมธุรกิจ (Dashboard)</strong>: ยอดขายเดือน/ปี, ยอดค้างรับแยกตามอายุหนี้, QT รอปิดการขาย</li>
+        <li><strong>รายงานลูกหนี้ &amp; เจ้าหนี้ (Aging)</strong>: ศูนย์รายงาน ERP 6 แท็บ (Aging &amp; Retention, Project Costing BOQ+VO vs Actual, ยอดขาย, จัดซื้อ PO/WO, คลังสินค้า, กระแสเงินสด) พร้อมแบ่งหน้า, Excel และพิมพ์ A4</li>
+        <li><strong>กำไรขาดทุนรายสัญญา / แผน Milestone &amp; Retention / อนุมัติเอกสาร (Approvals)</strong>: ซิงก์ข้อมูลอัปเดตอัตโนมัติทุกครั้งที่มีการเปลี่ยนแปลงเอกสาร</li>
+      </ul>
+
+      <h3 id="sec-sale-2">หมวด 2. ขายหน้าร้าน (Quick POS)</h3>
+      <p>ขายสดหน้าเคาน์เตอร์ เลือกสาขา/คลังสินค้าที่ตัดสต็อก และออก <code>TX</code> หรือ <code>RC</code> ทันที (ป้องกันการตัดสต็อกติดลบ)</p>
+
+      <h3 id="sec-sale-3">หมวด 3. งานขาย &amp; โครงการ [AR]</h3>
+      <div class="flow">
+        <span class="step">QT (อนุมัติ)</span><span class="arrow">→</span>
+        <span class="step">SO / งวดงาน</span><span class="arrow">→</span>
+        <span class="step">DO (ตัดสต็อก)</span><span class="arrow">→</span>
+        <span class="step">IV / TX</span><span class="arrow">→</span>
+        <span class="step">BL (วางบิลรวม)</span><span class="arrow">→</span>
+        <span class="step">RC (รับชำระ)</span>
+      </div>
+      <ul>
+        <li><strong>ค้นหาสินค้าแบบรวดเร็ว</strong>: ในหน้าสร้าง/แก้เอกสาร พิมพ์ในช่อง <code>รหัส/SKU</code> หรือ <code>รายการสินค้า/บริการ</code> จะเด้งรายการแนะนำอัตโนมัติ (ค้นหาหลายคำได้ เช่น <code>hp 107</code>, กรองหมวดหมู่, ดูสต็อกคงเหลือ, เลือกด้วย <code>↑</code>/<code>↓</code> และกด <code>Enter</code>)</li>
+        <li><strong>AI ร่างรายการ QT &amp; แตกชุด BOQ</strong>: ให้ AI ช่วยร่างรายการจากคำอธิบายสั้นๆ หรือแตกสินค้าชุด (<code>bundle</code>) เป็นรายการย่อย</li>
+        <li><strong>ใบวางบิล (BL)</strong>: กด <strong>+ รวมใบแจ้งหนี้ (IV/TX) วางบิล</strong> หรือติ๊กเลือกหลายบิลในหน้า <code>IV/TX</code> แล้วกด <strong>วางบิลรวม (N บิล)</strong> เพื่อออกใบวางบิลเดียว พร้อมแบบพิมพ์ <strong>ใบวางบิล (BILLING NOTE)</strong> และตัวนับ <code>วางบิลแล้ว X รอบ</code></li>
+        <li><strong>รับชำระเงิน (RC)</strong>: รองรับชำระ <strong>บิลเดียว</strong> และ <strong>หลายบิลพร้อมกัน</strong> มีปุ่มลัด <strong>หน่วยงานรัฐ (1%)</strong>, ช่องกรอก <strong>เลขที่เอกสาร หัก ณ ที่จ่าย</strong> และเลือกบัญชีธนาคารของบริษัทได้ใน 1 คลิก</li>
+      </ul>
+
+      <h3 id="sec-sale-4">หมวด 4. จัดซื้อ &amp; จ้างเหมา [PO]</h3>
+      <div class="flow">
+        <span class="step">PR (ขอซื้อ)</span><span class="arrow">→</span>
+        <span class="step">PO / WO (อนุมัติ)</span><span class="arrow">→</span>
+        <span class="step">GR (ตรวจรับ)</span><span class="arrow">→</span>
+        <span class="step">EXP (ตั้งหนี้)</span><span class="arrow">→</span>
+        <span class="step">PV (จ่ายชำระ)</span>
+      </div>
+
+      <h3 id="sec-sale-5">หมวด 5. คลังสินค้า &amp; สต็อก</h3>
+      <ul>
+        <li><strong>รับเข้า / ตรวจรับงาน (GR)</strong>: อ้างอิง <code>PO/WO</code> (กันรับเกินยอดและกันรับซ้ำ), อัปเดตต้นทุนเฉลี่ย, บันทึก Serial Number และกด <strong>ลงบิล EXP</strong> ได้ 1 ครั้งต่อ 1 ใบรับสินค้า</li>
+        <li><strong>คลังคงเหลือ / โอนย้ายคลัง / เบิกเข้าโครงการ (ISS)</strong>: คุมสต็อกแยกสาขา-คลังและพิมพ์ใบเบิกเข้าโครงการ</li>
+      </ul>
+
+      <h3 id="sec-sale-6">หมวด 6. ค่าใช้จ่าย &amp; การเงิน [AP]</h3>
+      <ul>
+        <li><strong>บิลซื้อ / ค่าใช้จ่าย (EXP)</strong>: รองรับ <strong>AI OCR</strong> อ่านไฟล์บิล พร้อมแนะนำรหัสบัญชี 5 หลักและอัตรา WHT</li>
+        <li><strong>ใบสำคัญจ่าย (PV)</strong>: จ่ายชำระบิลเดียวหรือหลายบิลพร้อมกัน พร้อมออกเลขที่ 50 ทวิ</li>
+        <li><strong>บัญชีธนาคาร &amp; กระทบยอด</strong>: ซิงก์กับ <code>ข้อมูลบริษัทที่ใช้งานระบบ</code> แบบ 2 ทาง นำเข้า Statement ได้ทั้ง <code>.xlsx</code>, <code>.xls</code> (HTML), <code>.csv/.tsv</code>, และ <strong>eStatement (Text Layout)</strong> พร้อม <strong>Auto-Match</strong> คู่กับ <code>RC</code> และ <code>PV</code> (ช่วง <code>±30 วัน</code>)</li>
+        <li><strong>เงินสดย่อย &amp; เงินทดรองจ่าย</strong>: คุมวงเงิน, เบิกจ่าย และเคลียร์ยอดลงบัญชีคู่</li>
+      </ul>
+
+      <h3 id="sec-sale-7">หมวด 7. บัญชี &amp; งบการเงิน [GL]</h3>
+      <p>ผังบัญชี 5 หลัก DBD แบบ Tree (กันลงบัญชีเข้า Control Account), ตั้งยอดยกมาต้นปี, สมุดรายวัน, GL, สินทรัพย์ถาวร &amp; ค่าเสื่อมราคา, งบทดลอง, งบการเงิน (P&amp;L / BS) และ <strong>ปิดงวดบัญชี (Period Lock)</strong></p>
+
+      <h3 id="sec-sale-8">หมวด 8. ภาษี &amp; ยื่นสรรพากร [Tax]</h3>
+      <p>รายงาน <strong>ภ.พ.30</strong> (ภาษีขาย/ภาษีซื้อหักลบ CN และ EXP_CN), พิมพ์ <strong>50 ทวิ</strong>, และเตรียมข้อมูลยื่น <strong>ภ.ง.ด.3 / ภ.ง.ด.53</strong></p>
+
+      <h3 id="sec-sale-9">หมวด 9. ข้อมูลหลัก PPIT Sale</h3>
+      <p>ฐานข้อมูลคู่ค้า, สินค้า/บริการ/ชุด BOQ (มีปุ่ม <strong>AI Gen สเปค 7-10 ข้อ + ประกัน</strong>), พนักงาน, และสาขา/คลังสินค้า</p>
+
+      <h3 id="sec-sale-10">หมวด 10. การตั้งค่าระบบ PPIT Sale</h3>
+      <ul>
+        <li><strong>ข้อมูลบริษัทที่ใช้งานระบบ</strong>: ชื่อบริษัท, เลขผู้เสียภาษี (ดึงจาก DBD), ที่อยู่, โลโก้, ตราประทับ และ <strong>บัญชีธนาคารของบริษัท (เพิ่มได้หลายบัญชี + เลือกบัญชีหลัก + พร้อมเพย์)</strong></li>
+        <li><strong>แบบพิมพ์ &amp; เลขรันเอกสาร / เปิด-ปิดหัวข้อเมนู / Local AI / นำเข้า FlowAccount (รวมไฟล์ ZIP PDF) / ล้างข้อมูลระบบ Sale</strong></li>
+      </ul>
+
+      <h3 id="sec-sale-11">หมวด 11. รายงานประจำ</h3>
+      <p>รายงานฐานะการเงินและลูกหนี้-เจ้าหนี้แบบ <strong>รายวัน / รายสัปดาห์ / รายเดือน / รายปี</strong> อ้างอิงข้อมูลจริง 100% จากระบบ พร้อมแบบพิมพ์ A4 และส่งออก Excel (1 ชีต)</p>
+    </section>
+
+    <section id="sec-egp">
+      <h2>4. ระบบติดตามประกาศจัดซื้อจัดจ้างภาครัฐ (PPIT e-GP)</h2>
+      <ul>
+        <li><strong>ประกาศจัดซื้อจัดจ้าง (e-GP Feed)</strong>: ดึง RSS ประกาศภาครัฐรายวัน (รองรับภาษาไทย Windows-874) และตัดข้อมูลซ้ำอัตโนมัติ</li>
+        <li><strong>Watchlist คำค้น &amp; รายงาน e-GP</strong>: ตั้งคำค้นที่สนใจเพื่อไฮไลต์และแจ้งเตือนประกาศที่ตรงกลุ่มเป้าหมาย</li>
+      </ul>
+    </section>
+
+    <section id="sec-best">
+      <h2>5. ข้อควรระวังและแนวปฏิบัติสำคัญ</h2>
+      <div class="callout danger">
+        <strong>ห้ามลบเอกสารที่ออกเลขจริงหรือลงบัญชีแล้ว:</strong> ให้ใช้ปุ่ม <strong>ยกเลิก (Void)</strong> พร้อมระบุเหตุผล เพื่อให้ระบบย้อนคืนสต็อก, ยอดลูกหนี้/เจ้าหนี้, สถานะเอกสารต้นทาง และสมุดรายวัน GL อย่างถูกต้อง
+      </div>
+      <div class="callout warn">
+        <strong>การปิดงวดบัญชี (Period Lock):</strong> เมื่อปิดงวดเดือนแล้ว ระบบจะบล็อกการสร้าง แก้ไข หรือยกเลิกเอกสารในงวดนั้น
+      </div>
+      <div class="callout tip">
+        <strong>การสำรองข้อมูล:</strong> แนะนำให้สำรองข้อมูลในเมนู <strong>สำรองข้อมูล &amp; ประวัติ</strong> ก่อนนำเข้าข้อมูลจำนวนมากหรือก่อนล้างข้อมูลทดลอง
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+function filterManual(q) {
+  const kw = (q || '').trim().toLowerCase();
+  const links = document.querySelectorAll('#tocNav a');
+  links.forEach((a) => {
+    a.style.display = !kw || a.textContent.toLowerCase().includes(kw) ? 'block' : 'none';
+  });
+}
+</script>
+</body>
+</html>

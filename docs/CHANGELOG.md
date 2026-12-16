@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 · จัดทำคู่มือการใช้งานระบบ (User Manual) ครอบคลุม 3 ระบบ
+
+- สร้าง `docs/USER_MANUAL.md` และ `docs/USER_MANUAL.html` (รองรับเปิดอ่านผ่านเว็บ, ค้นหาหัวข้อ, และพิมพ์เป็น PDF A4) ครอบคลุม PPIT Doc, PPIT Sale (ครบ 11 หมวด) และ PPIT e-GP
+
 ## 2026-12-16 · อัปเดตข้อมูลและซิงก์แบบเรียลไทม์ในหมวด 1. ภาพรวม & รายงาน
 
 - ตัด `[CONSOLIDATED_BL]` และ `TX` ที่แปลงจาก `IV` ออกจาก `GET /api/sale/dashboard` (`saleRoutes.js`) และ `buildArApAgingData` (`accountingRoutes.js`) ไม่ให้นับยอดขายและลูกหนี้ซ้ำ
