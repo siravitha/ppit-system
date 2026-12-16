@@ -652,6 +652,15 @@ export default function SaleDocumentsPage({
                       >
                         <Printer className="w-4 h-4" /> พิมพ์
                       </button>
+                      {d.archive_pdf_path && (
+                        <button
+                          type="button"
+                          onClick={() => openWithTicket(`/api/files?path=${encodeURIComponent(d.archive_pdf_path)}`).catch((e) => notify?.(e.message, 'error'))}
+                          className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-violet-50 text-violet-700 border border-violet-200 text-xs font-semibold cursor-pointer"
+                        >
+                          <FileText className="w-4 h-4" /> PDF เดิม
+                        </button>
+                      )}
                       {canWrite && d.status !== 'ยกเลิก' && (
                         <button
                           type="button"
@@ -918,6 +927,17 @@ export default function SaleDocumentsPage({
                             <Printer className="w-3.5 h-3.5" />
                             พิมพ์
                           </button>
+                          {d.archive_pdf_path && (
+                            <button
+                              type="button"
+                              onClick={() => openWithTicket(`/api/files?path=${encodeURIComponent(d.archive_pdf_path)}`).catch((e) => notify?.(e.message, 'error'))}
+                              title="เปิดไฟล์ PDF ต้นฉบับจาก FlowAccount"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              PDF เดิม
+                            </button>
+                          )}
 
                           <div className="relative">
                             <button

@@ -11,6 +11,8 @@
 - [x] ปรับ WebGUI มือถือ & แท็บเล็ต iOS/Android ทั้ง 3 เฟส (PWA, Safe Area, iOS 16px anti-zoom, Full-screen modals, Tablet Mini-Rail, Mobile Card Views, Touch POS, Rear-camera OCR, iOS PDF UX)
 - [x] แยกเมนูแถบข้าง PPIT Sale และ `SALE_MENU_CATALOG` เป็น 10 หมวด (`POS`, `คลังสินค้า & สต็อก`, `ภาษี & ยื่นสรรพากร [Tax]`) ใน [App.jsx](../client/src/App.jsx) และ [centralData.js](../client/src/utils/centralData.js)
 - [x] เพิ่มการตั้งค่าและปุ่มสลับภาษาระบบ `TH | EN` ([i18n.js](../client/src/utils/i18n.js), [App.jsx](../client/src/App.jsx), [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx), `app_language` ใน [server/index.js](../server/index.js))
+- [x] พัฒนา `นำเข้าข้อมูลจาก FlowAccount` (`POST /api/sale/flowaccount/preview` และ `/import` + [FlowAccountImportPage.jsx](../ppit-sale/client/pages/FlowAccountImportPage.jsx)) รองรับสมุดรายวัน 5 เล่ม และรายงาน AR/AP ค้างชำระ
+- [x] เพิ่มการรองรับ `.zip` คลัง PDF จาก FlowAccount (`readZipEntries`, คอลัมน์ `archive_pdf_path` ใน [db.js](../server/db.js), ปุ่ม `PDF เดิม` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))
 - [x] ตรวจ `node --check` ไฟล์เซิร์ฟเวอร์ที่แก้/เพิ่ม และ `git diff --check` ผ่าน (`client/node_modules` ยังไม่ได้ติดตั้งบนเครื่องนี้)
 
 ## 2026-12-15 19:00 เวลาไทย · อัปเกรด Local AI (Multi-Model, OCR ลงบัญชี, 3-Way Match, AI ร่าง QT)

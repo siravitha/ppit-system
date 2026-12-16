@@ -94,6 +94,7 @@ const ErpReportsPage = lazy(() => import('../../ppit-sale/client/pages/ErpReport
 const BranchWarehousePage = lazy(() => import('../../ppit-sale/client/pages/BranchWarehousePage'));
 const OpeningBalancesPage = lazy(() => import('../../ppit-sale/client/pages/OpeningBalancesPage'));
 const QuickPosPage = lazy(() => import('../../ppit-sale/client/pages/QuickPosPage'));
+const FlowAccountImportPage = lazy(() => import('../../ppit-sale/client/pages/FlowAccountImportPage'));
 const VerifyPage = lazy(() => import('../../ppit-doc/client/pages/VerifyPage'));
 const PdfViewerModal = lazy(() => import('./components/PdfViewerModal'));
 const AiAssistantWidget = lazy(() => import('./components/AiAssistantWidget'));
@@ -166,6 +167,7 @@ const PAGE_META = {
   sale_settings_bank: { title: 'บัญชีรับเงิน & เงื่อนไขขาย', subtitle: 'ตั้งค่าบัญชีธนาคารรับเงิน PromptPay และเงื่อนไขท้ายเอกสาร' },
   sale_settings_ai: { title: 'ตั้งค่า Local AI (DGX)', subtitle: 'กำหนด Endpoint, โมเดลหลัก, โมเดลงานเร็ว และทดสอบการเชื่อมต่อ AI' },
   sale_settings_menus: { title: 'เปิด-ปิดหัวข้อเมนู Sale', subtitle: 'กำหนดหัวข้อหลักและหัวข้อย่อยที่ต้องการแสดงหรือซ่อนในแถบเมนู PPIT Sale' },
+  sale_flowaccount_import: { title: 'นำเข้าข้อมูลจาก FlowAccount', subtitle: 'นำเข้าสมุดรายวัน 5 เล่ม และรายงานลูกหนี้/เจ้าหนี้ค้างชำระจาก Excel ของ FlowAccount' },
   sale_settings_reset: { title: 'ล้างข้อมูลระบบ Sale', subtitle: 'ล้างข้อมูลรายหมวดหรือรีเซ็ตข้อมูลทดสอบสำหรับผู้ดูแลระบบ' }
 };
 
@@ -229,6 +231,7 @@ const PAGE_PERMISSION_MAP = {
   sale_settings_bank: null,
   sale_settings_ai: null,
   sale_settings_menus: null,
+  sale_flowaccount_import: null,
   sale_settings_reset: null
 };
 
@@ -257,7 +260,7 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
-    if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
+    if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_flowaccount_import', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     return 'sale_overview';
   }
   if (['dashboard', 'reports'].includes(pageId)) return 'docs_main';
@@ -1036,6 +1039,7 @@ export default function App() {
         { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_menus', label: 'เปิด-ปิดหัวข้อเมนู Sale', icon: SlidersHorizontal }] : []),
+        ...(user?.role === 'admin' ? [{ id: 'sale_flowaccount_import', label: 'นำเข้าข้อมูลจาก FlowAccount', icon: FileSpreadsheet }] : []),
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale', icon: Trash2 }] : [])
       ]
     }
@@ -2230,6 +2234,9 @@ export default function App() {
                 defaultSubTab="menus"
                 onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
               />
+            )}
+            {page === 'sale_flowaccount_import' && (
+              <FlowAccountImportPage notify={notify} />
             )}
             {page === 'sale_settings_reset' && (
               <UsersSettingsPage

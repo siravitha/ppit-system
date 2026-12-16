@@ -131,6 +131,7 @@ const EN_DICT = {
   'บัญชีรับเงิน & เงื่อนไขขาย': 'Bank & Sales Terms',
   'ตั้งค่า Local AI (DGX)': 'Local AI (DGX) Settings',
   'เปิด-ปิดหัวข้อเมนู Sale': 'Menu Visibility',
+  'นำเข้าข้อมูลจาก FlowAccount': 'FlowAccount Import',
   'ล้างข้อมูลระบบ Sale': 'Reset Sale Data',
 
   // PPIT Doc & e-GP Items

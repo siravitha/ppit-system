@@ -31,6 +31,7 @@ const { registerFinanceAdvancedRoutes } = require('../ppit-sale/server/routes/fi
 const { registerPhase5Routes } = require('../ppit-sale/server/routes/phase5Routes');
 const { registerErpSettingsRoutes } = require('../ppit-sale/server/routes/erpSettingsRoutes');
 const { registerBranchWarehouseRoutes } = require('../ppit-sale/server/routes/branchWarehouseRoutes');
+const { registerFlowAccountImportRoutes } = require('../ppit-sale/server/routes/flowaccountImportRoutes');
 const { registerEgpRoutes } = require('../ppit-egp/server/routes/egpRoutes');
 
 const WEAK_PASSWORDS = new Set(['admin1234', 'staff1234', '12345678', '123456789', 'password', '11111111', 'qwertyui']);
@@ -403,5 +404,6 @@ module.exports = function registerHardening(app) {
   registerPhase5Routes(app, { adminOnly });
   registerErpSettingsRoutes(app);
   registerBranchWarehouseRoutes(app);
+  registerFlowAccountImportRoutes(app, { adminOnly });
   registerEgpRoutes(app);
 };

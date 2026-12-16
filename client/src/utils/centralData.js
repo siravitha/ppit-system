@@ -61,6 +61,7 @@ export const SALE_PAGE_IDS = [
   'sale_settings_bank',
   'sale_settings_ai',
   'sale_settings_menus',
+  'sale_flowaccount_import',
   'sale_settings_reset',
   'sale_branches'
 ];
@@ -186,6 +187,7 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย' },
       { id: 'sale_settings_ai', label: 'ตั้งค่า Local AI (DGX)' },
       { id: 'sale_settings_menus', label: 'เปิด-ปิดหัวข้อเมนู Sale', locked: true },
+      { id: 'sale_flowaccount_import', label: 'นำเข้าข้อมูลจาก FlowAccount' },
       { id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale' }
     ]
   }

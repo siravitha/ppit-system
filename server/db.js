@@ -2460,7 +2460,8 @@ function ensureSaleScheduleSchema(schema) {
     ['rental_end_date', `TEXT DEFAULT ''`],
     ['monthly_subtotal', `REAL DEFAULT 0`],
     ['onetime_subtotal', `REAL DEFAULT 0`],
-    ['source_schedule_id', `INTEGER NULL`]
+    ['source_schedule_id', `INTEGER NULL`],
+    ['archive_pdf_path', `TEXT DEFAULT ''`]
   ].filter(([name]) => !docCols.has(name));
 
   const itemCols = new Set(db.prepare(`PRAGMA ${schema}.table_info(sale_document_items)`).all().map((c) => c.name));
