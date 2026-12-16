@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 22:18 เวลาไทย · เพิ่มฟังก์ชันเลือกและลบคู่ค้า/ลูกค้าหลายรายการ
+
+- [x] เพิ่ม `POST /api/sale/partners/bulk-delete` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ `POST /api/partners/bulk-delete` ใน [index.js](../server/index.js)
+- [x] เพิ่ม Checkbox เลือกรายการ, เลือกทั้งหมดในหน้า/ที่กรอง และปุ่มลบหลายรายการใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) (รองรับทั้ง Desktop Table และ Mobile Card)
+- [x] ตรวจ `node --check`, `git diff --check -- ppit-sale server client ppit-doc` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r18\ppit-release.tar.gz`
+
 ## 2026-12-16 22:15 เวลาไทย · แยกฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc
 
 - [x] เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` และคอลัมน์ `sale_partner_id` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js)
@@ -7,6 +13,49 @@
 - [x] อัปเดต [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ใช้/ล้าง `sale_partners` และ `sale_partner_id`
 - [x] อัปเดต [centralData.js](../client/src/utils/centralData.js), [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [App.jsx](../client/src/App.jsx) และ Modal ทั้ง 4 ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx), [DeliveryOrderModal.jsx](../ppit-sale/client/components/DeliveryOrderModal.jsx), [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx)) ให้รองรับ `scope="sale"`
 - [x] ตรวจ `node --check` (9 ไฟล์ backend), `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz`
+
+## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) (`20261216-r31`)
+
+- [x] เพิ่ม `sale_factory_reset` (บังคับ `RESET SALE`) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ล้างทั้ง 8 หมวดของ Sale + ตั้งค่าเฉพาะของ Sale
+- [x] เพิ่มปุ่ม **`Factory Reset (ล้างทุกอย่างของ PPIT Sale)`** + ยืนยัน 2 ชั้นใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM (`20261216-r31`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r31`
+
+## 2026-12-16 19:34 เวลาไทย · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด เฉพาะระบบ Sale (`20261216-r30`)
+
+- [x] ปรับ `Reset ข้อมูล PPIT Sale ทั้งหมด` (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะ PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261216-r30`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r30`
+
+## 2026-12-16 19:31 เวลาไทย · เพิ่มปุ่ม Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ) (`20261216-r29`)
+
+- [x] เพิ่ม `factory_reset` (บังคับ `RESET ALL`) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- [x] เพิ่มปุ่ม **`Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)`** + ยืนยัน 2 ชั้น (ติ๊กถูก + พิมพ์ `RESET ALL`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r29`
+
+## 2026-12-16 19:24 เวลาไทย · อัปเดตระบบล้างข้อมูล PPIT Sale ครบทุกหัวข้อ (`20261216-r27`)
+
+- [x] เพิ่ม `project_cost_codes` ใน `projects` และหมวด `sale_branches_templates` (`branches`, `warehouses`, `print_templates` กำหนดเอง) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- [x] เพิ่ม `all_sale` ใน API และปุ่ม **`เลือกเฉพาะ PPIT Sale ทั้งหมด`** + **`ล้างข้อมูลระบบ Sale ทั้งหมด`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `vite build`, `next build`, `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r27`
+
+## 2026-12-16 19:16 เวลาไทย · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram (`20261216-r26`)
+
+- [x] สร้าง [telegramApprovalBot.js](../server/telegramApprovalBot.js) และเชื่อมกับ [notifier.js](../server/notifier.js) (Inline Keyboard `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` + `/pending`)
+- [x] เชื่อมจุดส่งขออนุมัติและตัวจัดการอนุมัติสำหรับ `outgoing` (`PPIT Doc`), `sale` (`QT/SO`) และ `purchase` (`PR/PO/WO`)
+- [x] เพิ่มตัวเลือก `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r26`
+
+## 2026-12-16 19:10 เวลาไทย · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
+
+- [x] ตรวจสอบและปรับ Layout & Overflow (`overflow-y-auto`, `overflow-x-auto`) ใน `PPIT Doc`, `PPIT Sale` และ `PPIT e-GP`
+- [x] อัปเกรดการ์ด KPI เป็น `rounded-2xl border-l-4` และปรับคอลัมน์ตัวเลข 27 ไฟล์ + `EgpReportsPage` เป็น `font-mono tabular-nums` ชิดขวา
+- [x] ปรับ Modal ชิดบน (`items-start`), เพิ่ม `sticky bottom-0` Save Footer + `disabled={saving}` ในฟอร์ม/Modal ยาว และ `print:hidden` ใน `ThaiDateInput`
+- [x] รัน `npm.cmd --prefix client run build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261216-r25`
 
 ## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี)
 

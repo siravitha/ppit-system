@@ -139,10 +139,28 @@ const RESET_CATEGORY_META = [
     description: 'ล้างเฉพาะข้อมูล Vector สำหรับ AI ค้นหาสัญญา (ไม่ลบข้อมูลสัญญา)',
     tables: ['contract_embeddings'],
     uploadSubdir: null
+  },
+  {
+    key: 'sale_branches_templates',
+    group: 'PPIT Sale — สาขา & แบบพิมพ์',
+    label: 'สาขา คลังสินค้า & แบบพิมพ์กำหนดเอง',
+    description: 'ข้อมูลสาขา คลังสินค้า ยอดสต็อกคงเหลือรายคลัง และแบบพิมพ์/ฟอร์มเอกสารที่กำหนดเอง',
+    tables: ['branches', 'warehouses', 'print_templates'],
+    uploadSubdir: null
   }
 ];
 
 const RESET_VALID_KEYS = new Set(RESET_CATEGORY_META.map((c) => c.key));
+const RESET_ALL_SALE_EXPANDED = [
+  'accounting',
+  'finance',
+  'inventory',
+  'purchase_documents',
+  'sale_documents',
+  'projects',
+  'products',
+  'sale_branches_templates'
+];
 const RESET_ALL_EXPANDED = [
   'accounting',
   'finance',
@@ -292,6 +310,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       notify_channel: getSetting('notify_channel', 'telegram'),
       telegram_bot_token: getSetting('telegram_bot_token', ''),
       telegram_chat_id: getSetting('telegram_chat_id', ''),
+      telegram_approval_enabled: getSetting('telegram_approval_enabled', '1') !== '0',
+      telegram_approver_user_ids: getSetting('telegram_approver_user_ids', ''),
       line_channel_token: getSetting('line_channel_token', ''),
       line_target_id: getSetting('line_target_id', ''),
       notify_hour: getSetting('notify_hour', '8'),
@@ -310,7 +330,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       setSetting('app_public_url', urlVal);
     }
     if (b.notify_enabled !== undefined) setSetting('notify_enabled', b.notify_enabled ? '1' : '0');
-    for (const k of ['notify_channel', 'telegram_bot_token', 'telegram_chat_id', 'line_channel_token', 'line_target_id', 'notify_hour']) {
+    if (b.telegram_approval_enabled !== undefined) setSetting('telegram_approval_enabled', b.telegram_approval_enabled ? '1' : '0');
+    for (const k of ['notify_channel', 'telegram_bot_token', 'telegram_chat_id', 'telegram_approver_user_ids', 'line_channel_token', 'line_target_id', 'notify_hour']) {
       if (b[k] !== undefined) setSetting(k, String(b[k]).trim());
     }
     logActivity(req.user, 'UPDATE', 'settings', null, 'อัปเดตการตั้งค่าแจ้งเตือนอัตโนมัติ (Telegram / LINE)', req);
@@ -367,15 +388,17 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
   app.post('/api/admin/data-reset', ...adminOnly, async (req, res) => {
     try {
       const body = req.body || {};
-      if (body.confirm !== 'RESET') {
-        return res.status(400).json({ error: 'ต้องพิมพ์คำว่า RESET เพื่อยืนยันการล้างข้อมูล' });
-      }
       const rawTargets = Array.isArray(body.targets) ? body.targets : [];
       if (rawTargets.length === 0) {
         return res.status(400).json({ error: 'กรุณาเลือกอย่างน้อย 1 หัวข้อที่ต้องการล้างข้อมูล' });
       }
+      const isSaleFactoryReset = rawTargets.includes('sale_factory_reset');
+      const expectedConfirm = isSaleFactoryReset ? 'RESET SALE' : 'RESET';
+      if (body.confirm !== expectedConfirm) {
+        return res.status(400).json({ error: `ต้องพิมพ์คำว่า ${expectedConfirm} เพื่อยืนยันการล้างข้อมูล` });
+      }
       for (const t of rawTargets) {
-        if (t !== 'all' && !RESET_VALID_KEYS.has(t)) {
+        if (t !== 'all' && t !== 'all_sale' && t !== 'sale_factory_reset' && !RESET_VALID_KEYS.has(t)) {
           return res.status(400).json({ error: `หัวข้อล้างข้อมูลไม่ถูกต้อง: ${String(t)}` });
         }
       }
@@ -387,11 +410,13 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       for (const t of rawTargets) {
         if (t === 'all') {
           for (const k of RESET_ALL_EXPANDED) addUnique(k);
+        } else if (t === 'all_sale' || t === 'sale_factory_reset') {
+          for (const k of RESET_ALL_SALE_EXPANDED) addUnique(k);
         } else {
           addUnique(t);
         }
       }
-      const orderRank = new Map([...RESET_ALL_EXPANDED, 'ai_embeddings'].map((k, idx) => [k, idx]));
+      const orderRank = new Map([...RESET_ALL_EXPANDED, 'sale_branches_templates', 'ai_embeddings'].map((k, idx) => [k, idx]));
       expandedTargets.sort((a, b) => (orderRank.get(a) ?? 999) - (orderRank.get(b) ?? 999));
 
       // Always take a consistent safety backup BEFORE deleting any records
@@ -521,6 +546,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`UPDATE stock_issues SET project_id = NULL WHERE project_id IS NOT NULL`);
             db.exec(`UPDATE petty_cash_vouchers SET project_id = NULL WHERE project_id IS NOT NULL`);
             db.exec(`UPDATE cash_advances SET project_id = NULL WHERE project_id IS NOT NULL`);
+            db.exec(`UPDATE purchase_document_items SET cost_code_id = NULL WHERE cost_code_id IS NOT NULL`);
+            db.exec(`UPDATE stock_issue_items SET cost_code_id = NULL WHERE cost_code_id IS NOT NULL`);
             db.exec(`DELETE FROM project_retention_transactions`);
             db.exec(`DELETE FROM project_guarantees`);
             db.exec(`DELETE FROM project_milestones`);
@@ -528,6 +555,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`DELETE FROM project_budget_lines`);
             db.exec(`DELETE FROM project_budget_versions`);
             db.exec(`DELETE FROM project_change_orders`);
+            db.exec(`DELETE FROM project_cost_codes`);
             db.exec(`DELETE FROM project_members`);
             db.exec(`DELETE FROM projects`);
             for (const tbl of [
@@ -538,12 +566,32 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
               'project_budget_lines',
               'project_budget_versions',
               'project_change_orders',
+              'project_cost_codes',
               'project_members',
               'projects'
             ]) {
               seqTables.add(tbl);
             }
             cleared.projects = prjCount;
+          } else if (key === 'sale_branches_templates') {
+            const sbtCount = countRows('branches') + countRows('warehouses') + countRows('print_templates');
+            db.exec(`DELETE FROM stock_transfer_items`);
+            db.exec(`DELETE FROM stock_transfers`);
+            db.exec(`DELETE FROM warehouse_stocks`);
+            db.exec(`DELETE FROM warehouses`);
+            db.exec(`DELETE FROM branches`);
+            db.exec(`DELETE FROM print_templates WHERE COALESCE(is_default, 0) = 0`);
+            for (const tbl of [
+              'stock_transfer_items',
+              'stock_transfers',
+              'warehouse_stocks',
+              'warehouses',
+              'branches',
+              'print_templates'
+            ]) {
+              seqTables.add(tbl);
+            }
+            cleared.sale_branches_templates = sbtCount;
           } else if (key === 'contracts') {
             const cCount = countRows('contracts');
             db.exec(`UPDATE outgoing_documents SET reference_contract_id = NULL WHERE reference_contract_id IS NOT NULL`);
@@ -662,6 +710,12 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             seqTables.add('contract_embeddings');
             cleared.ai_embeddings = embCount;
           }
+        }
+
+        if (isSaleFactoryReset) {
+          db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('company_bank_accounts', '[]')`).run();
+          db.prepare(`DELETE FROM settings WHERE key IN ('sale_menu_visibility', 'product_master_options', 'system_master_options')`).run();
+          cleared.sale_settings = 1;
         }
 
         if (hasSeqTable || WORKSPACE_DB_DIR) {

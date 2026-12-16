@@ -1,4 +1,10 @@
 const { db, getSetting, setSetting, logActivity } = require('./db');
+const {
+  sendTelegramApprovalRequest,
+  buildApprovalLink,
+  buildApprovalMessageText,
+  startTelegramApprovalBot
+} = require('./telegramApprovalBot');
 
 const DEFAULT_PUBLIC_URL = (process.env.PPIT_PUBLIC_URL || 'https://183.89.207.216:3443').replace(/\/+$/, '');
 
@@ -257,33 +263,24 @@ function startNotificationScheduler() {
   };
   setTimeout(tick, 30 * 1000);
   setInterval(tick, 15 * 60 * 1000);
+  startTelegramApprovalBot();
 }
 
-async function sendApprovalAlert({ doc, requester, baseUrl = '' } = {}) {
+async function sendApprovalAlert({ kind = 'outgoing', doc, requester, baseUrl = '' } = {}) {
   const channel = getSetting('notify_channel', 'telegram');
   const tgToken = getSetting('telegram_bot_token', '').trim();
   const tgChat = getSetting('telegram_chat_id', '').trim();
   const lineToken = getSetting('line_channel_token', '').trim();
   const lineTarget = getSetting('line_target_id', '').trim();
-  const publicBase = (getSetting('app_public_url', '') || baseUrl || DEFAULT_PUBLIC_URL).replace(/\/+$/, '');
-  const link = `${publicBase}/?page=approvals&doc=${doc.id}`;
-
-  const text = [
-    `✍️ มีเอกสารรออนุมัติลงนามดิจิทัล`,
-    `เลขที่: ${doc.doc_number || '-'}`,
-    `เรื่อง: ${doc.subject || '-'}`,
-    `เรียน: ${doc.recipient || '-'}`,
-    `ผู้ขออนุมัติ: ${requester?.full_name || requester?.username || '-'}`,
-    ``,
-    `เปิดอนุมัติผ่านมือถือ: ${link}`
-  ].join('\n');
+  const link = buildApprovalLink(kind, doc.id, baseUrl);
+  const text = `${buildApprovalMessageText({ kind, doc, requester })}\n\nเปิดอนุมัติผ่านมือถือ: ${link}`;
 
   const sentTo = [];
   const errors = [];
 
   if ((channel === 'telegram' || channel === 'both') && tgToken && tgChat) {
     try {
-      await sendTelegram(tgToken, tgChat, text);
+      await sendTelegramApprovalRequest({ kind, doc, requester, baseUrl });
       sentTo.push('Telegram');
     } catch (err) {
       errors.push(`Telegram: ${err.message}`);

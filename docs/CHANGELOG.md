@@ -1,11 +1,47 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (20261215-r18) · เพิ่มฟังก์ชันเลือกและลบคู่ค้า/ลูกค้าหลายรายการ
+
+- **Backend**: เพิ่ม `POST /api/sale/partners/bulk-delete` (`salePartnerRoutes.js`) และ `POST /api/partners/bulk-delete` (`server/index.js`) รองรับสิทธิ์ `can_delete` และลบแบบ Transaction
+- **Frontend**: เพิ่ม Checkbox เลือกรายการ / เลือกทั้งหน้า / เลือกทั้งหมดที่กรอง และแถบ Bulk Action Bar สำหรับลบหลายรายการใน `PartnersPage.jsx` (ใช้ได้ทั้ง PPIT Sale และ PPIT Doc)
+- **Verification**: `node --check` ผ่านทั้ง 2 ไฟล์, `git diff --check -- ppit-sale server client ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r18\ppit-release.tar.gz`
+
 ## 2026-12-16 (20261215-r17) · แยกฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc
 
 - **Database & API**: เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` ใน `ppit-sale.db` พร้อมคอลัมน์ `sale_partner_id` ในตารางเอกสาร Sale/Purchase/GR/DO/PV/Journal และชุด API `/api/sale/partners*` (รวม `POST /api/sale/partners/copy-from-doc`)
 - **Import & Reset**: ปรับการนำเข้า FlowAccount (`flowaccountImportRoutes.js`) และการบันทึกเอกสาร (`saleRoutes.js`, `purchaseTaxRoutes.js`, `inventoryRoutes.js`) ให้ใช้ `sale_partners`/`sale_partner_id` รวมถึงอัปเดตตัวล้างข้อมูล (`adminOpsRoutes.js`)
 - **Frontend**: เพิ่ม `scope="sale"` ใน `PartnersPage.jsx`, `PartnerPicker.jsx`, `centralData.js`, `App.jsx` และ Modal ทั้ง 4 (`SaleDocFormModal`, `PurchaseFormModal`, `DeliveryOrderModal`, `GoodsReceiptModal`)
 - **Verification**: `node --check` 9 ไฟล์ฝั่งเซิร์ฟเวอร์และ `git diff --check` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz`
+
+## 2026-12-16 (r31) · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) พร้อมยืนยัน 2 ชั้น
+
+- **Sale Factory Reset API**: เพิ่ม `targets: ['sale_factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET SALE'` เพื่อล้างครบทั้ง 8 หมวดของ PPIT Sale + ตั้งค่าเฉพาะของ Sale (`company_bank_accounts`, `sale_menu_visibility`, `product_master_options`, `system_master_options`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
+- **UI 3 ปุ่มครบในหน้าล้างข้อมูล PPIT Sale**: คงปุ่ม `ล้างข้อมูลที่เลือก`, `ล้างข้อมูล PPIT Sale ทั้งหมด` และเพิ่ม **`Factory Reset (ล้างทุกอย่างของ PPIT Sale)`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) พร้อมยืนยัน 2 ชั้น
+- **Verification (`20261216-r31`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r30) · ปรับปุ่ม Reset ข้อมูล PPIT Sale ทั้งหมด (เฉพาะระบบ Sale + ยืนยัน 2 ชั้น)
+
+- **Reset เฉพาะ PPIT Sale**: ปรับปุ่ม **`Reset ข้อมูล PPIT Sale ทั้งหมด`** (`all_sale`) ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ให้ล้างเฉพาะข้อมูล PPIT Sale ทั้ง 8 หมวด พร้อมยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
+- **Verification (`20261216-r30`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r29) · เพิ่มปุ่ม Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ) พร้อมยืนยัน 2 ชั้น
+
+- **Factory Reset API**: เพิ่ม `targets: ['factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET ALL'` เพื่อล้างครบทั้ง 16 หมวด (Doc + Sale + e-GP + คู่ค้า + พนักงาน + สาขา/คลัง + AI Embeddings + Audit Log)
+- **UI ยืนยัน 2 ชั้น**: เพิ่มปุ่ม **`Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)`** ในทั้งหน้าล้างข้อมูล PPIT Sale และ PPIT Doc ของ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) (ต้องติ๊กยืนยัน + พิมพ์ `RESET ALL`)
+- **Verification (`20261216-r29`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r27) · ปรับปรุงระบบล้างข้อมูล PPIT Sale ให้ครอบคลุมทุกหัวข้อหลักและย่อย
+
+- **ครอบคลุมทุกตาราง Sale**: เพิ่ม `project_cost_codes` ใน `projects` และเพิ่มหมวด `sale_branches_templates` (`branches`, `warehouses`, `print_templates` เฉพาะแบบพิมพ์กำหนดเอง) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js)
+- **ล้างเฉพาะ PPIT Sale ทั้งหมด**: เพิ่ม `all_sale` ใน API และปุ่ม **`เลือกเฉพาะ PPIT Sale ทั้งหมด`** + **`ล้างข้อมูลระบบ Sale ทั้งหมด`** ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) (ไม่กระทบ PPIT Doc, PPIT e-GP, ผังบัญชีหลัก และแบบพิมพ์ A4 มาตรฐาน)
+- **Verification (`20261216-r27`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 (r26) · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram แบบโต้ตอบได้
+
+- **Telegram Approval Bot**: เพิ่ม [telegramApprovalBot.js](../server/telegramApprovalBot.js) รองรับการส่งข้อความพร้อมปุ่ม `✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` / `🔗 เปิดดูในระบบ`, Long Polling `getUpdates`, ตรวจสิทธิ์ `telegram_chat_id` + `telegram_approver_user_ids`, อัปเดตสถานะข้อความเมื่อกดอนุมัติแล้ว, และคำสั่ง `/pending`
+- **ครอบคลุมทุกจุดขออนุมัติ**: เชื่อมต่อหนังสือส่งออก ([outgoingSecurityRoutes.js](../ppit-doc/server/routes/outgoingSecurityRoutes.js)), เอกสารขาย ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js)) และจัดซื้อ PR/PO/WO ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js))
+- **ตั้งค่าและ UI**: เพิ่ม `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- **Verification (`20261216-r26`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
 
 ## 2026-12-16 (r25) · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ
 

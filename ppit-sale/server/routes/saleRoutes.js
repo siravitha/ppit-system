@@ -19,6 +19,7 @@ const { authenticate, authenticateDownload, requirePermission } = require('../..
 const { toThaiDate, thaiDateStamp } = require('../../../server/thaiDate');
 const { draftSaleFollowUpWithAi } = require('../saleAiFollowUp');
 const { draftQuotationItemsWithAi } = require('../../../server/aiClient');
+const { notifyApprovalPendingAsync, registerApprovalHandlers } = require('../../../server/telegramApprovalBot');
 
 const VALID_ITEM_TYPES = new Set(['product', 'service', 'bundle']);
 const VALID_PRODUCT_VAT_MODES = new Set(['vat7', 'exempt']);
@@ -1625,6 +1626,14 @@ function registerSaleRoutes(app) {
 
       const created = buildSaleDocumentDetail(createdId, req.user);
       logActivity(req.user, 'CREATE', 'sale_documents', createdId, `สร้าง${DOC_TYPE_THAI[docType]} ${created.doc_number}: ${created.customer_name}`, req);
+      if (created.status === 'รออนุมัติ') {
+        notifyApprovalPendingAsync({
+          kind: 'sale',
+          doc: created,
+          requester: req.user,
+          baseUrl: `${req.protocol}://${req.get('host')}`
+        });
+      }
       res.status(201).json({ data: created });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -1840,6 +1849,14 @@ function registerSaleRoutes(app) {
 
       const updated = buildSaleDocumentDetail(id, req.user);
       logActivity(req.user, 'UPDATE', 'sale_documents', id, `แก้ไข${DOC_TYPE_THAI[ex.doc_type]} ${ex.doc_number}`, req);
+      if (ex.status !== 'รออนุมัติ' && updated.status === 'รออนุมัติ') {
+        notifyApprovalPendingAsync({
+          kind: 'sale',
+          doc: updated,
+          requester: req.user,
+          baseUrl: `${req.protocol}://${req.get('host')}`
+        });
+      }
       res.json({ data: updated });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -1870,6 +1887,14 @@ function registerSaleRoutes(app) {
       });
 
       logActivity(req.user, 'STATUS', 'sale_documents', id, `เปลี่ยนสถานะ ${ex.doc_number} → ${nextStatus}`, req);
+      if (ex.status !== 'รออนุมัติ' && nextStatus === 'รออนุมัติ') {
+        notifyApprovalPendingAsync({
+          kind: 'sale',
+          doc: { ...ex, status: nextStatus },
+          requester: req.user,
+          baseUrl: `${req.protocol}://${req.get('host')}`
+        });
+      }
       res.json({ data: buildSaleDocumentDetail(id, req.user) });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -2260,23 +2285,26 @@ function registerSaleRoutes(app) {
     }
   });
 
-  app.post('/api/sale/documents/:id/approve', ...requireSaleWrite, (req, res) => {
-    const id = parseInt(req.params.id, 10);
+  function approveSaleDocumentInternal({ id, approverIdInput = null, actor }) {
     const ex = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
-    if (!ex) return res.status(404).json({ error: 'ไม่พบเอกสารขาย' });
+    if (!ex) {
+      const err = new Error('ไม่พบเอกสารขาย');
+      err.statusCode = 404;
+      throw err;
+    }
     if (ex.status === 'ยกเลิก') {
-      return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถอนุมัติได้' });
+      const err = new Error('เอกสารที่ยกเลิกแล้วไม่สามารถอนุมัติได้');
+      err.statusCode = 409;
+      throw err;
     }
-    if (!req.user.permissions?.can_approve && req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'สิทธิ์ของคุณไม่สามารถลงนามอนุมัติเอกสารได้ (ต้องมีสิทธิ์ can_approve)' });
+    if (ex.approved_at || ex.approval_status === 'approved') {
+      const err = new Error(`เอกสาร ${ex.doc_number} อนุมัติไปแล้ว`);
+      err.statusCode = 409;
+      throw err;
     }
-    try {
-      assertPeriodOpen(ex.doc_date);
-    } catch (err) {
-      return res.status(err.statusCode || 409).json({ error: err.message });
-    }
+    assertPeriodOpen(ex.doc_date);
 
-    const approverId = req.body?.approver_id ? parseInt(req.body.approver_id, 10) : ex.approver_id;
+    const approverId = approverIdInput ? parseInt(approverIdInput, 10) : ex.approver_id;
     let sigSnapshot = ex.signed_signature_snapshot || '';
     if (!sigSnapshot && approverId) {
       const emp = db.prepare(`SELECT signature_data FROM employees WHERE id = ?`).get(approverId);
@@ -2296,31 +2324,61 @@ function registerSaleRoutes(app) {
     else if (ex.doc_type === 'RC') nextStatus = 'รับชำระครบแล้ว';
     else if (ex.status === 'ร่าง' || ex.status === 'รออนุมัติ') nextStatus = 'รอรับชำระ';
 
+    withImmediateTx(() => {
+      db.prepare(
+        `UPDATE sale_documents
+         SET approver_id = ?, approved_at = ?, approved_by_user_id = ?,
+             signed_signature_snapshot = ?, verify_hash = ?, status = ?,
+             approval_status = 'approved', rejection_reason = '',
+             updated_at = datetime('now', 'localtime')
+         WHERE id = ?`
+      ).run(approverId || null, approvedAt, actor?.id || null, sigSnapshot, verifyHash, nextStatus, id);
+
+      if (['BL', 'IV', 'TX'].includes(ex.doc_type) && (ex.contract_id || ex.installment_id)) {
+        syncContractAndInstallment(ex.contract_id, ex.installment_id, { billed: true });
+      }
+      if (['BL', 'IV', 'TX'].includes(ex.doc_type) && ex.project_id && Number(ex.retention_amount) > 0) {
+        recordProjectRetentionIfNeeded(ex.project_id, id, ex.retention_amount, ex.doc_date, `หักประกันผลงาน ${ex.doc_number}`, actor?.id || null);
+      }
+      autoPostSaleDocument(id, actor);
+    });
+    return ex;
+  }
+
+  app.post('/api/sale/documents/:id/approve', ...requireSaleWrite, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!req.user.permissions?.can_approve && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'สิทธิ์ของคุณไม่สามารถลงนามอนุมัติเอกสารได้ (ต้องมีสิทธิ์ can_approve)' });
+    }
     try {
-      assertPeriodOpen(ex.doc_date);
-      withImmediateTx(() => {
-        db.prepare(
-          `UPDATE sale_documents
-           SET approver_id = ?, approved_at = ?, approved_by_user_id = ?,
-               signed_signature_snapshot = ?, verify_hash = ?, status = ?,
-               approval_status = 'approved', rejection_reason = '',
-               updated_at = datetime('now', 'localtime')
-           WHERE id = ?`
-        ).run(approverId || null, approvedAt, req.user.id, sigSnapshot, verifyHash, nextStatus, id);
-
-        if (['BL', 'IV', 'TX'].includes(ex.doc_type) && (ex.contract_id || ex.installment_id)) {
-          syncContractAndInstallment(ex.contract_id, ex.installment_id, { billed: true });
-        }
-        if (['BL', 'IV', 'TX'].includes(ex.doc_type) && ex.project_id && Number(ex.retention_amount) > 0) {
-          recordProjectRetentionIfNeeded(ex.project_id, id, ex.retention_amount, ex.doc_date, `หักประกันผลงาน ${ex.doc_number}`, req.user.id);
-        }
-        autoPostSaleDocument(id, req.user);
-      });
-
+      const ex = approveSaleDocumentInternal({ id, approverIdInput: req.body?.approver_id, actor: req.user });
       logActivity(req.user, 'APPROVE', 'sale_documents', id, `อนุมัติเอกสาร ${ex.doc_number}`, req);
       res.json({ data: buildSaleDocumentDetail(id, req.user) });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
+    }
+  });
+
+  registerApprovalHandlers({
+    sale: {
+      approve: async ({ docId, actor, tgLabel }) => {
+        const ex = approveSaleDocumentInternal({ id: docId, actor });
+        logActivity(actor, 'APPROVE', 'sale_documents', docId, `อนุมัติเอกสาร ${ex.doc_number} ผ่าน Telegram (${tgLabel})`);
+        return { toast: `✅ อนุมัติ ${ex.doc_number} เรียบร้อยแล้ว` };
+      },
+      reject: async ({ docId, actor, tgLabel }) => {
+        const ex = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
+        if (!ex) throw new Error('ไม่พบเอกสารขาย');
+        if (['ยกเลิก', 'แปลงเอกสารแล้ว', 'รับชำระครบแล้ว', 'รับชำระบางส่วน'].includes(ex.status)) {
+          throw new Error(`เอกสารสถานะ "${ex.status}" ไม่สามารถส่งกลับแก้ไขได้`);
+        }
+        const reason = `ส่งกลับแก้ไขผ่าน Telegram (${tgLabel})`;
+        db.prepare(
+          `UPDATE sale_documents SET status = 'ส่งกลับแก้ไข', approval_status = 'rejected', rejection_reason = ?, approved_at = '', updated_at = datetime('now', 'localtime') WHERE id = ?`
+        ).run(reason, docId);
+        logActivity(actor, 'REJECT', 'sale_documents', docId, `ส่งกลับแก้ไข ${ex.doc_number} ผ่าน Telegram (${tgLabel})`);
+        return { toast: `❌ ส่งกลับแก้ไข ${ex.doc_number} แล้ว` };
+      }
     }
   });
 

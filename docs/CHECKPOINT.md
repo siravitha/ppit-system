@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 22:18 เวลาไทย · เพิ่มฟังก์ชันเลือกและลบคู่ค้า/ลูกค้าหลายรายการ (`20261215-r18`)
+
+- **งานที่เสร็จ**:
+  - **Backend Bulk Delete** ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [index.js](../server/index.js)): เพิ่ม `POST /api/sale/partners/bulk-delete` (ล้าง `sale_partner_id` ที่อ้างอิงในเอกสาร/บัญชีแล้วลบ `sale_partners` ภายใน transaction) และ `POST /api/partners/bulk-delete` (ลบ `partners` ใน transaction พร้อมตรวจ FK error) โดยใช้สิทธิ์ `can_delete`
+  - **Frontend Multi-Select** ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)): เพิ่มช่องทำเครื่องหมาย (Checkbox) ทั้งในตาราง Desktop (`เลือกทั้งหมดในหน้านี้`) และ Mobile Card View, แถบ Bulk Action Bar (`เลือกแล้ว N รายการ`, `เลือกทั้งหมดที่กรอง`, `ยกเลิกการเลือก`, ปุ่ม `ลบที่เลือก (N)`) พร้อมรีเฟรชจำนวนคงเหลืออัตโนมัติ
+- **การตรวจสอบ**:
+  - `node --check ppit-sale/server/routes/salePartnerRoutes.js`, `node --check server/index.js`, และ `git diff --check -- ppit-sale server client ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r18\ppit-release.tar.gz` (`sha256`: `ccdd6b9d6db8a1f0ce1c1e065c6c8b69a1b4349b970b03a3dcc6d77dd685acb0`)
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r18` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-16 22:15 เวลาไทย · แยกฐานข้อมูลคู่ค้าและลูกค้า PPIT Sale (`sale_partners`) ออกจาก PPIT Doc (`20261215-r17`)
 
 - **งานที่เสร็จ**:
@@ -11,6 +21,53 @@
   - `node --check` ผ่านทั้ง 9 ไฟล์ฝั่งเซิร์ฟเวอร์ที่แก้ไข/เพิ่ม และ `git diff --check` ผ่าน
   - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz` (`sha256`: `a8edc1fff15fe2aa8e66477e722899c681a57f7982276829dcceb30e42f6bfb6`) เรียบร้อย (ยังไม่ได้ทดสอบ build/integration test บน VM ในรอบนี้เนื่องจาก `client/node_modules` อยู่บนเครื่องเซิร์ฟเวอร์)
 - **ขั้นตอนต่อไป**: อัปโหลด `C:\PPIT-Deploy-20261215-r17\ppit-release.tar.gz` และ `.sha256` ขึ้น VM เพื่อรัน `install-release.cjs --test`
+
+## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม `Factory Reset (ล้างทุกอย่างของ PPIT Sale)` (`20261216-r31`)
+
+- **งานที่เสร็จ**:
+  - เพิ่ม `targets: ['sale_factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET SALE'` ล้างครบทั้ง 8 หมวดของ PPIT Sale + ล้างตั้งค่าเฉพาะของ Sale (`company_bank_accounts`, `sale_menu_visibility`, `product_master_options`, `system_master_options`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP
+  - เพิ่มปุ่ม **`Factory Reset (ล้างทุกอย่างของ PPIT Sale)`** คู่กับ `ล้างข้อมูลที่เลือก` และ `ล้างข้อมูล PPIT Sale ทั้งหมด` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) พร้อมยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET SALE`)
+  - อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` (`20261216-r31`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r31`
+
+## 2026-12-16 19:34 เวลาไทย · ปรับปุ่ม `Reset ข้อมูล PPIT Sale ทั้งหมด` เฉพาะระบบ Sale (`20261216-r30`)
+
+- **งานที่เสร็จ**:
+  - ปรับ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) ให้ปุ่ม **`Reset ข้อมูล PPIT Sale ทั้งหมด`** (`all_sale`) ล้างเฉพาะข้อมูลของระบบ **PPIT Sale** ทั้ง 8 หมวด (ไม่กระทบ PPIT Doc และ PPIT e-GP) พร้อมระบบยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET`)
+  - เคลียร์โฟลเดอร์ Staging เก่าบน VM (`~3.3 GB`) และรัน `install-release.cjs --test` (`20261216-r30`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r30`
+
+## 2026-12-16 19:31 เวลาไทย · เพิ่มปุ่ม `Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)` พร้อมยืนยัน 2 ชั้น (`20261216-r29`)
+
+- **งานที่เสร็จ**:
+  - เพิ่ม `targets: ['factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ที่บังคับ `confirm === 'RESET ALL'` และล้างครบทั้ง 16 หมวดหมู่ (ทั้ง PPIT Doc, PPIT Sale, PPIT e-GP, คู่ค้า, พนักงาน, สาขา/คลัง, AI Embeddings และ Audit Log) โดยยังคงสร้าง `pre-reset_*.db` และเก็บบัญชีผู้ใช้, ผังบัญชีหลัก, แบบพิมพ์ A4 มาตรฐาน และ `สัญญาจริง/` ไว้
+  - เพิ่มปุ่ม **`Reset ข้อมูลทั้งหมด (ทุกอย่างในระบบ)`** ในหน้าล้างข้อมูลทั้งฝั่ง PPIT Sale และ PPIT Doc ของ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) พร้อมระบบยืนยัน 2 ชั้น (ติ๊กช่องยืนยัน + พิมพ์ `RESET ALL`)
+  - อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` (`20261216-r29`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r29`
+
+## 2026-12-16 19:26 เวลาไทย · รวม `products` ในหน้าล้างข้อมูล PPIT Sale (`20261216-r28`)
+
+- **งานที่เสร็จ**:
+  - แก้ไขตัวกรอง `saleCategories` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) ให้รวม `products` (`ทะเบียนสินค้า บริการ & ชุด BOQ`) เป็นครบ **8 หัวข้อ** ในหน้า `พื้นที่ล้างข้อมูล PPIT Sale`
+  - Build และรัน `install-release.cjs --test` (`20261216-r28`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r28`
+
+## 2026-12-16 19:24 เวลาไทย · อัปเดตระบบล้างข้อมูล PPIT Sale ครบทุกหัวข้อ (`20261216-r27`)
+
+- **งานที่เสร็จ**:
+  - อัปเดต [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) เพิ่ม `project_cost_codes` ในหมวด `projects`, เพิ่มหมวดที่ 16 `sale_branches_templates` (`branches`, `warehouses`, `print_templates` เฉพาะแบบพิมพ์กำหนดเอง `is_default = 0` เพื่อคงแบบพิมพ์ A4 มาตรฐานไว้), และเพิ่ม `targets: ['all_sale']` สำหรับล้างเฉพาะระบบ PPIT Sale ทั้งหมด
+  - อัปเดต [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เพิ่มปุ่มลัด **`เลือกเฉพาะ PPIT Sale ทั้งหมด`** และปุ่ม **`ล้างข้อมูลระบบ Sale ทั้งหมด`** ในหน้าจัดการล้างข้อมูล
+  - อัปเดต [api.test.js](../tests/api.test.js) ทดสอบหมวดที่ 16 และ `all_sale` ครบถ้วน และรัน `install-release.cjs --test` (`20261216-r27`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r27`
+
+## 2026-12-16 19:16 เวลาไทย · ระบบแจ้งเตือนและอนุมัติเอกสารผ่าน Telegram (`20261216-r26`)
+
+- **งานที่เสร็จ**:
+  - สร้าง [telegramApprovalBot.js](../server/telegramApprovalBot.js) สำหรับส่งแจ้งเตือนพร้อมปุ่ม **Inline Keyboard (`✅ อนุมัติ` / `❌ ส่งกลับแก้ไข` / `🔗 เปิดดูในระบบ`)** และ Long Polling (`getUpdates` + คำสั่ง `/pending`) เพื่อกดอนุมัติหรือส่งกลับแก้ไขได้ทันทีจาก Telegram
+  - เชื่อม [notifier.js](../server/notifier.js), [outgoingSecurityRoutes.js](../ppit-doc/server/routes/outgoingSecurityRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้แจ้งเตือนเข้า Telegram ทันทีเมื่อส่งขออนุมัติหรือบันทึกสถานะ `รออนุมัติ` ครบทั้ง **หนังสือส่งออก (PPIT Doc)**, **เอกสารขาย (QT/SO)** และ **เอกสารจัดซื้อ/จ้างเหมา (PR/PO/WO)**
+  - เพิ่มการตั้งค่า `telegram_approval_enabled` และ `telegram_approver_user_ids` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+  - ตรวจ `node --check`, `npm.cmd --prefix client run build` (`1769 modules`, `4.47s`) และรัน `install-release.cjs --test` (`20261216-r26`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r26` แล้วทดสอบส่งขออนุมัติและกดอนุมัติผ่าน Telegram
 
 ## 2026-12-16 19:08 เวลาไทย · ปรับ UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
 
