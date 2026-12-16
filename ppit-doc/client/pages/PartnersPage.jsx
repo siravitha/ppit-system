@@ -139,6 +139,8 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [summary, setSummary] = useState({
     total: 0,
     government_count: 0,
@@ -529,6 +531,32 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     }
   }
 
+  async function handleBulkDelete() {
+    if (!canDelete || selectedIds.length === 0) return;
+    if (!window.confirm(`ยืนยันการลบคู่ค้า / ลูกค้าที่เลือก ${selectedIds.length} รายการ ออกจากฐานข้อมูล ? (ย้อนกลับไม่ได้)`)) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const res = await apiRequest(`${apiBase}/bulk-delete`, {
+        method: 'POST',
+        body: { ids: selectedIds }
+      });
+      const deletedCount = res?.deleted ?? selectedIds.length;
+      notify(res?.message || `ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว ${deletedCount} รายการ`);
+      if (detailPartner?.id && selectedIds.includes(detailPartner.id)) {
+        setDetailPartner(null);
+      }
+      setSelectedIds([]);
+      notifyCentralUpdate(centralEvent);
+      loadData();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   function handleExportCsv() {
     const headers = [
       'รหัส',
@@ -593,10 +621,50 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     setCurrentPage(1);
   }, [sectorFilter, roleFilter, search, activeOnly, pageSize]);
 
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [apiBase]);
+
+  useEffect(() => {
+    const validIds = new Set(partners.map((p) => p.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [partners]);
+
   const orgTypeOptions = form.sector === 'private' ? PRIVATE_ORG_TYPES : GOV_ORG_TYPES;
   const totalPages = Math.max(1, Math.ceil(partners.length / pageSize));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const pagedPartners = partners.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const selectedSet = new Set(selectedIds);
+  const pagedIds = pagedPartners.map((p) => p.id);
+  const allPageSelected = pagedIds.length > 0 && pagedIds.every((id) => selectedSet.has(id));
+
+  function toggleSelectOne(id) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleSelectPage() {
+    setSelectedIds((prev) => {
+      const nextSet = new Set(prev);
+      if (allPageSelected) {
+        pagedIds.forEach((id) => nextSet.delete(id));
+      } else {
+        pagedIds.forEach((id) => nextSet.add(id));
+      }
+      return Array.from(nextSet);
+    });
+  }
+
+  function selectAllFiltered() {
+    setSelectedIds(partners.map((p) => p.id));
+  }
+
+  function clearSelection() {
+    setSelectedIds([]);
+  }
 
   return (
     <div className="page-fit-hd">
@@ -769,6 +837,41 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
         </div>
       </div>
 
+      {canDelete && selectedIds.length > 0 && (
+        <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-rose-600 text-white tabular-nums">
+              เลือกแล้ว {selectedIds.length} รายการ
+            </span>
+            {selectedIds.length < partners.length && (
+              <button
+                type="button"
+                onClick={selectAllFiltered}
+                className="text-indigo-700 hover:underline font-medium"
+              >
+                เลือกทั้งหมดที่กรอง ({partners.length} รายการ)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-slate-600 hover:text-slate-900 underline"
+            >
+              ยกเลิกการเลือก
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 transition"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {bulkDeleting ? 'กำลังลบ...' : `ลบที่เลือก (${selectedIds.length})`}
+          </button>
+        </div>
+      )}
+
       {/* Responsive List: Mobile Cards + Desktop Zero-Scroll Auto-Fit Table */}
       <div className="card-fit-hd">
         <div
@@ -802,10 +905,22 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                   <div
                     key={p.id}
                     onClick={() => openDetail(p)}
-                    className={`p-4 space-y-2.5 cursor-pointer hover:bg-indigo-50/30 transition ${!p.is_active ? 'opacity-65 bg-slate-50/40' : ''}`}
+                    className={`p-4 space-y-2.5 cursor-pointer hover:bg-indigo-50/30 transition ${
+                      selectedSet.has(p.id) ? 'bg-rose-50/40' : !p.is_active ? 'opacity-65 bg-slate-50/40' : ''
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {canDelete && (
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(p.id)}
+                            onChange={() => toggleSelectOne(p.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`เลือก ${p.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                        )}
                         <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">
                           {p.partner_code}
                         </span>
@@ -913,6 +1028,17 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead className="bg-slate-50/95">
                   <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    {canDelete && (
+                      <th className="w-10 py-2.5 px-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          checked={allPageSelected}
+                          onChange={toggleSelectPage}
+                          aria-label="เลือกทั้งหมดในหน้านี้"
+                          className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                        />
+                      </th>
+                    )}
                     <th className="py-2.5 px-3 whitespace-nowrap">รหัส / สถานะ</th>
                     <th className="py-2.5 px-3">ชื่อหน่วยงาน / บริษัท</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ภาคส่วน / บทบาท</th>
@@ -929,8 +1055,24 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                     <tr
                       key={p.id}
                       onClick={() => openDetail(p)}
-                      className={`group hover:bg-indigo-50/40 transition cursor-pointer ${!p.is_active ? 'opacity-60 bg-slate-50/40' : ''}`}
+                      className={`group hover:bg-indigo-50/40 transition cursor-pointer ${
+                        selectedSet.has(p.id) ? 'bg-rose-50/40' : !p.is_active ? 'opacity-60 bg-slate-50/40' : ''
+                      }`}
                     >
+                      {canDelete && (
+                        <td
+                          className="py-2 px-2.5 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(p.id)}
+                            onChange={() => toggleSelectOne(p.id)}
+                            aria-label={`เลือก ${p.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2 px-3 whitespace-nowrap">
                         <div className="font-mono font-bold text-slate-800">{p.partner_code}</div>
                         {p.is_active ? (

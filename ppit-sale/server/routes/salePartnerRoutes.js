@@ -329,6 +329,32 @@ function registerSalePartnerRoutes(app) {
     res.json({ ok: true, copied, skipped, message: `คัดลอกคู่ค้าจาก PPIT Doc สำเร็จ ${copied} ราย (ซ้ำข้าม ${skipped} ราย)` });
   });
 
+  app.post('/api/sale/partners/bulk-delete', ...requireDelete, (req, res) => {
+    const ids = Array.from(
+      new Set(
+        (Array.isArray(req.body?.ids) ? req.body.ids : [])
+          .map((v) => parseInt(v, 10))
+          .filter((n) => Number.isInteger(n) && n > 0)
+      )
+    );
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'กรุณาเลือกรายการที่ต้องการลบอย่างน้อย 1 รายการ' });
+    }
+    const placeholders = ids.map(() => '?').join(',');
+    const deleted = withImmediateTx(() => {
+      db.prepare(`UPDATE sale_documents SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      db.prepare(`UPDATE purchase_documents SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      db.prepare(`UPDATE delivery_orders SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      db.prepare(`UPDATE goods_receipts SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      db.prepare(`UPDATE payment_vouchers SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      db.prepare(`UPDATE journal_lines SET sale_partner_id = NULL WHERE sale_partner_id IN (${placeholders})`).run(...ids);
+      const info = db.prepare(`DELETE FROM sale_partners WHERE id IN (${placeholders})`).run(...ids);
+      return info.changes || 0;
+    });
+    logActivity(req.user, 'DELETE', 'sale_partners', null, `ลบคู่ค้า Sale หลายรายการ (${deleted} รายการ)`, req);
+    res.json({ ok: true, deleted, message: `ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว ${deleted} รายการ` });
+  });
+
   app.delete('/api/sale/partners/:id', ...requireDelete, (req, res) => {
     const existing = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
     if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale' });

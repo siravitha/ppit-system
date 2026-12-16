@@ -2746,6 +2746,40 @@ app.post('/api/partners/:id/sync-dbd', authenticate, async (req, res) => {
   });
 });
 
+app.post('/api/partners/bulk-delete', authenticate, requirePermission('can_delete'), (req, res) => {
+  const ids = Array.from(
+    new Set(
+      (Array.isArray(req.body?.ids) ? req.body.ids : [])
+        .map((v) => parseInt(v, 10))
+        .filter((n) => Number.isInteger(n) && n > 0)
+    )
+  );
+  if (ids.length === 0) {
+    return res.status(400).json({ error: 'กรุณาเลือกรายการที่ต้องการลบอย่างน้อย 1 รายการ' });
+  }
+  const placeholders = ids.map(() => '?').join(',');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    const info = db.prepare(`DELETE FROM partners WHERE id IN (${placeholders})`).run(...ids);
+    db.exec('COMMIT');
+    const deleted = info.changes || 0;
+    logActivity(req.user, 'DELETE', 'partners', null, `ลบคู่ค้า/ลูกค้าหลายรายการ (${deleted} รายการ)`, req);
+    res.json({ ok: true, deleted, message: `ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว ${deleted} รายการ` });
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore rollback error
+    }
+    const isFk = /FOREIGN KEY/i.test(err?.message || '');
+    res.status(isFk ? 409 : 500).json({
+      error: isFk
+        ? 'ไม่สามารถลบบางรายการได้เนื่องจากมีการอ้างอิงอยู่ในสัญญาหรือเอกสารอื่น'
+        : `ลบข้อมูลไม่สำเร็จ: ${err?.message || 'เกิดข้อผิดพลาด'}`
+    });
+  }
+});
+
 app.delete('/api/partners/:id', authenticate, requirePermission('can_delete'), (req, res) => {
   const existing = db.prepare(`SELECT * FROM partners WHERE id = ?`).get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้า' });
