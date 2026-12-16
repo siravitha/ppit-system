@@ -2213,31 +2213,25 @@ app.post('/api/partners/bulk-lookup-tax-id', authenticate, async (req, res) => {
        LIMIT 5`
     );
 
+    const delayMs = Math.min(5000, Math.max(500, parseInt(req.body?.delay_ms ?? '1500', 10) || 1500));
     const items = [];
-    for (let i = 0; i < taxIds.length; i += 3) {
-      const chunk = taxIds.slice(i, i + 3);
-      const chunkResults = await Promise.all(
-        chunk.map(async (digits) => {
-          const existing = stmtExisting.all(digits);
-          try {
-            const [dbd, rdCheck] = await Promise.all([
-              lookupDbdByTaxId(digits),
-              hasMultipleRdBranches(digits)
-            ]);
-            return { tax_id: digits, existing, has_branches: rdCheck.has_branches, ...dbd };
-          } catch (err) {
-            return {
-              tax_id: digits,
-              existing,
-              found: false,
-              data: null,
-              meta: null,
-              message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
-            };
-          }
-        })
-      );
-      items.push(...chunkResults);
+    for (const digits of taxIds) {
+      const existing = stmtExisting.all(digits);
+      try {
+        const dbd = await lookupDbdByTaxId(digits, { delayMs });
+        const rdCheck = dbd.found ? await hasMultipleRdBranches(digits) : { has_branches: false };
+        items.push({ tax_id: digits, existing, has_branches: rdCheck.has_branches, ...dbd });
+      } catch (err) {
+        items.push({
+          tax_id: digits,
+          existing,
+          has_branches: false,
+          found: false,
+          data: null,
+          meta: null,
+          message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
+        });
+      }
     }
 
     const found_count = items.filter((it) => it.found && it.data).length;

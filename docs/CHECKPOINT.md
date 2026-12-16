@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 23:18 เวลาไทย · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อกเมื่อค้นหาหลายรายการ (`20261215-r23`)
+
+- **งานที่เสร็จ**:
+  - **DBD Global Pacer & Retry** ([dbdLookup.js](../server/dbdLookup.js), [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [index.js](../server/index.js)): เพิ่มคิวหน่วงเวลาอัตโนมัติ (`scheduleDbdRequest`, ค่าเริ่มต้น `1200ms`/คำขอ) + retry อัตโนมัติ 1 ครั้ง (หน่วง `2500ms`) เมื่อติด rate-limit/เครือข่าย และเปลี่ยน `bulk-lookup-tax-id` เป็นแบบทีละรายการตาม `delay_ms`
+  - **Bulk Modal Pacing & Retry UI** ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)): เพิ่มตัวเลือก **`หน่วงเวลาต่อเลข (กัน DBD บล็อก)`** (`1.0 / 1.5 / 2.0 / 3.0 วินาที`), ค้นหาทีละเลขพร้อมแถบความคืบหน้าแบบเรียลไทม์, ปุ่ม **`หยุดค้นหา`**, และปุ่ม **`ลองค้นหาซ้ำเฉพาะที่เชื่อมต่อไม่ได้`**
+- **การตรวจสอบ**:
+  - `node --check` (`server/dbdLookup.js`, `ppit-sale/server/routes/salePartnerRoutes.js`, `server/index.js`) และ `git diff --check -- server ppit-sale ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r23\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r23` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-16 23:06 เวลาไทย · เพิ่มคอลัมน์แสดงสาขาในตารางคู่ค้าและลูกค้า (`20261215-r22`)
 
 - **งานที่เสร็จ**:

@@ -144,6 +144,9 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
   const [taxBatchImportingId, setTaxBatchImportingId] = useState('');
   const [taxBatchImportedMap, setTaxBatchImportedMap] = useState({});
   const [taxBatchErrorMap, setTaxBatchErrorMap] = useState({});
+  const [taxBatchDelayMs, setTaxBatchDelayMs] = useState(1500);
+  const [taxBatchProgress, setTaxBatchProgress] = useState(null);
+  const taxBatchAbortRef = useRef(false);
   const [branchPicker, setBranchPicker] = useState(null);
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
@@ -744,38 +747,100 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
     };
   }
 
+  function summarizeBatchItems(items) {
+    return {
+      ok: true,
+      total: items.length,
+      found_count: items.filter((it) => it.found && it.data).length,
+      ready_count: items.filter((it) => it.found && it.data && (!it.existing || it.existing.length === 0)).length,
+      existing_count: items.filter((it) => it.existing && it.existing.length > 0).length,
+      not_found_count: items.filter((it) => !it.found || !it.data).length,
+      items
+    };
+  }
+
   function openTaxBatchModal() {
+    taxBatchAbortRef.current = true;
     setTaxBatchText('');
     setTaxBatchRole('customer');
     setTaxBatchResult(null);
+    setTaxBatchProgress(null);
+    setTaxBatchBusy(false);
     setTaxBatchImportedMap({});
     setTaxBatchErrorMap({});
     setTaxBatchOpen(true);
   }
 
-  async function handleBulkTaxLookup() {
-    const { valid } = parseBatchTaxIds(taxBatchText);
-    if (valid.length === 0) {
+  async function handleBulkTaxLookup(overrideIds = null) {
+    const isRetry = Array.isArray(overrideIds) && overrideIds.length > 0;
+    const rawIds = isRetry ? overrideIds : parseBatchTaxIds(taxBatchText).valid;
+    if (rawIds.length === 0) {
       notify('กรุณาวางเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ', 'error');
       return;
     }
-    if (valid.length > 50) {
+    if (!isRetry && rawIds.length > 50) {
       notify('ค้นหาได้สูงสุดครั้งละ 50 เลข (ระบบจะค้นหา 50 เลขแรกให้)', 'error');
     }
+    const targetIds = rawIds.slice(0, 50);
+    const delayMs = Math.max(500, Number(taxBatchDelayMs) || 1500);
+
+    taxBatchAbortRef.current = false;
     setTaxBatchBusy(true);
-    setTaxBatchResult(null);
-    setTaxBatchImportedMap({});
-    setTaxBatchErrorMap({});
+    let currentItems = isRetry ? [...(taxBatchResult?.items || [])] : [];
+    if (!isRetry) {
+      setTaxBatchResult(null);
+      setTaxBatchImportedMap({});
+      setTaxBatchErrorMap({});
+    }
+
     try {
-      const res = await apiRequest(`${apiBase}/bulk-lookup-tax-id`, {
-        method: 'POST',
-        body: { tax_ids: valid.slice(0, 50) }
-      });
-      setTaxBatchResult(res);
-    } catch (err) {
-      notify(err.message || 'ค้นหาข้อมูลจาก DBD ไม่สำเร็จ', 'error');
+      for (let i = 0; i < targetIds.length; i++) {
+        if (taxBatchAbortRef.current) break;
+        const digits = targetIds[i];
+        setTaxBatchProgress({ current: i + 1, total: targetIds.length, currentTaxId: digits });
+
+        let item;
+        try {
+          const res = await apiRequest(`${apiBase}/lookup-tax-id/${digits}`);
+          item = {
+            tax_id: digits,
+            existing: res.existing || [],
+            has_branches: Array.isArray(res.branches) && res.branches.length > 1,
+            found: Boolean(res.found),
+            upstream_unavailable: Boolean(res.upstream_unavailable),
+            source: res.source || 'dbd',
+            data: res.data || null,
+            meta: res.meta || null,
+            message: res.message || ''
+          };
+        } catch (err) {
+          item = {
+            tax_id: digits,
+            existing: [],
+            has_branches: false,
+            found: false,
+            upstream_unavailable: true,
+            data: null,
+            meta: null,
+            message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
+          };
+        }
+
+        const idx = currentItems.findIndex((x) => x.tax_id === digits);
+        if (idx >= 0) {
+          currentItems[idx] = item;
+        } else {
+          currentItems.push(item);
+        }
+        setTaxBatchResult(summarizeBatchItems([...currentItems]));
+
+        if (i < targetIds.length - 1 && !taxBatchAbortRef.current) {
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
+      }
     } finally {
       setTaxBatchBusy(false);
+      setTaxBatchProgress(null);
     }
   }
 
@@ -2570,6 +2635,7 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                     <select
                       value={taxBatchRole}
                       onChange={(e) => setTaxBatchRole(e.target.value)}
+                      disabled={taxBatchBusy}
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
                       <option value="customer">ลูกค้า (Customer)</option>
@@ -2577,35 +2643,93 @@ export default function PartnersPage({ currentUser, notify, scope = 'doc' }) {
                       <option value="both">ทั้งลูกค้าและคู่ค้า</option>
                     </select>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleBulkTaxLookup}
-                    disabled={taxBatchBusy || parseBatchTaxIds(taxBatchText).valid.length === 0}
-                    className="w-full btn-primary py-2! justify-center"
-                  >
-                    {taxBatchBusy ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        กำลังค้นหาจาก DBD...
-                      </>
-                    ) : (
-                      <>
-                        <Search className="w-4 h-4" aria-hidden="true" />
-                        ค้นหาข้อมูลจาก DBD ({parseBatchTaxIds(taxBatchText).valid.length} เลข)
-                      </>
-                    )}
-                  </button>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      หน่วงเวลาต่อเลข (กัน DBD บล็อก)
+                    </label>
+                    <select
+                      value={taxBatchDelayMs}
+                      onChange={(e) => setTaxBatchDelayMs(Number(e.target.value) || 1500)}
+                      disabled={taxBatchBusy}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value={1000}>1.0 วินาที / เลข (เร็ว)</option>
+                      <option value={1500}>1.5 วินาที / เลข (แนะนำ)</option>
+                      <option value={2000}>2.0 วินาที / เลข (ปลอดภัย)</option>
+                      <option value={3000}>3.0 วินาที / เลข (ปลอดภัยสูงสุด)</option>
+                    </select>
+                  </div>
+                  {taxBatchBusy ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        taxBatchAbortRef.current = true;
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Ban className="w-4 h-4" aria-hidden="true" />
+                      หยุดค้นหา ({taxBatchProgress?.current || 0}/{taxBatchProgress?.total || 0})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleBulkTaxLookup()}
+                      disabled={parseBatchTaxIds(taxBatchText).valid.length === 0}
+                      className="w-full btn-primary py-2! justify-center"
+                    >
+                      <Search className="w-4 h-4" aria-hidden="true" />
+                      ค้นหาข้อมูลจาก DBD ({parseBatchTaxIds(taxBatchText).valid.length} เลข)
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {taxBatchBusy && taxBatchProgress && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-indigo-900">
+                    <span className="font-semibold flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" aria-hidden="true" />
+                      กำลังค้นหา {taxBatchProgress.current} / {taxBatchProgress.total} เลข
+                      <span className="font-mono text-indigo-700">({taxBatchProgress.currentTaxId})</span>
+                    </span>
+                    <span className="text-[11px] text-indigo-700">
+                      หน่วงเวลา {(taxBatchDelayMs / 1000).toFixed(1)} วินาที/เลข เพื่อป้องกัน DBD บล็อก
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-indigo-100 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 transition-all duration-300"
+                      style={{ width: `${Math.round((taxBatchProgress.current / Math.max(1, taxBatchProgress.total)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {taxBatchResult && (() => {
                 const items = taxBatchResult.items || [];
                 const remainingReady = items.filter(
                   (it) => it.found && it.data && (!it.existing || it.existing.length === 0) && !taxBatchImportedMap[it.tax_id]
                 );
+                const unavailableIds = items.filter((it) => it.upstream_unavailable).map((it) => it.tax_id);
                 const importedCount = Object.keys(taxBatchImportedMap).length;
                 return (
                   <div className="space-y-3 pt-2 border-t border-slate-200">
+                    {/* Retry Failed Banner if any upstream error/rate limit */}
+                    {!taxBatchBusy && unavailableIds.length > 0 && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <span className="text-amber-900 font-medium">
+                          พบ {unavailableIds.length} รายการที่เชื่อมต่อ DBD ไม่ได้ชั่วคราว (อาจถูกจำกัดความถี่) — สามารถกดค้นหาซ้ำเฉพาะรายการที่พลาดได้
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleBulkTaxLookup(unavailableIds)}
+                          className="btn-secondary py-1! px-3! min-h-7! text-amber-800 border-amber-300 hover:bg-amber-100 shrink-0"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          ลองค้นหาซ้ำ ({unavailableIds.length} เลข)
+                        </button>
+                      </div>
+                    )}
                     {/* Summary KPI Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">

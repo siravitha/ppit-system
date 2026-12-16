@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (20261215-r23) · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อกเมื่อค้นหาหลายรายการ
+
+- **Backend**: เพิ่มคิวหน่วงเวลาอัตโนมัติ (`1200ms`) + retry 1 ครั้ง (`2500ms`) ใน `server/dbdLookup.js` และเปลี่ยน `bulk-lookup-tax-id` ให้ยิงทีละเลขตาม `delay_ms`
+- **Frontend**: เพิ่มตัวเลือกหน่วงเวลา `1.0 / 1.5 / 2.0 / 3.0 วินาที/เลข`, ค้นหาทีละเลขพร้อม Progress Bar, ปุ่ม `หยุดค้นหา`, และปุ่ม `ลองค้นหาซ้ำ` ใน `PartnersPage.jsx`
+- **Verification**: `node --check` ผ่าน 3 ไฟล์, `git diff --check -- server ppit-sale ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r23\ppit-release.tar.gz`
+
 ## 2026-12-16 (20261215-r22) · เพิ่มคอลัมน์แสดงสาขาในตารางคู่ค้าและลูกค้า
 
 - **Frontend**: เพิ่มคอลัมน์ **`สาขา`** ต่อจากคอลัมน์ `ชื่อหน่วยงาน / บริษัท` ในตาราง Desktop และเพิ่มป้ายแสดงสาขาบน Mobile Card ใน `PartnersPage.jsx`

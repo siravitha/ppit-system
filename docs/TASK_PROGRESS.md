@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 23:18 เวลาไทย · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อก (`20261215-r23`)
+
+- [x] เพิ่ม `scheduleDbdRequest` Pacer และ Auto-Retry 1 ครั้งใน [dbdLookup.js](../server/dbdLookup.js) และปรับ `bulk-lookup-tax-id` เป็นลำดับทีละเลขใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) + [index.js](../server/index.js)
+- [x] เพิ่มตัวเลือกหน่วงเวลา `1.0–3.0 วินาที/เลข`, Progress Bar เรียลไทม์, ปุ่ม `หยุดค้นหา` และปุ่ม `ลองค้นหาซ้ำ` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- server ppit-sale ppit-doc` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r23\ppit-release.tar.gz`
+
 ## 2026-12-16 23:06 เวลาไทย · เพิ่มคอลัมน์แสดงสาขาในตารางคู่ค้าและลูกค้า (`20261215-r22`)
 
 - [x] เพิ่มคอลัมน์ **`สาขา`** ต่อจาก `ชื่อหน่วยงาน / บริษัท` และป้ายสาขาบน Mobile Card ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
