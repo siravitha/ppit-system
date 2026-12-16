@@ -235,6 +235,7 @@ function registerBranchWarehouseRoutes(app) {
       const items = (Array.isArray(b.items) ? b.items : []).filter((it) => Number(it.product_id) > 0 && Number(it.qty) > 0);
       if (!items.length) return res.status(400).json({ error: 'กรุณาระบุรายการสินค้าและจำนวนที่ต้องการโอนย้าย' });
       const transferDate = String(b.transfer_date || todayYmd()).trim();
+      assertPeriodOpen(transferDate);
 
       const transferId = withImmediateTx(() => {
         const fw = db.prepare(`SELECT * FROM warehouses WHERE id = ?`).get(fromId);
@@ -328,6 +329,12 @@ function registerBranchWarehouseRoutes(app) {
       }
 
       const jvId = withImmediateTx(() => {
+        const dupOpening = db
+          .prepare(`SELECT entry_no FROM journal_entries WHERE source_type = 'opening_balance' AND entry_date = ? AND status = 'posted' LIMIT 1`)
+          .get(entryDate);
+        if (dupOpening) {
+          throw Object.assign(new Error(`มียอดยกมาผังบัญชีของวันที่ ${entryDate} (${dupOpening.entry_no}) อยู่แล้ว กรุณายกเลิกใบเดิมก่อนบันทึกใหม่`), { statusCode: 409 });
+        }
         const entryNo = generateNextJournalNumber('JV', entryDate);
         const ins = db
           .prepare(
@@ -366,6 +373,7 @@ function registerBranchWarehouseRoutes(app) {
       const warehouseId = parseInt(b.warehouse_id, 10);
       if (!warehouseId) return res.status(400).json({ error: 'กรุณาเลือกคลังสินค้าที่ต้องการตั้งยอดยกมา' });
       const openingDate = String(b.opening_date || todayYmd()).trim();
+      assertPeriodOpen(openingDate);
       const items = (Array.isArray(b.items) ? b.items : []).filter((it) => Number(it.product_id) > 0 && Number(it.qty) >= 0);
       if (!items.length) return res.status(400).json({ error: 'กรุณาระบุรายการสินค้าที่ต้องการตั้งยอดยกมา' });
 
@@ -422,6 +430,7 @@ function registerBranchWarehouseRoutes(app) {
       const b = req.body || {};
       const docType = b.doc_type === 'TX' ? 'TX' : 'RC';
       const docDate = String(b.doc_date || todayYmd()).trim();
+      assertPeriodOpen(docDate);
       const rawItems = (Array.isArray(b.items) ? b.items : []).filter((it) => String(it.item_name || '').trim() && Number(it.qty) > 0);
       if (!rawItems.length) return res.status(400).json({ error: 'กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ' });
 
@@ -506,7 +515,11 @@ function registerBranchWarehouseRoutes(app) {
               const cur = db
                 .prepare(`SELECT qty_on_hand FROM warehouse_stocks WHERE warehouse_id = ? AND product_id = ?`)
                 .get(warehouseId, it.product_id);
-              const nextQty = round2((cur?.qty_on_hand || 0) - it.qty);
+              const curOnHand = round2(cur?.qty_on_hand || 0);
+              if (curOnHand < it.qty) {
+                throw Object.assign(new Error(`สินค้า "${it.item_name}" คงเหลือในคลัง ${curOnHand} ไม่เพียงพอสำหรับขาย (${it.qty})`), { statusCode: 409 });
+              }
+              const nextQty = round2(curOnHand - it.qty);
               db.prepare(
                 `INSERT INTO warehouse_stocks (warehouse_id, product_id, qty_on_hand)
                  VALUES (?, ?, ?)

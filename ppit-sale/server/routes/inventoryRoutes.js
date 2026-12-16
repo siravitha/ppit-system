@@ -330,7 +330,11 @@ function registerInventoryRoutes(app) {
       .prepare(
         `SELECT g.*, po.doc_number AS po_number, c.contract_no, u.full_name AS created_by_name,
                 (SELECT COUNT(*) FROM goods_receipt_items gi WHERE gi.gr_id = g.id) AS item_count,
-                (SELECT COUNT(*) FROM product_serials ps WHERE ps.gr_id = g.id AND ps.status != 'void') AS serial_count
+                (SELECT COUNT(*) FROM product_serials ps WHERE ps.gr_id = g.id AND ps.status != 'void') AS serial_count,
+                (SELECT pd.doc_number FROM purchase_documents pd
+                 WHERE pd.doc_type = 'EXP' AND pd.status != 'ยกเลิก'
+                   AND (pd.notes = 'สร้างอัตโนมัติจาก ' || g.gr_number OR pd.subject = 'บิลซื้อสินค้าตามใบรับ ' || g.gr_number)
+                 ORDER BY pd.id DESC LIMIT 1) AS expense_doc_number
          FROM goods_receipts g
          LEFT JOIN purchase_documents po ON g.purchase_doc_id = po.id
          LEFT JOIN contracts c ON g.contract_id = c.id
@@ -354,6 +358,7 @@ function registerInventoryRoutes(app) {
     try {
       const b = req.body || {};
       const grDate = String(b.gr_date || todayYmd()).trim();
+      assertPeriodOpen(grDate);
       const rawItems = Array.isArray(b.items) ? b.items : [];
       const validItems = rawItems
         .map((it) => ({
@@ -385,6 +390,11 @@ function registerInventoryRoutes(app) {
           }
           if (linkedPo.status === 'ยกเลิก') {
             const err = new Error('ไม่สามารถตรวจรับจากใบสั่งซื้อ/สั่งจ้างที่ถูกยกเลิกแล้ว');
+            err.statusCode = 409;
+            throw err;
+          }
+          if (['รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว'].includes(linkedPo.status)) {
+            const err = new Error(`ใบสั่งซื้อ/สั่งจ้าง ${linkedPo.doc_number} รับสินค้าครบถ้วนแล้ว`);
             err.statusCode = 409;
             throw err;
           }
@@ -536,6 +546,12 @@ function registerInventoryRoutes(app) {
 
           if (purchaseDocId) {
             if (poItemId) {
+              const poIt = db.prepare(`SELECT qty, COALESCE(received_qty, 0) AS received_qty, item_name FROM purchase_document_items WHERE id = ? AND doc_id = ?`).get(poItemId, purchaseDocId);
+              if (poIt && round2(poIt.received_qty + it.qty_received) > round2(poIt.qty) + 0.001) {
+                const err = new Error(`จำนวนรับเข้า "${poIt.item_name}" (${it.qty_received}) เกินยอดค้างรับใน PO (${round2(poIt.qty - poIt.received_qty)})`);
+                err.statusCode = 409;
+                throw err;
+              }
               db.prepare(
                 `UPDATE purchase_document_items SET received_qty = ROUND(COALESCE(received_qty, 0) + ?, 2) WHERE id = ? AND doc_id = ?`
               ).run(it.qty_received, poItemId, purchaseDocId);
@@ -577,9 +593,24 @@ function registerInventoryRoutes(app) {
       if (!gr) return res.status(404).json({ error: 'ไม่พบใบรับสินค้าเข้าคลัง' });
       if (gr.status === 'ยกเลิก') return res.status(409).json({ error: 'ใบรับสินค้านี้ถูกยกเลิกแล้ว' });
 
+      assertPeriodOpen(gr.gr_date);
       const reason = String(req.body?.reason_text || req.body?.void_reason || 'ยกเลิกใบรับสินค้า').trim();
 
       withImmediateTx(() => {
+        const freshGr = db.prepare(`SELECT * FROM goods_receipts WHERE id = ?`).get(id);
+        if (!freshGr || freshGr.status === 'ยกเลิก') {
+          const err = new Error('ใบรับสินค้านี้ถูกยกเลิกแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
+        const linkedExp = db
+          .prepare(`SELECT doc_number FROM purchase_documents WHERE doc_type = 'EXP' AND status != 'ยกเลิก' AND (notes = ? OR subject = ?) LIMIT 1`)
+          .get(`สร้างอัตโนมัติจาก ${freshGr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${freshGr.gr_number}`);
+        if (linkedExp) {
+          const err = new Error(`ไม่สามารถยกเลิก GR ที่ลงบิลค่าใช้จ่าย (${linkedExp.doc_number}) แล้ว กรุณายกเลิกบิล EXP ก่อน`);
+          err.statusCode = 409;
+          throw err;
+        }
         const items = db.prepare(`SELECT * FROM goods_receipt_items WHERE gr_id = ?`).all(id);
         for (const it of items) {
           if (it.product_id && it.qty_received > 0) {
@@ -651,23 +682,52 @@ function registerInventoryRoutes(app) {
   app.post('/api/inventory/receipts/:id/create-expense', ...requireWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const gr = buildGrDetail(id);
-      if (!gr) return res.status(404).json({ error: 'ไม่พบใบรับสินค้าเข้าคลัง' });
-      if (gr.status === 'ยกเลิก') return res.status(409).json({ error: 'ไม่สามารถสร้างบิลจากใบรับสินค้าที่ยกเลิกแล้ว' });
-      if (!gr.items || gr.items.length === 0) return res.status(400).json({ error: 'ไม่พบรายการสินค้าในใบรับสินค้า' });
-
       const b = req.body || {};
-      const docDate = String(b.doc_date || gr.gr_date || todayYmd()).trim();
-      assertPeriodOpen(docDate);
 
-      const vatMode = ['exclusive', 'inclusive', 'none'].includes(b.vat_mode) ? b.vat_mode : 'exclusive';
-      const vatRate = vatMode === 'none' ? 0 : 7;
-      const subtotal = round2(gr.items.reduce((s, it) => s + round2(it.qty_received * it.unit_cost), 0));
-      const vatAmount = vatMode === 'exclusive' ? round2((subtotal * vatRate) / 100) : vatMode === 'inclusive' ? round2((subtotal * vatRate) / (100 + vatRate)) : 0;
-      const priceBeforeVat = vatMode === 'inclusive' ? round2(subtotal - vatAmount) : subtotal;
-      const grandTotal = vatMode === 'exclusive' ? round2(subtotal + vatAmount) : subtotal;
-
+      let grNumberForLog = '';
       const createdExpId = withImmediateTx(() => {
+        const gr = buildGrDetail(id);
+        if (!gr) {
+          const err = new Error('ไม่พบใบรับสินค้าเข้าคลัง');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (gr.status === 'ยกเลิก') {
+          const err = new Error('ไม่สามารถสร้างบิลจากใบรับสินค้าที่ยกเลิกแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (!gr.items || gr.items.length === 0) {
+          const err = new Error('ไม่พบรายการสินค้าในใบรับสินค้า');
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const existingExp = db
+          .prepare(
+            `SELECT id, doc_number FROM purchase_documents
+             WHERE doc_type = 'EXP' AND status != 'ยกเลิก'
+               AND (notes = ? OR subject = ?)
+             ORDER BY id DESC LIMIT 1`
+          )
+          .get(`สร้างอัตโนมัติจาก ${gr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${gr.gr_number}`);
+        if (existingExp) {
+          const err = new Error(`ใบรับสินค้า ${gr.gr_number} ลงบิล ${existingExp.doc_number} แล้ว ไม่สามารถลงบิลซ้ำได้`);
+          err.statusCode = 409;
+          throw err;
+        }
+
+        grNumberForLog = gr.gr_number;
+        const docDate = String(b.doc_date || gr.gr_date || todayYmd()).trim();
+        assertPeriodOpen(docDate);
+
+        const vatMode = ['exclusive', 'inclusive', 'none'].includes(b.vat_mode) ? b.vat_mode : 'exclusive';
+        const vatRate = vatMode === 'none' ? 0 : 7;
+        const subtotal = round2(gr.items.reduce((s, it) => s + round2(it.qty_received * it.unit_cost), 0));
+        const vatAmount = vatMode === 'exclusive' ? round2((subtotal * vatRate) / 100) : vatMode === 'inclusive' ? round2((subtotal * vatRate) / (100 + vatRate)) : 0;
+        const priceBeforeVat = vatMode === 'inclusive' ? round2(subtotal - vatAmount) : subtotal;
+        const grandTotal = vatMode === 'exclusive' ? round2(subtotal + vatAmount) : subtotal;
+
         const docNumber = generateNextPurchaseNumber('EXP', docDate);
         const ins = db
           .prepare(
@@ -740,7 +800,7 @@ function registerInventoryRoutes(app) {
       });
 
       const expDoc = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(createdExpId);
-      logActivity(req.user, 'CREATE', 'purchase_documents', createdExpId, `ตั้งหนี้ ${expDoc.doc_number} จาก ${gr.gr_number}`, req);
+      logActivity(req.user, 'CREATE', 'purchase_documents', createdExpId, `ตั้งหนี้ ${expDoc.doc_number} จาก ${grNumberForLog}`, req);
       res.status(201).json({ data: expDoc });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -854,6 +914,7 @@ function registerInventoryRoutes(app) {
         if (proj?.registry_contract_id) contractId = proj.registry_contract_id;
       }
       const issueDate = String(b.issue_date || todayYmd()).trim();
+      assertPeriodOpen(issueDate);
       const refDocNo =
         String(b.ref_doc_no || '').trim() ||
         (mType === 'OUT' ? generateNextDocSequence('ISS', issueDate) : `ADJ-${issueDate.replace(/-/g, '')}`);
@@ -1251,7 +1312,7 @@ function registerInventoryRoutes(app) {
               if (itemType === 'bundle' && p.track_stock === 1) {
                 // สินค้าชุด: ดึงรายการสินค้าลูกจาก product_bundle_items
                 const bundleItems = db.prepare(
-                  `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.id AS child_product_id
+                  `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.cost_price, c.id AS child_product_id
                    FROM product_bundle_items bi
                    JOIN products c ON bi.child_product_id = c.id
                    WHERE bi.bundle_product_id = ?`
@@ -1274,7 +1335,7 @@ function registerInventoryRoutes(app) {
                   itemsToProcess.push({
                     productId: bi.child_product_id,
                     qty: childQtyNeeded,
-                    unitCost: round2(bi.stock_qty > 0 ? 0 : bi.stock_qty)
+                    unitCost: round2(bi.cost_price || 0)
                   });
                 }
               } else if (p.track_stock === 1 && itemType !== 'service') {
@@ -1332,8 +1393,13 @@ function registerInventoryRoutes(app) {
               
               for (const sn of serials) {
                 const exSn = db
-                  .prepare(`SELECT id, warranty_months, warranty_expiry FROM product_serials WHERE product_id = ? AND UPPER(serial_no) = UPPER(?) AND status != 'void' LIMIT 1`)
+                  .prepare(`SELECT id, status, warranty_months, warranty_expiry FROM product_serials WHERE product_id = ? AND UPPER(serial_no) = UPPER(?) AND status != 'void' LIMIT 1`)
                   .get(productId, sn);
+                if (exSn && exSn.status !== 'in_stock') {
+                  const err = new Error(`Serial ${sn} ถูกเบิก/ส่งมอบไปแล้ว (${exSn.status})`);
+                  err.statusCode = 409;
+                  throw err;
+                }
                 if (exSn) {
                   const effExp = startWarrantyOnDelivery && warrantyExp ? warrantyExp : exSn.warranty_expiry;
                   db.prepare(
@@ -1415,6 +1481,12 @@ function registerInventoryRoutes(app) {
       const reason = String(req.body?.reason_text || req.body?.void_reason || 'ยกเลิกใบส่งสินค้า').trim();
 
       withImmediateTx(() => {
+        const freshDo = db.prepare(`SELECT * FROM delivery_orders WHERE id = ?`).get(id);
+        if (!freshDo || freshDo.status === 'ยกเลิก') {
+          const err = new Error('ใบส่งสินค้านี้ถูกยกเลิกแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
         const items = db.prepare(`SELECT * FROM delivery_order_items WHERE do_id = ?`).all(id);
         for (const it of items) {
           if (it.product_id && it.qty_delivered > 0) {

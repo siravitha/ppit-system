@@ -42,6 +42,7 @@ function computePositionSnapshot(asOf) {
          AND status != 'ยกเลิก'
          AND doc_date <= ?
          AND NOT (doc_type = 'BL' AND status = 'ออกใบแจ้งหนี้แล้ว')
+         AND NOT (doc_type = 'TX' AND source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'))
          AND balance_due > 0.009`
     )
     .get(asOf);
@@ -100,10 +101,10 @@ function computePositionSnapshot(asOf) {
     const retRow = db
       .prepare(
         `SELECT COALESCE(SUM(
-           CASE WHEN tx_type = 'withheld' THEN amount ELSE -amount END
+           CASE WHEN transaction_type IN ('withheld', 'deducted', 'hold') THEN amount_satang / 100.0 ELSE -(amount_satang / 100.0) END
          ), 0) AS net
          FROM project_retention_transactions
-         WHERE tx_date <= ?`
+         WHERE transaction_date <= ?`
       )
       .get(asOf);
     retentionAr = round2(Math.max(0, retRow?.net || 0));
@@ -113,7 +114,10 @@ function computePositionSnapshot(asOf) {
       .prepare(
         `SELECT COALESCE(SUM(retention_amount), 0) AS total
          FROM sale_documents
-         WHERE doc_type IN ('BL', 'IV', 'TX') AND status != 'ยกเลิก' AND doc_date <= ?`
+         WHERE doc_type IN ('BL', 'IV', 'TX')
+           AND status != 'ยกเลิก'
+           AND NOT (doc_type = 'BL' AND status = 'ออกใบแจ้งหนี้แล้ว')
+           AND doc_date <= ?`
       )
       .get(asOf);
     retentionAr = round2(docRet?.total || 0);

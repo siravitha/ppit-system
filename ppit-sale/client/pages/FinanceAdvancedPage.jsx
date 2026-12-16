@@ -39,6 +39,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
   const [assets, setAssets] = useState([]);
   const [arPreview, setArPreview] = useState(null);
   const [depPeriod, setDepPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [saving, setSaving] = useState(false);
 
   const [pettyFunds, setPettyFunds] = useState([]);
   const [pettyVouchers, setPettyVouchers] = useState([]);
@@ -169,17 +170,23 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
   }
 
   async function handleAutoMatch() {
+    if (saving) return;
+    setSaving(true);
     try {
       const res = await apiRequest('/api/finance/bank-transactions/auto-match', { method: 'POST', body: {} });
       notify?.(`จับคู่อัตโนมัติสำเร็จ ${res.matched} รายการ`);
       loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleAddAsset(e) {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       await apiRequest('/api/finance/assets', { method: 'POST', body: assetForm });
       notify?.('ขึ้นทะเบียนสินทรัพย์ถาวรเรียบร้อยแล้ว');
@@ -187,11 +194,15 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
       loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleRunDepreciation() {
+    if (saving) return;
     if (!window.confirm(`ยืนยันคำนวณและลงบัญชีค่าเสื่อมราคาประจำเดือน ${formatThaiMonthYear(depPeriod)} หรือไม่?`)) return;
+    setSaving(true);
     try {
       const res = await apiRequest('/api/finance/assets/run-depreciation', {
         method: 'POST',
@@ -201,15 +212,21 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
       loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleSendArAlert() {
+    if (saving) return;
+    setSaving(true);
     try {
       const res = await apiRequest('/api/finance/send-ar-alert', { method: 'POST', body: {} });
       notify?.(`ส่งแจ้งเตือนลูกหนี้ผ่าน ${(res.channels || []).join(' & ')} สำเร็จ!`);
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 

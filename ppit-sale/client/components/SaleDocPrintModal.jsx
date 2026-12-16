@@ -116,7 +116,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     const dt = detail?.doc_type;
     if (dt === 'TX') return { th: 'ใบกำกับภาษี / ใบแจ้งหนี้', en: 'TAX INVOICE / INVOICE' };
     if (dt === 'IV') return { th: 'ใบแจ้งหนี้ / ใบวางบิล', en: 'INVOICE' };
-    if (dt === 'BL') return { th: 'ใบวางบิล / ใบแจ้งหนี้', en: 'BILLING NOTE' };
+    if (dt === 'BL') return { th: 'ใบวางบิล', en: 'BILLING NOTE' };
     if (dt === 'RC') return { th: 'ใบเสร็จรับเงิน', en: 'OFFICIAL RECEIPT' };
     if (dt === 'CN') return { th: 'ใบลดหนี้', en: 'CREDIT NOTE' };
     if (dt === 'DN') return { th: 'ใบเพิ่มหนี้', en: 'DEBIT NOTE' };
@@ -128,8 +128,15 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     en: activeTpl?.header_title_en || fallbackTitle.en
   };
   const terms = detail?.terms_text || activeTpl?.terms_text;
-  const recipient = activeTpl?.signer_label_3 || 'ผู้รับเอกสาร / ลูกค้า';
-  const approver = [activeTpl?.signer_label_2, detail?.approver_name].filter(Boolean).join(' · ') || 'ผู้มีอำนาจลงนาม';
+  const recipient = activeTpl?.signer_label_3 || (detail?.doc_type === 'BL' ? 'ผู้รับวางบิล / ลูกค้า' : 'ผู้รับเอกสาร / ลูกค้า');
+  const approver =
+    [activeTpl?.signer_label_2, detail?.approver_name].filter(Boolean).join(' · ') ||
+    (detail?.doc_type === 'BL' ? 'ผู้วางบิล / ผู้มีอำนาจลงนาม' : 'ผู้มีอำนาจลงนาม');
+  const isConsolidatedBl =
+    detail?.doc_type === 'BL' &&
+    (String(detail?.internal_notes || '').includes('[CONSOLIDATED_BL]') ||
+      String(detail?.subject || '').includes('วางบิลรวม') ||
+      (detail?.items || []).some((it) => String(it.unit || '') === 'บิล'));
 
   function buildCopyHtml(badgeLabel) {
     const d = detail || {};
@@ -211,7 +218,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <table>
             <tr><td>เลขที่เอกสาร:</td><td class="tr fw mono">${esc(d.doc_number)}</td></tr>
             <tr><td>วันที่เอกสาร:</td><td class="tr">${esc(formatThaiDate(d.doc_date))}</td></tr>
-            ${d.due_date ? `<tr><td>${d.doc_type === 'QT' ? 'ยืนราคาถึง:' : 'ครบกำหนด:'}</td><td class="tr">${esc(formatThaiDate(d.due_date))}</td></tr>` : ''}
+            ${d.due_date ? `<tr><td>${d.doc_type === 'QT' ? 'ยืนราคาถึง:' : d.doc_type === 'BL' ? 'วันนัดชำระ:' : 'ครบกำหนด:'}</td><td class="tr">${esc(formatThaiDate(d.due_date))}</td></tr>` : ''}
             ${d.reference_no ? `<tr><td>อ้างอิง:</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
             ${d.contract_no ? `<tr><td>เลขที่สัญญา:</td><td class="tr">${esc(d.contract_no)}</td></tr>` : ''}
             ${d.salesperson_name ? `<tr><td>ผู้ขาย/ผู้จัดทำ:</td><td class="tr">${esc(d.salesperson_name)}</td></tr>` : ''}
@@ -225,12 +232,12 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         <thead>
           <tr>
             <th style="width:36px" class="tc">ลำดับ</th>
-            <th>รายการ / รายละเอียด</th>
+            <th>${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
             <th style="width:62px" class="tr">จำนวน</th>
             <th style="width:64px" class="tc">หน่วย</th>
-            <th style="width:94px" class="tr">ราคา/หน่วย</th>
+            <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
             <th style="width:74px" class="tr">ส่วนลด</th>
-            <th style="width:104px" class="tr">จำนวนเงิน</th>
+            <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
           </tr>
         </thead>
         <tbody>
@@ -240,7 +247,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
 
       <div class="bottom-grid">
         <div class="left-notes" data-print-block="notes">
-          <div class="baht-text">ตัวอักษร: <strong>(${esc(numberToThaiBahtText(d.grand_total))})</strong></div>
+          <div class="baht-text">ตัวอักษร: <strong>(${esc(numberToThaiBahtText(isConsolidatedBl ? d.net_receivable : d.grand_total))})</strong></div>
           ${terms ? `<div class="terms-box"><div class="box-title">เงื่อนไข / Terms</div><div>${esc(terms).replace(/\n/g, '<br/>')}</div></div>` : ''}
           ${d.notes ? `<div class="terms-box"><div class="box-title">หมายเหตุ</div><div>${esc(d.notes).replace(/\n/g, '<br/>')}</div></div>` : ''}
           <div class="pay-row">${bankHtml}${qrHtml}</div>
@@ -594,11 +601,11 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                 <thead>
                   <tr className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
                     <th className="py-1.5 px-2 text-center w-10 border-r border-slate-300">#</th>
-                    <th className="py-1.5 px-2 text-left border-r border-slate-300">รายการ</th>
+                    <th className="py-1.5 px-2 text-left border-r border-slate-300">{isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียด' : 'รายการ'}</th>
                     <th className="py-1.5 px-2 text-right w-16 border-r border-slate-300">จำนวน</th>
                     <th className="py-1.5 px-2 text-center w-16 border-r border-slate-300">หน่วย</th>
-                    <th className="py-1.5 px-2 text-right w-24 border-r border-slate-300">ราคา/หน่วย</th>
-                    <th className="py-1.5 px-2 text-right w-24">จำนวนเงิน</th>
+                    <th className="py-1.5 px-2 text-right w-24 border-r border-slate-300">{isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
+                    <th className="py-1.5 px-2 text-right w-24">{isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">

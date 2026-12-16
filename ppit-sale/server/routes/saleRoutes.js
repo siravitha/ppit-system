@@ -308,6 +308,53 @@ function recomputeDocPaymentState(docId) {
   return db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
 }
 
+function validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted, penaltyDeducted) {
+  if (!doc) {
+    const err = new Error('ไม่พบเอกสารขาย');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (doc.status === 'ยกเลิก') {
+    const err = new Error(`เอกสาร ${doc.doc_number} ยกเลิกแล้ว ไม่สามารถรับชำระได้`);
+    err.statusCode = 409;
+    throw err;
+  }
+  if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
+    const err = new Error(`เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (amount <= 0) {
+    const err = new Error(`กรุณาระบุยอดรับชำระของ ${doc.doc_number} มากกว่า 0`);
+    err.statusCode = 400;
+    throw err;
+  }
+  const prior = db
+    .prepare(
+      `SELECT COALESCE(SUM(wht_deducted), 0) AS wht, COALESCE(SUM(retention_deducted), 0) AS ret, COALESCE(SUM(penalty_deducted), 0) AS pen
+       FROM sale_payments WHERE doc_id = ?`
+    )
+    .get(doc.id);
+  const extraWht = round2(
+    Math.max(0, Number(prior?.wht || 0) + whtDeducted - Number(doc.wht_amount || 0)) -
+      Math.max(0, Number(prior?.wht || 0) - Number(doc.wht_amount || 0))
+  );
+  const extraRet = round2(
+    Math.max(0, Number(prior?.ret || 0) + retentionDeducted - Number(doc.retention_amount || 0)) -
+      Math.max(0, Number(prior?.ret || 0) - Number(doc.retention_amount || 0))
+  );
+  const extraPen = round2(
+    Math.max(0, Number(prior?.pen || 0) + penaltyDeducted - Number(doc.penalty_amount || 0)) -
+      Math.max(0, Number(prior?.pen || 0) - Number(doc.penalty_amount || 0))
+  );
+  const effectivePay = round2(amount + extraWht + extraRet + extraPen);
+  if (effectivePay > round2(doc.balance_due) + 0.01) {
+    const err = new Error(`ยอดรับชำระรวมรายการหักของ ${doc.doc_number} (${effectivePay}) เกินยอดคงเหลือ (${doc.balance_due})`);
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
 function saveDocumentSchedules(docId, rawSchedules) {
   if (!Array.isArray(rawSchedules)) return;
   const existing = db.prepare(`SELECT * FROM sale_document_schedules WHERE doc_id = ?`).all(docId);
@@ -1316,6 +1363,7 @@ function registerSaleRoutes(app) {
       const validItems = rawItems.filter((it) => String(it.item_name || '').trim());
 
       const docDate = String(b.doc_date || todayYmd()).trim();
+      assertPeriodOpen(docDate);
       const creditDays = Math.max(0, parseInt(b.credit_days ?? 30, 10) || 0);
       const dueDate = String(b.due_date || '').trim() || addDaysYmd(docDate, creditDays);
       const partnerId = resolveValidPartnerId(b.partner_id);
@@ -1495,7 +1543,7 @@ function registerSaleRoutes(app) {
                   // หากมีสต็อกเพียงพอ ตัดสต็อกสินค้าลูกทั้งหมด
                   for (const bi of bundleItems) {
                     const childQtyNeeded = round2(it.qty * bi.qty_per_bundle);
-                    const curQty = round2(p.stock_qty || 0);
+                    const curQty = round2(bi.stock_qty || 0);
                     const nextQty = round2(curQty - childQtyNeeded);
                     
                     db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
@@ -1612,6 +1660,8 @@ function registerSaleRoutes(app) {
       });
 
       const docDate = String(b.doc_date ?? ex.doc_date).trim();
+      assertPeriodOpen(ex.doc_date);
+      assertPeriodOpen(docDate);
       const creditDays = Math.max(0, parseInt(b.credit_days ?? ex.credit_days, 10) || 0);
       const dueDate =
         b.due_date !== undefined
@@ -1782,6 +1832,7 @@ function registerSaleRoutes(app) {
     if (!nextStatus) return res.status(400).json({ error: 'กรุณาระบุสถานะใหม่' });
 
     try {
+      assertPeriodOpen(ex.doc_date);
       withImmediateTx(() => {
         db.prepare(`UPDATE sale_documents SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
           nextStatus,
@@ -1818,35 +1869,35 @@ function registerSaleRoutes(app) {
 
       assertPeriodOpen(paymentDate);
 
-      const prepared = [];
+      const seenDocIds = new Set();
       for (const item of rawAllocs) {
         const docId = parseInt(item.doc_id, 10);
-        const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
-        if (!doc) return res.status(404).json({ error: `ไม่พบเอกสารขาย #${docId}` });
-        if (doc.status === 'ยกเลิก') {
-          return res.status(409).json({ error: `เอกสาร ${doc.doc_number} ยกเลิกแล้ว ไม่สามารถรับชำระได้` });
+        if (!Number.isFinite(docId) || docId <= 0) {
+          return res.status(400).json({ error: 'รหัสเอกสารไม่ถูกต้อง' });
         }
-        if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
-          return res.status(400).json({ error: `เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี` });
+        if (seenDocIds.has(docId)) {
+          return res.status(400).json({ error: 'ห้ามเลือกเอกสารซ้ำในรายการรับชำระเดียวกัน' });
         }
-        const amount = round2(Number(item.amount) || 0);
-        const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
-        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
-        const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
-        const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
-        if (amount <= 0) {
-          return res.status(400).json({ error: `กรุณาระบุยอดรับชำระของ ${doc.doc_number} มากกว่า 0` });
-        }
-        if (amount > round2(doc.balance_due) + 0.01) {
-          return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-        }
-        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
+        seenDocIds.add(docId);
       }
 
+      const prepared = [];
       let receiptDocId = null;
       const updatedIds = [];
 
       withImmediateTx(() => {
+        for (const item of rawAllocs) {
+          const docId = parseInt(item.doc_id, 10);
+          const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
+          const amount = round2(Number(item.amount) || 0);
+          const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
+          const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
+          const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
+          const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
+          validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted, penaltyDeducted);
+          prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
+        }
+
         if (createReceipt) {
           const first = prepared[0].doc;
           const rcNumber = generateNextSaleNumber('RC', paymentDate);
@@ -2022,6 +2073,168 @@ function registerSaleRoutes(app) {
     }
   });
 
+  app.post('/api/sale/billing-notes/consolidate', ...requireSaleWrite, (req, res) => {
+    try {
+      const b = req.body || {};
+      const rawIds = Array.isArray(b.doc_ids) ? b.doc_ids : [];
+      const docIds = [...new Set(rawIds.map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n > 0))];
+      if (docIds.length === 0) {
+        return res.status(400).json({ error: 'กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษี (IV/TX) อย่างน้อย 1 รายการ' });
+      }
+      const docDate = String(b.doc_date || todayYmd()).trim();
+      assertPeriodOpen(docDate);
+      const dueDate = String(b.due_date || '').trim() || addDaysYmd(docDate, 30);
+      const notes = String(b.notes || '').trim();
+
+      const createdId = withImmediateTx(() => {
+        const docs = [];
+        for (const docId of docIds) {
+          const d = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
+          if (!d) {
+            const err = new Error(`ไม่พบเอกสาร #${docId}`);
+            err.statusCode = 404;
+            throw err;
+          }
+          if (d.status === 'ยกเลิก') {
+            const err = new Error(`เอกสาร ${d.doc_number} ยกเลิกแล้ว ไม่สามารถนำมาวางบิลได้`);
+            err.statusCode = 409;
+            throw err;
+          }
+          if (!['IV', 'TX'].includes(d.doc_type)) {
+            const err = new Error(`เอกสาร ${d.doc_number} ไม่ใช่ใบแจ้งหนี้ (IV) หรือใบกำกับภาษี (TX)`);
+            err.statusCode = 400;
+            throw err;
+          }
+          if (round2(d.balance_due) <= 0.009) {
+            const err = new Error(`เอกสาร ${d.doc_number} ไม่มียอดค้างชำระสำหรับวางบิล`);
+            err.statusCode = 409;
+            throw err;
+          }
+          docs.push(d);
+        }
+
+        const first = docs[0];
+        for (const d of docs) {
+          const sameCustomer =
+            first.partner_id && d.partner_id
+              ? Number(d.partner_id) === Number(first.partner_id)
+              : String(d.customer_name || '').trim() === String(first.customer_name || '').trim();
+          if (!sameCustomer) {
+            const err = new Error('กรุณาเลือกใบแจ้งหนี้ของลูกค้ารายเดียวกันเพื่อรวมวางบิล');
+            err.statusCode = 400;
+            throw err;
+          }
+        }
+
+        const blNumber = generateNextDocSequence('BL', docDate);
+        const docNumbers = docs.map((d) => d.doc_number).join(', ');
+        const sumPreVat = round2(docs.reduce((s, d) => s + Number(d.price_before_vat || 0), 0));
+        const sumVat = round2(docs.reduce((s, d) => s + Number(d.vat_amount || 0), 0));
+        const sumGrand = round2(docs.reduce((s, d) => s + Number(d.grand_total || 0), 0));
+        const sumWht = round2(docs.reduce((s, d) => s + Number(d.wht_amount || 0), 0));
+        const sumRet = round2(docs.reduce((s, d) => s + Number(d.retention_amount || 0), 0));
+        const sumPen = round2(docs.reduce((s, d) => s + Number(d.penalty_amount || 0), 0));
+        const sumBalance = round2(docs.reduce((s, d) => s + Number(d.balance_due || 0), 0));
+        const subject = String(b.subject || '').trim() || `วางบิลรวม ${docs.length} เอกสาร (${docNumbers})`;
+
+        const ins = db
+          .prepare(
+            `INSERT INTO sale_documents (
+              doc_type, doc_number, doc_date, due_date, credit_days, status, approval_status,
+              partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
+              customer_contact, customer_phone, customer_email,
+              contract_id, installment_id, project_id, source_doc_id, is_cash_sale, reference_no, subject,
+              vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
+              after_discount, price_before_vat, vat_amount, grand_total,
+              wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
+              net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+              salesperson_id, approver_id, terms_text, notes, internal_notes, created_by
+            ) VALUES (?, ?, ?, ?, ?, 'รอรับชำระ', 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'amount', 0, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, '[CONSOLIDATED_BL]', ?)`
+          )
+          .run(
+            'BL',
+            blNumber,
+            docDate,
+            dueDate,
+            first.credit_days ?? 30,
+            first.partner_id,
+            first.customer_name,
+            first.customer_tax_id,
+            first.customer_branch,
+            first.customer_address,
+            first.customer_contact,
+            first.customer_phone,
+            first.customer_email,
+            first.contract_id,
+            null,
+            first.project_id || null,
+            first.id,
+            docNumbers,
+            subject,
+            first.vat_mode || 'exclusive',
+            first.vat_rate ?? 7,
+            sumPreVat,
+            sumPreVat,
+            sumPreVat,
+            sumVat,
+            sumGrand,
+            first.wht_rate || 0,
+            sumWht,
+            sumRet,
+            sumPen,
+            sumBalance,
+            first.salesperson_id,
+            first.approver_id,
+            first.terms_text || '',
+            notes || `รวมวางบิลเอกสาร ${docNumbers}`,
+            req.user.id
+          );
+
+        const blId = Number(ins.lastInsertRowid);
+        const insItem = db.prepare(
+          `INSERT INTO sale_document_items (
+            doc_id, line_no, product_id, sku, item_name, description,
+            qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt, source_item_id
+          ) VALUES (?, ?, NULL, ?, ?, ?, 1, 'บิล', ?, 0, ?, 0, 0, ?, ?)`
+        );
+        docs.forEach((d, idx) => {
+          const itemAmt = round2(d.balance_due);
+          const descParts = [
+            `ลงวันที่ ${d.doc_date}`,
+            d.due_date ? `ครบกำหนด ${d.due_date}` : '',
+            d.subject ? d.subject : ''
+          ].filter(Boolean);
+          insItem.run(
+            blId,
+            idx + 1,
+            d.doc_number,
+            `ใบแจ้งหนี้ / ใบกำกับภาษี เลขที่ ${d.doc_number}`,
+            descParts.join(' • '),
+            itemAmt,
+            itemAmt,
+            d.vat_mode === 'none' ? 1 : 0,
+            d.id
+          );
+        });
+
+        return blId;
+      });
+
+      const created = buildSaleDocumentDetail(createdId, req.user);
+      logActivity(
+        req.user,
+        'CONSOLIDATE_BL',
+        'sale_documents',
+        createdId,
+        `สร้างใบวางบิลรวม ${created.doc_number} (${docIds.length} เอกสาร)`,
+        req
+      );
+      res.status(201).json({ data: created });
+    } catch (err) {
+      res.status(err.statusCode || 500).json({ error: err.message });
+    }
+  });
+
   app.post('/api/sale/documents/:id/approve', ...requireSaleWrite, (req, res) => {
     const id = parseInt(req.params.id, 10);
     const ex = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
@@ -2031,6 +2244,11 @@ function registerSaleRoutes(app) {
     }
     if (!req.user.permissions?.can_approve && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'สิทธิ์ของคุณไม่สามารถลงนามอนุมัติเอกสารได้ (ต้องมีสิทธิ์ can_approve)' });
+    }
+    try {
+      assertPeriodOpen(ex.doc_date);
+    } catch (err) {
+      return res.status(err.statusCode || 409).json({ error: err.message });
     }
 
     const approverId = req.body?.approver_id ? parseInt(req.body.approver_id, 10) : ex.approver_id;
@@ -2054,6 +2272,7 @@ function registerSaleRoutes(app) {
     else if (ex.status === 'ร่าง' || ex.status === 'รออนุมัติ') nextStatus = 'รอรับชำระ';
 
     try {
+      assertPeriodOpen(ex.doc_date);
       withImmediateTx(() => {
         db.prepare(
           `UPDATE sale_documents
@@ -2080,290 +2299,134 @@ function registerSaleRoutes(app) {
     }
   });
 
-  app.post('/api/sale/payments/batch', ...requireSaleWrite, (req, res) => {
-    try {
-      const b = req.body || {};
-      const rawAllocs = Array.isArray(b.allocations) ? b.allocations : [];
-      if (rawAllocs.length === 0) {
-        return res.status(400).json({ error: 'กรุณาเลือกเอกสารที่ต้องการรับชำระอย่างน้อย 1 รายการ' });
-      }
-
-      const paymentDate = String(b.payment_date || todayYmd()).trim();
-      const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
-      const bankName = String(b.bank_name || '').trim();
-      const referenceNo = String(b.reference_no || '').trim();
-      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
-      const notes = String(b.notes || '').trim();
-      const createReceipt = Boolean(b.create_receipt);
-
-      assertPeriodOpen(paymentDate);
-
-      const prepared = [];
-      for (const item of rawAllocs) {
-        const docId = parseInt(item.doc_id, 10);
-        const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
-        if (!doc) return res.status(404).json({ error: `ไม่พบเอกสารขาย #${docId}` });
-        if (doc.status === 'ยกเลิก') {
-          return res.status(409).json({ error: `เอกสาร ${doc.doc_number} ยกเลิกแล้ว ไม่สามารถรับชำระได้` });
-        }
-        if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
-          return res.status(400).json({ error: `เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี` });
-        }
-        const amount = round2(Number(item.amount) || 0);
-        const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
-        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
-        const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
-        const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
-        if (amount <= 0) {
-          return res.status(400).json({ error: `กรุณาระบุยอดรับชำระของ ${doc.doc_number} มากกว่า 0` });
-        }
-        if (amount > round2(doc.balance_due) + 0.01) {
-          return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-        }
-        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
-      }
-
-      let receiptDocId = null;
-      const updatedIds = [];
-
-      withImmediateTx(() => {
-        if (createReceipt) {
-          const first = prepared[0].doc;
-          const rcNumber = generateNextSaleNumber('RC', paymentDate);
-          const docNumbers = prepared.map((p) => p.doc.doc_number).join(', ');
-          let sumPreVat = 0;
-          let sumVat = 0;
-          let sumGrand = 0;
-          let sumWht = 0;
-          let sumRet = 0;
-          let sumPen = 0;
-          let sumAmt = 0;
-
-          for (const p of prepared) {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            sumPreVat = round2(sumPreVat + round2(p.doc.price_before_vat * ratio));
-            sumVat = round2(sumVat + round2(p.doc.vat_amount * ratio));
-            sumGrand = round2(sumGrand + round2(p.doc.grand_total * ratio));
-            sumWht = round2(sumWht + (p.whtDeducted > 0 ? p.whtDeducted : round2(p.doc.wht_amount * ratio)));
-            sumRet = round2(sumRet + (p.retentionDeducted > 0 ? p.retentionDeducted : round2(p.doc.retention_amount * ratio)));
-            sumPen = round2(sumPen + (p.penaltyDeducted > 0 ? p.penaltyDeducted : round2(p.doc.penalty_amount * ratio)));
-            sumAmt = round2(sumAmt + p.amount);
-          }
-
-          const rcIns = db
-            .prepare(
-              `INSERT INTO sale_documents (
-                doc_type, doc_number, doc_date, due_date, credit_days, status,
-                partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
-                customer_contact, customer_phone, customer_email,
-                contract_id, installment_id, source_doc_id, reference_no, subject,
-                vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
-                after_discount, price_before_vat, vat_amount, grand_total,
-                wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
-                net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
-                salesperson_id, approver_id, terms_text, notes, created_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              'RC',
-              rcNumber,
-              paymentDate,
-              paymentDate,
-              0,
-              'รับชำระครบแล้ว',
-              first.partner_id,
-              first.customer_name,
-              first.customer_tax_id,
-              first.customer_branch,
-              first.customer_address,
-              first.customer_contact,
-              first.customer_phone,
-              first.customer_email,
-              first.contract_id,
-              null,
-              first.id,
-              docNumbers,
-              `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`,
-              first.vat_mode,
-              first.vat_rate,
-              sumPreVat,
-              'amount',
-              0,
-              0,
-              sumPreVat,
-              sumPreVat,
-              sumVat,
-              sumGrand,
-              sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate,
-              sumWht,
-              0,
-              sumRet,
-              sumPen,
-              sumAmt,
-              sumAmt,
-              0,
-              0,
-              0,
-              0,
-              first.salesperson_id,
-              first.approver_id,
-              '',
-              notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim(),
-              req.user.id
-            );
-          receiptDocId = Number(rcIns.lastInsertRowid);
-
-          const insRcItem = db.prepare(
-            `INSERT INTO sale_document_items (
-              doc_id, line_no, product_id, sku, item_name, description,
-              qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          );
-          prepared.forEach((p, idx) => {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            const linePreVat = round2(p.doc.price_before_vat * ratio);
-            insRcItem.run(
-              receiptDocId,
-              idx + 1,
-              null,
-              p.doc.doc_number,
-              `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0
-                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
-                : '',
-              1,
-              'บิล',
-              linePreVat,
-              0,
-              linePreVat,
-              0,
-              0,
-              p.doc.vat_mode === 'none' ? 1 : 0
-            );
-          });
-        }
-
-        const insPay = db.prepare(
-          `INSERT INTO sale_payments (
-            doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
-            payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-
-        for (const p of prepared) {
-          const payRes = insPay.run(
-            p.doc.id,
-            receiptDocId,
-            paymentDate,
-            p.amount,
-            p.whtDeducted,
-            p.whtCertNo,
-            p.retentionDeducted,
-            p.penaltyDeducted,
-            paymentMethod,
-            bankName,
-            referenceNo,
-            notes,
-            req.user.id
-          );
-          const payId = Number(payRes.lastInsertRowid);
-          const updatedDoc = recomputeDocPaymentState(p.doc.id);
-          if (updatedDoc && (updatedDoc.contract_id || updatedDoc.installment_id)) {
-            syncContractAndInstallment(updatedDoc.contract_id, updatedDoc.installment_id, {
-              billed: true,
-              paid: updatedDoc.balance_due <= 0.009,
-              paymentDate
-            });
-          }
-          autoPostSalePayment(payId, req.user);
-          updatedIds.push(p.doc.id);
-        }
-      });
-
-      const receipt = receiptDocId ? buildSaleDocumentDetail(receiptDocId, req.user) : null;
-      const totalAmt = round2(prepared.reduce((s, p) => s + p.amount, 0));
-      logActivity(
-        req.user,
-        'BATCH_PAYMENT',
-        'sale_documents',
-        updatedIds[0],
-        `รับชำระรวม ${prepared.length} บิล ยอดสุทธิ ${totalAmt} บาท${receipt ? ` (ออก ${receipt.doc_number})` : ''}`,
-        req
-      );
-      res.status(201).json({
-        receipt,
-        count: prepared.length,
-        total_amount: totalAmt,
-        doc_ids: updatedIds
-      });
-    } catch (err) {
-      res.status(err.statusCode || 500).json({ error: err.message });
-    }
-  });
-
   app.post('/api/sale/documents/:id/convert', ...requireSaleWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const src = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
-      if (!src) return res.status(404).json({ error: 'ไม่พบเอกสารต้นทาง' });
-      if (src.status === 'ยกเลิก') {
-        return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถแปลงเป็นเอกสารอื่นได้' });
-      }
-      if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
-        return res.status(409).json({
-          error: 'ใบเสนอราคา (QT) ต้องผ่านการอนุมัติ (Approved) ก่อนจึงจะแปลงเป็นเอกสารขั้นถัดไปได้',
-          requireApproval: true
-        });
-      }
-
       const targetType = String(req.body?.target_type || '').toUpperCase();
-      const allowedTargets = CONVERSION_MAP[src.doc_type];
-      if (!allowedTargets || !allowedTargets.has(targetType)) {
-        return res.status(400).json({ error: `ไม่สามารถแปลง ${src.doc_type} เป็น ${targetType} ได้` });
-      }
-
-      if (['QT', 'SO'].includes(src.doc_type) && targetType !== 'SO') {
-        const hasSchedules = db.prepare(`SELECT 1 FROM sale_document_schedules WHERE doc_id = ? LIMIT 1`).get(id);
-        if (hasSchedules) {
-          return res.status(409).json({
-            error: 'เอกสารนี้มีการแบ่งงวดชำระ/รายเดือน กรุณาออกบิลทีละงวดผ่านปุ่ม "งวดชำระ" (หรือแปลงเป็น SO ก่อน)'
-          });
-        }
-      }
-      if (src.doc_type === 'QT' && targetType === 'SO') {
-        const existingSo = db
-          .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'SO' AND status != 'ยกเลิก' LIMIT 1`)
-          .get(id);
-        if (existingSo) {
-          return res.status(409).json({ error: `ใบเสนอราคานี้ถูกแปลงเป็นสัญญา/ใบสั่งขาย (${existingSo.doc_number}) ไปแล้ว` });
-        }
-      }
-      if (src.doc_type === 'BL' && src.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(targetType)) {
-        return res.status(409).json({ error: 'ใบวางบิลนี้ออกใบแจ้งหนี้/ใบกำกับภาษีไปแล้ว' });
-      }
-      if (src.doc_type === 'IV' && targetType === 'TX' && Number(src.paid_amount) > 0) {
-        return res.status(409).json({ error: 'ใบแจ้งหนี้นี้รับชำระเงินแล้ว กรุณาออกใบเสร็จรับเงิน (RC) แทนการตั้งหนี้ซ้ำ' });
-      }
-
       const docDate = String(req.body?.doc_date || todayYmd()).trim();
-      const creditDays = src.credit_days ?? 30;
-      const dueDate = String(req.body?.due_date || '').trim() || addDaysYmd(docDate, creditDays);
-      const srcItems = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
-      const isCashSale = src.doc_type === 'QT' && targetType === 'RC' ? 1 : 0;
-      const status =
-        targetType === 'SO'
-          ? 'อนุมัติ/กำลังดำเนินการ'
-          : targetType === 'RC'
-            ? 'รับชำระครบแล้ว'
-            : targetType === 'CN' || targetType === 'DN'
-              ? 'ออกเอกสารแล้ว'
-              : 'รอรับชำระ';
-      const balanceDue = ['SO', 'RC', 'CN'].includes(targetType) ? 0 : round2(src.net_receivable);
-      const paidAmount = targetType === 'RC' ? round2(src.net_receivable) : 0;
-      const nextSalesOrderId = src.doc_type === 'SO' ? src.id : src.sales_order_id || null;
+      assertPeriodOpen(docDate);
+      assertPeriodOpen(docDate);
 
+      let srcDocNumber = '';
       const newId = withImmediateTx(() => {
+        const src = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
+        if (!src) {
+          const err = new Error('ไม่พบเอกสารต้นทาง');
+          err.statusCode = 404;
+          throw err;
+        }
+        srcDocNumber = src.doc_number;
+        if (src.status === 'ยกเลิก') {
+          const err = new Error('เอกสารที่ยกเลิกแล้วไม่สามารถแปลงเป็นเอกสารอื่นได้');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
+          const err = new Error('ใบเสนอราคา (QT) ต้องผ่านการอนุมัติ (Approved) ก่อนจึงจะแปลงเป็นเอกสารขั้นถัดไปได้');
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const allowedTargets = CONVERSION_MAP[src.doc_type];
+        if (!allowedTargets || !allowedTargets.has(targetType)) {
+          const err = new Error(`ไม่สามารถแปลง ${src.doc_type} เป็น ${targetType} ได้`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        if (['QT', 'SO'].includes(src.doc_type) && targetType !== 'SO') {
+          const hasSchedules = db.prepare(`SELECT 1 FROM sale_document_schedules WHERE doc_id = ? LIMIT 1`).get(id);
+          if (hasSchedules) {
+            const err = new Error('เอกสารนี้มีการแบ่งงวดชำระ/รายเดือน กรุณาออกบิลทีละงวดผ่านปุ่ม "งวดชำระ" (หรือแปลงเป็น SO ก่อน)');
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+        if (src.doc_type === 'QT') {
+          if (targetType === 'SO') {
+            const existingSo = db
+              .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'SO' AND status != 'ยกเลิก' LIMIT 1`)
+              .get(id);
+            if (existingSo) {
+              const err = new Error(`ใบเสนอราคานี้ถูกแปลงเป็นสัญญา/ใบสั่งขาย (${existingSo.doc_number}) ไปแล้ว`);
+              err.statusCode = 409;
+              throw err;
+            }
+          } else {
+            const existingChild = db
+              .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type IN ('BL', 'IV', 'TX', 'RC') AND status != 'ยกเลิก' LIMIT 1`)
+              .get(id);
+            if (existingChild) {
+              const err = new Error(`ใบเสนอราคานี้ถูกแปลงเป็นเอกสาร (${existingChild.doc_number}) ไปแล้ว`);
+              err.statusCode = 409;
+              throw err;
+            }
+          }
+        }
+        if (src.doc_type === 'SO') {
+          const existingSoChild = db
+            .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type IN ('BL', 'IV', 'TX', 'RC') AND status != 'ยกเลิก' LIMIT 1`)
+            .get(id);
+          if (src.status === 'แปลงเอกสารแล้ว' || existingSoChild) {
+            const err = new Error(
+              existingSoChild
+                ? `ใบสั่งขายนี้ถูกแปลงเป็นเอกสาร (${existingSoChild.doc_number}) ไปแล้ว`
+                : 'ใบสั่งขายนี้ถูกแปลงเป็นเอกสารอื่นไปแล้ว'
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+        if (src.doc_type === 'BL' && src.internal_notes === '[CONSOLIDATED_BL]' && ['IV', 'TX'].includes(targetType)) {
+          const err = new Error('ใบวางบิลรวมนี้รวบรวมจากใบแจ้งหนี้ที่มีอยู่แล้ว ไม่สามารถออกใบแจ้งหนี้ซ้ำได้');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (src.doc_type === 'BL' && src.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(targetType)) {
+          const err = new Error('ใบวางบิลนี้ออกใบแจ้งหนี้/ใบกำกับภาษีไปแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (src.doc_type === 'IV' && targetType === 'TX') {
+          if (Number(src.paid_amount) > 0) {
+            const err = new Error('ใบแจ้งหนี้นี้รับชำระเงินแล้ว กรุณาออกใบเสร็จรับเงิน (RC) แทนการตั้งหนี้ซ้ำ');
+            err.statusCode = 409;
+            throw err;
+          }
+          const existingTx = db
+            .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'TX' AND status != 'ยกเลิก' LIMIT 1`)
+            .get(id);
+          if (existingTx) {
+            const err = new Error(`ใบแจ้งหนีนี้ออกใบกำกับภาษี (${existingTx.doc_number}) ไปแล้ว`);
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+        if (['BL', 'IV', 'TX'].includes(src.doc_type) && targetType === 'RC') {
+          if (round2(src.balance_due) <= 0.009 || src.status === 'รับชำระครบแล้ว') {
+            const err = new Error(`เอกสาร ${src.doc_number} รับชำระครบถ้วนแล้ว`);
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+
+        const creditDays = src.credit_days ?? 30;
+        const dueDate = String(req.body?.due_date || '').trim() || addDaysYmd(docDate, creditDays);
+        const srcItems = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
+        const isCashSale = src.doc_type === 'QT' && targetType === 'RC' ? 1 : 0;
+        const settleSourceAsPayment = ['BL', 'IV', 'TX'].includes(src.doc_type) && targetType === 'RC';
+        const settleAmount = settleSourceAsPayment ? round2(src.balance_due) : round2(src.net_receivable);
+        const status =
+          targetType === 'SO'
+            ? 'อนุมัติ/กำลังดำเนินการ'
+            : targetType === 'RC'
+              ? 'รับชำระครบแล้ว'
+              : targetType === 'CN' || targetType === 'DN'
+                ? 'ออกเอกสารแล้ว'
+                : 'รอรับชำระ';
+        const balanceDue = ['SO', 'RC', 'CN'].includes(targetType) ? 0 : round2(src.net_receivable);
+        const paidAmount = targetType === 'RC' ? settleAmount : 0;
+        const nextSalesOrderId = src.doc_type === 'SO' ? src.id : src.sales_order_id || null;
         const docNumber = generateNextDocSequence(targetType, docDate);
         const ins = db
           .prepare(
@@ -2479,10 +2542,54 @@ function registerSaleRoutes(app) {
           db.prepare(
             `UPDATE sale_documents SET status = 'แปลงเอกสารแล้ว', updated_at = datetime('now', 'localtime') WHERE id = ?`
           ).run(src.id);
+        } else if (src.doc_type === 'SO' && ['BL', 'IV', 'TX', 'RC'].includes(targetType)) {
+          db.prepare(
+            `UPDATE sale_documents SET status = 'แปลงเอกสารแล้ว', updated_at = datetime('now', 'localtime') WHERE id = ?`
+          ).run(src.id);
         } else if (src.doc_type === 'BL' && ['IV', 'TX'].includes(targetType)) {
           db.prepare(
             `UPDATE sale_documents SET status = 'ออกใบแจ้งหนี้แล้ว', updated_at = datetime('now', 'localtime') WHERE id = ? AND status IN ('ร่าง', 'รอรับชำระ')`
           ).run(src.id);
+        }
+
+        if (settleSourceAsPayment) {
+          const payIns = db.prepare(
+            `INSERT INTO sale_payments (
+              doc_id, receipt_doc_id, payment_date, amount,
+              wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
+              payment_method, bank_name, reference_no, notes, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(
+            src.id,
+            createdDocId,
+            docDate,
+            settleAmount,
+            0,
+            '',
+            0,
+            0,
+            'โอนเงินธนาคาร',
+            '',
+            docNumber,
+            `ออกใบเสร็จรับเงิน ${docNumber}`,
+            req.user.id
+          );
+          const payId = Number(payIns.lastInsertRowid);
+          const updatedSrc = recomputeDocPaymentState(src.id);
+          if (updatedSrc && (updatedSrc.contract_id || updatedSrc.installment_id)) {
+            syncContractAndInstallment(updatedSrc.contract_id, updatedSrc.installment_id, {
+              billed: true,
+              paid: updatedSrc.balance_due <= 0.009,
+              paymentDate: docDate
+            });
+          }
+          autoPostSalePayment(payId, req.user);
+        } else if (targetType === 'CN' && ['IV', 'TX', 'BL'].includes(src.doc_type)) {
+          const nextBal = round2(Math.max(0, Number(src.balance_due || 0) - Number(src.net_receivable || 0)));
+          const nextStatus = nextBal <= 0.009 ? 'ปิดยอดด้วยใบลดหนี้' : src.status;
+          db.prepare(
+            `UPDATE sale_documents SET balance_due = ?, status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+          ).run(nextBal, nextStatus, src.id);
         }
 
         if (['BL', 'IV', 'TX'].includes(targetType) && (src.contract_id || src.installment_id)) {
@@ -2503,7 +2610,7 @@ function registerSaleRoutes(app) {
         'CONVERT',
         'sale_documents',
         newId,
-        `แปลงเอกสาร ${src.doc_number} → ${created.doc_number}`,
+        `แปลงเอกสาร ${srcDocNumber} → ${created.doc_number}`,
         req
       );
       res.status(201).json({ data: created });
@@ -2523,6 +2630,9 @@ function registerSaleRoutes(app) {
       }
       if (!['QT', 'SO'].includes(src.doc_type)) {
         return res.status(400).json({ error: 'ออกบิลรายงวดได้เฉพาะจากใบเสนอราคา (QT) หรือสัญญาจ้าง/ใบสั่งขาย (SO)' });
+      }
+      if (src.doc_type === 'QT' && src.status === 'แปลงเอกสารแล้ว') {
+        return res.status(409).json({ error: 'ใบเสนอราคานี้ถูกแปลงเป็นสัญญา/ใบสั่งขาย (SO) แล้ว กรุณาออกบิลงวดจากเอกสาร SO แทน' });
       }
       if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
         return res.status(409).json({
@@ -2545,6 +2655,7 @@ function registerSaleRoutes(app) {
       }
 
       const docDate = String(req.body?.doc_date || todayYmd()).trim();
+      assertPeriodOpen(docDate);
       const creditDays = src.credit_days ?? 30;
       const dueDate = String(req.body?.due_date || schedule.due_date || '').trim() || addDaysYmd(docDate, creditDays);
       const vatMode = VALID_VAT_MODES.has(src.vat_mode) ? src.vat_mode : 'exclusive';
@@ -2690,25 +2801,11 @@ function registerSaleRoutes(app) {
   app.post('/api/sale/documents/:id/payments', ...requireSaleWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
-      if (!doc) return res.status(404).json({ error: 'ไม่พบเอกสารขาย' });
-      if (doc.status === 'ยกเลิก') {
-        return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถบันทึกรับชำระได้' });
-      }
-      if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
-        return res.status(400).json({ error: 'บันทึกรับชำระได้เฉพาะใบวางบิล / ใบแจ้งหนี้ / ใบกำกับภาษีเท่านั้น' });
-      }
-
       const b = req.body || {};
       const amount = round2(Number(b.amount) || 0);
-      if (amount <= 0) {
-        return res.status(400).json({ error: 'กรุณาระบุยอดเงินที่รับชำระมากกว่า 0' });
-      }
-      if (amount > round2(doc.balance_due) + 0.01) {
-        return res.status(400).json({ error: `ยอดรับชำระ (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-      }
-
       const paymentDate = String(b.payment_date || todayYmd()).trim();
+      assertPeriodOpen(paymentDate);
+
       const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const bankName = String(b.bank_name || '').trim();
       const referenceNo = String(b.reference_no || '').trim();
@@ -2721,8 +2818,12 @@ function registerSaleRoutes(app) {
       const createReceipt = Boolean(b.create_receipt);
 
       let receiptDocId = null;
+      let docNumber = '';
 
       withImmediateTx(() => {
+        const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
+        validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted, penaltyDeducted);
+        docNumber = doc.doc_number;
         if (createReceipt) {
           const rcNumber = generateNextSaleNumber('RC', paymentDate);
           const ratio = doc.net_receivable > 0 ? clamp(amount / doc.net_receivable, 0, 1) : 1;
@@ -2888,7 +2989,7 @@ function registerSaleRoutes(app) {
         'PAYMENT',
         'sale_documents',
         id,
-        `รับชำระเงิน ${doc.doc_number} จำนวน ${amount} บาท${receipt ? ` (ออก ${receipt.doc_number})` : ''}`,
+        `รับชำระเงิน ${docNumber} จำนวน ${amount} บาท${receipt ? ` (ออก ${receipt.doc_number})` : ''}`,
         req
       );
       res.status(201).json({ data: detail, receipt });
@@ -2921,228 +3022,6 @@ function registerSaleRoutes(app) {
     }
   });
 
-  app.post('/api/sale/payments/batch', ...requireSaleWrite, (req, res) => {
-    try {
-      const b = req.body || {};
-      const rawAllocs = Array.isArray(b.allocations) ? b.allocations : [];
-      if (rawAllocs.length === 0) {
-        return res.status(400).json({ error: 'กรุณาเลือกเอกสารที่ต้องการรับชำระอย่างน้อย 1 รายการ' });
-      }
-
-      const paymentDate = String(b.payment_date || todayYmd()).trim();
-      const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
-      const bankName = String(b.bank_name || '').trim();
-      const referenceNo = String(b.reference_no || '').trim();
-      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
-      const notes = String(b.notes || '').trim();
-      const createReceipt = Boolean(b.create_receipt);
-
-      assertPeriodOpen(paymentDate);
-
-      const prepared = [];
-      for (const item of rawAllocs) {
-        const docId = parseInt(item.doc_id, 10);
-        const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
-        if (!doc) return res.status(404).json({ error: `ไม่พบเอกสารขาย #${docId}` });
-        if (doc.status === 'ยกเลิก') {
-          return res.status(409).json({ error: `เอกสาร ${doc.doc_number} ยกเลิกแล้ว ไม่สามารถรับชำระได้` });
-        }
-        if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
-          return res.status(400).json({ error: `เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี` });
-        }
-        const amount = round2(Number(item.amount) || 0);
-        const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
-        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
-        const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
-        const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
-        if (amount <= 0) {
-          return res.status(400).json({ error: `กรุณาระบุยอดรับชำระของ ${doc.doc_number} มากกว่า 0` });
-        }
-        if (amount > round2(doc.balance_due) + 0.01) {
-          return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-        }
-        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
-      }
-
-      let receiptDocId = null;
-      const updatedIds = [];
-
-      withImmediateTx(() => {
-        if (createReceipt) {
-          const first = prepared[0].doc;
-          const rcNumber = generateNextSaleNumber('RC', paymentDate);
-          const docNumbers = prepared.map((p) => p.doc.doc_number).join(', ');
-          let sumPreVat = 0;
-          let sumVat = 0;
-          let sumGrand = 0;
-          let sumWht = 0;
-          let sumRet = 0;
-          let sumPen = 0;
-          let sumAmt = 0;
-
-          for (const p of prepared) {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            sumPreVat = round2(sumPreVat + round2(p.doc.price_before_vat * ratio));
-            sumVat = round2(sumVat + round2(p.doc.vat_amount * ratio));
-            sumGrand = round2(sumGrand + round2(p.doc.grand_total * ratio));
-            sumWht = round2(sumWht + (p.whtDeducted > 0 ? p.whtDeducted : round2(p.doc.wht_amount * ratio)));
-            sumRet = round2(sumRet + (p.retentionDeducted > 0 ? p.retentionDeducted : round2(p.doc.retention_amount * ratio)));
-            sumPen = round2(sumPen + (p.penaltyDeducted > 0 ? p.penaltyDeducted : round2(p.doc.penalty_amount * ratio)));
-            sumAmt = round2(sumAmt + p.amount);
-          }
-
-          const rcIns = db
-            .prepare(
-              `INSERT INTO sale_documents (
-                doc_type, doc_number, doc_date, due_date, credit_days, status,
-                partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
-                customer_contact, customer_phone, customer_email,
-                contract_id, installment_id, source_doc_id, reference_no, subject,
-                vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
-                after_discount, price_before_vat, vat_amount, grand_total,
-                wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
-                net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
-                salesperson_id, approver_id, terms_text, notes, created_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              'RC',
-              rcNumber,
-              paymentDate,
-              paymentDate,
-              0,
-              'รับชำระครบแล้ว',
-              first.partner_id,
-              first.customer_name,
-              first.customer_tax_id,
-              first.customer_branch,
-              first.customer_address,
-              first.customer_contact,
-              first.customer_phone,
-              first.customer_email,
-              first.contract_id,
-              null,
-              first.id,
-              docNumbers,
-              `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`,
-              first.vat_mode,
-              first.vat_rate,
-              sumPreVat,
-              'amount',
-              0,
-              0,
-              sumPreVat,
-              sumPreVat,
-              sumVat,
-              sumGrand,
-              sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate,
-              sumWht,
-              0,
-              sumRet,
-              sumPen,
-              sumAmt,
-              sumAmt,
-              0,
-              0,
-              0,
-              0,
-              first.salesperson_id,
-              first.approver_id,
-              '',
-              notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim(),
-              req.user.id
-            );
-          receiptDocId = Number(rcIns.lastInsertRowid);
-
-          const insRcItem = db.prepare(
-            `INSERT INTO sale_document_items (
-              doc_id, line_no, product_id, sku, item_name, description,
-              qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          );
-          prepared.forEach((p, idx) => {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            const linePreVat = round2(p.doc.price_before_vat * ratio);
-            insRcItem.run(
-              receiptDocId,
-              idx + 1,
-              null,
-              p.doc.doc_number,
-              `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0
-                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
-                : '',
-              1,
-              'บิล',
-              linePreVat,
-              0,
-              linePreVat,
-              0,
-              0,
-              p.doc.vat_mode === 'none' ? 1 : 0
-            );
-          });
-        }
-
-        const insPay = db.prepare(
-          `INSERT INTO sale_payments (
-            doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
-            payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-
-        for (const p of prepared) {
-          const payRes = insPay.run(
-            p.doc.id,
-            receiptDocId,
-            paymentDate,
-            p.amount,
-            p.whtDeducted,
-            p.whtCertNo,
-            p.retentionDeducted,
-            p.penaltyDeducted,
-            paymentMethod,
-            bankName,
-            referenceNo,
-            notes,
-            req.user.id
-          );
-          const payId = Number(payRes.lastInsertRowid);
-          const updatedDoc = recomputeDocPaymentState(p.doc.id);
-          if (updatedDoc && (updatedDoc.contract_id || updatedDoc.installment_id)) {
-            syncContractAndInstallment(updatedDoc.contract_id, updatedDoc.installment_id, {
-              billed: true,
-              paid: updatedDoc.balance_due <= 0.009,
-              paymentDate
-            });
-          }
-          autoPostSalePayment(payId, req.user);
-          updatedIds.push(p.doc.id);
-        }
-      });
-
-      const receipt = receiptDocId ? buildSaleDocumentDetail(receiptDocId, req.user) : null;
-      const totalAmt = round2(prepared.reduce((s, p) => s + p.amount, 0));
-      logActivity(
-        req.user,
-        'BATCH_PAYMENT',
-        'sale_documents',
-        updatedIds[0],
-        `รับชำระรวม ${prepared.length} บิล ยอดสุทธิ ${totalAmt} บาท${receipt ? ` (ออก ${receipt.doc_number})` : ''}`,
-        req
-      );
-      res.status(201).json({
-        receipt,
-        count: prepared.length,
-        total_amount: totalAmt,
-        doc_ids: updatedIds
-      });
-    } catch (err) {
-      res.status(err.statusCode || 500).json({ error: err.message });
-    }
-  });
-
   app.post('/api/sale/documents/:id/void', ...requireSaleWrite, (req, res) => {
     const id = parseInt(req.params.id, 10);
     const ex = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
@@ -3158,6 +3037,12 @@ function registerSaleRoutes(app) {
     try {
       assertPeriodOpen(ex.doc_date);
       withImmediateTx(() => {
+        const freshEx = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
+        if (!freshEx || freshEx.status === 'ยกเลิก') {
+          const err = new Error('เอกสารนี้ถูกยกเลิกแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
         // ตรวจสอบว่ามีเอกสารปลายทางที่ผูกกับเอกสารนี้อยู่หรือไม่
         if (['QT', 'SO', 'BL', 'IV', 'TX'].includes(ex.doc_type)) {
           const childDocs = db.prepare(
@@ -3169,6 +3054,35 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+        }
+
+        // หากยกเลิก RC ให้ย้อนคืนรายการรับชำระและสมุดรายวันของบิลที่ผูกอยู่
+        if (ex.doc_type === 'RC') {
+          const linkedPays = db.prepare(`SELECT id, doc_id FROM sale_payments WHERE receipt_doc_id = ?`).all(id);
+          for (const lp of linkedPays) {
+            voidSourceJournals('sale_payment', lp.id);
+          }
+          db.prepare(`DELETE FROM sale_payments WHERE receipt_doc_id = ?`).run(id);
+          const affectedDocIds = [...new Set(linkedPays.map((lp) => lp.doc_id))];
+          for (const affectedId of affectedDocIds) {
+            const updatedDoc = recomputeDocPaymentState(affectedId);
+            if (updatedDoc && (updatedDoc.contract_id || updatedDoc.installment_id)) {
+              syncContractAndInstallment(updatedDoc.contract_id, updatedDoc.installment_id, {
+                billed: true,
+                paid: updatedDoc.balance_due <= 0.009
+              });
+            }
+          }
+        }
+
+        // หากยกเลิก BL/IV/TX ให้ย้อนคืนรายการรับชำระที่ไม่มี RC หรือผูกตรงกับเอกสารนี้
+        if (['BL', 'IV', 'TX'].includes(ex.doc_type)) {
+          const directPays = db.prepare(`SELECT id FROM sale_payments WHERE doc_id = ?`).all(id);
+          for (const dp of directPays) {
+            voidSourceJournals('sale_payment', dp.id);
+          }
+          db.prepare(`DELETE FROM sale_payments WHERE doc_id = ?`).run(id);
+          db.prepare(`DELETE FROM project_retention_transactions WHERE sale_doc_id = ?`).run(id);
         }
         
         // คืนสต็อกถ้าเป็นเอกสาร TX หรือ RC ที่ไม่ได้แปลงมาจาก DO
@@ -3251,232 +3165,41 @@ function registerSaleRoutes(app) {
         ).run(reason, req.user.id, id);
         db.prepare(`UPDATE sale_document_schedules SET status = 'pending', billed_doc_id = NULL WHERE billed_doc_id = ?`).run(id);
         voidSourceJournals('sale_document', id);
+
+        // คืนสถานะเอกสารต้นทางเมื่อเอกสารถูกยกเลิก
+        if (ex.source_doc_id) {
+          const parent = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(ex.source_doc_id);
+          if (parent && parent.status !== 'ยกเลิก') {
+            if (parent.doc_type === 'BL' && parent.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX'].includes(ex.doc_type)) {
+              const otherChild = db
+                .prepare(`SELECT 1 FROM sale_documents WHERE source_doc_id = ? AND id != ? AND status != 'ยกเลิก' AND doc_type IN ('IV', 'TX') LIMIT 1`)
+                .get(parent.id, id);
+              if (!otherChild) {
+                db.prepare(`UPDATE sale_documents SET status = 'รอรับชำระ', updated_at = datetime('now', 'localtime') WHERE id = ?`).run(parent.id);
+              }
+            } else if (['QT', 'SO'].includes(parent.doc_type) && parent.status === 'แปลงเอกสารแล้ว') {
+              const otherChild = db
+                .prepare(`SELECT 1 FROM sale_documents WHERE source_doc_id = ? AND id != ? AND status != 'ยกเลิก' LIMIT 1`)
+                .get(parent.id, id);
+              if (!otherChild) {
+                const restoredStatus = parent.doc_type === 'QT' ? 'อนุมัติแล้ว' : 'อนุมัติ/กำลังดำเนินการ';
+                db.prepare(`UPDATE sale_documents SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(restoredStatus, parent.id);
+              }
+            }
+          }
+        }
+        if (ex.doc_type === 'CN' && ex.source_doc_id) {
+          recomputeDocPaymentState(ex.source_doc_id);
+        }
+        if (ex.installment_id && ['BL', 'IV', 'TX'].includes(ex.doc_type)) {
+          db.prepare(
+            `UPDATE contract_installments SET payment_status = 'รอวางบิล', updated_at = datetime('now', 'localtime') WHERE id = ?`
+          ).run(ex.installment_id);
+        }
       });
 
       logActivity(req.user, 'VOID', 'sale_documents', id, `ยกเลิกเอกสาร ${ex.doc_number}: ${reason}`, req);
       res.json({ data: buildSaleDocumentDetail(id, req.user) });
-    } catch (err) {
-      res.status(err.statusCode || 500).json({ error: err.message });
-    }
-  });
-
-  app.post('/api/sale/payments/batch', ...requireSaleWrite, (req, res) => {
-    try {
-      const b = req.body || {};
-      const rawAllocs = Array.isArray(b.allocations) ? b.allocations : [];
-      if (rawAllocs.length === 0) {
-        return res.status(400).json({ error: 'กรุณาเลือกเอกสารที่ต้องการรับชำระอย่างน้อย 1 รายการ' });
-      }
-
-      const paymentDate = String(b.payment_date || todayYmd()).trim();
-      const paymentMethod = String(b.payment_method || 'โอนเงินธนาคาร').trim();
-      const bankName = String(b.bank_name || '').trim();
-      const referenceNo = String(b.reference_no || '').trim();
-      const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
-      const notes = String(b.notes || '').trim();
-      const createReceipt = Boolean(b.create_receipt);
-
-      assertPeriodOpen(paymentDate);
-
-      const prepared = [];
-      for (const item of rawAllocs) {
-        const docId = parseInt(item.doc_id, 10);
-        const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
-        if (!doc) return res.status(404).json({ error: `ไม่พบเอกสารขาย #${docId}` });
-        if (doc.status === 'ยกเลิก') {
-          return res.status(409).json({ error: `เอกสาร ${doc.doc_number} ยกเลิกแล้ว ไม่สามารถรับชำระได้` });
-        }
-        if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
-          return res.status(400).json({ error: `เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี` });
-        }
-        const amount = round2(Number(item.amount) || 0);
-        const whtDeducted = round2(Math.max(0, Number(item.wht_deducted) || 0));
-        const whtCertNo = String(item.wht_cert_no ?? sharedWhtCertNo ?? '').trim();
-        const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
-        const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
-        if (amount <= 0) {
-          return res.status(400).json({ error: `กรุณาระบุยอดรับชำระของ ${doc.doc_number} มากกว่า 0` });
-        }
-        if (amount > round2(doc.balance_due) + 0.01) {
-          return res.status(400).json({ error: `ยอดรับชำระของ ${doc.doc_number} (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-        }
-        prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
-      }
-
-      let receiptDocId = null;
-      const updatedIds = [];
-
-      withImmediateTx(() => {
-        if (createReceipt) {
-          const first = prepared[0].doc;
-          const rcNumber = generateNextSaleNumber('RC', paymentDate);
-          const docNumbers = prepared.map((p) => p.doc.doc_number).join(', ');
-          let sumPreVat = 0;
-          let sumVat = 0;
-          let sumGrand = 0;
-          let sumWht = 0;
-          let sumRet = 0;
-          let sumPen = 0;
-          let sumAmt = 0;
-
-          for (const p of prepared) {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            sumPreVat = round2(sumPreVat + round2(p.doc.price_before_vat * ratio));
-            sumVat = round2(sumVat + round2(p.doc.vat_amount * ratio));
-            sumGrand = round2(sumGrand + round2(p.doc.grand_total * ratio));
-            sumWht = round2(sumWht + (p.whtDeducted > 0 ? p.whtDeducted : round2(p.doc.wht_amount * ratio)));
-            sumRet = round2(sumRet + (p.retentionDeducted > 0 ? p.retentionDeducted : round2(p.doc.retention_amount * ratio)));
-            sumPen = round2(sumPen + (p.penaltyDeducted > 0 ? p.penaltyDeducted : round2(p.doc.penalty_amount * ratio)));
-            sumAmt = round2(sumAmt + p.amount);
-          }
-
-          const rcIns = db
-            .prepare(
-              `INSERT INTO sale_documents (
-                doc_type, doc_number, doc_date, due_date, credit_days, status,
-                partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
-                customer_contact, customer_phone, customer_email,
-                contract_id, installment_id, source_doc_id, reference_no, subject,
-                vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
-                after_discount, price_before_vat, vat_amount, grand_total,
-                wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
-                net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
-                salesperson_id, approver_id, terms_text, notes, created_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              'RC',
-              rcNumber,
-              paymentDate,
-              paymentDate,
-              0,
-              'รับชำระครบแล้ว',
-              first.partner_id,
-              first.customer_name,
-              first.customer_tax_id,
-              first.customer_branch,
-              first.customer_address,
-              first.customer_contact,
-              first.customer_phone,
-              first.customer_email,
-              first.contract_id,
-              null,
-              first.id,
-              docNumbers,
-              `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`,
-              first.vat_mode,
-              first.vat_rate,
-              sumPreVat,
-              'amount',
-              0,
-              0,
-              sumPreVat,
-              sumPreVat,
-              sumVat,
-              sumGrand,
-              sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate,
-              sumWht,
-              0,
-              sumRet,
-              sumPen,
-              sumAmt,
-              sumAmt,
-              0,
-              0,
-              0,
-              0,
-              first.salesperson_id,
-              first.approver_id,
-              '',
-              notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim(),
-              req.user.id
-            );
-          receiptDocId = Number(rcIns.lastInsertRowid);
-
-          const insRcItem = db.prepare(
-            `INSERT INTO sale_document_items (
-              doc_id, line_no, product_id, sku, item_name, description,
-              qty, unit, unit_price, discount_amount, line_total, cost_unit, cost_total, is_vat_exempt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          );
-          prepared.forEach((p, idx) => {
-            const ratio = p.doc.net_receivable > 0 ? clamp(p.amount / p.doc.net_receivable, 0, 1) : 1;
-            const linePreVat = round2(p.doc.price_before_vat * ratio);
-            insRcItem.run(
-              receiptDocId,
-              idx + 1,
-              null,
-              p.doc.doc_number,
-              `รับชำระตามเอกสาร ${p.doc.doc_number}`,
-              p.whtDeducted > 0
-                ? `หัก ณ ที่จ่าย ฿${p.whtDeducted.toFixed(2)}${p.whtCertNo ? ` (เลขที่ ${p.whtCertNo})` : ''}`
-                : '',
-              1,
-              'บิล',
-              linePreVat,
-              0,
-              linePreVat,
-              0,
-              0,
-              p.doc.vat_mode === 'none' ? 1 : 0
-            );
-          });
-        }
-
-        const insPay = db.prepare(
-          `INSERT INTO sale_payments (
-            doc_id, receipt_doc_id, payment_date, amount,
-            wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
-            payment_method, bank_name, reference_no, notes, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
-
-        for (const p of prepared) {
-          const payRes = insPay.run(
-            p.doc.id,
-            receiptDocId,
-            paymentDate,
-            p.amount,
-            p.whtDeducted,
-            p.whtCertNo,
-            p.retentionDeducted,
-            p.penaltyDeducted,
-            paymentMethod,
-            bankName,
-            referenceNo,
-            notes,
-            req.user.id
-          );
-          const payId = Number(payRes.lastInsertRowid);
-          const updatedDoc = recomputeDocPaymentState(p.doc.id);
-          if (updatedDoc && (updatedDoc.contract_id || updatedDoc.installment_id)) {
-            syncContractAndInstallment(updatedDoc.contract_id, updatedDoc.installment_id, {
-              billed: true,
-              paid: updatedDoc.balance_due <= 0.009,
-              paymentDate
-            });
-          }
-          autoPostSalePayment(payId, req.user);
-          updatedIds.push(p.doc.id);
-        }
-      });
-
-      const receipt = receiptDocId ? buildSaleDocumentDetail(receiptDocId, req.user) : null;
-      const totalAmt = round2(prepared.reduce((s, p) => s + p.amount, 0));
-      logActivity(
-        req.user,
-        'BATCH_PAYMENT',
-        'sale_documents',
-        updatedIds[0],
-        `รับชำระรวม ${prepared.length} บิล ยอดสุทธิ ${totalAmt} บาท${receipt ? ` (ออก ${receipt.doc_number})` : ''}`,
-        req
-      );
-      res.status(201).json({
-        receipt,
-        count: prepared.length,
-        total_amount: totalAmt,
-        doc_ids: updatedIds
-      });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
     }

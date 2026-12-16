@@ -483,17 +483,27 @@ function registerFinanceAdvancedRoutes(app) {
   });
 
   app.delete('/api/finance/assets/:id', ...requireDelete, (req, res) => {
-    const id = parseInt(req.params.id, 10);
-    const ex = db.prepare(`SELECT * FROM fixed_assets WHERE id = ?`).get(id);
-    if (!ex) return res.status(404).json({ error: 'ไม่พบสินทรัพย์' });
-    withImmediateTx(() => {
-      const logs = db.prepare(`SELECT journal_entry_id FROM asset_depreciation_logs WHERE asset_id = ?`).all(id);
-      for (const l of logs) {
-        if (l.journal_entry_id) voidSourceJournals('asset_depreciation', l.journal_entry_id);
-      }
-      db.prepare(`DELETE FROM fixed_assets WHERE id = ?`).run(id);
-    });
-    res.json({ ok: true });
+    try {
+      const id = parseInt(req.params.id, 10);
+      const ex = db.prepare(`SELECT * FROM fixed_assets WHERE id = ?`).get(id);
+      if (!ex) return res.status(404).json({ error: 'ไม่พบสินทรัพย์' });
+      withImmediateTx(() => {
+        const logs = db.prepare(`SELECT journal_entry_id FROM asset_depreciation_logs WHERE asset_id = ?`).all(id);
+        for (const l of logs) {
+          if (l.journal_entry_id) {
+            const je = db.prepare(`SELECT entry_date, status FROM journal_entries WHERE id = ?`).get(l.journal_entry_id);
+            if (je && je.status === 'posted') {
+              assertPeriodOpen(je.entry_date);
+              db.prepare(`UPDATE journal_entries SET status = 'void' WHERE id = ?`).run(l.journal_entry_id);
+            }
+          }
+        }
+        db.prepare(`DELETE FROM fixed_assets WHERE id = ?`).run(id);
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(err.statusCode || 500).json({ error: err.message });
+    }
   });
 
   // Run Monthly Straight-Line Depreciation (Idempotent per period_key)
@@ -755,15 +765,23 @@ function registerFinanceAdvancedRoutes(app) {
   app.post('/api/finance/cash-advances/:id/disburse', ...requireWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const ca = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
-      if (!ca) return res.status(404).json({ error: 'ไม่พบใบเบิกเงินทดรอง' });
-      if (['จ่ายเงินแล้ว', 'เคลียร์แล้ว', 'ยกเลิก'].includes(ca.status)) {
-        return res.status(409).json({ error: `สถานะปัจจุบัน (${ca.status}) ไม่สามารถจ่ายเงินซ้ำได้` });
-      }
       const disburseDate = String(req.body?.disburse_date || new Date().toISOString().slice(0, 10)).trim();
       assertPeriodOpen(disburseDate);
 
+      let advanceNo = '';
       withImmediateTx(() => {
+        const ca = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
+        if (!ca) {
+          const err = new Error('ไม่พบใบเบิกเงินทดรอง');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (['จ่ายเงินแล้ว', 'เคลียร์แล้ว', 'ยกเลิก'].includes(ca.status)) {
+          const err = new Error(`สถานะปัจจุบัน (${ca.status}) ไม่สามารถจ่ายเงินซ้ำได้`);
+          err.statusCode = 409;
+          throw err;
+        }
+        advanceNo = ca.advance_no;
         db.prepare(
           `UPDATE cash_advances
            SET approval_status = 'approved', status = 'จ่ายเงินแล้ว',
@@ -774,7 +792,7 @@ function registerFinanceAdvancedRoutes(app) {
         autoPostCashAdvance(id, 'disburse', req.user);
       });
       const updated = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
-      logActivity(req.user, 'DISBURSE', 'cash_advances', id, `จ่ายเงินทดรอง ${ca.advance_no}`, req);
+      logActivity(req.user, 'DISBURSE', 'cash_advances', id, `จ่ายเงินทดรอง ${advanceNo}`, req);
       res.json({ data: updated });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -784,11 +802,6 @@ function registerFinanceAdvancedRoutes(app) {
   app.post('/api/finance/cash-advances/:id/settle', ...requireWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const ca = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
-      if (!ca) return res.status(404).json({ error: 'ไม่พบใบเบิกเงินทดรอง' });
-      if (ca.status !== 'จ่ายเงินแล้ว') {
-        return res.status(409).json({ error: 'ต้องจ่ายเงินทดรองก่อนจึงจะเคลียร์ยอดได้' });
-      }
       const clearDate = String(req.body?.clear_date || new Date().toISOString().slice(0, 10)).trim();
       assertPeriodOpen(clearDate);
       const amtCleared = round2(Math.max(0, Number(req.body?.amount_cleared) || 0));
@@ -797,7 +810,25 @@ function registerFinanceAdvancedRoutes(app) {
         return res.status(400).json({ error: 'กรุณาระบุยอดใบเสร็จที่เคลียร์ หรือยอดเงินคืน' });
       }
 
+      let advanceNo = '';
       withImmediateTx(() => {
+        const ca = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
+        if (!ca) {
+          const err = new Error('ไม่พบใบเบิกเงินทดรอง');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (ca.status !== 'จ่ายเงินแล้ว') {
+          const err = new Error('ต้องจ่ายเงินทดรองก่อนจึงจะเคลียร์ยอดได้');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (round2(amtCleared + amtReturned) > round2(ca.amount_requested || 0) + 0.01) {
+          const err = new Error(`ยอดเคลียร์รวมคืน (${round2(amtCleared + amtReturned)}) เกินยอดที่เบิก (${ca.amount_requested})`);
+          err.statusCode = 400;
+          throw err;
+        }
+        advanceNo = ca.advance_no;
         db.prepare(
           `UPDATE cash_advances
            SET amount_cleared = ?, amount_returned = ?, status = 'เคลียร์แล้ว', cleared_at = ?
@@ -806,7 +837,7 @@ function registerFinanceAdvancedRoutes(app) {
         autoPostCashAdvance(id, 'clear', req.user);
       });
       const updated = db.prepare(`SELECT * FROM cash_advances WHERE id = ?`).get(id);
-      logActivity(req.user, 'SETTLE', 'cash_advances', id, `เคลียร์เงินทดรอง ${ca.advance_no}`, req);
+      logActivity(req.user, 'SETTLE', 'cash_advances', id, `เคลียร์เงินทดรอง ${advanceNo}`, req);
       res.json({ data: updated });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });

@@ -68,6 +68,9 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
     if (!doc) return res.status(404).json({ error: 'ไม่พบเอกสารขาย' });
+    if (['ยกเลิก', 'แปลงเอกสารแล้ว', 'รับชำระครบแล้ว', 'รับชำระบางส่วน'].includes(doc.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${doc.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
     if (doc.status === 'ยกเลิก') {
       return res.status(409).json({ error: 'ไม่สามารถส่งออก e-Tax XML สำหรับเอกสารที่ยกเลิกแล้วได้' });
     }
@@ -164,6 +167,9 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
     if (!doc) return res.status(404).json({ error: 'ไม่พบเอกสารขาย' });
+    if (['ยกเลิก', 'แปลงเอกสารแล้ว', 'รับชำระครบแล้ว', 'รับชำระบางส่วน'].includes(doc.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${doc.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
     if (doc.status === 'ยกเลิก') return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถส่งขออนุมัติได้' });
     if (doc.approved_at) return res.status(409).json({ error: 'เอกสารนี้อนุมัติแล้ว' });
 
@@ -181,6 +187,9 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const doc = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(id);
     if (!doc) return res.status(404).json({ error: 'ไม่พบเอกสารขาย' });
+    if (['ยกเลิก', 'แปลงเอกสารแล้ว', 'รับชำระครบแล้ว', 'รับชำระบางส่วน'].includes(doc.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${doc.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
     const reason = String(req.body?.reason || '').trim() || 'ส่งกลับแก้ไข';
 
     db.prepare(
@@ -195,7 +204,12 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const po = db.prepare(`SELECT * FROM purchase_documents WHERE id = ? AND doc_type IN ('PR', 'PO', 'WO')`).get(id);
     if (!po) return res.status(404).json({ error: 'ไม่พบเอกสารจัดซื้อ (PR/PO/WO)' });
-    if (po.status === 'ยกเลิก') return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถส่งขออนุมัติได้' });
+    if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${po.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
+    if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${po.status}" ไม่สามารถส่งขออนุมัติซ้ำได้` });
+    }
 
     db.prepare(
       `UPDATE purchase_documents SET status = 'รออนุมัติ', approval_status = 'pending_approval', rejection_reason = '', updated_at = datetime('now', 'localtime') WHERE id = ?`
@@ -211,7 +225,12 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const po = db.prepare(`SELECT * FROM purchase_documents WHERE id = ? AND doc_type IN ('PR', 'PO', 'WO')`).get(id);
     if (!po) return res.status(404).json({ error: 'ไม่พบเอกสารจัดซื้อ (PR/PO/WO)' });
-    if (po.status === 'ยกเลิก') return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถอนุมัติได้' });
+    if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${po.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
+    if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${po.status}" ไม่สามารถอนุมัติซ้ำได้` });
+    }
 
     const authCheck = verifyApprovalAuth(req);
     if (!authCheck.ok) {
@@ -250,6 +269,9 @@ function registerPhase5Routes(app) {
     const id = parseInt(req.params.id, 10);
     const po = db.prepare(`SELECT * FROM purchase_documents WHERE id = ? AND doc_type IN ('PR', 'PO', 'WO')`).get(id);
     if (!po) return res.status(404).json({ error: 'ไม่พบเอกสารจัดซื้อ (PR/PO/WO)' });
+    if (['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว', 'ดำเนินการแล้ว', 'ชำระแล้ว', 'ชำระบางส่วน'].includes(po.status)) {
+      return res.status(409).json({ error: `เอกสารสถานะ "${po.status}" ไม่สามารถส่งกลับแก้ไขได้` });
+    }
     const reason = String(req.body?.reason || '').trim() || 'ส่งกลับแก้ไข';
 
     db.prepare(

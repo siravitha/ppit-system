@@ -18,6 +18,12 @@ function assertPeriodOpen(dateYmd) {
 }
 
 function voidSourceJournals(sourceType, sourceId) {
+  const existing = db
+    .prepare(`SELECT id, entry_date FROM journal_entries WHERE source_type = ? AND source_id = ? AND status = 'posted'`)
+    .all(sourceType, sourceId);
+  for (const row of existing) {
+    assertPeriodOpen(row.entry_date);
+  }
   db.prepare(
     `UPDATE journal_entries SET status = 'void' WHERE source_type = ? AND source_id = ? AND status = 'posted'`
   ).run(sourceType, sourceId);

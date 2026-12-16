@@ -164,8 +164,10 @@ export default function SaleDocumentsPage({
   const [lastCreatedLink, setLastCreatedLink] = useState(null);
   const [selectedPayIds, setSelectedPayIds] = useState([]);
   const [multiPayDocs, setMultiPayDocs] = useState(null);
+  const [consolidateBlModal, setConsolidateBlModal] = useState(null);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [subType, setSubType] = useState('all');
   const [statusFilter, setStatusFilter] = useState('');
@@ -265,11 +267,13 @@ export default function SaleDocumentsPage({
   }, [cfg.docTypes]);
 
   async function handleConvert(srcDoc, targetType) {
+    if (saving) return;
     setConvertMenuDocId(null);
     const targetMeta = SALE_DOC_TYPES[targetType];
     if (!window.confirm(`ยืนยันแปลง ${srcDoc.doc_number} เป็น "${targetMeta?.label || targetType}" หรือไม่?`)) {
       return;
     }
+    setSaving(true);
     try {
       const res = await apiRequest(`/api/sale/documents/${srcDoc.id}/convert`, {
         method: 'POST',
@@ -282,11 +286,106 @@ export default function SaleDocumentsPage({
       setPrintDoc(res.data);
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function openConsolidateBlPicker() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dueStr = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    setConsolidateBlModal({
+      mode: 'picker',
+      availableDocs: [],
+      selectedIds: [],
+      customerName: '',
+      doc_date: todayStr,
+      due_date: dueStr,
+      notes: '',
+      loadingUnpaid: true
+    });
+    try {
+      const res = await apiRequest('/api/sale/documents?doc_type=IV,TX&unpaid_only=1');
+      const unpaid = (res?.data || []).filter((d) => Number(d.balance_due) > 0.009 && d.status !== 'ยกเลิก');
+      const firstCust = unpaid[0]?.customer_name || '';
+      setConsolidateBlModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              availableDocs: unpaid,
+              customerName: firstCust,
+              loadingUnpaid: false
+            }
+          : null
+      );
+    } catch (err) {
+      notify?.(err.message, 'error');
+      setConsolidateBlModal(null);
+    }
+  }
+
+  function openConsolidateBlFromSelected() {
+    const chosen = docs.filter((item) => selectedPayIds.includes(item.id));
+    if (chosen.length === 0) return;
+    const first = chosen[0];
+    const diffCust = chosen.some((d) =>
+      first.partner_id && d.partner_id
+        ? Number(d.partner_id) !== Number(first.partner_id)
+        : String(d.customer_name || '').trim() !== String(first.customer_name || '').trim()
+    );
+    if (diffCust) {
+      notify?.('กรุณาเลือกใบแจ้งหนี้ของลูกค้ารายเดียวกันเพื่อรวมวางบิล', 'error');
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dueStr = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    setConsolidateBlModal({
+      mode: 'selected',
+      availableDocs: chosen,
+      selectedIds: chosen.map((d) => d.id),
+      customerName: first.customer_name,
+      doc_date: todayStr,
+      due_date: dueStr,
+      notes: '',
+      loadingUnpaid: false
+    });
+  }
+
+  async function handleConfirmConsolidateBl(e) {
+    e.preventDefault();
+    if (!consolidateBlModal || saving) return;
+    if (!consolidateBlModal.selectedIds.length) {
+      return notify?.('กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษีอย่างน้อย 1 รายการ', 'error');
+    }
+    setSaving(true);
+    try {
+      const res = await apiRequest('/api/sale/billing-notes/consolidate', {
+        method: 'POST',
+        body: {
+          doc_ids: consolidateBlModal.selectedIds,
+          doc_date: consolidateBlModal.doc_date,
+          due_date: consolidateBlModal.due_date,
+          notes: consolidateBlModal.notes
+        }
+      });
+      notify?.(`สร้างใบวางบิลรวม ${res.data.doc_number} เรียบร้อยแล้ว`);
+      setConsolidateBlModal(null);
+      setSelectedPayIds([]);
+      notifyCentralUpdate('SALE_DOCS');
+      loadDocs();
+      setLastCreatedLink({ docNumber: res.data.doc_number, docType: 'BL', page: 'sale_bl' });
+      setPrintDoc(res.data);
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleApprove(doc) {
+    if (saving) return;
     if (!window.confirm(`ยืนยันอนุมัติเอกสาร ${doc.doc_number} หรือไม่?`)) return;
+    setSaving(true);
     try {
       await apiRequest(`/api/sale/documents/${doc.id}/approve`, { method: 'POST', body: {} });
       notify?.(`อนุมัติเอกสาร ${doc.doc_number} เรียบร้อยแล้ว`);
@@ -294,11 +393,15 @@ export default function SaleDocumentsPage({
       loadDocs();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleDeleteDraft(doc) {
+    if (saving) return;
     if (!window.confirm(`ต้องการลบร่างเอกสาร ${doc.doc_number} ถาวรใช่หรือไม่?`)) return;
+    setSaving(true);
     try {
       await apiRequest(`/api/sale/documents/${doc.id}`, { method: 'DELETE' });
       notify?.(`ลบร่างเอกสาร ${doc.doc_number} เรียบร้อย`);
@@ -306,6 +409,8 @@ export default function SaleDocumentsPage({
       loadDocs();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -407,6 +512,16 @@ export default function SaleDocumentsPage({
             <button type="button" onClick={handleExportExcel} className="btn-secondary">
               <Download className="w-3.5 h-3.5 text-emerald-600" />
               ส่งออก Excel
+            </button>
+          )}
+          {canWrite && (section === 'bl' || section === 'billing') && (
+            <button
+              type="button"
+              onClick={openConsolidateBlPicker}
+              className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              + รวมใบแจ้งหนี้ (IV/TX) วางบิล
             </button>
           )}
           {canWrite && section === 'billing' && (
@@ -604,19 +719,31 @@ export default function SaleDocumentsPage({
             )}
 
             {canWrite && selectedPayIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const chosen = docs.filter((item) => selectedPayIds.includes(item.id));
-                  if (chosen.length === 0) return;
-                  setMultiPayDocs(chosen);
-                  setPayDoc(chosen[0]);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-              >
-                <Banknote className="w-3.5 h-3.5" />
-                รับชำระรวม ({selectedPayIds.length} บิล)
-              </button>
+              <>
+                {['iv', 'tx', 'invoices'].includes(section) && (
+                  <button
+                    type="button"
+                    onClick={openConsolidateBlFromSelected}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    วางบิลรวม ({selectedPayIds.length} บิล)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosen = docs.filter((item) => selectedPayIds.includes(item.id));
+                    if (chosen.length === 0) return;
+                    setMultiPayDocs(chosen);
+                    setPayDoc(chosen[0]);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                >
+                  <Banknote className="w-3.5 h-3.5" />
+                  รับชำระรวม ({selectedPayIds.length} บิล)
+                </button>
+              </>
             )}
           </div>
 
@@ -766,10 +893,11 @@ export default function SaleDocumentsPage({
                   const isQtApproved =
                     d.doc_type !== 'QT' ||
                     d.approval_status === 'approved' ||
-                    d.status === 'อนุมัติแล้ว' ||
-                    d.status === 'แปลงเอกสารแล้ว';
+                    d.status === 'อนุมัติแล้ว';
                   const hasSchedules = Number(d.schedule_count) > 0;
-                  const rawTargets = d.status !== 'ยกเลิก' && isQtApproved ? meta.convertTargets : [];
+                  const isAlreadyConverted =
+                    (d.doc_type === 'QT' || d.doc_type === 'SO') && d.status === 'แปลงเอกสารแล้ว';
+                  const rawTargets = d.status !== 'ยกเลิก' && !isAlreadyConverted && isQtApproved ? meta.convertTargets : [];
                   const convertTargets = rawTargets.filter((t) => {
                     if (hasSchedules && ['QT', 'SO'].includes(d.doc_type) && t.type !== 'SO') return false;
                     if (d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(t.type)) return false;
@@ -1206,6 +1334,155 @@ export default function SaleDocumentsPage({
                 <button type="submit" className="btn-soft-rose">
                   ยืนยันยกเลิกเอกสาร
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {consolidateBlModal && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="รวมใบแจ้งหนี้วางบิล">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full mx-4 overflow-hidden animate-modal-in">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+                  รวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL)
+                </h3>
+                <p className="text-[11px] text-slate-600 mt-0.5">เลือกลูกค้าและใบแจ้งหนี้ที่ค้างชำระเพื่อออกใบวางบิลรวม</p>
+              </div>
+              <button type="button" onClick={() => setConsolidateBlModal(null)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmConsolidateBl} className="p-5 space-y-4">
+              {consolidateBlModal.loadingUnpaid ? (
+                <div className="py-8 text-center text-xs text-slate-400">กำลังโหลดใบแจ้งหนี้ค้างชำระ...</div>
+              ) : (
+                <>
+                  {consolidateBlModal.mode === 'picker' && (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">เลือกลูกค้า / หน่วยงาน</label>
+                      <select
+                        value={consolidateBlModal.customerName}
+                        onChange={(e) =>
+                          setConsolidateBlModal((prev) => ({
+                            ...prev,
+                            customerName: e.target.value,
+                            selectedIds: []
+                          }))
+                        }
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
+                      >
+                        {[...new Set(consolidateBlModal.availableDocs.map((d) => d.customer_name))].map((cname) => (
+                          <option key={cname} value={cname}>
+                            {cname}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                          <th className="py-2 px-3 w-10 text-center">เลือก</th>
+                          <th className="py-2 px-3">เลขที่เอกสาร</th>
+                          <th className="py-2 px-3">วันที่</th>
+                          <th className="py-2 px-3 text-right">ยอดค้างวางบิล</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {consolidateBlModal.availableDocs
+                          .filter((d) => !consolidateBlModal.customerName || d.customer_name === consolidateBlModal.customerName)
+                          .map((d) => {
+                            const checked = consolidateBlModal.selectedIds.includes(d.id);
+                            return (
+                              <tr key={d.id} className="hover:bg-slate-50">
+                                <td className="py-2 px-3 text-center">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) => {
+                                      setConsolidateBlModal((prev) => ({
+                                        ...prev,
+                                        selectedIds: e.target.checked
+                                          ? [...prev.selectedIds, d.id]
+                                          : prev.selectedIds.filter((x) => x !== d.id)
+                                      }));
+                                    }}
+                                    className="rounded border-slate-300 text-indigo-600"
+                                  />
+                                </td>
+                                <td className="py-2 px-3 font-mono font-semibold text-slate-800">{d.doc_number}</td>
+                                <td className="py-2 px-3 text-slate-600">{formatThaiDate(d.doc_date)}</td>
+                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                                  ฿{formatCurrency(d.balance_due)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">วันที่วางบิล</label>
+                      <input
+                        type="date"
+                        required
+                        value={consolidateBlModal.doc_date}
+                        onChange={(e) => setConsolidateBlModal((prev) => ({ ...prev, doc_date: e.target.value }))}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">วันนัดรับชำระ / ครบกำหนด</label>
+                      <input
+                        type="date"
+                        required
+                        value={consolidateBlModal.due_date}
+                        onChange={(e) => setConsolidateBlModal((prev) => ({ ...prev, due_date: e.target.value }))}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ</label>
+                    <input
+                      type="text"
+                      value={consolidateBlModal.notes}
+                      onChange={(e) => setConsolidateBlModal((prev) => ({ ...prev, notes: e.target.value }))}
+                      placeholder="เช่น นัดรับเช็ควันศุกร์ / วางบิลรอบเดือน..."
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <div className="text-xs text-slate-600">
+                  เลือก <strong>{consolidateBlModal.selectedIds.length}</strong> บิล • ยอดวางบิลรวม{' '}
+                  <strong className="text-indigo-700 font-mono">
+                    ฿
+                    {formatCurrency(
+                      consolidateBlModal.availableDocs
+                        .filter((d) => consolidateBlModal.selectedIds.includes(d.id))
+                        .reduce((s, d) => s + Number(d.balance_due || 0), 0)
+                    )}
+                  </strong>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setConsolidateBlModal(null)} className="btn-secondary">
+                    ยกเลิก
+                  </button>
+                  <button type="submit" disabled={saving || consolidateBlModal.selectedIds.length === 0} className="btn-primary bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40">
+                    สร้างใบวางบิล (BL)
+                  </button>
+                </div>
               </div>
             </form>
           </div>

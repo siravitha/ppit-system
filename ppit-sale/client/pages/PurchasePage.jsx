@@ -50,6 +50,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   const [bankAccounts, setBankAccounts] = useState([]);
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -195,7 +196,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
 
   async function handleSaveMultiBillPv(e) {
     e.preventDefault();
-    if (!pvModal) return;
+    if (!pvModal || saving) return;
     const allocs = Object.entries(pvModal.selected)
       .filter(([, v]) => v && v.checked && Number(v.amount) > 0)
       .map(([id, v]) => ({
@@ -212,6 +213,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
         : pvModal.payment_method === 'เช็คสั่งจ่าย'
         ? pvModal.payment_details.check_no
         : pvModal.payment_details.cash_receiver;
+    setSaving(true);
     try {
       const res = await apiRequest('/api/purchase/payment-vouchers', {
         method: 'POST',
@@ -231,6 +233,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       loadDocs();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -289,8 +293,10 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   }
 
   async function handleConvertPr(pr, targetType) {
+    if (saving) return;
     const label = targetType === 'WO' ? 'ใบสั่งจ้างเหมาช่วง (WO)' : 'ใบสั่งซื้อ (PO)';
     if (!window.confirm(`ต้องการแปลงใบขอซื้อ ${pr.doc_number} เป็น ${label} หรือไม่?`)) return;
+    setSaving(true);
     try {
       const res = await apiRequest(`/api/purchase/documents/${pr.id}/convert`, {
         method: 'POST',
@@ -302,11 +308,15 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       notifyCentralUpdate('SALE_DOCS');
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleConvertPoToExp(po) {
+    if (saving) return;
     if (!window.confirm(`ต้องการแปลงใบสั่งซื้อ ${po.doc_number} เป็นบิลค่าใช้จ่าย (EXP) พร้อมลงบัญชีและภาษีซื้อหรือไม่?`)) return;
+    setSaving(true);
     try {
       const res = await apiRequest(`/api/purchase/documents/${po.id}/convert`, { method: 'POST', body: { target_type: 'EXP' } });
       notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย`);
@@ -315,6 +325,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       notifyCentralUpdate('SALE_DOCS');
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -337,7 +349,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
 
   async function handleConfirmPay(e) {
     e.preventDefault();
-    if (!payTarget) return;
+    if (!payTarget || saving) return;
+    setSaving(true);
     try {
       const paymentDetails = {
         source_bank: payForm.source_bank,
@@ -384,6 +397,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       loadDocs();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -876,10 +891,10 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                             ตรวจรับ
                           </button>
                         )}
-                        {canWrite && ['PO', 'WO'].includes(d.doc_type) && !['ยกเลิก', 'รับของ/ตั้งหนี้แล้ว'].includes(d.status) && (
+                        {canWrite && ['PO', 'WO'].includes(d.doc_type) && !['ยกเลิก', 'รับบางส่วน', 'รับครบแล้ว', 'รับของ/ตั้งหนี้แล้ว'].includes(d.status) && (
                           <button
                             type="button"
-                            disabled={!isOrderApproved(d)}
+                            disabled={!isOrderApproved(d) || saving}
                             onClick={() => handleConvertPoToExp(d)}
                             title={isOrderApproved(d) ? 'แปลงเป็นบิลค่าใช้จ่าย (EXP)' : 'ต้องอนุมัติ PO/WO ก่อนจึงจะแปลงเป็นบิล (EXP) ได้'}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-35 disabled:cursor-not-allowed text-[11px] font-semibold cursor-pointer"
@@ -994,7 +1009,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                   <Ban className="w-3.5 h-3.5" /> ยกเลิกเอกสาร (Void)
                                 </button>
                               )}
-                              {canDelete && (d.status === 'ร่าง' || ['PR', 'PO', 'WO'].includes(d.doc_type)) && (
+                              {canDelete && d.status === 'ร่าง' && (
                                 <button
                                   type="button"
                                   onClick={() => {

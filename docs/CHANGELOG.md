@@ -1,8 +1,23 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 · รวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL) และปรับแบบพิมพ์ BL
+
+- เพิ่ม API `POST /api/sale/billing-notes/consolidate` (`saleRoutes.js`) รวมหลาย `IV/TX` ค้างชำระของลูกค้ารายเดียวกันเป็นใบวางบิล `BL` ใบเดียว โดยไม่นับลูกหนี้ `AR` ซ้ำ
+- เพิ่มปุ่ม **`+ รวมใบแจ้งหนี้ (IV/TX) วางบิล`** ในหน้า `ใบวางบิล (BL)` และปุ่ม **`วางบิลรวม (N บิล)`** ในหน้า `IV/TX` (`SaleDocumentsPage.jsx`)
+- ปรับแบบพิมพ์ **`ใบวางบิล (BILLING NOTE)`** (`SaleDocPrintModal.jsx`) ให้แสดงตารางเลขที่ใบแจ้งหนี้, ยอดตามบิล, ยอดวางบิล, วันนัดชำระ และช่องลงนามผู้รับวางบิล/ผู้วางบิล
+
+## 2026-12-16 · อุดจุดบอดและบัคทั้งระบบ (กันแปลง/จ่ายซ้ำ, คืนยอดตอน Void, สินค้าชุด, Period Lock, รายงานประจำ & ล็อกปุ่ม)
+
+- **ระบบขาย (`saleRoutes.js`)**: ลบ route `/api/sale/payments/batch` ที่ซ้ำ 3 ชุด, ย้ายการตรวจสถานะ/ยอดชำระ/การแปลงเอกสารเข้า `withImmediateTx`, กัน `doc_id` ซ้ำและยอดเกินใน `payments` / `payments/batch`, กันแปลง `SO` และ `IV->TX` และ `QT->BL/IV/TX/RC` ซ้ำ, ให้ `BL/IV/TX -> RC` ตัดยอดชำระจริง, ให้ `IV/TX -> CN` ลด `balance_due`, ยกเลิก `RC/IV/BL/TX` แล้วคืนยอด/JV/สถานะต้นทาง/งวดสัญญา, แก้สต็อกสินค้าชุด (`bundle`), และเพิ่ม `assertPeriodOpen`
+- **ระบบจัดซื้อ (`purchaseTaxRoutes.js`, `phase5Routes.js`)**: ย้ายตรวจซ้ำและยอดจ่ายเข้า `withImmediateTx`, กัน `purchase_doc_id` ซ้ำใน `PV` และหักยอด `petty_cash_funds`, กัน void `EXP` ที่ผูก `PV` พร้อมคืนสต็อกและสถานะ `PO`, รองรับ `EXP -> EXP_CN` และหักลบ `EXP_CN` ใน VAT/WHT, กันขอ/อนุมัติซ้ำหลัง `PO` รับของแล้ว
+- **คลังสินค้า & สาขา (`inventoryRoutes.js`, `branchWarehouseRoutes.js`)**: กันรับ `PO -> GR` เกินยอดและรับซ้ำเมื่อรับครบ, ย้าย `GR -> EXP` และ `void GR/DO` เข้า `withImmediateTx`, กัน `void GR` ที่ลงบิล `EXP` แล้ว, แก้ `COGS` สินค้าชุดใน `DO` และกันใช้ `S/N` ซ้ำ, กันตั้งยอดยกมา COA ซ้ำวันเดียวกัน, กัน POS สต็อกติดลบ และเพิ่ม `assertPeriodOpen`
+- **บัญชี, การเงิน & รายงาน (`accountingEngine.js`, `accountingRoutes.js`, `financeAdvancedRoutes.js`, `periodicReportRoutes.js`)**: เพิ่ม `assertPeriodOpen` ใน `voidSourceJournals`, กัน void JV ซ้ำ, กัน `BL` ที่ออก `IV` แล้วใน AR Aging, แก้ลบสินทรัพย์ให้ void JV ค่าเสื่อมจริง, ย้าย `cash-advances` `disburse`/`settle` เข้า `withImmediateTx`, แก้ query เงินประกันผลงานและกัน `TX` จาก `IV` ในรายงานประจำ
+- **Frontend (`InventoryPage.jsx`, `SaleDocumentsPage.jsx`, `PurchasePage.jsx`, `FinanceAdvancedPage.jsx`)**: เพิ่ม `saving` lock กันกดซ้ำ, เรียก `loadData()` หลัง `GR -> EXP`, ซ่อนปุ่มแปลง/ลงบิลที่ทำไปแล้ว, จำกัดปุ่มลบเฉพาะสถานะ `ร่าง`
+
 ## 2026-12-16 · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี) และส่งออก Excel 3 ชีต
 
-- เพิ่มตาราง `periodic_report_items`, API `periodicReportRoutes.js` และหน้า `PeriodicReportPage.jsx` ภายใต้หมวดใหม่ **`11. รายงานประจำ`** (`รายงานประจำวัน`, `รายงานประจำสัปดาห์`, `รายงานประจำเดือน`, `รายงานประจำปี`) สรุปฐานะลูกหนี้-ธนาคาร-ค้ำประกัน-เจ้าหนี้-เงินกู้เปรียบเทียบงวดก่อน พร้อมทะเบียนงานเช่า-รายละเอียดรายงวด และส่งออก Excel 3 ชีต
+- เพิ่มตัวกันลงบิล `EXP` ซ้ำจากใบรับสินค้า (`GR`) ทั้งฝั่ง API (`POST /api/inventory/receipts/:id/create-expense` คืน `409` เมื่อมีบิล `EXP` ที่ยังไม่ยกเลิกแล้ว) และฝั่งหน้าเว็บ (`InventoryPage.jsx` ซ่อนปุ่ม `ลงบิล EXP` และแสดงป้าย `ลงบิล EXP-xxx`)
+- เพิ่มตาราง `periodic_report_items`, API `periodicReportRoutes.js` และหน้า `PeriodicReportPage.jsx` ภายใต้หมวดใหม่ **`11. รายงานประจำ`** (`รายงานประจำวัน`, `รายงานประจำสัปดาห์`, `รายงานประจำเดือน`, `รายงานประจำปี`) สรุปฐานะลูกหนี้-ธนาคาร-ค้ำประกัน-เจ้าหนี้เปรียบเทียบงวดก่อน พร้อมทะเบียนงานเช่า-รายละเอียดรายงวด, แบบพิมพ์รายงาน A4 และส่งออก Excel 1 ชีต
 
 ## 2026-12-16 · ปรับเมนูบนแนวนอนและรองรับนำเข้า Bank Statement / eStatement หลายรูปแบบ
 

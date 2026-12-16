@@ -1,5 +1,25 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 16:40 เวลาไทย · เพิ่มระบบรวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL) และปรับแบบพิมพ์ BL
+
+- **งานที่เสร็จ**:
+  1. เพิ่ม `POST /api/sale/billing-notes/consolidate` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) สำหรับรวมหลายใบแจ้งหนี้/ใบกำกับภาษี (`IV`/`TX`) ที่ค้างชำระของลูกค้ารายเดียวกันเป็นใบวางบิลเดียว (`BL`) โดยตั้ง `balance_due = 0` และแท็ก `[CONSOLIDATED_BL]` เพื่อไม่ให้นับลูกหนี้ซ้ำใน AR Aging / รายงานประจำ พร้อมกันแปลง `BL` รวมไปเป็น `IV`/`TX` ซ้ำ
+  2. เพิ่มปุ่ม **`+ รวมใบแจ้งหนี้ (IV/TX) วางบิล`** ในหน้า `ใบวางบิล (BL)` และปุ่ม **`วางบิลรวม (N บิล)`** เมื่อติ๊กเลือกหลายบิลในหน้า `IV` / `TX` ([SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)) พร้อม Modal กำหนดวันที่วางบิล, วันนัดรับชำระ และหมายเหตุ
+  3. ปรับแบบพิมพ์ **`ใบวางบิล (BILLING NOTE)`** ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ทั้งตัวอย่างบนจอและ A4 สำหรับพิมพ์ ให้แสดงหัวตาราง `เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร`, `ยอดตามบิล`, `ยอดวางบิล`, `วันนัดชำระ:` และช่องลงนาม `ผู้รับวางบิล` / `ผู้วางบิล`
+- **การตรวจสอบ**: `node --check ppit-sale/server/routes/saleRoutes.js`, `npm.cmd --prefix client run build` (`1769 modules`, `4.23s`), `C:\PPIT-Deploy-20261216-r15\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7592.57ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r15` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-16 16:30 เวลาไทย · อุดจุดบอดและบัคทั้งระบบ (กันแปลง/จ่ายซ้ำ, คืนยอดตอน Void, สินค้าชุด, Period Lock, รายงานประจำ & ล็อกปุ่ม)
+
+- **งานที่เสร็จ**:
+  1. **ระบบขาย ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js))**: ลบ route `/api/sale/payments/batch` ที่ซ้ำออก 3 ชุด; ย้ายการตรวจสถานะ/ยอดชำระ/การแปลงเอกสารเข้า `withImmediateTx`; กัน `doc_id` ซ้ำใน batch; ตรวจยอดชำระรวม `extraWht/extraRet/extraPen`; กันแปลง `SO/IV->TX/QT->BL,IV,TX,RC` ซ้ำ; ให้ `BL/IV/TX -> RC` สร้าง `sale_payments` และตัดยอดจริง; ให้ `IV/TX -> CN` ลด `balance_due`; ยกเลิก `RC/IV/BL/TX` แล้วคืนยอด `sale_payments`, JV, สถานะ `BL/QT/SO` และงวดสัญญา; แก้ตัดสต็อกสินค้าชุด (`bundle`) ให้อ่าน `bi.stock_qty`; เพิ่ม `assertPeriodOpen`
+  2. **ระบบจัดซื้อ ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js))**: ย้ายตรวจซ้ำและยอดจ่ายเข้า `withImmediateTx`; กัน `purchase_doc_id` ซ้ำใน `PV` และหักยอด `petty_cash_funds`; กัน void `EXP` ที่มี `PV` ผูกอยู่ พร้อมคืนสต็อกและสถานะ `PO`; รองรับ `EXP -> EXP_CN` และหักลบ `EXP_CN` ในรายงาน VAT/WHT; กันขอ/อนุมัติซ้ำหลัง `PO` รับของแล้ว
+  3. **คลังสินค้า & สาขา ([inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js), [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js))**: กันรับ `PO -> GR` เกินจำนวนและรับซ้ำเมื่อรับครบ; ย้าย `GR -> EXP` และ `void GR/DO` เข้า `withImmediateTx`; กัน `void GR` ที่ลงบิล `EXP` แล้ว; แก้ `COGS` สินค้าชุดใน `DO` และกันใช้ `S/N` ซ้ำ; กันตั้งยอดยกมา COA ซ้ำวันเดียวกันและกัน POS ตัดสต็อกติดลบ; เพิ่ม `assertPeriodOpen`
+  4. **บัญชี, การเงิน & รายงาน ([accountingEngine.js](../server/accountingEngine.js), [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js), [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js), [periodicReportRoutes.js](../ppit-sale/server/routes/periodicReportRoutes.js))**: เพิ่ม `assertPeriodOpen` ใน `voidSourceJournals`; กัน void JV ซ้ำและกัน `BL` ที่ออก `IV` แล้วใน AR Aging; แก้ลบสินทรัพย์ให้ void JV ค่าเสื่อมจริง; ย้าย `cash-advances` `disburse`/`settle` เข้า `withImmediateTx` และกันเคลียร์เกินยอดเบิก; แก้ query `project_retention_transactions` (`transaction_type/amount_satang/transaction_date`) และกัน `TX` จาก `IV` ในรายงานประจำ
+  5. **Frontend ([InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx), [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx))**: เพิ่ม `saving` lock กันกดซ้ำ, เรียก `loadData()` หลัง `GR -> EXP`, ซ่อนปุ่มแปลง `QT/SO` และปุ่ม `ลงบิล` ของ `PO` ที่รับของแล้ว, จำกัดปุ่มลบเฉพาะ `ร่าง`
+- **การตรวจสอบ**: `node --check` ผ่านทั้ง 9 ไฟล์ Backend, `npm.cmd --prefix client run build` (`1769 modules`, `4.34s`) และ `git diff --check` ผ่าน; สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r14\ppit-release.tar.gz`, อัปโหลดขึ้น VM (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`, `7567.32ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r14` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
 ## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี) และปรับปรุง Auto-Match
 
 - **งานที่เสร็จ**:
@@ -10,8 +30,8 @@
      - `GET /api/sale/periodic-report/export`: ส่งออก Excel 3 ชีต (`สรุปฐานะ`, `งานเช่าทั้งหมด`, `รายละเอียดรายงวด`)
   3. สร้าง [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx) และเพิ่มหมวด **`11. รายงานประจำ`** (`รายงานประจำวัน`, `รายงานประจำสัปดาห์`, `รายงานประจำเดือน`, `รายงานประจำปี`) ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [i18n.js](../client/src/utils/i18n.js)
   4. ปรับ `POST /api/finance/bank-transactions/auto-match` ใน [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js) ให้จับคู่ใบเสร็จ `RC` (รวมหลายบิล), `PV` และขยายช่วงวันที่เป็น `±30 วัน`
-- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.31s`), `git diff --check` ผ่าน; เพิ่มปุ่มและแบบพิมพ์รายงาน A4 (`handlePrintReport` ใน `PeriodicReportPage.jsx`), สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r12\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
-- **งานค้าง**: รอผล `install-release.cjs --test` (`r12`) และรัน `sudo` สลับเวอร์ชันบน VM
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.59s`), `git diff --check` ผ่าน; เพิ่มตัวกันลงบิล `EXP` ซ้ำจากใบรับสินค้า `GR` (`inventoryRoutes.js` + `InventoryPage.jsx`), สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r13\ppit-release.tar.gz`, อัปโหลดขึ้น VM (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`, `7625.96ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r13` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
 
 ## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิลพร้อมกัน + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
 

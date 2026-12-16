@@ -694,55 +694,88 @@ function registerPurchaseTaxRoutes(app) {
   app.post('/api/purchase/documents/:id/convert', ...requireWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const src = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(id);
-      if (!src) return res.status(404).json({ error: 'ไม่พบเอกสารต้นทาง' });
-      if (!['PR', 'PO', 'WO'].includes(src.doc_type)) {
-        return res.status(400).json({ error: 'แปลงเอกสารได้เฉพาะจากใบขอซื้อ (PR), ใบสั่งซื้อ (PO) หรือใบสั่งจ้างเหมาช่วง (WO) เท่านั้น' });
-      }
-      if (src.status === 'ยกเลิก') return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถแปลงได้' });
-
       const b = req.body || {};
       const docDate = String(b.doc_date || todayYmd()).trim();
       assertPeriodOpen(docDate);
-      const srcItems = db.prepare(`SELECT * FROM purchase_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
 
-      let targetType;
-      if (src.doc_type === 'PR') {
-        targetType = b.target_type === 'WO' ? 'WO' : 'PO';
-        const existingOrder = db
-          .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('PO', 'WO') AND status != 'ยกเลิก' LIMIT 1`)
-          .get(id);
-        if (existingOrder) {
-          return res.status(409).json({ error: `ใบขอซื้อนี้ถูกแปลงเป็น ${existingOrder.doc_number} ไปแล้ว` });
-        }
-      } else {
-        if (!isPurchaseOrderApproved(src)) {
-          return res.status(409).json({
-            error: `เอกสาร ${src.doc_number} ยังไม่ได้รับการอนุมัติ (${src.status}) กรุณาขออนุมัติและอนุมัติก่อนแปลงเป็นบิลค่าใช้จ่าย`
-          });
-        }
-        targetType = b.target_type === 'AP' ? 'AP' : 'EXP';
-        const existingExp = db
-          .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
-          .get(id);
-        if (existingExp) {
-          return res.status(409).json({ error: `เอกสาร ${src.doc_number} ถูกแปลงเป็นบิลค่าใช้จ่าย (${existingExp.doc_number}) ไปแล้ว` });
-        }
-      }
-
-      const isPrToOrder = src.doc_type === 'PR';
-      const targetStatus = isPrToOrder ? 'ร่าง' : 'รอชำระ';
-      const targetApprovalStatus = isPrToOrder ? 'draft' : 'approved';
-      const partnerId = b.partner_id !== undefined ? resolveValidPartnerId(b.partner_id) : src.partner_id;
-      const vendorName = String(b.vendor_name || src.vendor_name || 'รอคัดเลือกผู้ขาย').trim();
-      const vendorTaxId = String(b.vendor_tax_id ?? src.vendor_tax_id ?? '').trim();
-      const vendorBranch = String(b.vendor_branch ?? src.vendor_branch ?? 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่';
-      const vendorAddress = String(b.vendor_address ?? src.vendor_address ?? '').trim();
-      const taxInvNo = String(b.tax_invoice_no || '').trim();
-      const taxInvDate = String(b.tax_invoice_date || '').trim() || (taxInvNo ? docDate : '');
-      const taxPeriod = String(b.tax_period || '').trim() || (taxInvDate || docDate).slice(0, 7);
-
+      let srcDocNumber = '';
       const newId = withImmediateTx(() => {
+        const src = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(id);
+        if (!src) {
+          const err = new Error('ไม่พบเอกสารต้นทาง');
+          err.statusCode = 404;
+          throw err;
+        }
+        srcDocNumber = src.doc_number;
+        if (!['PR', 'PO', 'WO', 'EXP', 'AP'].includes(src.doc_type)) {
+          const err = new Error('แปลงเอกสารได้เฉพาะจากใบขอซื้อ (PR), ใบสั่งซื้อ (PO), ใบสั่งจ้างเหมาช่วง (WO) หรือบิลค่าใช้จ่าย (EXP/AP) เท่านั้น');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (src.status === 'ยกเลิก') {
+          const err = new Error('เอกสารที่ยกเลิกแล้วไม่สามารถแปลงได้');
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const srcItems = db.prepare(`SELECT * FROM purchase_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
+
+        let targetType;
+        if (src.doc_type === 'PR') {
+          targetType = b.target_type === 'WO' ? 'WO' : 'PO';
+          const existingOrder = db
+            .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('PO', 'WO') AND status != 'ยกเลิก' LIMIT 1`)
+            .get(id);
+          if (existingOrder || src.status === 'ดำเนินการแล้ว') {
+            const err = new Error(
+              existingOrder
+                ? `ใบขอซื้อนี้ถูกแปลงเป็น ${existingOrder.doc_number} ไปแล้ว`
+                : 'ใบขอซื้อนี้ถูกแปลงเป็นเอกสารอื่นไปแล้ว'
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+        } else if (['PO', 'WO'].includes(src.doc_type)) {
+          if (!isPurchaseOrderApproved(src)) {
+            const err = new Error(`เอกสาร ${src.doc_number} ยังไม่ได้รับการอนุมัติ (${src.status}) กรุณาขออนุมัติและอนุมัติก่อนแปลงเป็นบิลค่าใช้จ่าย`);
+            err.statusCode = 409;
+            throw err;
+          }
+          targetType = b.target_type === 'AP' ? 'AP' : 'EXP';
+          const existingExp = db
+            .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
+            .get(id);
+          if (existingExp || src.status === 'รับของ/ตั้งหนี้แล้ว') {
+            const err = new Error(
+              existingExp
+                ? `เอกสาร ${src.doc_number} ถูกแปลงเป็นบิลค่าใช้จ่าย (${existingExp.doc_number}) ไปแล้ว`
+                : `เอกสาร ${src.doc_number} ถูกตั้งหนี้ไปแล้ว`
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+        } else {
+          if (b.target_type !== 'EXP_CN') {
+            const err = new Error('บิลค่าใช้จ่าย (EXP/AP) สามารถแปลงเป็นใบลดหนี้ซื้อ (EXP_CN) ได้เท่านั้น');
+            err.statusCode = 400;
+            throw err;
+          }
+          targetType = 'EXP_CN';
+        }
+
+        const isPrToOrder = src.doc_type === 'PR';
+        const isCn = targetType === 'EXP_CN';
+        const targetStatus = isPrToOrder ? 'ร่าง' : isCn ? 'ออกเอกสารแล้ว' : 'รอชำระ';
+        const targetApprovalStatus = isPrToOrder ? 'draft' : 'approved';
+        const partnerId = b.partner_id !== undefined ? resolveValidPartnerId(b.partner_id) : src.partner_id;
+        const vendorName = String(b.vendor_name || src.vendor_name || 'รอคัดเลือกผู้ขาย').trim();
+        const vendorTaxId = String(b.vendor_tax_id ?? src.vendor_tax_id ?? '').trim();
+        const vendorBranch = String(b.vendor_branch ?? src.vendor_branch ?? 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่';
+        const vendorAddress = String(b.vendor_address ?? src.vendor_address ?? '').trim();
+        const taxInvNo = String(b.tax_invoice_no || '').trim();
+        const taxInvDate = String(b.tax_invoice_date || '').trim() || (taxInvNo ? docDate : '');
+        const taxPeriod = String(b.tax_period || '').trim() || (taxInvDate || docDate).slice(0, 7);
+
         const docNumber = generateNextDocSequence(targetType, docDate);
         const ins = db
           .prepare(
@@ -790,7 +823,7 @@ function registerPurchaseTaxRoutes(app) {
             src.retention_rate || 0,
             src.retention_amount || 0,
             src.net_payable,
-            isPrToOrder ? 0 : src.net_payable,
+            isPrToOrder || isCn ? 0 : src.net_payable,
             src.notes,
             req.user.id
           );
@@ -818,11 +851,21 @@ function registerPurchaseTaxRoutes(app) {
           );
         }
 
-        const nextSrcStatus = isPrToOrder ? 'ดำเนินการแล้ว' : 'รับของ/ตั้งหนี้แล้ว';
-        db.prepare(`UPDATE purchase_documents SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-          nextSrcStatus,
-          src.id
-        );
+        if (!isCn) {
+          const nextSrcStatus = isPrToOrder ? 'ดำเนินการแล้ว' : 'รับของ/ตั้งหนี้แล้ว';
+          db.prepare(`UPDATE purchase_documents SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
+            nextSrcStatus,
+            src.id
+          );
+        } else {
+          const nextBal = round2(Math.max(0, Number(src.balance_due || 0) - Number(src.net_payable || 0)));
+          const nextStatus = nextBal <= 0.009 ? 'ปิดยอดด้วยใบลดหนี้' : src.status;
+          db.prepare(`UPDATE purchase_documents SET balance_due = ?, status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
+            nextBal,
+            nextStatus,
+            src.id
+          );
+        }
         if (!isPrToOrder) {
           autoPostPurchaseDocument(createdId, req.user);
         }
@@ -830,7 +873,7 @@ function registerPurchaseTaxRoutes(app) {
       });
 
       const created = buildPurchaseDetail(newId);
-      logActivity(req.user, 'CONVERT', 'purchase_documents', newId, `แปลง ${src.doc_number} → ${created.doc_number}`, req);
+      logActivity(req.user, 'CONVERT', 'purchase_documents', newId, `แปลง ${srcDocNumber} → ${created.doc_number}`, req);
       res.status(201).json({ data: created });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -841,20 +884,9 @@ function registerPurchaseTaxRoutes(app) {
   app.post('/api/purchase/documents/:id/pay', ...requireWrite, (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
-      const doc = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(id);
-      if (!doc) return res.status(404).json({ error: 'ไม่พบเอกสารซื้อ / ค่าใช้จ่าย' });
-      if (doc.status === 'ยกเลิก') return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถบันทึกจ่ายได้' });
-      if (doc.doc_type === 'PO') return res.status(400).json({ error: 'กรุณาแปลง PO เป็นบิลค่าใช้จ่าย (EXP) ก่อนจ่ายชำระ' });
-
       const b = req.body || {};
       const paymentDate = String(b.payment_date || todayYmd()).trim();
       assertPeriodOpen(paymentDate);
-
-      const amount = round2(Number(b.amount ?? doc.balance_due) || 0);
-      if (amount <= 0) return res.status(400).json({ error: 'กรุณาระบุจำนวนเงินจ่ายมากกว่า 0' });
-      if (amount > round2(doc.balance_due) + 0.01) {
-        return res.status(400).json({ error: `ยอดจ่าย (${amount}) เกินยอดคงเหลือ (${doc.balance_due})` });
-      }
 
       const method = String(b.payment_method || 'โอนเงินธนาคาร').trim();
       const paymentDetails =
@@ -889,17 +921,58 @@ function registerPurchaseTaxRoutes(app) {
         ...paymentDetails,
         method
       });
-      const nextPaid = round2((doc.paid_amount || 0) + amount);
-      const nextBal = round2(Math.max(0, round2(doc.net_payable) - nextPaid));
-      const nextStatus = nextBal <= 0.009 ? 'ชำระแล้ว' : 'ชำระบางส่วน';
-      const whtFormType =
-        String(b.wht_form_type || doc.wht_form_type || '').trim() ||
-        (doc.wht_amount > 0 ? (String(doc.vendor_tax_id || '').startsWith('0') ? 'PND53' : 'PND3') : '');
-      const whtCertNo =
-        doc.wht_cert_no ||
-        (doc.wht_amount > 0 ? generateNextWhtCertNo(paymentDate) : '');
+
+      let paidDocNumber = '';
+      let paidAmount = 0;
 
       withImmediateTx(() => {
+        const doc = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(id);
+        if (!doc) {
+          const err = new Error('ไม่พบเอกสารซื้อ / ค่าใช้จ่าย');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (doc.status === 'ยกเลิก') {
+          const err = new Error('เอกสารที่ยกเลิกแล้วไม่สามารถบันทึกจ่ายได้');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (!['EXP', 'AP'].includes(doc.doc_type)) {
+          const err = new Error('บันทึกจ่ายชำระได้เฉพาะบิลค่าใช้จ่าย (EXP / AP) เท่านั้น');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (doc.status === 'ร่าง') {
+          const err = new Error('ไม่สามารถจ่ายชำระบิลที่ยังอยู่ในสถานะร่างได้');
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const amount = round2(Number(b.amount ?? doc.balance_due) || 0);
+        if (amount <= 0) {
+          const err = new Error('กรุณาระบุจำนวนเงินจ่ายมากกว่า 0');
+          err.statusCode = 400;
+          throw err;
+        }
+        if (amount > round2(doc.balance_due) + 0.01) {
+          const err = new Error(`ยอดจ่าย (${amount}) เกินยอดคงเหลือ (${doc.balance_due})`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const nextPaid = round2((doc.paid_amount || 0) + amount);
+        const nextBal = round2(Math.max(0, round2(doc.net_payable) - nextPaid));
+        const nextStatus = nextBal <= 0.009 ? 'ชำระแล้ว' : 'ชำระบางส่วน';
+        const whtFormType =
+          String(b.wht_form_type || doc.wht_form_type || '').trim() ||
+          (doc.wht_amount > 0 ? (String(doc.vendor_tax_id || '').startsWith('0') ? 'PND53' : 'PND3') : '');
+        const whtCertNo =
+          doc.wht_cert_no ||
+          (doc.wht_amount > 0 ? generateNextWhtCertNo(paymentDate) : '');
+
+        paidDocNumber = doc.doc_number;
+        paidAmount = amount;
+
         db.prepare(
           `UPDATE purchase_documents
            SET paid_amount = ?, balance_due = ?, status = ?,
@@ -923,7 +996,7 @@ function registerPurchaseTaxRoutes(app) {
       });
 
       const updated = buildPurchaseDetail(id);
-      logActivity(req.user, 'PAY', 'purchase_documents', id, `จ่ายชำระ ${doc.doc_number} จำนวน ${amount} บาท`, req);
+      logActivity(req.user, 'PAY', 'purchase_documents', id, `จ่ายชำระ ${paidDocNumber} จำนวน ${paidAmount} บาท`, req);
       res.json({ data: updated });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
@@ -941,6 +1014,54 @@ function registerPurchaseTaxRoutes(app) {
 
       assertPeriodOpen(ex.doc_date);
       withImmediateTx(() => {
+        const fresh = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(id);
+        if (!fresh || fresh.status === 'ยกเลิก') {
+          const err = new Error('เอกสารนี้ถูกยกเลิกแล้ว');
+          err.statusCode = 409;
+          throw err;
+        }
+        if (['EXP', 'AP'].includes(fresh.doc_type)) {
+          const activePv = db
+            .prepare(
+              `SELECT pv.pv_number FROM payment_voucher_allocations a
+               JOIN payment_vouchers pv ON pv.id = a.pv_id
+               WHERE a.purchase_doc_id = ? AND pv.status != 'ยกเลิก' LIMIT 1`
+            )
+            .get(id);
+          if (activePv) {
+            const err = new Error(`ไม่สามารถยกเลิกบิลได้ เพราะถูกผูกกับใบสำคัญจ่าย ${activePv.pv_number} แล้ว กรุณายกเลิก PV ก่อน`);
+            err.statusCode = 409;
+            throw err;
+          }
+          const stockInMoves = db
+            .prepare(
+              `SELECT product_id, qty_change FROM product_stock_movements
+               WHERE ref_doc_type IN ('EXP', 'AP') AND ref_doc_no = ? AND movement_type = 'IN'`
+            )
+            .all(fresh.doc_number);
+          for (const mv of stockInMoves) {
+            const p = db.prepare(`SELECT stock_qty FROM products WHERE id = ?`).get(mv.product_id);
+            if (p) {
+              const nextQty = round2(Math.max(0, Number(p.stock_qty || 0) - Number(mv.qty_change || 0)));
+              db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(nextQty, mv.product_id);
+              db.prepare(
+                `INSERT INTO product_stock_movements (product_id, movement_type, qty_change, balance_after, unit_cost, ref_doc_type, ref_doc_no, notes, created_by)
+                 VALUES (?, 'OUT', ?, ?, 0, 'EXP_VOID', ?, ?, ?)`
+              ).run(mv.product_id, -round2(mv.qty_change || 0), nextQty, fresh.doc_number, `ยกเลิก ${fresh.doc_number}: ${reason}`, req.user.id);
+            }
+          }
+          if (fresh.source_po_id) {
+            const parentPo = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(fresh.source_po_id);
+            if (parentPo && parentPo.status === 'รับของ/ตั้งหนี้แล้ว') {
+              const otherExp = db
+                .prepare(`SELECT 1 FROM purchase_documents WHERE source_po_id = ? AND id != ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
+                .get(parentPo.id, id);
+              if (!otherExp) {
+                db.prepare(`UPDATE purchase_documents SET status = 'อนุมัติสั่งซื้อ', updated_at = datetime('now', 'localtime') WHERE id = ?`).run(parentPo.id);
+              }
+            }
+          }
+        }
         db.prepare(
           `UPDATE purchase_documents
            SET status = 'ยกเลิก', reason_text = ?, balance_due = 0,
@@ -1104,7 +1225,14 @@ function registerPurchaseTaxRoutes(app) {
         let grossSum = 0;
         let whtSum = 0;
 
+        const seenBillIds = new Set();
         for (const a of validAllocs) {
+          if (seenBillIds.has(a.purchase_doc_id)) {
+            const err = new Error('ห้ามเลือกบิลค่าใช้จ่ายซ้ำในใบสำคัญจ่ายเดียวกัน');
+            err.statusCode = 400;
+            throw err;
+          }
+          seenBillIds.add(a.purchase_doc_id);
           const bill = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(a.purchase_doc_id);
           if (!bill || !['EXP', 'AP'].includes(bill.doc_type)) {
             const err = new Error(`ไม่พบบิลค่าใช้จ่าย ID #${a.purchase_doc_id}`);
@@ -1130,6 +1258,22 @@ function registerPurchaseTaxRoutes(app) {
         }
 
         const netPaid = round2(Math.max(0, grossSum - whtSum));
+        if (pettyCashFundId) {
+          const fund = db.prepare(`SELECT * FROM petty_cash_funds WHERE id = ?`).get(pettyCashFundId);
+          if (!fund) {
+            const err = new Error('ไม่พบวงเงินสดย่อยที่ระบุ');
+            err.statusCode = 404;
+            throw err;
+          }
+          if (round2(fund.current_balance || 0) < netPaid - 0.01) {
+            const err = new Error(`ยอดเงินสดย่อยคงเหลือ (${fund.current_balance}) ไม่เพียงพอสำหรับจ่าย (${netPaid})`);
+            err.statusCode = 409;
+            throw err;
+          }
+          db.prepare(
+            `UPDATE petty_cash_funds SET current_balance = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
+          ).run(round2(Number(fund.current_balance || 0) - netPaid), pettyCashFundId);
+        }
         const pvNumber = String(b.pv_number || '').trim() || generateNextDocSequence('PV', pvDate);
         const whtFormType =
           String(b.wht_form_type || '').trim() ||
@@ -1263,19 +1407,27 @@ function registerPurchaseTaxRoutes(app) {
         `SELECT id, doc_type, doc_number, doc_date, tax_invoice_no, tax_invoice_date, tax_period,
                 vendor_name, vendor_tax_id, vendor_branch, price_before_vat, vat_amount, grand_total, vat_mode, status
          FROM purchase_documents
-         WHERE doc_type IN ('EXP', 'AP')
+         WHERE doc_type IN ('EXP', 'AP', 'EXP_CN')
            AND status NOT IN ('ร่าง', 'ยกเลิก')
            AND (tax_period = ? OR (tax_period = '' AND substr(doc_date, 1, 7) = ?))
            AND vat_mode != 'none'
            AND vat_amount > 0
          ORDER BY COALESCE(NULLIF(tax_invoice_date, ''), doc_date) ASC, id ASC`
       )
-      .all(p, p);
+      .all(p, p)
+      .map((r) => {
+        const sign = r.doc_type === 'EXP_CN' ? -1 : 1;
+        return {
+          ...r,
+          signed_base: round2(Number(r.price_before_vat || 0) * sign),
+          signed_vat: round2(Number(r.vat_amount || 0) * sign)
+        };
+      });
 
     const salesBase = round2(salesRows.reduce((s, r) => s + r.signed_base, 0));
     const outputVat = round2(salesRows.reduce((s, r) => s + r.signed_vat, 0));
-    const purchaseBase = round2(purchaseRows.reduce((s, r) => s + round2(r.price_before_vat), 0));
-    const inputVat = round2(purchaseRows.reduce((s, r) => s + round2(r.vat_amount), 0));
+    const purchaseBase = round2(purchaseRows.reduce((s, r) => s + r.signed_base, 0));
+    const inputVat = round2(purchaseRows.reduce((s, r) => s + r.signed_vat, 0));
     const netVat = round2(outputVat - inputVat);
 
     return {
@@ -1304,7 +1456,7 @@ function registerPurchaseTaxRoutes(app) {
     }
     const rows = db
       .prepare(
-        `SELECT d.id, d.doc_number, d.doc_date, d.payment_date, d.wht_cert_no, d.wht_form_type,
+        `SELECT d.id, d.doc_type, d.doc_number, d.doc_date, d.payment_date, d.wht_cert_no, d.wht_form_type,
                 d.wht_income_type, d.wht_rate, d.price_before_vat, d.wht_amount, d.net_payable,
                 d.vendor_name, d.vendor_tax_id, d.vendor_branch, d.vendor_address, c.contract_no
          FROM purchase_documents d
@@ -1312,7 +1464,8 @@ function registerPurchaseTaxRoutes(app) {
          ${where}
          ORDER BY COALESCE(NULLIF(d.payment_date, ''), d.doc_date) ASC, d.id ASC`
       )
-      .all(...params);
+      .all(...params)
+      .map((r) => ({ ...r, sign: r.doc_type === 'EXP_CN' ? -1 : 1 }));
 
     const pnd3Rows = rows.filter((r) => r.wht_form_type === 'PND3');
     const pnd53Rows = rows.filter((r) => r.wht_form_type !== 'PND3');
@@ -1321,8 +1474,8 @@ function registerPurchaseTaxRoutes(app) {
       rows,
       summary: {
         total_count: rows.length,
-        total_base: round2(rows.reduce((s, r) => s + round2(r.price_before_vat), 0)),
-        total_wht: round2(rows.reduce((s, r) => s + round2(r.wht_amount), 0)),
+        total_base: round2(rows.reduce((s, r) => s + round2(r.price_before_vat) * r.sign, 0)),
+        total_wht: round2(rows.reduce((s, r) => s + round2(r.wht_amount) * r.sign, 0)),
         pnd3_count: pnd3Rows.length,
         pnd3_wht: round2(pnd3Rows.reduce((s, r) => s + round2(r.wht_amount), 0)),
         pnd53_count: pnd53Rows.length,

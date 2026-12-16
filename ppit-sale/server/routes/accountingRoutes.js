@@ -924,6 +924,7 @@ function registerAccountingRoutes(app) {
       const id = parseInt(req.params.id, 10);
       const ex = db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(id);
       if (!ex) return res.status(404).json({ error: 'ไม่พบใบสำคัญลงบัญชี' });
+      if (ex.status === 'void') return res.status(409).json({ error: 'สมุดรายวันนี้ถูกยกเลิกแล้ว' });
       assertPeriodOpen(ex.entry_date);
       db.prepare(`UPDATE journal_entries SET status = 'void' WHERE id = ?`).run(id);
       logActivity(req.user, 'VOID', 'journal_entries', id, `ยกเลิกสมุดรายวัน ${ex.entry_no}`, req);
@@ -1353,6 +1354,7 @@ function registerAccountingRoutes(app) {
          LEFT JOIN projects pr ON d.project_id = pr.id
          WHERE d.doc_type IN ('IV', 'BL', 'TX')
            AND d.status NOT IN ('ร่าง', 'ยกเลิก', 'ชำระแล้ว')
+           AND NOT (d.doc_type = 'BL' AND d.status = 'ออกใบแจ้งหนี้แล้ว')
            AND d.balance_due > 0.01
          ORDER BY COALESCE(NULLIF(d.due_date,''), d.doc_date) ASC`
       )

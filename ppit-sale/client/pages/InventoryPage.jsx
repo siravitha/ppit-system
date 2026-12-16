@@ -47,6 +47,7 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
   const [movements, setMovements] = useState([]);
   const [serials, setSerials] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
@@ -145,8 +146,10 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
   }, [activeList, page, pageSize]);
 
   async function handleVoidGr(gr) {
+    if (saving) return;
     const reason = window.prompt(`ระบุเหตุผลการยกเลิกใบรับสินค้า ${gr.gr_number}:`, 'คีย์รับเข้าผิดรายการ');
     if (!reason || !reason.trim()) return;
+    setSaving(true);
     try {
       await apiRequest(`/api/inventory/receipts/${gr.id}/void`, { method: 'POST', body: { reason_text: reason.trim() } });
       notify?.(`ยกเลิก ${gr.gr_number} และปรับลดสต๊อคคืนแล้ว`);
@@ -155,17 +158,24 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
       loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleCreateExpenseFromGr(gr) {
+    if (saving) return;
     if (!window.confirm(`ต้องการสร้างบิลค่าใช้จ่าย (EXP) จากใบรับสินค้า ${gr.gr_number} หรือไม่?`)) return;
+    setSaving(true);
     try {
       const res = await apiRequest(`/api/inventory/receipts/${gr.id}/create-expense`, { method: 'POST', body: {} });
       notify?.(`สร้างบิลตั้งหนี้ ${res.data.doc_number} พร้อมลงบัญชีคู่แล้ว`);
       notifyCentralUpdate('SALE_DOCS');
+      loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -580,12 +590,19 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                           <button type="button" onClick={() => setPrintDoc({ mode: 'GR', doc: gr })} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer">
                             <Printer className="w-3.5 h-3.5" /> พิมพ์
                           </button>
+                          {gr.expense_doc_number && (
+                            <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-mono font-semibold">
+                              ลงบิล {gr.expense_doc_number}
+                            </span>
+                          )}
                           {canWrite && gr.status !== 'ยกเลิก' && (
                             <>
-                              <button type="button" onClick={() => handleCreateExpenseFromGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer">
-                                <Receipt className="w-3.5 h-3.5" /> ลงบิล EXP
-                              </button>
-                              <button type="button" onClick={() => handleVoidGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+                              {!gr.expense_doc_number && (
+                                <button type="button" disabled={saving} onClick={() => handleCreateExpenseFromGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-40 text-[11px] font-semibold cursor-pointer">
+                                  <Receipt className="w-3.5 h-3.5" /> ลงบิล EXP
+                                </button>
+                              )}
+                              <button type="button" disabled={saving} onClick={() => handleVoidGr(gr)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-40 text-[11px] font-semibold cursor-pointer">
                                 <Ban className="w-3.5 h-3.5" /> ยกเลิก
                               </button>
                             </>
