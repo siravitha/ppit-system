@@ -21,6 +21,7 @@ data/tessdata/
 data/*.log
 uploads/
 สัญญาจริง/
+paper2/
 .env
 .env.*
 .deploy.env

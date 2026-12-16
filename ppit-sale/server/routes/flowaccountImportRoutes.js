@@ -3,6 +3,7 @@ const path = require('path');
 const zlib = require('zlib');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
+const { PDFParse } = require('pdf-parse');
 const {
   db,
   logActivity,
@@ -97,6 +98,58 @@ function parseFlowAccountPdfFilename(entryName, zipFilename = '') {
   else if (/^SO/i.test(docNumber)) docType = 'SO';
 
   return { doc_number: docNumber, doc_type: docType, customer_name: customerName, subject };
+}
+
+async function extractFlowAccountPdfFinancials(buffer) {
+  let rawText = '';
+  let parser = null;
+  try {
+    parser = new PDFParse({ data: buffer });
+    const parsed = await parser.getText();
+    rawText = String(parsed?.text || '');
+  } catch {
+    return { doc_date: '', price_before_vat: 0, vat_amount: 0, grand_total: 0, wht_amount: 0, net_receivable: 0 };
+  } finally {
+    try {
+      await parser?.destroy?.();
+    } catch {}
+  }
+
+  // Normalize decomposed Thai Sara Am (e.g. คำานวณ -> คำนวณ, จำานวน -> จำนวน, ชำาระ -> ชำระ)
+  const text = rawText.replace(/ำา/g, 'ำ').replace(/\u0E4D\u0E32/g, 'ำ');
+
+  let docDate = '';
+  const dateMatch = text.match(/วันที่\s*(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dateMatch) {
+    let year = Number(dateMatch[3]);
+    if (year > 2400) year -= 543;
+    docDate = `${year}-${String(dateMatch[2]).padStart(2, '0')}-${String(dateMatch[1]).padStart(2, '0')}`;
+  }
+
+  const parseMoney = (regex) => {
+    const m = text.match(regex);
+    if (!m) return 0;
+    const num = Number(String(m[1]).replace(/,/g, ''));
+    return Number.isFinite(num) ? round2(num) : 0;
+  };
+
+  const priceBeforeVat = parseMoney(/(?:รวมเป็นเงิน|มูลค่าที่คำนวณภาษี|ผลต่าง|มูลค่าที่ถูกต้อง)\s*([0-9,]+\.\d{2})/);
+  const vatAmount = parseMoney(/ภาษีมูลค่าเพิ่ม(?:\s*7%)?\s*([0-9,]+\.\d{2})/);
+  let grandTotal = parseMoney(/(?:จำนวนเงินรวมทั้งสิ้น|ราคารวมทั้งสิ้น|ยอดรวมทั้งสิ้น|รวมทั้งสิ้น|ยอดชำระ)\s*([0-9,]+\.\d{2})/);
+  if (!grandTotal && (priceBeforeVat > 0 || vatAmount > 0)) {
+    grandTotal = round2(priceBeforeVat + vatAmount);
+  }
+  const whtAmount = parseMoney(/หักภาษี\s*ณ\s*ที่จ่าย(?:ทั้งสิ้น)?\s*([0-9,]+\.\d{2})/);
+  const netReceivable = round2(Math.max(0, grandTotal - whtAmount));
+
+  return {
+    doc_date: docDate,
+    price_before_vat: priceBeforeVat || round2(Math.max(0, grandTotal - vatAmount)),
+    vat_amount: vatAmount,
+    grand_total: grandTotal,
+    wht_amount: whtAmount,
+    net_receivable: netReceivable
+  };
 }
 
 const JOURNAL_TYPE_MAP = {
@@ -625,6 +678,14 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
       const parsedFiles = await parseUploadedFiles(files);
       const analysis = analyzeParsedData(parsedFiles);
 
+      // Extract real dates & totals from PDFs before DB transaction
+      for (const pf of parsedFiles) {
+        if (pf.kind !== 'pdf_zip') continue;
+        for (const pdf of pf.pdfs) {
+          pdf.financials = await extractFlowAccountPdfFinancials(pdf.buffer);
+        }
+      }
+
       // Always create a safety backup before bulk migration
       const safety = await backup.createBackup('pre-import', req.user);
 
@@ -811,13 +872,31 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         if (hasPdfZip && !fs.existsSync(FLOWACCOUNT_UPLOAD_DIR)) {
           fs.mkdirSync(FLOWACCOUNT_UPLOAD_DIR, { recursive: true });
         }
+        const checkSaleDocFull = db.prepare(`SELECT id, status, grand_total FROM sale_documents WHERE doc_number = ?`);
         const updateArchivePdf = db.prepare(`UPDATE sale_documents SET archive_pdf_path = ? WHERE id = ?`);
+        const updateArchivePdfWithFinancials = db.prepare(
+          `UPDATE sale_documents
+           SET archive_pdf_path = ?,
+               doc_date = CASE WHEN ? <> '' THEN ? ELSE doc_date END,
+               vat_mode = ?,
+               vat_rate = ?,
+               subtotal = ?,
+               price_before_vat = ?,
+               vat_amount = ?,
+               grand_total = ?,
+               wht_amount = ?,
+               net_receivable = ?,
+               paid_amount = ?
+           WHERE id = ?`
+        );
         const insertArchiveDoc = db.prepare(
           `INSERT INTO sale_documents (
              doc_type, doc_number, doc_date, status, partner_id,
              customer_name, subject, vat_mode, vat_rate,
+             subtotal, price_before_vat, vat_amount, grand_total, wht_amount,
+             net_receivable, paid_amount, balance_due,
              archive_pdf_path, notes, created_by
-           ) VALUES (?, ?, ?, 'ประวัติจาก FlowAccount', ?, ?, ?, 'none', 0, ?, ?, ?)`
+           ) VALUES (?, ?, ?, 'ประวัติจาก FlowAccount', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
         );
         const todayYmd = new Date().toISOString().slice(0, 10);
 
@@ -829,23 +908,61 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
             fs.writeFileSync(path.join(FLOWACCOUNT_UPLOAD_DIR, outName), pdf.buffer);
             const relPath = `uploads/flowaccount/${outName}`;
 
-            const existing = checkSaleDoc.get(pdf.doc_number);
+            const fin = pdf.financials || { doc_date: '', price_before_vat: 0, vat_amount: 0, grand_total: 0, wht_amount: 0, net_receivable: 0 };
+            const vatMode = fin.vat_amount > 0 ? 'exclusive' : 'none';
+            const vatRate = fin.vat_amount > 0 ? 7 : 0;
+            const docDate = fin.doc_date || todayYmd;
+
+            const existing = checkSaleDocFull.get(pdf.doc_number);
             if (existing) {
-              updateArchivePdf.run(relPath, existing.id);
+              if ((existing.status === 'ประวัติจาก FlowAccount' || Number(existing.grand_total) === 0) && fin.grand_total > 0) {
+                updateArchivePdfWithFinancials.run(
+                  relPath,
+                  fin.doc_date || '',
+                  docDate,
+                  vatMode,
+                  vatRate,
+                  fin.price_before_vat,
+                  fin.price_before_vat,
+                  fin.vat_amount,
+                  fin.grand_total,
+                  fin.wht_amount,
+                  fin.net_receivable,
+                  fin.net_receivable,
+                  existing.id
+                );
+              } else {
+                updateArchivePdf.run(relPath, existing.id);
+              }
               imported.pdf_attached++;
             } else {
               const pKey = pdf.customer_name.trim().toLowerCase();
               const partnerId = partnerIdByName.get(pKey) || null;
-              insertArchiveDoc.run(
+              const resArchive = insertArchiveDoc.run(
                 pdf.doc_type,
                 pdf.doc_number,
-                todayYmd,
+                docDate,
                 partnerId,
                 pdf.customer_name,
                 pdf.subject || '',
+                vatMode,
+                vatRate,
+                fin.price_before_vat,
+                fin.price_before_vat,
+                fin.vat_amount,
+                fin.grand_total,
+                fin.wht_amount,
+                fin.net_receivable,
+                fin.net_receivable,
                 relPath,
                 'นำเข้าไฟล์ PDF ต้นฉบับจาก FlowAccount (ไม่ลง GL ซ้ำ)',
                 req.user?.id || null
+              );
+              insertSaleItem.run(
+                resArchive.lastInsertRowid,
+                pdf.subject || `เอกสารจาก FlowAccount ${pdf.doc_number}`,
+                fin.price_before_vat || fin.grand_total,
+                fin.price_before_vat || fin.grand_total
               );
               imported.pdf_archived++;
             }
