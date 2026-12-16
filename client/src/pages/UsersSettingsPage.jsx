@@ -3472,6 +3472,18 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   >
                     {selectedResetKeys.length === resetCategories.length && resetCategories.length > 0 ? 'ยกเลิกเลือกทั้งหมด' : 'เลือกทุกหัวข้อ'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const saleKeys = resetCategories
+                        .filter((c) => String(c.group || '').startsWith('PPIT Sale') || c.key === 'products')
+                        .map((c) => c.key);
+                      setSelectedResetKeys(saleKeys);
+                    }}
+                    className="px-2.5 py-1 text-xs font-medium rounded-xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 cursor-pointer"
+                  >
+                    เลือกเฉพาะ PPIT Sale ทั้งหมด
+                  </button>
                   <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
@@ -3490,6 +3502,13 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-40 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> ล้างที่เลือก ({selectedResetKeys.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openResetModal('all_sale', ['all_sale'])}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-orange-600 text-white hover:bg-orange-700 cursor-pointer shadow-xs"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> ล้างข้อมูลระบบ Sale ทั้งหมด
                   </button>
                   <button
                     type="button"
@@ -3921,7 +3940,11 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               <div className="flex items-center gap-2 text-rose-800">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
                 <h3 className="font-bold text-base">
-                  {resetModal.mode === 'all' ? 'ยืนยันการล้างข้อมูลทั้งหมด' : 'ยืนยันการล้างข้อมูลที่เลือก'}
+                  {resetModal.mode === 'all'
+                    ? 'ยืนยันการล้างข้อมูลทั้งหมด'
+                    : resetModal.mode === 'all_sale'
+                    ? 'ยืนยันการล้างข้อมูลระบบ PPIT Sale ทั้งหมด'
+                    : 'ยืนยันการล้างข้อมูลที่เลือก'}
                 </h3>
               </div>
               <button
@@ -3939,6 +3962,8 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 <ul className="space-y-1.5 bg-slate-50 border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto">
                   {(resetModal.keys.includes('all')
                     ? resetCategories.filter((c) => c.key !== 'ai_embeddings')
+                    : resetModal.keys.includes('all_sale')
+                    ? resetCategories.filter((c) => String(c.group || '').startsWith('PPIT Sale') || c.key === 'products')
                     : resetCategories.filter((c) => resetModal.keys.includes(c.key))
                   ).map((cat) => (
                     <li key={cat.key} className="flex items-center justify-between gap-2 text-xs">

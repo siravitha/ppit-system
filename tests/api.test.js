@@ -3722,7 +3722,7 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(p360Xl.status, 200);
   });
 
-  await t.test('27. System Data Reset (All 15 categories: single & full reset without FK errors)', async () => {
+  await t.test('27. System Data Reset (All 16 categories: single, Sale-all & full reset without FK errors)', async () => {
     const login = await (
       await fetch(`${BASE}/api/auth/login`, {
         method: 'POST',
@@ -3732,13 +3732,13 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     ).json();
     const h = { Authorization: `Bearer ${login.token}`, 'Content-Type': 'application/json' };
 
-    // 1. Summary returns all 15 categories with group metadata
+    // 1. Summary returns all 16 categories with group metadata
     const sumRes = await fetch(`${BASE}/api/admin/data-reset/summary`, { headers: h });
     assert.equal(sumRes.status, 200);
     const sum = await sumRes.json();
     assert.equal(sum.ok, true);
-    assert.equal(sum.categories.length, 15);
-    for (const reqKey of ['sale_documents', 'projects', 'purchase_documents', 'inventory', 'finance', 'accounting', 'egp', 'products']) {
+    assert.equal(sum.categories.length, 16);
+    for (const reqKey of ['sale_documents', 'projects', 'purchase_documents', 'inventory', 'finance', 'accounting', 'egp', 'products', 'sale_branches_templates']) {
       const cat = sum.categories.find((c) => c.key === reqKey);
       assert.ok(cat && cat.group, `Missing category or group for ${reqKey}`);
     }
@@ -3772,6 +3772,20 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM partners`).get().c, 0);
     assert.equal(db.prepare(`SELECT next_seq FROM document_sequences WHERE doc_type = 'QT'`).get().next_seq, 1);
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM print_templates`).get().c > 0);
+    assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM chart_of_accounts`).get().c > 0);
+
+    // 4. PPIT Sale full reset ('all_sale') clears Sale branches, warehouses, cost codes & custom templates without touching chart_of_accounts
+    const saleAllRes = await fetch(`${BASE}/api/admin/data-reset`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ targets: ['all_sale'], confirm: 'RESET' })
+    });
+    const saleAllBody = await saleAllRes.json();
+    assert.equal(saleAllRes.status, 200, JSON.stringify(saleAllBody));
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM project_cost_codes`).get().c, 0);
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM branches`).get().c, 0);
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM warehouses`).get().c, 0);
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM print_templates`).get().c, 0);
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM chart_of_accounts`).get().c > 0);
   });
 

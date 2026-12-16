@@ -139,10 +139,28 @@ const RESET_CATEGORY_META = [
     description: 'ล้างเฉพาะข้อมูล Vector สำหรับ AI ค้นหาสัญญา (ไม่ลบข้อมูลสัญญา)',
     tables: ['contract_embeddings'],
     uploadSubdir: null
+  },
+  {
+    key: 'sale_branches_templates',
+    group: 'PPIT Sale — สาขา & แบบพิมพ์',
+    label: 'สาขา คลังสินค้า & แบบพิมพ์กำหนดเอง',
+    description: 'ข้อมูลสาขา คลังสินค้า ยอดสต็อกคงเหลือรายคลัง และแบบพิมพ์/ฟอร์มเอกสารที่กำหนดเอง',
+    tables: ['branches', 'warehouses', 'print_templates'],
+    uploadSubdir: null
   }
 ];
 
 const RESET_VALID_KEYS = new Set(RESET_CATEGORY_META.map((c) => c.key));
+const RESET_ALL_SALE_EXPANDED = [
+  'accounting',
+  'finance',
+  'inventory',
+  'purchase_documents',
+  'sale_documents',
+  'projects',
+  'products',
+  'sale_branches_templates'
+];
 const RESET_ALL_EXPANDED = [
   'accounting',
   'finance',
@@ -378,7 +396,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
         return res.status(400).json({ error: 'กรุณาเลือกอย่างน้อย 1 หัวข้อที่ต้องการล้างข้อมูล' });
       }
       for (const t of rawTargets) {
-        if (t !== 'all' && !RESET_VALID_KEYS.has(t)) {
+        if (t !== 'all' && t !== 'all_sale' && !RESET_VALID_KEYS.has(t)) {
           return res.status(400).json({ error: `หัวข้อล้างข้อมูลไม่ถูกต้อง: ${String(t)}` });
         }
       }
@@ -390,11 +408,13 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
       for (const t of rawTargets) {
         if (t === 'all') {
           for (const k of RESET_ALL_EXPANDED) addUnique(k);
+        } else if (t === 'all_sale') {
+          for (const k of RESET_ALL_SALE_EXPANDED) addUnique(k);
         } else {
           addUnique(t);
         }
       }
-      const orderRank = new Map([...RESET_ALL_EXPANDED, 'ai_embeddings'].map((k, idx) => [k, idx]));
+      const orderRank = new Map([...RESET_ALL_EXPANDED, 'sale_branches_templates', 'ai_embeddings'].map((k, idx) => [k, idx]));
       expandedTargets.sort((a, b) => (orderRank.get(a) ?? 999) - (orderRank.get(b) ?? 999));
 
       // Always take a consistent safety backup BEFORE deleting any records
@@ -524,6 +544,8 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`UPDATE stock_issues SET project_id = NULL WHERE project_id IS NOT NULL`);
             db.exec(`UPDATE petty_cash_vouchers SET project_id = NULL WHERE project_id IS NOT NULL`);
             db.exec(`UPDATE cash_advances SET project_id = NULL WHERE project_id IS NOT NULL`);
+            db.exec(`UPDATE purchase_document_items SET cost_code_id = NULL WHERE cost_code_id IS NOT NULL`);
+            db.exec(`UPDATE stock_issue_items SET cost_code_id = NULL WHERE cost_code_id IS NOT NULL`);
             db.exec(`DELETE FROM project_retention_transactions`);
             db.exec(`DELETE FROM project_guarantees`);
             db.exec(`DELETE FROM project_milestones`);
@@ -531,6 +553,7 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
             db.exec(`DELETE FROM project_budget_lines`);
             db.exec(`DELETE FROM project_budget_versions`);
             db.exec(`DELETE FROM project_change_orders`);
+            db.exec(`DELETE FROM project_cost_codes`);
             db.exec(`DELETE FROM project_members`);
             db.exec(`DELETE FROM projects`);
             for (const tbl of [
@@ -541,12 +564,32 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
               'project_budget_lines',
               'project_budget_versions',
               'project_change_orders',
+              'project_cost_codes',
               'project_members',
               'projects'
             ]) {
               seqTables.add(tbl);
             }
             cleared.projects = prjCount;
+          } else if (key === 'sale_branches_templates') {
+            const sbtCount = countRows('branches') + countRows('warehouses') + countRows('print_templates');
+            db.exec(`DELETE FROM stock_transfer_items`);
+            db.exec(`DELETE FROM stock_transfers`);
+            db.exec(`DELETE FROM warehouse_stocks`);
+            db.exec(`DELETE FROM warehouses`);
+            db.exec(`DELETE FROM branches`);
+            db.exec(`DELETE FROM print_templates`);
+            for (const tbl of [
+              'stock_transfer_items',
+              'stock_transfers',
+              'warehouse_stocks',
+              'warehouses',
+              'branches',
+              'print_templates'
+            ]) {
+              seqTables.add(tbl);
+            }
+            cleared.sale_branches_templates = sbtCount;
           } else if (key === 'contracts') {
             const cCount = countRows('contracts');
             db.exec(`UPDATE outgoing_documents SET reference_contract_id = NULL WHERE reference_contract_id IS NOT NULL`);
