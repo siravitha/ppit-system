@@ -63,7 +63,11 @@ export const SALE_PAGE_IDS = [
   'sale_settings_menus',
   'sale_flowaccount_import',
   'sale_settings_reset',
-  'sale_branches'
+  'sale_branches',
+  'sale_periodic_daily',
+  'sale_periodic_weekly',
+  'sale_periodic_monthly',
+  'sale_periodic_yearly'
 ];
 
 export const EGP_PAGE_IDS = ['egp_feed', 'egp_reports'];
@@ -189,6 +193,16 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_settings_menus', label: 'เปิด-ปิดหัวข้อเมนู Sale', locked: true },
       { id: 'sale_flowaccount_import', label: 'นำเข้าข้อมูลจาก FlowAccount' },
       { id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale' }
+    ]
+  },
+  {
+    key: 'sale_periodic',
+    label: '11. รายงานประจำ',
+    items: [
+      { id: 'sale_periodic_daily', label: 'รายงานประจำวัน' },
+      { id: 'sale_periodic_weekly', label: 'รายงานประจำสัปดาห์' },
+      { id: 'sale_periodic_monthly', label: 'รายงานประจำเดือน' },
+      { id: 'sale_periodic_yearly', label: 'รายงานประจำปี' }
     ]
   }
 ];

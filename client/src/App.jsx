@@ -88,6 +88,7 @@ const SaleOrdersPage = lazy(() => import('../../ppit-sale/client/pages/SaleOrder
 const PurchasePage = lazy(() => import('../../ppit-sale/client/pages/PurchasePage'));
 const InventoryPage = lazy(() => import('../../ppit-sale/client/pages/InventoryPage'));
 const TaxReportsPage = lazy(() => import('../../ppit-sale/client/pages/TaxReportsPage'));
+const PeriodicReportPage = lazy(() => import('../../ppit-sale/client/pages/PeriodicReportPage'));
 const AccountingPage = lazy(() => import('../../ppit-sale/client/pages/AccountingPage'));
 const FinanceAdvancedPage = lazy(() => import('../../ppit-sale/client/pages/FinanceAdvancedPage'));
 const ErpReportsPage = lazy(() => import('../../ppit-sale/client/pages/ErpReportsPage'));
@@ -168,7 +169,11 @@ const PAGE_META = {
   sale_settings_ai: { title: 'ตั้งค่า Local AI (DGX)', subtitle: 'กำหนด Endpoint, โมเดลหลัก, โมเดลงานเร็ว และทดสอบการเชื่อมต่อ AI' },
   sale_settings_menus: { title: 'เปิด-ปิดหัวข้อเมนู Sale', subtitle: 'กำหนดหัวข้อหลักและหัวข้อย่อยที่ต้องการแสดงหรือซ่อนในแถบเมนู PPIT Sale' },
   sale_flowaccount_import: { title: 'นำเข้าข้อมูลจาก FlowAccount', subtitle: 'นำเข้าสมุดรายวัน 5 เล่ม และรายงานลูกหนี้/เจ้าหนี้ค้างชำระจาก Excel ของ FlowAccount' },
-  sale_settings_reset: { title: 'ล้างข้อมูลระบบ Sale', subtitle: 'ล้างข้อมูลรายหมวดหรือรีเซ็ตข้อมูลทดสอบสำหรับผู้ดูแลระบบ' }
+  sale_settings_reset: { title: 'ล้างข้อมูลระบบ Sale', subtitle: 'ล้างข้อมูลรายหมวดหรือรีเซ็ตข้อมูลทดสอบสำหรับผู้ดูแลระบบ' },
+  sale_periodic_daily: { title: 'รายงานประจำวัน', subtitle: 'สรุปฐานะลูกหนี้-เจ้าหนี้-ธนาคาร-เงินกู้ และทะเบียนคุมงวดงานเช่ารายวัน' },
+  sale_periodic_weekly: { title: 'รายงานประจำสัปดาห์', subtitle: 'สรุปฐานะลูกหนี้-เจ้าหนี้-ธนาคาร-เงินกู้ และทะเบียนคุมงวดงานเช่ารายสัปดาห์' },
+  sale_periodic_monthly: { title: 'รายงานประจำเดือน', subtitle: 'สรุปฐานะลูกหนี้-เจ้าหนี้-ธนาคาร-เงินกู้ และทะเบียนคุมงวดงานเช่ารายเดือน' },
+  sale_periodic_yearly: { title: 'รายงานประจำปี', subtitle: 'สรุปฐานะลูกหนี้-เจ้าหนี้-ธนาคาร-เงินกู้ และทะเบียนคุมงวดงานเช่ารายปี' }
 };
 
 const PAGE_PERMISSION_MAP = {
@@ -232,7 +237,11 @@ const PAGE_PERMISSION_MAP = {
   sale_settings_ai: null,
   sale_settings_menus: null,
   sale_flowaccount_import: null,
-  sale_settings_reset: null
+  sale_settings_reset: null,
+  sale_periodic_daily: 'page_sale_reports',
+  sale_periodic_weekly: 'page_sale_reports',
+  sale_periodic_monthly: 'page_sale_reports',
+  sale_periodic_yearly: 'page_sale_reports'
 };
 
 function getThaiTodayLabel() {
@@ -261,6 +270,7 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
     if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_flowaccount_import', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
+    if (['sale_periodic_daily', 'sale_periodic_weekly', 'sale_periodic_monthly', 'sale_periodic_yearly'].includes(pageId)) return 'sale_periodic';
     return 'sale_overview';
   }
   if (['dashboard', 'reports'].includes(pageId)) return 'docs_main';
@@ -1041,6 +1051,17 @@ export default function App() {
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_menus', label: 'เปิด-ปิดหัวข้อเมนู Sale', icon: SlidersHorizontal }] : []),
         ...(user?.role === 'admin' ? [{ id: 'sale_flowaccount_import', label: 'นำเข้าข้อมูลจาก FlowAccount', icon: FileSpreadsheet }] : []),
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_reset', label: 'ล้างข้อมูลระบบ Sale', icon: Trash2 }] : [])
+      ]
+    },
+    {
+      key: 'sale_periodic',
+      label: '11. รายงานประจำ',
+      icon: CalendarClock,
+      items: [
+        { id: 'sale_periodic_daily', label: 'รายงานประจำวัน', icon: CalendarClock },
+        { id: 'sale_periodic_weekly', label: 'รายงานประจำสัปดาห์', icon: CalendarClock },
+        { id: 'sale_periodic_monthly', label: 'รายงานประจำเดือน', icon: CalendarClock },
+        { id: 'sale_periodic_yearly', label: 'รายงานประจำปี', icon: CalendarClock }
       ]
     }
   ];
@@ -2171,6 +2192,18 @@ export default function App() {
             )}
             {page === 'sale_statements' && hasPerm(user, 'page_accounting') && (
               <AccountingPage defaultTab="statements" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_periodic_daily' && hasPerm(user, 'page_sale_reports') && (
+              <PeriodicReportPage defaultPeriodType="daily" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_periodic_weekly' && hasPerm(user, 'page_sale_reports') && (
+              <PeriodicReportPage defaultPeriodType="weekly" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_periodic_monthly' && hasPerm(user, 'page_sale_reports') && (
+              <PeriodicReportPage defaultPeriodType="monthly" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_periodic_yearly' && hasPerm(user, 'page_sale_reports') && (
+              <PeriodicReportPage defaultPeriodType="yearly" currentUser={user} notify={notify} />
             )}
             {page === 'settings' && (
               <UsersSettingsPage

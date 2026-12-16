@@ -1,5 +1,18 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี) และปรับปรุง Auto-Match
+
+- **งานที่เสร็จ**:
+  1. เพิ่มตาราง `periodic_report_items` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js) สำหรับเก็บรายการเงินกู้ยืมผ่อนชำระ, ลูกหนี้บุคคล และรายการรอวางบิลเพิ่มเติม
+  2. สร้าง [periodicReportRoutes.js](../ppit-sale/server/routes/periodicReportRoutes.js) และลงทะเบียนใน [hardening.js](../server/hardening.js):
+     - `GET /api/sale/periodic-report?period_type=daily|weekly|monthly|yearly&as_of=YYYY-MM-DD`: สรุปฐานะลูกหนี้-ธนาคาร-ค้ำประกัน-เจ้าหนี้-เงินกู้ เปรียบเทียบกับงวดก่อน + ทะเบียนงานเช่าและรายละเอียดรายงวด
+     - `POST/PUT/DELETE /api/sale/periodic-report/items`: จัดการรายการเงินกู้/ลูกหนี้บุคคล/รอวางบิล
+     - `GET /api/sale/periodic-report/export`: ส่งออก Excel 3 ชีต (`สรุปฐานะ`, `งานเช่าทั้งหมด`, `รายละเอียดรายงวด`)
+  3. สร้าง [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx) และเพิ่มหมวด **`11. รายงานประจำ`** (`รายงานประจำวัน`, `รายงานประจำสัปดาห์`, `รายงานประจำเดือน`, `รายงานประจำปี`) ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js) และ [i18n.js](../client/src/utils/i18n.js)
+  4. ปรับ `POST /api/finance/bank-transactions/auto-match` ใน [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js) ให้จับคู่ใบเสร็จ `RC` (รวมหลายบิล), `PV` และขยายช่วงวันที่เป็น `±30 วัน`
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.21s`), `git diff --check` ผ่าน; สร้างชุดติดตั้ง `C:\PPIT-Deploy-20261216-r9\ppit-release.tar.gz`, อัปโหลดขึ้น VM (`sha256sum -c`: `OK`) และรัน `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36, fail 0`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r9` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
 ## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิลพร้อมกัน + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
 
 - **งานที่เสร็จ**:

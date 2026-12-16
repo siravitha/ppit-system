@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-16 14:15 เวลาไทย · เพิ่มหมวด 11. รายงานประจำ (รายวัน / รายสัปดาห์ / รายเดือน / รายปี)
+
+- [x] เพิ่มตาราง `periodic_report_items` ใน [db.js](../server/db.js) และ [workspaceDatabases.js](../server/workspaceDatabases.js)
+- [x] สร้าง [periodicReportRoutes.js](../ppit-sale/server/routes/periodicReportRoutes.js) (สรุปฐานะ, เปรียบเทียบงวด, ทะเบียนงานเช่า & รายงวด, CRUD เงินกู้/ลูกหนี้บุคคล และ Export Excel 3 ชีต)
+- [x] สร้าง [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx) และเพิ่มหมวด **`11. รายงานประจำ`** ใน [App.jsx](../client/src/App.jsx), [centralData.js](../client/src/utils/centralData.js), [i18n.js](../client/src/utils/i18n.js)
+- [x] รัน `npm.cmd --prefix client run build` (`1769 modules`, `4.21s`) และ `git diff --check` ผ่าน
+
 ## 2026-12-16 12:20 เวลาไทย · ปรับปรุงระบบรับชำระเงิน (บิลเดียว/หลายบิล + หัก ณ ที่จ่าย 1% หน่วยงานรัฐ)
 
 - [x] อัปเดต `recomputeDocPaymentState` และเพิ่ม `POST /api/sale/payments/batch` + ตัวกรอง `unpaid_only` / `customer_name` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js)

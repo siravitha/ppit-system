@@ -133,6 +133,11 @@ const EN_DICT = {
   'เปิด-ปิดหัวข้อเมนู Sale': 'Menu Visibility',
   'นำเข้าข้อมูลจาก FlowAccount': 'FlowAccount Import',
   'ล้างข้อมูลระบบ Sale': 'Reset Sale Data',
+  '11. รายงานประจำ': '11. Periodic Reports',
+  'รายงานประจำวัน': 'Daily Report',
+  'รายงานประจำสัปดาห์': 'Weekly Report',
+  'รายงานประจำเดือน': 'Monthly Report',
+  'รายงานประจำปี': 'Yearly Report',
 
   // PPIT Doc & e-GP Items
   'แดชบอร์ดผู้บริหาร': 'Executive Dashboard',

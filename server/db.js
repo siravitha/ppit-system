@@ -29,6 +29,7 @@ function initDatabase() {
     ensurePrintLayoutColumn('sale');
     ensureSaleScheduleSchema('sale');
     ensureMultiBranchSchema('sale');
+    ensurePeriodicReportSchema('sale');
     seedDefaultEgpWatchlists();
     normalizeChartOfAccounts();
     return;
@@ -2439,6 +2440,7 @@ function initProjectsAndDocumentTables() {
   // Also migrate petty_cash_funds legacy 1103 -> 11102 after petty_cash_funds table exists
   db.prepare(`UPDATE petty_cash_funds SET account_code = '11102' WHERE account_code = '1103'`).run();
   ensureMultiBranchSchema('main');
+  ensurePeriodicReportSchema('main');
 }
 
 function ensurePrintLayoutColumn(schema) {
@@ -2506,6 +2508,33 @@ function ensureSaleScheduleSchema(schema) {
         created_at TEXT DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (doc_id) REFERENCES sale_documents(id) ON DELETE CASCADE,
         FOREIGN KEY (billed_doc_id) REFERENCES sale_documents(id) ON DELETE SET NULL
+      );
+    `);
+  });
+}
+
+function ensurePeriodicReportSchema(schema) {
+  withImmediateTx(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ${schema}.periodic_report_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_type TEXT NOT NULL CHECK(item_type IN ('personal_ar', 'pending_billing', 'loan_payable')),
+        title TEXT NOT NULL,
+        notes TEXT DEFAULT '',
+        principal_amount REAL DEFAULT 0,
+        interest_amount REAL DEFAULT 0,
+        total_amount REAL DEFAULT 0,
+        paid_amount REAL DEFAULT 0,
+        balance_amount REAL DEFAULT 0,
+        installment_amount REAL DEFAULT 0,
+        paid_installments INTEGER DEFAULT 0,
+        total_installments INTEGER DEFAULT 0,
+        last_paid_date TEXT DEFAULT '',
+        as_of_date TEXT DEFAULT '',
+        is_active INTEGER DEFAULT 1,
+        created_by INTEGER,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
       );
     `);
   });
