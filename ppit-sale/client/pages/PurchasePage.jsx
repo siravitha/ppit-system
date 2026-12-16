@@ -499,23 +499,23 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       </div>
 
       {/* 4 KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">จำนวนเอกสาร</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">จำนวนเอกสาร</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total_count || 0} ฉบับ</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">ยอดซื้อ/ค่าใช้จ่ายรวม</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">ยอดซื้อ/ค่าใช้จ่ายรวม</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(summary.sum_grand_total || 0)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">ภาษีซื้อ / หัก ณ ที่จ่าย</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">ภาษีซื้อ / หัก ณ ที่จ่าย</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_vat || 0)} <span className="text-xs text-amber-700">/ ฿{formatCurrency(summary.sum_wht || 0)}</span>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">เจ้าหนี้ค้างจ่าย (AP)</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-rose-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">เจ้าหนี้ค้างจ่าย (AP)</div>
           <div className="text-lg font-bold text-rose-700 font-mono tabular-nums">฿{formatCurrency(summary.sum_balance_due || 0)}</div>
         </div>
       </div>
@@ -725,11 +725,11 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                     <td className="py-2 px-3 align-middle text-[11px] font-mono text-slate-600">
                       {pv.wht_cert_no ? <span className="text-amber-700 font-semibold">{pv.wht_cert_no}</span> : '—'}
                     </td>
-                    <td className="py-2 px-3 align-middle text-right font-mono">
+                    <td className="py-2 px-3 align-middle text-right font-mono tabular-nums">
                       <div>฿{formatCurrency(pv.gross_amount)}</div>
                       {Number(pv.wht_amount) > 0 && <div className="text-[10px] text-amber-700">WHT -฿{formatCurrency(pv.wht_amount)}</div>}
                     </td>
-                    <td className="py-2 px-3 align-middle text-right font-mono font-semibold text-emerald-700">
+                    <td className="py-2 px-3 align-middle text-right font-mono tabular-nums font-semibold text-emerald-700">
                       ฿{formatCurrency(pv.net_paid)}
                     </td>
                     <td className="py-2 px-3 align-middle text-center whitespace-nowrap">
@@ -800,13 +800,13 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                       {d.tax_invoice_no && <div className="text-slate-500 font-mono">INV: {d.tax_invoice_no}</div>}
                       {!d.contract_no && !d.tax_invoice_no && '—'}
                     </td>
-                    <td className="py-2 px-3 align-middle text-right font-mono font-bold">
+                    <td className="py-2 px-3 align-middle text-right font-mono tabular-nums font-bold">
                       <div>฿{formatCurrency(d.grand_total)}</div>
                       {Number(d.wht_amount) > 0 && (
                         <div className="text-[10px] text-amber-700">WHT -฿{formatCurrency(d.wht_amount)}</div>
                       )}
                     </td>
-                    <td className="py-2 px-3 align-middle text-right font-mono">
+                    <td className="py-2 px-3 align-middle text-right font-mono tabular-nums">
                       <div className="font-semibold text-slate-800">฿{formatCurrency(d.net_payable)}</div>
                       {Number(d.balance_due) > 0 && !['PR', 'PO', 'WO'].includes(d.doc_type) && (
                         <div className="text-[10px] font-bold text-rose-600">ค้าง ฿{formatCurrency(d.balance_due)}</div>
@@ -1156,7 +1156,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                   }} className="btn-secondary lg:col-span-4 justify-center"><Printer className="w-3.5 h-3.5" /> พิมพ์แบบฟอร์มเช็ค</button>
                 </div>
               )}
-              <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-72 overflow-y-auto">
+              <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-72 overflow-y-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
                     <tr>
@@ -1196,7 +1196,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                               <div className="font-mono font-bold">{b.doc_number}</div>
                               <div className="text-[11px] text-slate-500">{b.vendor_name}</div>
                             </td>
-                            <td className="py-2 px-3 text-right font-mono text-rose-600">฿{formatCurrency(b.balance_due)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-600">฿{formatCurrency(b.balance_due)}</td>
                             <td className="py-2 px-3 text-right">
                               <input
                                 type="number"
@@ -1209,7 +1209,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                     selected: { ...pvModal.selected, [b.id]: { ...sel, amount: e.target.value } }
                                   })
                                 }
-                                className="w-28 px-2 py-1 text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-50"
+                                className="w-28 px-2 py-1 text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-50"
                               />
                             </td>
                             <td className="py-2 px-3 text-right">
@@ -1224,7 +1224,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                                     selected: { ...pvModal.selected, [b.id]: { ...sel, wht: e.target.value } }
                                   })
                                 }
-                                className="w-24 px-2 py-1 text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-50"
+                                className="w-24 px-2 py-1 text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-50"
                               />
                             </td>
                           </tr>
@@ -1234,9 +1234,9 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                   </tbody>
                 </table>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex justify-end gap-2">
                 <button type="button" onClick={() => setPvModal(null)} className="btn-secondary">ยกเลิก</button>
-                <button type="submit" className="btn-primary bg-emerald-600 hover:bg-emerald-700">บันทึกออกใบสำคัญจ่าย (PV)</button>
+                <button type="submit" disabled={saving} className="btn-primary bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">บันทึกออกใบสำคัญจ่าย (PV)</button>
               </div>
             </form>
           </div>
@@ -1426,7 +1426,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               )}
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setPayTarget(null)} className="btn-secondary">ยกเลิก</button>
-                <button type="submit" className="btn-primary bg-emerald-600 hover:bg-emerald-700">บันทึกจ่ายเงิน</button>
+                <button type="submit" disabled={saving} className="btn-primary bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">บันทึกจ่ายเงิน</button>
               </div>
             </form>
           </div>
@@ -1453,7 +1453,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               />
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setVoidTarget(null)} className="btn-secondary">ปิด</button>
-                <button type="submit" className="btn-soft-rose">ยืนยันยกเลิก</button>
+                <button type="submit" disabled={saving} className="btn-soft-rose disabled:opacity-50">ยืนยันยกเลิก</button>
               </div>
             </form>
           </div>

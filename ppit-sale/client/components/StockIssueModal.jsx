@@ -216,6 +216,7 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
               </div>
             </div>
 
+            <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
@@ -255,7 +256,7 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
                         ))}
                       </select>
                     </td>
-                    <td className="py-2 px-2 text-right font-mono text-slate-500">
+                    <td className="py-2 px-2 text-right font-mono tabular-nums text-slate-500">
                       {r.current_qty} {r.unit}
                     </td>
                     <td className="py-2 px-2">
@@ -265,7 +266,7 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
                         min={isAdjust ? '0' : '0.01'}
                         value={r.qty}
                         onChange={(e) => setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, qty: e.target.value } : x)))}
-                        className="w-full px-2 py-1 text-right font-mono font-bold rounded-lg border border-slate-300"
+                        className="w-full px-2 py-1 text-right font-mono tabular-nums font-bold rounded-lg border border-slate-300"
                       />
                     </td>
                     {!isAdjust && (
@@ -290,9 +291,10 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex justify-end gap-2">
             <button type="button" onClick={onClose} className="btn-secondary">ยกเลิก</button>
             <button type="submit" disabled={saving} className={`btn-primary ${isAdjust ? 'bg-amber-600 hover:bg-amber-700' : 'bg-rose-600 hover:bg-rose-700'}`}>
               <CheckCircle2 className="w-4 h-4" />

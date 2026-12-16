@@ -603,10 +603,10 @@ export default function SalePaymentModal({
                                   <div className="font-mono font-bold text-slate-900">{bill.doc_number}</div>
                                   <div className="text-[10px] text-slate-400">{formatThaiDate(bill.doc_date)}</div>
                                 </td>
-                                <td className="py-1.5 px-2.5 text-right font-mono text-slate-600">
+                                <td className="py-1.5 px-2.5 text-right font-mono tabular-nums text-slate-600">
                                   ฿{formatCurrency(bill.price_before_vat || 0)}
                                 </td>
-                                <td className="py-1.5 px-2.5 text-right font-mono font-semibold text-amber-800">
+                                <td className="py-1.5 px-2.5 text-right font-mono tabular-nums font-semibold text-amber-800">
                                   ฿{formatCurrency(bill.balance_due || 0)}
                                 </td>
                                 <td className="py-1.5 px-2.5">
@@ -617,7 +617,7 @@ export default function SalePaymentModal({
                                     disabled={!alloc.selected}
                                     value={alloc.wht_deducted ?? 0}
                                     onChange={(e) => updateBillAlloc(bill, { wht_deducted: e.target.value })}
-                                    className="w-full px-2 py-1 text-right font-mono rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                                    className="w-full px-2 py-1 text-right font-mono tabular-nums rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
                                   />
                                 </td>
                                 <td className="py-1.5 px-2.5">
@@ -629,7 +629,7 @@ export default function SalePaymentModal({
                                     disabled={!alloc.selected}
                                     value={alloc.amount ?? 0}
                                     onChange={(e) => updateBillAlloc(bill, { amount: e.target.value })}
-                                    className="w-full px-2 py-1 text-right font-mono font-bold rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                                    className="w-full px-2 py-1 text-right font-mono tabular-nums font-bold rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
                                   />
                                 </td>
                               </tr>
@@ -821,7 +821,7 @@ export default function SalePaymentModal({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-800 cursor-pointer">
                   <input
                     type="checkbox"
@@ -879,7 +879,7 @@ export default function SalePaymentModal({
                           <td className="py-2 px-3 font-mono text-teal-700 font-semibold">
                             {p.receipt_doc_number || '—'}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-indigo-700 tabular-nums">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-indigo-700 tabular-nums">
                             {Number(p.wht_deducted || 0) > 0 ? (
                               <div>
                                 <div>฿{formatCurrency(p.wht_deducted)}</div>
@@ -887,7 +887,7 @@ export default function SalePaymentModal({
                               </div>
                             ) : '—'}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700 tabular-nums">
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-emerald-700 tabular-nums">
                             ฿{formatCurrency(p.amount)}
                           </td>
                           {canDelete && (

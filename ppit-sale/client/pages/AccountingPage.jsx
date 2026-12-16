@@ -847,8 +847,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                           ))}
                         </div>
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">฿{formatCurrency(j.total_debit)}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">฿{formatCurrency(j.total_credit)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(j.total_debit)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(j.total_credit)}</td>
                       <td className="py-2 px-3 text-right">
                         <button
                           type="button"
@@ -885,9 +885,9 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                     </td>
                     <td className="py-1.5 px-3">{r.account_code} {r.account_name}</td>
                     <td className="py-1.5 px-3 text-slate-600">{r.description || r.entry_desc}</td>
-                    <td className="py-1.5 px-3 text-right font-mono">{Number(r.debit) > 0 ? formatCurrency(r.debit) : '-'}</td>
-                    <td className="py-1.5 px-3 text-right font-mono">{Number(r.credit) > 0 ? formatCurrency(r.credit) : '-'}</td>
-                    <td className="py-1.5 px-3 text-right font-mono font-bold">{formatCurrency(r.running_balance)}</td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums">{Number(r.debit) > 0 ? formatCurrency(r.debit) : '-'}</td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums">{Number(r.credit) > 0 ? formatCurrency(r.credit) : '-'}</td>
+                    <td className="py-1.5 px-3 text-right font-mono tabular-nums font-bold">{formatCurrency(r.running_balance)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -919,10 +919,10 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                     <tr key={r.code}>
                       <td className="py-1.5 px-3 font-mono font-bold text-indigo-700">{r.code}</td>
                       <td className="py-1.5 px-3">{r.name}</td>
-                      <td className="py-1.5 px-3 text-right font-mono">{formatCurrency(r.debit_sum)}</td>
-                      <td className="py-1.5 px-3 text-right font-mono">{formatCurrency(r.credit_sum)}</td>
-                      <td className="py-1.5 px-3 text-right font-mono font-semibold">{r.balance_debit > 0 ? formatCurrency(r.balance_debit) : '-'}</td>
-                      <td className="py-1.5 px-3 text-right font-mono font-semibold">{r.balance_credit > 0 ? formatCurrency(r.balance_credit) : '-'}</td>
+                      <td className="py-1.5 px-3 text-right font-mono tabular-nums">{formatCurrency(r.debit_sum)}</td>
+                      <td className="py-1.5 px-3 text-right font-mono tabular-nums">{formatCurrency(r.credit_sum)}</td>
+                      <td className="py-1.5 px-3 text-right font-mono tabular-nums font-semibold">{r.balance_debit > 0 ? formatCurrency(r.balance_debit) : '-'}</td>
+                      <td className="py-1.5 px-3 text-right font-mono tabular-nums font-semibold">{r.balance_credit > 0 ? formatCurrency(r.balance_credit) : '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1012,13 +1012,13 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                       </div>
                       <div className="text-[11px] text-slate-500 truncate max-w-xs">{c.agency}</div>
                     </td>
-                    <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(c.contract_value)}</td>
-                    <td className="py-2 px-3 text-right font-mono text-indigo-700 font-semibold">฿{formatCurrency(c.billed_revenue)}</td>
-                    <td className="py-2 px-3 text-right font-mono text-rose-600">฿{formatCurrency(c.direct_expense)}</td>
-                    <td className={`py-2 px-3 text-right font-mono font-bold ${c.net_profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(c.contract_value)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums text-indigo-700 font-semibold">฿{formatCurrency(c.billed_revenue)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-600">฿{formatCurrency(c.direct_expense)}</td>
+                    <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${c.net_profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                       ฿{formatCurrency(c.net_profit)}
                     </td>
-                    <td className="py-2 px-3 text-right font-mono font-bold">{Number(c.margin_percent || 0).toFixed(1)}%</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{Number(c.margin_percent || 0).toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -1692,7 +1692,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                                   </button>
                                 )}
                               </td>
-                              <td className="py-2 px-3 text-right font-mono font-bold whitespace-nowrap tabular-nums">
+                              <td className="py-2 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap tabular-nums">
                                 <span className={Number(shownBal) < 0 ? 'text-rose-600' : Number(shownBal) > 0 ? 'text-slate-900' : 'text-slate-400'}>
                                   ฿{formatCurrency(shownBal || 0)}
                                 </span>
@@ -2283,7 +2283,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                                 lines: p.lines.map((x, i) => (i === idx ? { ...x, debit: e.target.value, credit: '' } : x))
                               }))
                             }
-                            className="w-full px-2 py-1 text-right font-mono rounded border border-slate-300"
+                            className="w-full px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300"
                           />
                         </td>
                         <td className="p-1.5">
@@ -2297,7 +2297,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                                 lines: p.lines.map((x, i) => (i === idx ? { ...x, credit: e.target.value, debit: '' } : x))
                               }))
                             }
-                            className="w-full px-2 py-1 text-right font-mono rounded border border-slate-300"
+                            className="w-full px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300"
                           />
                         </td>
                         <td className="p-1.5 text-center">

@@ -660,7 +660,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                       <td className="py-1.5 px-2 text-right font-mono tabular-nums border-r border-slate-200">
                         {formatCurrency(it.unit_price)}
                       </td>
-                      <td className="py-1.5 px-2 text-right font-mono font-bold tabular-nums">
+                      <td className="py-1.5 px-2 text-right font-mono tabular-nums font-bold tabular-nums">
                         {formatCurrency(it.line_total)}
                       </td>
                     </tr>
@@ -773,7 +773,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                             <td className="py-1 px-2 text-center font-mono">{sc.seq_no || i + 1}</td>
                             <td className="py-1 px-2">{sc.title}</td>
                             <td className="py-1 px-2 text-center">{sc.due_date ? formatThaiDate(sc.due_date) : '—'}</td>
-                            <td className="py-1 px-2 text-right font-mono font-semibold">฿{formatCurrency(sc.amount || 0)}</td>
+                            <td className="py-1 px-2 text-right font-mono tabular-nums font-semibold">฿{formatCurrency(sc.amount || 0)}</td>
                           </tr>
                         ))}
                       </tbody>

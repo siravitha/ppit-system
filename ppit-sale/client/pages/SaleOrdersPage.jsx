@@ -329,23 +329,23 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
       </div>
 
       {/* KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">จำนวนสัญญา / ใบสั่งขาย</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">จำนวนสัญญา / ใบสั่งขาย</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">{orders.length} รายการ</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">มูลค่ารวมทั้งหมด</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-cyan-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">มูลค่ารวมทั้งหมด</div>
           <div className="text-lg font-bold text-cyan-700 font-mono tabular-nums">฿{formatCurrency(totalOrderValue)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">งวดงาน / BG ใน SO ที่เลือก</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">งวดงาน / BG ใน SO ที่เลือก</div>
           <div className="text-lg font-bold text-indigo-700 tabular-nums">
             {ws?.milestones?.length || 0} งวด / {ws?.guarantees?.length || 0} BG
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">เงินประกันผลงานคงค้าง (Retention)</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">เงินประกันผลงานคงค้าง (Retention)</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">
             ฿{formatCurrency(ws?.retention_summary?.balance || 0)}
           </div>
@@ -397,7 +397,7 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
                         <div className="font-semibold text-slate-900 truncate">{o.customer_name}</div>
                         <div className="text-[10px] text-slate-500 truncate">{o.subject || '-'}</div>
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">
                         <div>฿{formatCurrency(o.grand_total)}</div>
                         <span className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] border ${saleStatusBadgeClass(o.status)}`}>
                           {o.status}

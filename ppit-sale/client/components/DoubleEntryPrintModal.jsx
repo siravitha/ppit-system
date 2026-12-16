@@ -155,16 +155,16 @@ export default function DoubleEntryPrintModal({ doc, settings, accounts = [], on
                       {accounts.find(a => String(a.code) === String(l.code))?.name || l.name || '—'}
                       {l.description && <div className="text-slate-500 text-[10.5px] mt-0.5">— {l.description}</div>}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono">{Number(l.debit) > 0 ? formatCurrency(l.debit) : '—'}</td>
-                    <td className="px-3 py-2 text-right font-mono">{Number(l.credit) > 0 ? formatCurrency(l.credit) : '—'}</td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums">{Number(l.debit) > 0 ? formatCurrency(l.debit) : '—'}</td>
+                    <td className="px-3 py-2 text-right font-mono tabular-nums">{Number(l.credit) > 0 ? formatCurrency(l.credit) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold">
                   <td colSpan={3} className="px-3 py-2 text-right text-slate-700">รวม (Total)</td>
-                  <td className="px-3 py-2 text-right font-mono">฿{formatCurrency(bal.debit)}</td>
-                  <td className="px-3 py-2 text-right font-mono">฿{formatCurrency(bal.credit)}</td>
+                  <td className="px-3 py-2 text-right font-mono tabular-nums">฿{formatCurrency(bal.debit)}</td>
+                  <td className="px-3 py-2 text-right font-mono tabular-nums">฿{formatCurrency(bal.credit)}</td>
                 </tr>
               </tfoot>
             </table>

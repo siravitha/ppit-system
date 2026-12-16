@@ -1597,7 +1597,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               </div>
 
               {isAdmin && (
-                <div className="shrink-0 pt-2 border-t border-slate-100 flex items-center justify-between">
+                <div className="sticky bottom-0 z-10 -mx-4 -mb-4 px-4 py-2.5 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">
                     รูปแบบเลขที่หนังสือออก: <strong className="text-slate-600">{previewFormat}</strong>
                   </span>
@@ -1780,7 +1780,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
             return (
               <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5">
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="sticky top-0 z-10 rounded-2xl border border-indigo-200 bg-indigo-50/95 backdrop-blur-xs shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-indigo-950">เปิด-ปิดหัวข้อหลักและหัวข้อย่อยของ PPIT Sale</p>
                     <p className="text-xs text-indigo-800/80">
@@ -2049,7 +2049,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab 3: Telegram / LINE Notifications */}
           {orgSubTab === 'notify' && isAdmin && (
-            <form onSubmit={handleSaveNotify} className="flex-1 min-h-0 md:overflow-hidden p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <form onSubmit={handleSaveNotify} className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 flex flex-col justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                   <div>
@@ -2177,7 +2177,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab 4: Local AI (MSI DGX) */}
           {orgSubTab === 'ai' && isAdmin && (
-            <div className="flex-1 min-h-0 md:overflow-hidden p-4 sm:p-5 flex flex-col justify-between gap-3">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 flex flex-col justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
@@ -2440,7 +2440,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   ปรับ Prefix / จำนวนหลักปี พ.ศ. / เลขลำดับถัดไปได้รายประเภทเอกสาร
                 </span>
               </div>
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 overflow-x-auto overflow-y-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 z-10">
                     <tr>
@@ -2667,7 +2667,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab: Personal Profile, Password & Passkey */}
           {usersSubTab === 'profile' && (
-            <div className="flex-1 min-h-0 md:overflow-hidden p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               {/* Personal Account & Password */}
               <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3867,7 +3867,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="sticky bottom-0 z-10 -mx-6 -mb-5 px-6 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -3950,7 +3950,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="sticky bottom-0 z-10 -mx-6 -mb-5 px-6 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex justify-end gap-2">
                 <button
                   type="button"
                   disabled={resetRunning}

@@ -114,25 +114,25 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
       </div>
 
       {/* 4 Tax KPIs */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">ภาษีขาย (Output VAT)</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">ภาษีขาย (Output VAT)</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(pp30.output_vat || 0)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">ภาษีซื้อ (Input VAT)</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">ภาษีซื้อ (Input VAT)</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">฿{formatCurrency(pp30.input_vat || 0)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">
+        <div className={`bg-white rounded-2xl border border-slate-200 border-l-4 px-3.5 py-2.5 shadow-2xs ${pp30.net_vat >= 0 ? 'border-l-rose-500' : 'border-l-emerald-500'}`}>
+          <div className="text-[11px] font-semibold text-slate-500">
             {pp30.net_vat >= 0 ? 'ภ.พ.30 ต้องชำระเพิ่ม' : 'เครดิตภาษีซื้อชำระเกิน'}
           </div>
           <div className={`text-lg font-bold font-mono tabular-nums ${pp30.net_vat >= 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
             ฿{formatCurrency(Math.abs(pp30.net_vat || 0))}
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">หัก ณ ที่จ่าย ภ.ง.ด. 3 / 53</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">หัก ณ ที่จ่าย ภ.ง.ด. 3 / 53</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">฿{formatCurrency(whtSum.total_wht || 0)}</div>
         </div>
       </div>
@@ -227,9 +227,9 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                     <td className="py-2 px-3 font-mono font-bold">{r.doc_number}</td>
                     <td className="py-2 px-3">{r.customer_name}</td>
                     <td className="py-2 px-3 font-mono">{r.customer_tax_id || '-'}</td>
-                    <td className="py-2 px-3 text-right font-mono">{formatCurrency(r.signed_base)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">{formatCurrency(r.signed_vat)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold">{formatCurrency(r.signed_total)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{formatCurrency(r.signed_base)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-indigo-700">{formatCurrency(r.signed_vat)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{formatCurrency(r.signed_total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -253,8 +253,8 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                     <td className="py-2 px-3 font-mono font-bold">{r.tax_invoice_no || r.doc_number}</td>
                     <td className="py-2 px-3">{r.vendor_name}</td>
                     <td className="py-2 px-3 font-mono">{r.vendor_tax_id || '-'}</td>
-                    <td className="py-2 px-3 text-right font-mono">{formatCurrency(r.price_before_vat)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">{formatCurrency(r.vat_amount)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{formatCurrency(r.price_before_vat)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">{formatCurrency(r.vat_amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -279,8 +279,8 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
                     <td className="py-2 px-3 font-mono font-bold">{r.wht_cert_no || r.doc_number}</td>
                     <td className="py-2 px-3">{r.wht_form_type === 'PND3' ? 'ภ.ง.ด. 3' : 'ภ.ง.ด. 53'}</td>
                     <td className="py-2 px-3">{r.vendor_name}</td>
-                    <td className="py-2 px-3 text-right font-mono">{formatCurrency(r.price_before_vat)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold text-amber-800">{formatCurrency(r.wht_amount)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">{formatCurrency(r.price_before_vat)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-amber-800">{formatCurrency(r.wht_amount)}</td>
                     <td className="py-2 px-3 text-right">
                       <button
                         type="button"

@@ -148,7 +148,7 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
                           placeholder="ไม่เปลี่ยน"
                           value={stockQtyMap[p.id] ?? ''}
                           onChange={(e) => setStockQtyMap((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                          className="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-right font-mono"
+                          className="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-right font-mono tabular-nums"
                         />
                       </td>
                     </tr>
@@ -199,10 +199,10 @@ export default function OpeningBalancesPage({ currentUser, notify }) {
                         <input type="text" value={l.description} onChange={(e) => setCoaLines((prev) => prev.map((r, i) => (i === idx ? { ...r, description: e.target.value } : r)))} className="w-full px-2 py-1 rounded-lg border border-slate-300" />
                       </td>
                       <td className="py-1.5 px-3">
-                        <input type="number" min="0" step="0.01" value={l.debit} onChange={(e) => setCoaLines((prev) => prev.map((r, i) => (i === idx ? { ...r, debit: e.target.value, credit: e.target.value ? '' : r.credit } : r)))} className="w-full px-2 py-1 rounded-lg border border-slate-300 text-right font-mono" />
+                        <input type="number" min="0" step="0.01" value={l.debit} onChange={(e) => setCoaLines((prev) => prev.map((r, i) => (i === idx ? { ...r, debit: e.target.value, credit: e.target.value ? '' : r.credit } : r)))} className="w-full px-2 py-1 rounded-lg border border-slate-300 text-right font-mono tabular-nums" />
                       </td>
                       <td className="py-1.5 px-3">
-                        <input type="number" min="0" step="0.01" value={l.credit} onChange={(e) => setCoaLines((prev) => prev.map((r, i) => (i === idx ? { ...r, credit: e.target.value, debit: e.target.value ? '' : r.debit } : r)))} className="w-full px-2 py-1 rounded-lg border border-slate-300 text-right font-mono" />
+                        <input type="number" min="0" step="0.01" value={l.credit} onChange={(e) => setCoaLines((prev) => prev.map((r, i) => (i === idx ? { ...r, credit: e.target.value, debit: e.target.value ? '' : r.debit } : r)))} className="w-full px-2 py-1 rounded-lg border border-slate-300 text-right font-mono tabular-nums" />
                       </td>
                     </tr>
                   ))}

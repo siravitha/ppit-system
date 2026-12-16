@@ -1375,7 +1375,7 @@ export default function SaleDocFormModal({
                             disabled={isPartiallyOrFullyPaid}
                             value={it.qty}
                             onChange={(e) => updateItem(idx, { qty: e.target.value })}
-                            className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300"
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
                           />
                         </td>
                         <td className="py-2 px-2">
@@ -1413,7 +1413,7 @@ export default function SaleDocFormModal({
                                 disabled={isPartiallyOrFullyPaid || it.charge_type === 'one_time'}
                                 value={it.charge_type === 'one_time' ? '1' : it.period_count || form.contract_months}
                                 onChange={(e) => updateItem(idx, { period_count: e.target.value })}
-                                className="w-full px-1.5 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                                className="w-full px-1.5 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-100"
                               />
                             </td>
                           </>
@@ -1427,7 +1427,7 @@ export default function SaleDocFormModal({
                               disabled={isPartiallyOrFullyPaid}
                               value={it.cost_unit}
                               onChange={(e) => updateItem(idx, { cost_unit: e.target.value })}
-                              className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-emerald-300 bg-white"
+                              className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-emerald-300 bg-white"
                             />
                           </td>
                         )}
@@ -1439,7 +1439,7 @@ export default function SaleDocFormModal({
                             disabled={isPartiallyOrFullyPaid}
                             value={it.unit_price}
                             onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
-                            className="w-full px-2 py-1.5 text-xs text-right font-mono font-semibold rounded-lg border border-slate-300"
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-slate-300"
                           />
                         </td>
                         <td className="py-2 px-2">
@@ -1450,7 +1450,7 @@ export default function SaleDocFormModal({
                             disabled={isPartiallyOrFullyPaid}
                             value={it.discount_amount}
                             onChange={(e) => updateItem(idx, { discount_amount: e.target.value })}
-                            className="w-full px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300"
+                            className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
                           />
                         </td>
                         <td className="py-2 px-2 text-center pt-3">
@@ -1462,12 +1462,12 @@ export default function SaleDocFormModal({
                             className="rounded border-slate-300 text-indigo-600"
                           />
                         </td>
-                        <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 tabular-nums pt-3">
+                        <td className="py-2 px-2.5 text-right font-mono tabular-nums font-bold text-slate-900 tabular-nums pt-3">
                           {formatCurrency(computed.line_total)}
                         </td>
                         {showCostMode && canViewCost && (
                           <td
-                            className={`py-2 px-2 text-right font-mono font-semibold tabular-nums pt-3 bg-emerald-50/40 ${
+                            className={`py-2 px-2 text-right font-mono tabular-nums font-semibold tabular-nums pt-3 bg-emerald-50/40 ${
                               rowProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'
                             }`}
                           >
@@ -1645,7 +1645,7 @@ export default function SaleDocFormModal({
                                     prev.map((r, i) => (i === sIdx ? { ...r, percent: pct, amount: String(amt) } : r))
                                   );
                                 }}
-                                className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                                className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-100"
                               />
                             </td>
                             <td className="py-1.5 px-2">
@@ -1661,7 +1661,7 @@ export default function SaleDocFormModal({
                                     prev.map((r, i) => (i === sIdx ? { ...r, amount: amt, percent: String(pct) } : r))
                                   );
                                 }}
-                                className="w-full px-2 py-1 text-xs text-right font-mono font-semibold rounded-lg border border-slate-300 disabled:bg-slate-100"
+                                className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-slate-300 disabled:bg-slate-100"
                               />
                             </td>
                             <td className="py-1.5 px-2">
@@ -1675,7 +1675,7 @@ export default function SaleDocFormModal({
                                 onChange={(e) =>
                                   setSchedules((prev) => prev.map((r, i) => (i === sIdx ? { ...r, wht_rate: e.target.value } : r)))
                                 }
-                                className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300 disabled:bg-slate-100"
+                                className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-100"
                               />
                             </td>
                             <td className="py-1.5 px-2 text-center">
@@ -1848,7 +1848,7 @@ export default function SaleDocFormModal({
                       disabled={isPartiallyOrFullyPaid}
                       value={form.discount_value}
                       onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
-                      className="w-20 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                      className="w-20 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
                     />
                   </span>
                   <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.discount_amount)}</span>
@@ -1902,7 +1902,7 @@ export default function SaleDocFormModal({
                         disabled={isPartiallyOrFullyPaid}
                         value={form.retention_rate}
                         onChange={(e) => setForm({ ...form, retention_rate: e.target.value })}
-                        className="w-16 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                        className="w-16 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
                       />
                     </span>
                     <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.retention_amount)}</span>
@@ -1918,7 +1918,7 @@ export default function SaleDocFormModal({
                         disabled={isPartiallyOrFullyPaid}
                         value={form.penalty_amount}
                         onChange={(e) => setForm({ ...form, penalty_amount: e.target.value })}
-                        className="w-24 px-2 py-0.5 text-xs text-right font-mono rounded border border-slate-300 bg-white"
+                        className="w-24 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
                       />
                     </span>
                     <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.penalty_amount)}</span>
@@ -1945,11 +1945,18 @@ export default function SaleDocFormModal({
             </div>
           </div>
 
-          {/* Sticky-like Modal Footer inside form */}
-          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary">
-              ยกเลิก
-            </button>
+          {/* Sticky Modal Footer inside form */}
+          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={onClose} className="btn-secondary">
+                ยกเลิก
+              </button>
+              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-600">
+                <span>รวมทั้งสิ้น <strong className="font-mono text-slate-900 tabular-nums">฿{formatCurrency(totals.grand_total)}</strong></span>
+                <span className="text-slate-300">|</span>
+                <span>รับสุทธิ <strong className="font-mono text-emerald-700 tabular-nums">฿{formatCurrency(totals.net_receivable)}</strong></span>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               {!isEdit && docType === 'QT' && (
                 <button

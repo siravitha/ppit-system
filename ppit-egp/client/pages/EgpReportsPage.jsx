@@ -180,7 +180,7 @@ export default function EgpReportsPage({ currentUser, notify }) {
                         <tr key={i}>
                           <td className="py-2 px-3 font-mono font-bold text-orange-700">{r.announce_type}</td>
                           <td className="py-2 px-3 font-semibold">{r.announce_label}</td>
-                          <td className="py-2 px-3 text-right font-mono font-bold">{r.count}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{r.count}</td>
                         </tr>
                       ))
                     )}
@@ -201,8 +201,8 @@ export default function EgpReportsPage({ currentUser, notify }) {
                       data.by_month.map((m) => (
                         <tr key={m.month}>
                           <td className="py-2 px-3 font-mono font-semibold">{m.month.length === 7 ? formatThaiDate(`${m.month}-01`).slice(3) : m.month}</td>
-                          <td className="py-2 px-3 text-right font-mono font-bold">{m.count}</td>
-                          <td className="py-2 px-3 text-right font-mono text-orange-700 font-bold">{m.matched_count}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{m.count}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-orange-700 font-bold">{m.matched_count}</td>
                         </tr>
                       ))
                     )}
@@ -211,7 +211,7 @@ export default function EgpReportsPage({ currentUser, notify }) {
               </div>
             </div>
           ) : tab === 'watchlist' ? (
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="border border-slate-200 rounded-2xl overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
                   <tr>
@@ -229,10 +229,10 @@ export default function EgpReportsPage({ currentUser, notify }) {
                     data.by_watchlist.map((w, i) => (
                       <tr key={i}>
                         <td className="py-2 px-3.5 font-semibold text-slate-900">{w.watchlist_name}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">{w.total}</td>
-                        <td className="py-2 px-3 text-right font-mono text-orange-700 font-bold">{w.matched}</td>
-                        <td className="py-2 px-3 text-right font-mono text-amber-600">{w.starred}</td>
-                        <td className="py-2 px-3 text-right font-mono text-emerald-700 font-bold">{w.interested}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{w.total}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-orange-700 font-bold">{w.matched}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-600">{w.starred}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700 font-bold">{w.interested}</td>
                       </tr>
                     ))
                   )}
@@ -240,7 +240,7 @@ export default function EgpReportsPage({ currentUser, notify }) {
               </table>
             </div>
           ) : (
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="border border-slate-200 rounded-2xl overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
                   <tr>

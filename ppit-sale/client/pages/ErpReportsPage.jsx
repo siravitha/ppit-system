@@ -392,9 +392,9 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                                     <div className="font-semibold text-slate-900">{r.project_code} — {r.project_name}</div>
                                     <div className="text-[10px] text-slate-500">{r.customer_name}</div>
                                   </td>
-                                  <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.withheld)}</td>
-                                  <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(r.released)}</td>
-                                  <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(r.balance)}</td>
+                                  <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(r.withheld)}</td>
+                                  <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700">฿{formatCurrency(r.released)}</td>
+                                  <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-indigo-700">฿{formatCurrency(r.balance)}</td>
                                 </tr>
                               ))
                             )}
@@ -434,8 +434,8 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                                     <div className="font-mono font-bold text-slate-900">{r.doc_number}</div>
                                     <div className="text-[10px] text-slate-500">{r.vendor_name}</div>
                                   </td>
-                                  <td className="py-2 px-3 text-right font-mono">{r.retention_rate || 0}%</td>
-                                  <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.retention_amount)}</td>
+                                  <td className="py-2 px-3 text-right font-mono tabular-nums">{r.retention_rate || 0}%</td>
+                                  <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">฿{formatCurrency(r.retention_amount)}</td>
                                 </tr>
                               ))
                             )}
@@ -482,12 +482,12 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                               <div className="font-semibold text-slate-800">{agingSubTab === 'ar' ? r.customer_name : r.vendor_name}</div>
                               {r.contract_no && <div className="text-[10px] text-indigo-700 font-mono">{r.contract_no}</div>}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono">{r.current > 0 ? `฿${formatCurrency(r.current)}` : '—'}</td>
-                            <td className="py-2 px-3 text-right font-mono text-amber-700">{r.d1_30 > 0 ? `฿${formatCurrency(r.d1_30)}` : '—'}</td>
-                            <td className="py-2 px-3 text-right font-mono text-orange-700">{r.d31_60 > 0 ? `฿${formatCurrency(r.d31_60)}` : '—'}</td>
-                            <td className="py-2 px-3 text-right font-mono text-rose-600">{r.d61_90 > 0 ? `฿${formatCurrency(r.d61_90)}` : '—'}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">{r.d90_plus > 0 ? `฿${formatCurrency(r.d90_plus)}` : '—'}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">฿{formatCurrency(r.balance_due)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{r.current > 0 ? `฿${formatCurrency(r.current)}` : '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-700">{r.d1_30 > 0 ? `฿${formatCurrency(r.d1_30)}` : '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-orange-700">{r.d31_60 > 0 ? `฿${formatCurrency(r.d31_60)}` : '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-600">{r.d61_90 > 0 ? `฿${formatCurrency(r.d61_90)}` : '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">{r.d90_plus > 0 ? `฿${formatCurrency(r.d90_plus)}` : '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">฿{formatCurrency(r.balance_due)}</td>
                           </tr>
                         ))
                       )}
@@ -570,26 +570,26 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                             <div className="text-[10px] text-slate-500">{r.customer_name} {r.contract_no ? `• สัญญา ${r.contract_no}` : ''}</div>
                           </td>
                           {canViewCost && (
-                            <td className="py-2 px-3 text-right font-mono">
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">
                               <div className="font-semibold">฿{formatCurrency(r.total_budget || 0)}</div>
                               {Number(r.vo_budget) > 0 && <div className="text-[10px] text-indigo-600">VO +฿{formatCurrency(r.vo_budget)}</div>}
                             </td>
                           )}
-                          <td className="py-2 px-3 text-right font-mono text-amber-700">฿{formatCurrency(r.committed_po)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-700">฿{formatCurrency(r.committed_po)}</td>
                           {canViewCost && (
-                            <td className="py-2 px-3 text-right font-mono">
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">
                               <div className="font-semibold text-rose-700">฿{formatCurrency(r.total_actual_cost || 0)}</div>
                               <div className="text-[10px] text-slate-400">ซื้อ ฿{formatCurrency(r.actual_purchase || 0)} / เบิก ฿{formatCurrency(r.actual_stock_issue || 0)}</div>
                             </td>
                           )}
                           {canViewCost && (
-                            <td className={`py-2 px-3 text-right font-mono font-bold ${(r.budget_variance || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${(r.budget_variance || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                               {(r.budget_variance || 0) >= 0 ? '+' : ''}฿{formatCurrency(r.budget_variance || 0)}
                             </td>
                           )}
-                          <td className="py-2 px-3 text-right font-mono font-semibold text-slate-900">฿{formatCurrency(r.billed_revenue)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">฿{formatCurrency(r.billed_revenue)}</td>
                           {canViewCost && (
-                            <td className="py-2 px-3 text-right font-mono">
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">
                               <div className={`font-bold ${(r.gross_profit || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>฿{formatCurrency(r.gross_profit || 0)}</div>
                               <div className="text-[10px] text-slate-500">{r.margin_percent}%</div>
                             </td>
@@ -624,7 +624,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
               )}
             </div>
             {aiProject && (
-              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/30 p-4" onMouseDown={(event) => {
+              <div className="fixed inset-0 z-[80] flex items-start justify-center pt-3 sm:pt-6 overflow-y-auto bg-slate-950/30 p-4" onMouseDown={(event) => {
                 if (event.target === event.currentTarget) setAiProject(null);
               }}>
                 <div className="max-h-[82vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
@@ -740,8 +740,8 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                           <tr key={idx}>
                             <td className="py-2 px-3 font-semibold text-slate-900">{c.customer_name}</td>
                             <td className="py-2 px-3 text-center font-mono">{c.doc_count}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(c.net_sales)}</td>
-                            <td className="py-2 px-3 text-right font-mono text-rose-600">฿{formatCurrency(c.balance_due)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">฿{formatCurrency(c.net_sales)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-600">฿{formatCurrency(c.balance_due)}</td>
                           </tr>
                         ))
                       )}
@@ -773,8 +773,8 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                           <tr key={m.month}>
                             <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
                             <td className="py-2 px-3 text-center font-mono">{m.doc_count}</td>
-                            <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(m.price_before_vat)}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(m.grand_total)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(m.price_before_vat)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-indigo-700">฿{formatCurrency(m.grand_total)}</td>
                           </tr>
                         ))
                       )}
@@ -839,7 +839,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                           <td className="py-2 px-3 font-mono text-indigo-700">{o.project_code || '—'}</td>
                           <td className="py-2 px-3 text-center font-mono">{o.received_qty} / {o.ordered_qty}</td>
                           <td className="py-2 px-3 text-center"><span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800">{o.status}</span></td>
-                          <td className="py-2 px-3.5 text-right font-mono font-bold">฿{formatCurrency(o.grand_total)}</td>
+                          <td className="py-2 px-3.5 text-right font-mono tabular-nums font-bold">฿{formatCurrency(o.grand_total)}</td>
                         </tr>
                       ))
                     )}
@@ -900,8 +900,8 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                         invLowPaged.rows.map((p) => (
                           <tr key={p.id}>
                             <td className="py-2 px-3"><span className="font-mono text-indigo-700 mr-1.5">{p.sku}</span><span className="font-semibold">{p.name}</span></td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">{p.stock_qty} {p.unit}</td>
-                            <td className="py-2 px-3 text-right font-mono text-slate-500">{p.min_stock_qty} {p.unit}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">{p.stock_qty} {p.unit}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-500">{p.min_stock_qty} {p.unit}</td>
                           </tr>
                         ))
                       )}
@@ -932,9 +932,9 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                         invProjPaged.rows.map((r, idx) => (
                           <tr key={idx}>
                             <td className="py-2 px-3 font-semibold text-slate-900">{r.project_code} — {r.project_name}</td>
-                            <td className="py-2 px-3 text-right font-mono">{r.issue_count}</td>
-                            <td className="py-2 px-3 text-right font-mono">{r.total_qty}</td>
-                            {canViewCost && <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(r.total_cost || 0)}</td>}
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{r.issue_count}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums">{r.total_qty}</td>
+                            {canViewCost && <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">฿{formatCurrency(r.total_cost || 0)}</td>}
                           </tr>
                         ))
                       )}
@@ -998,9 +998,9 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                         cfMonthPaged.rows.map((m) => (
                           <tr key={m.month}>
                             <td className="py-2 px-3 font-mono font-semibold">{formatThaiDate(`${m.month}-01`).slice(3)}</td>
-                            <td className="py-2 px-3 text-right font-mono text-emerald-700">฿{formatCurrency(m.inflow)}</td>
-                            <td className="py-2 px-3 text-right font-mono text-rose-700">฿{formatCurrency(m.outflow)}</td>
-                            <td className={`py-2 px-3 text-right font-mono font-bold ${m.net >= 0 ? 'text-indigo-700' : 'text-rose-700'}`}>฿{formatCurrency(m.net)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700">฿{formatCurrency(m.inflow)}</td>
+                            <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-700">฿{formatCurrency(m.outflow)}</td>
+                            <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${m.net >= 0 ? 'text-indigo-700' : 'text-rose-700'}`}>฿{formatCurrency(m.net)}</td>
                           </tr>
                         ))
                       )}
@@ -1033,13 +1033,13 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
                             <tr key={`ba-${item.id}`}>
                               <td className="py-2 px-3 font-semibold">{item.bank_name} — {item.account_name}</td>
                               <td className="py-2 px-3 font-mono text-slate-500">{item.account_no}</td>
-                              <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(item.computed_balance)}</td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-indigo-700">฿{formatCurrency(item.computed_balance)}</td>
                             </tr>
                           ) : (
                             <tr key={`pf-${item.id}`}>
                               <td className="py-2 px-3 font-semibold text-emerald-800">[สดย่อย] {item.fund_name}</td>
                               <td className="py-2 px-3 font-mono text-slate-500">{item.fund_code}</td>
-                              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(item.current_balance)}</td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">฿{formatCurrency(item.current_balance)}</td>
                             </tr>
                           )
                         )

@@ -667,7 +667,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                             step="0.01"
                             value={it.qty}
                             onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, qty: e.target.value } : x)))}
-                            className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300"
+                            className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
                           />
                         </td>
                         <td className="py-1.5 px-2">
@@ -684,10 +684,10 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                             step="0.01"
                             value={it.unit_price}
                             onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, unit_price: e.target.value } : x)))}
-                            className="w-full px-2 py-1 text-xs text-right font-mono rounded-lg border border-slate-300"
+                            className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
                           />
                         </td>
-                        <td className="py-1.5 px-2.5 text-right font-mono font-bold">฿{formatCurrency(lt)}</td>
+                        <td className="py-1.5 px-2.5 text-right font-mono tabular-nums font-bold">฿{formatCurrency(lt)}</td>
                         <td className="py-1.5 px-2 text-center">
                           <button
                             type="button"
@@ -807,14 +807,19 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
             </div>
           </div>
 
-          <div className="flex justify-between pt-2 border-t border-slate-200">
+          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex justify-between items-center gap-2">
             <button type="button" onClick={onClose} className="btn-secondary">
               ยกเลิก
             </button>
-            <button type="submit" disabled={saving} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <CheckCircle2 className="w-4 h-4" />
-              {saving ? 'กำลังบันทึก...' : 'บันทึกเอกสาร & ลงบัญชี'}
-            </button>
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-xs text-slate-600">
+                จ่ายสุทธิ <strong className="font-mono tabular-nums text-emerald-700">฿{formatCurrency(totals.net_payable)}</strong>
+              </span>
+              <button type="submit" disabled={saving} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+                <CheckCircle2 className="w-4 h-4" />
+                {saving ? 'กำลังบันทึก...' : 'บันทึกเอกสาร & ลงบัญชี'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

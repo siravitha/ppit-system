@@ -202,7 +202,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
         )}
       </div>
 
-      <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+      <div className="border border-slate-200 rounded-2xl overflow-x-auto bg-white">
         <table className="w-full text-left border-collapse text-xs">
           <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
             <tr>

@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-16 19:08 เวลาไทย · ปรับ UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ (`20261216-r25`)
+
+- **งานที่เสร็จ**:
+  - ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ใน `PPIT Doc`, `PPIT Sale` (ครบ 11 หมวด), และ `PPIT e-GP` ตามมาตรฐาน `ui-ux-pro-max` + `ppit-ui-design`:
+    - Layout & Overflow: แทนที่ `md:overflow-hidden` ด้วย `overflow-y-auto` (`ApprovalsPage`, `AlertsPage`, `DashboardPage`, `UsersSettingsPage`) และเพิ่ม `overflow-x-auto` ให้ตารางกว้างทุกจุด (`SaleDocumentsPage`, `PurchasePage`, `StockIssueModal`, `PeriodicReportPage`, `PrintTemplatesManager`, `PurchaseGrPrintModal`, `EgpFeedPage`, `EgpReportsPage`, `UsersSettingsPage`)
+    - Hierarchy & Numbers: อัปเกรดการ์ด KPI เป็น `rounded-2xl border-l-4` (`SaleDocumentsPage`, `PurchasePage`, `InventoryPage`, `TaxReportsPage`, `SaleOrdersPage`, `ProductsPage`, `AlertsPage`) และปรับตัวเลขเงิน/จำนวนในตาราง 27 ไฟล์เป็น `font-mono tabular-nums` ชิดขวา
+    - Forms & Modals: ปรับ Modal ชิดบน `items-start` (`ErpReportsPage`), เพิ่ม `sticky bottom-0` ให้ฟอร์มยาว (`PurchaseFormModal`, `GoodsReceiptModal`, `DeliveryOrderModal`, `StockIssueModal`, `SalePaymentModal`, `ProductsPage`, `PurchasePage`, `UsersSettingsPage`) และเพิ่ม `disabled={saving}` กันกดซ้ำ
+    - Print: เพิ่ม `print:hidden` ให้ปฏิทินลอย (`ThaiDateInput`)
+  - Build & Deploy Prep (`20261216-r25`): `npm --prefix client run build` (`vite build` 1769 modules), `next build`, และ `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261216-r25`
+
+## 2026-12-16 18:55 เวลาไทย · ปรับ UI/UX ตามแนวทาง ui-ux-pro-max + ppit-ui-design
+
+- **งานที่เสร็จ**:
+  1. **Dashboard ([SaleDashboardPage.jsx](../ppit-sale/client/pages/SaleDashboardPage.jsx))**: จัดวางปุ่มศูนย์แบบพิมพ์ให้เป็นระเบียบคู่แถบ CTA ด้านขวา และเพิ่มแถบสีเน้นขอบซ้าย + เงาเมื่อ hover บนการ์ด KPI 4 ใบเพื่อให้อ่านเร็วใน 5 วินาที
+  2. **ฟอร์มเอกสารขาย ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**: ปรับแถบปุ่มบันทึกด้านล่างเป็น `sticky bottom-0` พร้อมแสดงยอดรวมทั้งสิ้นและยอดรับสุทธิให้เห็นตลอดเวลาโดยไม่ต้องเลื่อนหา
+  3. **รายงานประจำ ([PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx))**: ปรับการ์ด KPI 4 ใบให้มีขอบซ้ายสีตามหมวดหมู่และ `tabular-nums`
+  4. **ตั้งค่าองค์กร & เมนู ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx))**: เพิ่ม `sticky bottom-0` ให้ปุ่มบันทึกข้อมูลบริษัท และ `sticky top-0` ให้แถบปุ่มบันทึกหน้าเปิด-ปิดหัวข้อเมนู
+- **การตรวจสอบ**: `npm.cmd --prefix client run build` (`1769 modules`, `4.71s`), `C:\PPIT-Deploy-20261216-r24\ppit-release.tar.gz` (`sha256sum -c`: `OK`) และ `install-release.cjs --test` บน VM ผ่านครบ **36/36** (`pass 36`, `fail 0`, `7570.95ms`)
+- **งานค้าง**: รันคำสั่ง `sudo` ที่คอนโซล VM เพื่อสลับ `/opt/ppit/current` ไปยังรุ่น `20261216-r24` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
 ## 2026-12-16 18:45 เวลาไทย · จัดทำคู่มือการใช้งานระบบฉบับสมบูรณ์ (User Manual HTML + Markdown)
 
 - **งานที่เสร็จ**:

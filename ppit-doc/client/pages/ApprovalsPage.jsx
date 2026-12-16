@@ -465,7 +465,7 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
               </div>
 
               {/* Body Preview & MFA Section */}
-              <div className="flex-1 min-h-0 md:overflow-hidden px-4 py-3 flex flex-col justify-between gap-2.5">
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col justify-between gap-2.5">
                 {approvalTab === 'outgoing' ? (
                   <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
                     {current.body_content ? (
@@ -531,7 +531,7 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
                     </div>
                   </div>
                 ) : (
-                  <div className="flex-1 min-h-0 overflow-y-auto border border-slate-200 rounded-xl">
+                  <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto border border-slate-200 rounded-xl">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -547,9 +547,9 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
                           <tr key={idx}>
                             <td className="py-1.5 px-2.5 text-center text-slate-400">{idx + 1}</td>
                             <td className="py-1.5 px-2.5 font-medium text-slate-900">{it.item_name}</td>
-                            <td className="py-1.5 px-2 text-right font-mono">{it.qty} {it.unit}</td>
-                            <td className="py-1.5 px-2 text-right font-mono">฿{formatCurrency(it.unit_price)}</td>
-                            <td className="py-1.5 px-2.5 text-right font-mono font-bold">฿{formatCurrency(it.line_total)}</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums">{it.qty} {it.unit}</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums">฿{formatCurrency(it.unit_price)}</td>
+                            <td className="py-1.5 px-2.5 text-right font-mono tabular-nums font-bold">฿{formatCurrency(it.line_total)}</td>
                           </tr>
                         ))}
                       </tbody>

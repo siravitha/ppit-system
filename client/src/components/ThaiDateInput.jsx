@@ -233,7 +233,7 @@ export default function ThaiDateInput({
           <div
             ref={popRef}
             style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-            className="fixed z-[120] w-[280px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 text-xs select-none animate-modal-in"
+            className="fixed z-[120] w-[280px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 text-xs select-none animate-modal-in print:hidden"
           >
             {/* Header: Month & พ.ศ. Year */}
             <div className="flex items-center justify-between gap-1 mb-2.5">

@@ -661,6 +661,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
                   <div className="font-mono font-bold text-slate-900">{docNo}</div>
                 </div>
               </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -679,8 +680,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
                       <tr key={idx}>
                         <td className="py-1.5 px-2 text-center text-slate-400">{idx + 1}</td>
                         <td className="py-1.5 px-2 font-mono font-semibold">{it.doc_number}</td>
-                        <td className="py-1.5 px-2 text-right font-mono font-bold">฿{formatCurrency(it.allocated_amount)}</td>
-                        <td className="py-1.5 px-2 text-right font-mono text-amber-700">฿{formatCurrency(it.wht_deducted || 0)}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums font-bold">฿{formatCurrency(it.allocated_amount)}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums text-amber-700">฿{formatCurrency(it.wht_deducted || 0)}</td>
                       </tr>
                     ) : isJv ? (
                       <tr key={idx}>
@@ -690,8 +691,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
                           <div className="font-semibold text-slate-900">{it.account_name || it.account_code}</div>
                           {it.description && <div className="text-[10.5px] text-slate-500">{it.description}</div>}
                         </td>
-                        <td className="py-1.5 px-2 text-right font-mono font-semibold">{Number(it.debit) > 0 ? `฿${formatCurrency(it.debit)}` : '—'}</td>
-                        <td className="py-1.5 px-2 text-right font-mono font-semibold">{Number(it.credit) > 0 ? `฿${formatCurrency(it.credit)}` : '—'}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums font-semibold">{Number(it.debit) > 0 ? `฿${formatCurrency(it.debit)}` : '—'}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums font-semibold">{Number(it.credit) > 0 ? `฿${formatCurrency(it.credit)}` : '—'}</td>
                       </tr>
                     ) : (
                       <tr key={idx}>
@@ -702,15 +703,16 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
                             <div className="text-[10px] font-mono text-indigo-700">S/N: {it.serial_numbers.replace(/\n/g, ', ')}</div>
                           )}
                         </td>
-                        <td className="py-1.5 px-2 text-right font-mono">{isGr ? it.qty_received : isDo ? it.qty_delivered : it.qty}</td>
+                        <td className="py-1.5 px-2 text-right font-mono tabular-nums">{isGr ? it.qty_received : isDo ? it.qty_delivered : it.qty}</td>
                         <td className="py-1.5 px-2 text-center">{it.unit}</td>
-                        {!isDo && <td className="py-1.5 px-2 text-right font-mono">฿{formatCurrency(isGr || isIss ? it.unit_cost : it.unit_price)}</td>}
-                        {!isDo && <td className="py-1.5 px-2 text-right font-mono font-bold">฿{formatCurrency(isGr || isIss ? it.line_cost : it.line_total)}</td>}
+                        {!isDo && <td className="py-1.5 px-2 text-right font-mono tabular-nums">฿{formatCurrency(isGr || isIss ? it.unit_cost : it.unit_price)}</td>}
+                        {!isDo && <td className="py-1.5 px-2 text-right font-mono tabular-nums font-bold">฿{formatCurrency(isGr || isIss ? it.line_cost : it.line_total)}</td>}
                       </tr>
                     )
                   )}
                 </tbody>
               </table>
+              </div>
               {!isDo && (
                 <div className="flex justify-between items-center pt-2 border-t border-slate-200 font-bold">
                   <span className="text-slate-600">{numberToThaiBahtText(totalVal)}</span>

@@ -332,10 +332,10 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                           <div className="font-semibold">{tx.description}</div>
                           <div className="text-[10px] text-slate-400">{tx.bank_name} • {tx.account_no}</div>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-emerald-700 font-bold">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700 font-bold">
                           {Number(tx.deposit) > 0 ? `+${formatCurrency(tx.deposit)}` : '-'}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-rose-600 font-bold">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-600 font-bold">
                           {Number(tx.withdrawal) > 0 ? `-${formatCurrency(tx.withdrawal)}` : '-'}
                         </td>
                         <td className="py-2 px-3">
@@ -406,9 +406,9 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                         <div className="text-[10px] text-slate-400">{a.category}</div>
                       </td>
                       <td className="py-2 px-3">{formatThaiDate(a.purchase_date)}</td>
-                      <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(a.purchase_cost)}</td>
-                      <td className="py-2 px-3 text-right font-mono text-amber-700">฿{formatCurrency(a.accumulated_depreciation)}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(a.net_book_value)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(a.purchase_cost)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums text-amber-700">฿{formatCurrency(a.accumulated_depreciation)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-emerald-700">฿{formatCurrency(a.net_book_value)}</td>
                       <td className="py-2 px-3 text-center">{a.useful_life_years} ปี</td>
                       {canDelete && (
                         <td className="py-2 px-3 text-right">
@@ -475,7 +475,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                           {f.fund_code} • วงเงิน ฿{formatCurrency(f.limit_amount)}
                         </div>
                       </div>
-                      <div className="text-right font-mono font-bold text-emerald-700">฿{formatCurrency(f.current_balance)}</div>
+                      <div className="text-right font-mono tabular-nums font-bold text-emerald-700">฿{formatCurrency(f.current_balance)}</div>
                     </div>
                   ))}
                   {canWrite && (
@@ -630,7 +630,7 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                               {v.voucher_type === 'replenish' ? 'เติมเงิน (+)' : 'จ่ายออก (-)'}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold">฿{formatCurrency(v.amount)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(v.amount)}</td>
                           <td className="py-2 px-3 text-right">
                             <button
                               type="button"
@@ -757,8 +757,8 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                           <div className="font-semibold text-slate-900">{ca.requester_name} — {ca.purpose}</div>
                           {ca.project_code && <div className="text-[10px] text-indigo-700">{ca.project_code} {ca.project_name}</div>}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">฿{formatCurrency(ca.amount_requested)}</td>
-                        <td className="py-2 px-3 text-right font-mono text-slate-600">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(ca.amount_requested)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-600">
                           {ca.status === 'เคลียร์แล้ว'
                             ? `ใช้ ฿${formatCurrency(ca.amount_cleared)} / คืน ฿${formatCurrency(ca.amount_returned)}`
                             : '—'}

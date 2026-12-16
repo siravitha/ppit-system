@@ -588,7 +588,7 @@ export default function DashboardPage({ onNavigate, user }) {
             )}
 
             {leftTab === 'agencies' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-0 md:overflow-hidden">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-0 overflow-y-auto">
                 <div className="space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                     <Building2 className="w-4 h-4 text-indigo-600" aria-hidden="true" />
@@ -758,7 +758,7 @@ export default function DashboardPage({ onNavigate, user }) {
             )}
           </div>
 
-          <div ref={rightBodyRef} className="flex-1 min-h-0 md:overflow-hidden p-3 flex flex-col justify-between gap-2">
+          <div ref={rightBodyRef} className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col justify-between gap-2">
             {rightTab === 'calendar' ? (
               <>
                 <div>

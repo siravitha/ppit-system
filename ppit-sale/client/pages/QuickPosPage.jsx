@@ -215,9 +215,9 @@ export default function QuickPosPage({ currentUser, notify }) {
                     inputMode="numeric"
                     value={it.qty}
                     onChange={(e) => setCart((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: Math.max(1, Number(e.target.value) || 1) } : r)))}
-                    className="w-16 min-h-10 sm:min-h-0 px-2 py-1 rounded-lg border border-slate-300 text-right font-mono bg-white"
+                    className="w-16 min-h-10 sm:min-h-0 px-2 py-1 rounded-lg border border-slate-300 text-right font-mono tabular-nums bg-white"
                   />
-                  <span className="w-20 text-right font-mono font-bold text-slate-900">
+                  <span className="w-20 text-right font-mono tabular-nums font-bold text-slate-900">
                     ฿{formatCurrency(it.qty * it.unit_price)}
                   </span>
                   <button type="button" onClick={() => setCart((prev) => prev.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-rose-600 cursor-pointer">
@@ -238,7 +238,7 @@ export default function QuickPosPage({ currentUser, notify }) {
                 <option value="บัตรเครดิต/เดบิต">บัตรเครดิต/เดบิต</option>
               </select>
               {paymentMethod === 'เงินสด' && (
-                <input type="number" inputMode="decimal" placeholder="รับเงินมา (บาท)" value={receivedCash} onChange={(e) => setReceivedCash(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono" />
+                <input type="number" inputMode="decimal" placeholder="รับเงินมา (บาท)" value={receivedCash} onChange={(e) => setReceivedCash(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono tabular-nums" />
               )}
             </div>
             <div className="flex justify-between items-center p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">

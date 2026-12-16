@@ -299,24 +299,24 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">รวมลูกหนี้ + เงินสด + ค้ำประกัน</div>
-          <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(pos.total_receivable_all || 0)}</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-4 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">รวมลูกหนี้ + เงินสด + ค้ำประกัน</div>
+          <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums mt-0.5">฿{formatCurrency(pos.total_receivable_all || 0)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</div>
-          <div className="text-lg font-bold text-rose-700 font-mono tabular-nums">฿{formatCurrency(pos.total_payable_all || 0)}</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-rose-500 px-4 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</div>
+          <div className="text-lg font-bold text-rose-700 font-mono tabular-nums mt-0.5">฿{formatCurrency(pos.total_payable_all || 0)}</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">ฐานะสุทธิ (ลูกหนี้ - เจ้าหนี้)</div>
-          <div className={`text-lg font-bold font-mono tabular-nums ${(pos.net_position || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+        <div className={`bg-white rounded-2xl border border-slate-200 border-l-4 px-4 py-2.5 shadow-2xs ${(pos.net_position || 0) >= 0 ? 'border-l-emerald-500' : 'border-l-rose-500'}`}>
+          <div className="text-[11px] font-semibold text-slate-500">ฐานะสุทธิ (ลูกหนี้ - เจ้าหนี้)</div>
+          <div className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${(pos.net_position || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
             ฿{formatCurrency(pos.net_position || 0)}
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">งานเช่าคงเหลือรอวางบิล ({rentalSum.count || 0} สัญญา)</div>
-          <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">฿{formatCurrency(rentalSum.remaining_amount || 0)}</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-4 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">งานเช่าคงเหลือรอวางบิล ({rentalSum.count || 0} สัญญา)</div>
+          <div className="text-lg font-bold text-amber-700 font-mono tabular-nums mt-0.5">฿{formatCurrency(rentalSum.remaining_amount || 0)}</div>
         </div>
       </div>
 
@@ -354,41 +354,41 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                     <tbody className="divide-y divide-slate-100">
                       <tr>
                         <td className="py-2 px-3 font-semibold text-slate-900">ลูกหนี้การค้า (AR)</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-indigo-700">฿{formatCurrency(pos.ar_balance || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-indigo-700">฿{formatCurrency(pos.ar_balance || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       {(pos.banks || []).map((b) => (
                         <tr key={b.id}>
                           <td className="py-2 px-3">{b.bank_name} ({b.account_no || b.account_name})</td>
-                          <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(b.balance)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(b.balance)}</td>
                           <td className="py-2 px-3 text-slate-500">{formatThaiDate(b.last_date)}</td>
                         </tr>
                       ))}
                       <tr>
                         <td className="py-2 px-3">เงินสดย่อยรวม</td>
-                        <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pos.petty_cash_total || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(pos.petty_cash_total || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3">เงินทดรองหน้างานค้างเคลียร์</td>
-                        <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(pos.cash_advance_total || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(pos.cash_advance_total || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3">เงินประกันผลงานรอรับคืน (AR Retention)</td>
-                        <td className="py-2 px-3 text-right font-mono font-semibold text-emerald-700">฿{formatCurrency(pos.retention_ar || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700">฿{formatCurrency(pos.retention_ar || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       {(pos.pending_sos || []).map((so) => (
                         <tr key={`so-${so.id}`}>
                           <td className="py-2 px-3 text-slate-700">[SO รอเปิดบิล] {so.doc_number} — {so.customer_name}</td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-500">฿{formatCurrency(so.grand_total)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-500">฿{formatCurrency(so.grand_total)}</td>
                           <td className="py-2 px-3 text-slate-400">{so.subject || 'รอส่งมอบ/วางบิล'}</td>
                         </tr>
                       ))}
                       <tr className="bg-orange-50 font-bold text-slate-900">
                         <td className="py-2 px-3">รวมลูกหนี้ + เงินสด + ค้ำประกัน</td>
-                        <td className="py-2 px-3 text-right font-mono text-indigo-700">฿{formatCurrency(pos.total_receivable_all || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-indigo-700">฿{formatCurrency(pos.total_receivable_all || 0)}</td>
                         <td className="py-2 px-3">บาท</td>
                       </tr>
                     </tbody>
@@ -412,24 +412,24 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                     <tbody className="divide-y divide-slate-100">
                       <tr>
                         <td className="py-2 px-3 font-semibold text-slate-900">เจ้าหนี้การค้า (AP)</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(pos.ap_balance || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">฿{formatCurrency(pos.ap_balance || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3">เงินประกันผลงานผู้รับเหมาช่วง (AP Retention)</td>
-                        <td className="py-2 px-3 text-right font-mono font-semibold text-amber-800">฿{formatCurrency(pos.retention_ap || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-amber-800">฿{formatCurrency(pos.retention_ap || 0)}</td>
                         <td className="py-2 px-3 text-slate-500">{formatThaiDate(asOf)}</td>
                       </tr>
                       {(pos.pending_pos || []).map((po) => (
                         <tr key={`po-${po.id}`}>
                           <td className="py-2 px-3 text-slate-700">[{po.doc_type} ค้างลงบิล] {po.doc_number} — {po.vendor_name}</td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-500">฿{formatCurrency(po.grand_total)}</td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-500">฿{formatCurrency(po.grand_total)}</td>
                           <td className="py-2 px-3 text-slate-400">{po.status}</td>
                         </tr>
                       ))}
                       <tr className="bg-amber-50/70 font-bold">
                         <td className="py-2 px-3">รวมเจ้าหนี้ + ประกันผลงานค้างจ่าย</td>
-                        <td className="py-2 px-3 text-right font-mono text-rose-700">฿{formatCurrency(pos.total_payable_all || 0)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-rose-700">฿{formatCurrency(pos.total_payable_all || 0)}</td>
                         <td className="py-2 px-3">บาท</td>
                       </tr>
                     </tbody>
@@ -516,10 +516,10 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                                   <div className="font-semibold text-slate-900">{r.title}</div>
                                   <div className="text-[10px] text-slate-500">{r.doc_number} • {r.customer_name}</div>
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono text-emerald-700 font-semibold">฿{formatCurrency(r.paid_amount)}</td>
-                                <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.initial_amount)}</td>
-                                <td className="py-2 px-3 text-right font-mono text-indigo-700">฿{formatCurrency(r.billed_amount)}</td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-amber-800">฿{formatCurrency(r.remaining_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono tabular-nums text-emerald-700 font-semibold">฿{formatCurrency(r.paid_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(r.initial_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono tabular-nums text-indigo-700">฿{formatCurrency(r.billed_amount)}</td>
+                                <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-amber-800">฿{formatCurrency(r.remaining_amount)}</td>
                                 <td className="py-2 px-3 font-mono text-slate-700">{r.latest_invoice_no || '—'}</td>
                                 <td className="py-2 px-3 text-center font-mono">
                                   <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
@@ -530,7 +530,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                               {isOpen && (
                                 <tr className="bg-slate-50/70">
                                   <td colSpan={8} className="p-3">
-                                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                                    <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white">
                                       <table className="w-full text-left border-collapse text-[11px]">
                                         <thead className="bg-slate-100 border-b border-slate-200 text-slate-600">
                                           <tr>
@@ -545,7 +545,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
                                           {r.schedules.map((sc) => (
                                             <tr key={sc.id}>
                                               <td className="py-1.5 px-2.5 font-medium">{sc.title}</td>
-                                              <td className="py-1.5 px-2.5 text-right font-mono">฿{formatCurrency(sc.amount)}</td>
+                                              <td className="py-1.5 px-2.5 text-right font-mono tabular-nums">฿{formatCurrency(sc.amount)}</td>
                                               <td className="py-1.5 px-2.5 font-mono text-indigo-700">{sc.billed_doc_number || '—'}</td>
                                               <td className="py-1.5 px-2.5 text-center font-mono">{sc.billed_flag}</td>
                                               <td className={`py-1.5 px-2.5 text-center font-mono font-bold ${sc.paid_flag ? 'text-emerald-700' : 'text-rose-600'}`}>

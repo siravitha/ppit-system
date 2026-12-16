@@ -281,15 +281,15 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
       </div>
 
       {/* 4 KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">รายการคุมสต๊อค / จำนวนรวม</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">รายการคุมสต๊อค / จำนวนรวม</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">
             {summary.tracked_skus || 0} <span className="text-xs font-medium text-slate-500">รายการ ({summary.total_units || 0} หน่วย)</span>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">{canViewCost ? 'มูลค่าสต๊อคคงเหลือรวม' : 'Serial ในคลังพร้อมจ่าย'}</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">{canViewCost ? 'มูลค่าสต๊อคคงเหลือรวม' : 'Serial ในคลังพร้อมจ่าย'}</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             {canViewCost ? `฿${formatCurrency(summary.total_stock_value || 0)}` : `${summary.in_stock_serials || 0} เครื่อง`}
           </div>
@@ -300,19 +300,19 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
             setTab('stock');
             setLowStockOnly((v) => !v);
           }}
-          className={`text-left rounded-xl border px-3.5 py-2 shadow-2xs transition cursor-pointer ${
+          className={`text-left rounded-2xl border border-l-4 border-l-rose-500 px-3.5 py-2.5 shadow-2xs transition cursor-pointer ${
             lowStockOnly ? 'bg-rose-50 border-rose-300' : 'bg-white border-slate-200 hover:border-rose-200'
           }`}
         >
-          <div className="text-[11px] text-slate-500 flex items-center gap-1">
+          <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-rose-500" /> สินค้าต่ำกว่าจุดสั่งซื้อ
           </div>
           <div className="text-lg font-bold text-rose-700 tabular-nums">
             {summary.low_stock_count || 0} <span className="text-xs font-medium text-slate-500">(หมด {summary.out_of_stock_count || 0})</span>
           </div>
         </button>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] text-slate-500">PO รอรับของ / GR เดือนนี้</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">PO รอรับของ / GR เดือนนี้</div>
           <div className="text-lg font-bold text-indigo-700 tabular-nums">
             {summary.pending_po_count || 0} <span className="text-xs font-medium text-slate-500">PO / {summary.gr_count_month || 0} GR</span>
           </div>
@@ -467,12 +467,12 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                             {Number(item.in_stock_serials_count) > 0 && ` • ${item.in_stock_serials_count} S/N`}
                           </div>
                         </td>
-                        <td className="py-2 px-3 align-middle text-right font-mono font-bold">
+                        <td className="py-2 px-3 align-middle text-right font-mono tabular-nums font-bold">
                           {item.stock_qty || 0} <span className="font-normal text-slate-500">{item.unit}</span>
                         </td>
-                        <td className="py-2 px-3 align-middle text-right font-mono text-slate-500">{item.min_stock_qty || 0}</td>
+                        <td className="py-2 px-3 align-middle text-right font-mono tabular-nums text-slate-500">{item.min_stock_qty || 0}</td>
                         {canViewCost && (
-                          <td className="py-2 px-3 align-middle text-right font-mono">
+                          <td className="py-2 px-3 align-middle text-right font-mono tabular-nums">
                             <div>฿{formatCurrency(item.stock_value || 0)}</div>
                             <div className="text-[10px] text-slate-400">@฿{formatCurrency(item.cost_price || 0)}</div>
                           </td>
@@ -576,8 +576,8 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                         {gr.contract_no && <div className="text-slate-600">{gr.contract_no}</div>}
                         {!gr.po_number && !gr.contract_no && 'รับเข้าตรง'}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">{gr.total_qty}</td>
-                      {canViewCost && <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(gr.total_cost)}</td>}
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{gr.total_qty}</td>
+                      {canViewCost && <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(gr.total_cost)}</td>}
                       <td className="py-2 px-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           gr.status === 'ยกเลิก' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -653,8 +653,8 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                         {d.contract_no && <div className="text-slate-600">{d.contract_no}</div>}
                         {!d.sale_doc_number && !d.contract_no && 'ส่งมอบทั่วไป'}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">{d.total_qty}</td>
-                      {canViewCost && <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(d.total_cogs)}</td>}
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{d.total_qty}</td>
+                      {canViewCost && <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(d.total_cogs)}</td>}
                       <td className="py-2 px-3 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           d.status === 'ยกเลิก' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-sky-50 text-sky-700 border-sky-200'
@@ -716,10 +716,10 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                           {m.movement_type}
                         </span>
                       </td>
-                      <td className={`py-2 px-3 text-right font-mono font-bold ${m.qty_change >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${m.qty_change >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
                         {m.qty_change > 0 ? `+${m.qty_change}` : m.qty_change}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
                         {m.balance_after} {m.unit}
                       </td>
                       <td className="py-2 px-3 text-[11px] text-slate-600">
@@ -763,8 +763,8 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                         </div>
                         <div className="text-[10px] text-slate-500">{iss.notes || iss.contract_no || ''}</div>
                       </td>
-                      <td className="py-2 px-3 text-right font-mono">{iss.item_count || 0} รายการ ({iss.total_qty || 0})</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-rose-700">฿{formatCurrency(iss.total_cost || 0)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{iss.item_count || 0} รายการ ({iss.total_qty || 0})</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-rose-700">฿{formatCurrency(iss.total_cost || 0)}</td>
                       <td className="py-2 px-3.5 text-right">
                         <button
                           type="button"

@@ -270,11 +270,11 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                     </td>
                     <td className="py-2 px-3 font-mono text-indigo-700">{r.product_code || r.sku}</td>
                     <td className="py-2 px-3 text-slate-900">{r.product_name}</td>
-                    <td className={`py-2 px-3 text-right font-mono font-bold ${Number(r.qty_on_hand) <= 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                    <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${Number(r.qty_on_hand) <= 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                       {formatCurrency(r.qty_on_hand)}
                     </td>
                     <td className="py-2 px-3 text-slate-500">{r.unit}</td>
-                    <td className="py-2 px-3 text-right font-mono">฿{formatCurrency(r.sale_price)}</td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(r.sale_price)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -309,8 +309,8 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                       </td>
                       <td className="py-2 px-3 font-medium text-slate-800">{t.from_name}</td>
                       <td className="py-2 px-3 font-medium text-emerald-700">{t.to_name}</td>
-                      <td className="py-2 px-3 text-right font-mono">{t.item_count}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold">{formatCurrency(t.total_qty)}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{t.item_count}</td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">{formatCurrency(t.total_qty)}</td>
                       <td className="py-2 px-3 text-slate-500">{t.notes || '—'}</td>
                     </tr>
                   ))
@@ -440,7 +440,7 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
                       required
                       value={it.qty}
                       onChange={(e) => setTrForm((prev) => ({ ...prev, items: prev.items.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)) }))}
-                      className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono"
+                      className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-right font-mono tabular-nums"
                     />
                   </div>
                 ))}

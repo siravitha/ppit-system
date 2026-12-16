@@ -1,5 +1,17 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-16 (r25) · ตรวจสอบและปรับปรุง UI/UX ครบทุกหน้าและ Modal ทั้ง 3 ระบบ
+
+- **Layout & Overflow**: แก้ปัญหา `md:overflow-hidden` เป็น `overflow-y-auto` ใน `ApprovalsPage`, `AlertsPage`, `DashboardPage`, `UsersSettingsPage` และเพิ่ม `overflow-x-auto` ให้ตารางใน `SaleDocumentsPage`, `PurchasePage`, `StockIssueModal`, `PeriodicReportPage`, `PrintTemplatesManager`, `PurchaseGrPrintModal`, `EgpFeedPage`, `EgpReportsPage`, `UsersSettingsPage`
+- **Hierarchy & Numbers**: อัปเกรดการ์ด KPI เป็น `rounded-2xl border-l-4` (`SaleDocumentsPage`, `PurchasePage`, `InventoryPage`, `TaxReportsPage`, `SaleOrdersPage`, `ProductsPage`, `AlertsPage`) และเพิ่ม `tabular-nums` ให้คอลัมน์ตัวเลข `font-mono` ใน 27 ไฟล์ + `EgpReportsPage`
+- **Forms, Modals & Print**: ปรับ Modal `ErpReportsPage` เป็น `items-start`, เพิ่ม `sticky bottom-0` footer และ `disabled={saving}` lock ในฟอร์ม/Modal ยาว (`PurchaseFormModal`, `GoodsReceiptModal`, `DeliveryOrderModal`, `StockIssueModal`, `SalePaymentModal`, `ProductsPage`, `PurchasePage`, `SaleDocumentsPage`, `UsersSettingsPage`), และเพิ่ม `print:hidden` ให้ `ThaiDateInput`
+- **Verification (`20261216-r25`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-16 · ปรับปรุง UI/UX ตามแนวทาง ui-ux-pro-max และ ppit-ui-design
+
+- ปรับ Layout หัวข้อและ KPI 4 ใบใน `SaleDashboardPage.jsx` และ `PeriodicReportPage.jsx`
+- เพิ่ม Sticky Footer แสดงยอดรวม + ปุ่มบันทึกใน `SaleDocFormModal.jsx` และแถบ Sticky บันทึกใน `UsersSettingsPage.jsx` (แท็บข้อมูลบริษัทและเปิด-ปิดหัวข้อเมนู)
+
 ## 2026-12-16 · จัดทำคู่มือการใช้งานระบบ (User Manual) ครอบคลุม 3 ระบบ
 
 - สร้าง `docs/USER_MANUAL.md` และ `docs/USER_MANUAL.html` (รองรับเปิดอ่านผ่านเว็บ, ค้นหาหัวข้อ, และพิมพ์เป็น PDF A4) ครอบคลุม PPIT Doc, PPIT Sale (ครบ 11 หมวด) และ PPIT e-GP

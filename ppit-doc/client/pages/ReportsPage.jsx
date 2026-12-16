@@ -740,7 +740,7 @@ export default function ReportsPage({
                       {r.approval_status}
                     </span>
                   </td>
-                  <td className="py-2 px-4 text-right font-mono font-semibold">{r.elapsed_hours} ชม. ({r.elapsed_days} วัน)</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-semibold">{r.elapsed_hours} ชม. ({r.elapsed_days} วัน)</td>
                 </tr>
               ))
             )}
@@ -777,10 +777,10 @@ export default function ReportsPage({
                       {r.sector === 'government' ? 'ภาครัฐ' : 'เอกชน'}
                     </span>
                   </td>
-                  <td className="py-2 px-4 text-right font-mono font-bold">{r.contract_count}</td>
-                  <td className="py-2 px-4 text-right font-mono font-bold text-emerald-700">฿{formatCurrency(r.total_contract_value)}</td>
-                  <td className="py-2 px-4 text-right font-mono">{r.incoming_count} / {r.outgoing_count}</td>
-                  <td className="py-2 px-4 text-right font-mono font-semibold text-amber-700">฿{formatCurrency(r.active_guarantee_amount)}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-bold">{r.contract_count}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-emerald-700">฿{formatCurrency(r.total_contract_value)}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums">{r.incoming_count} / {r.outgoing_count}</td>
+                  <td className="py-2 px-4 text-right font-mono tabular-nums font-semibold text-amber-700">฿{formatCurrency(r.active_guarantee_amount)}</td>
                 </tr>
               ))
             )}

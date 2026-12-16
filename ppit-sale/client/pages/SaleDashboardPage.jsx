@@ -79,40 +79,42 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             <TrendingUp className="w-5 h-5 text-emerald-600" />
             PPIT Sale — ภาพรวมยอดขาย & ลูกหนี้การค้า
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial="DASH" />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 mt-0.5">
             ออกใบเสนอราคา วางบิล ใบแจ้งหนี้ ใบกำกับภาษี และติดตามอายุลูกหนี้รายวันในหน้าเดียว
           </p>
         </div>
 
-        {canWrite && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setFormState({ docType: 'QT' })}
-              className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              ใบเสนอราคา (QT)
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormState({ docType: 'IV' })}
-              className="btn-secondary border-blue-200 text-blue-700 hover:bg-blue-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              ใบแจ้งหนี้/วางบิล (IV)
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormState({ docType: 'TX' })}
-              className="btn-primary bg-emerald-600 hover:bg-emerald-700"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              ใบกำกับภาษี (TX)
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <AccountingPrintCenter currentUser={currentUser} initial="DASH" />
+          {canWrite && (
+            <>
+              <button
+                type="button"
+                onClick={() => setFormState({ docType: 'QT' })}
+                className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                ใบเสนอราคา (QT)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormState({ docType: 'IV' })}
+                className="btn-secondary border-blue-200 text-blue-700 hover:bg-blue-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                ใบแจ้งหนี้/วางบิล (IV)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormState({ docType: 'TX' })}
+                className="btn-primary bg-emerald-600 hover:bg-emerald-700"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                ใบกำกับภาษี (TX)
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Compact Interactive End-to-End Flow Strip */}
@@ -148,10 +150,10 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
       </div>
 
       {/* 4 Executive KPI Cards */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div
           onClick={() => onNavigate?.('sale_invoices')}
-          className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs hover:border-emerald-300 transition cursor-pointer"
+          className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 p-3.5 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all duration-150 cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>ยอดขายเดือนนี้</span>
@@ -170,7 +172,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
 
         <div
           onClick={() => onNavigate?.('sale_quotations')}
-          className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs hover:border-indigo-300 transition cursor-pointer"
+          className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 p-3.5 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all duration-150 cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>ใบเสนอราคารอปิดการขาย</span>
@@ -184,7 +186,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
 
         <div
           onClick={() => onNavigate?.('sale_billing')}
-          className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs hover:border-sky-300 transition cursor-pointer"
+          className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-sky-500 p-3.5 shadow-2xs hover:shadow-sm hover:border-sky-300 transition-all duration-150 cursor-pointer"
         >
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
             <span>ลูกหนี้ค้างรับทั้งหมด (AR)</span>
@@ -198,10 +200,10 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
 
         <div
           onClick={() => setActiveTab('ar')}
-          className={`rounded-2xl border p-3.5 shadow-2xs transition cursor-pointer ${
+          className={`rounded-2xl border border-l-4 p-3.5 shadow-2xs hover:shadow-sm transition-all duration-150 cursor-pointer ${
             (kpis.overdue_count || 0) > 0
-              ? 'bg-rose-50/60 border-rose-200 hover:border-rose-300'
-              : 'bg-white border-slate-200'
+              ? 'bg-rose-50/70 border-rose-200 border-l-rose-500 hover:border-rose-300'
+              : 'bg-white border-slate-200 border-l-slate-300'
           }`}
         >
           <div className="flex items-center justify-between text-[11px] font-semibold text-rose-700">
@@ -380,7 +382,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
                             {r.subject || (r.contract_no ? `สัญญา ${r.contract_no}` : '—')}
                           </div>
                         </td>
-                        <td className="py-2 px-3 align-middle text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                        <td className="py-2 px-3 align-middle text-right font-mono tabular-nums font-bold text-slate-900 tabular-nums whitespace-nowrap">
                           ฿{formatCurrency(showAmt)}
                         </td>
                         <td className="py-2 px-3 align-middle text-center whitespace-nowrap">

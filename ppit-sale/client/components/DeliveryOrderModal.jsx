@@ -446,7 +446,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
                             min="0.01"
                             value={it.qty_delivered}
                             onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, qty_delivered: e.target.value } : x)))}
-                            className="w-full px-2 py-1 text-xs text-right font-mono font-bold text-sky-700 rounded-lg border border-sky-300"
+                            className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums font-bold text-sky-700 rounded-lg border border-sky-300"
                           />
                         </td>
                         <td className="py-2 px-2">
@@ -499,8 +499,8 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-            <span>จำนวนส่งมอบรวม: <strong className="font-mono text-sky-700">{totalQty} หน่วย</strong></span>
+          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex items-center justify-between text-xs">
+            <span>จำนวนส่งมอบรวม: <strong className="font-mono tabular-nums text-sky-700">{totalQty} หน่วย</strong></span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className="btn-secondary">ยกเลิก</button>
               <button type="submit" disabled={saving} className="btn-primary bg-sky-600 hover:bg-sky-700">

@@ -76,22 +76,22 @@ export default function AlertsPage({ onOpenContract, onDraftGuaranteeReturn }) {
       </div>
 
       {/* Compact Summary Strip */}
-      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div className="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3">
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-rose-50 border border-rose-200 border-l-4 border-l-rose-500 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-700" />
             <span className="text-xs font-medium text-rose-700">เกินกำหนดแล้ว</span>
           </div>
           <span className="text-xl font-bold text-rose-900 tabular-nums">{overdue.length}</span>
         </div>
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3">
+        <div className="bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <BellRing className="w-4 h-4 text-amber-700" />
             <span className="text-xs font-medium text-amber-700">เร่งด่วน (ภายใน 7 วัน)</span>
           </div>
           <span className="text-xl font-bold text-amber-900 tabular-nums">{urgent.length}</span>
         </div>
-        <div className="bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3">
+        <div className="bg-sky-50 border border-sky-200 border-l-4 border-l-sky-500 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-sky-700" />
             <span className="text-xs font-medium text-sky-700">กำลังจะครบกำหนด</span>

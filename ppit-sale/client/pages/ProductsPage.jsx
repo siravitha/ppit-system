@@ -716,37 +716,37 @@ export default function ProductsPage({ currentUser, notify }) {
       </div>
 
       {/* Compact 4-KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-violet-500 px-3.5 py-2.5 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-medium text-slate-500">รายการทั้งหมด</div>
+            <div className="text-[11px] font-semibold text-slate-500">รายการทั้งหมด</div>
             <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total || 0}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
             <Tag className="w-4 h-4" />
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-sky-500 px-3.5 py-2.5 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-medium text-slate-500">สินค้า / ครุภัณฑ์</div>
+            <div className="text-[11px] font-semibold text-slate-500">สินค้า / ครุภัณฑ์</div>
             <div className="text-lg font-bold text-sky-700 tabular-nums">{summary.product_count || 0}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
             <Package className="w-4 h-4" />
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-medium text-slate-500">งานบริการ / ติดตั้ง</div>
+            <div className="text-[11px] font-semibold text-slate-500">งานบริการ / ติดตั้ง</div>
             <div className="text-lg font-bold text-emerald-700 tabular-nums">{summary.service_count || 0}</div>
           </div>
           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <Wrench className="w-4 h-4" />
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-medium text-slate-500">ชุด BOQ / พร้อมใช้งาน</div>
+            <div className="text-[11px] font-semibold text-slate-500">ชุด BOQ / พร้อมใช้งาน</div>
             <div className="text-lg font-bold text-indigo-700 tabular-nums">
               {summary.bundle_count || 0} <span className="text-xs font-medium text-slate-400">({summary.active_count || 0} เปิด)</span>
             </div>
@@ -1739,7 +1739,7 @@ export default function ProductsPage({ currentUser, notify }) {
                               onChange={(e) =>
                                 setBundleItems((p) => p.map((x, idx) => (idx === i ? { ...x, qty: e.target.value } : x)))
                               }
-                              className="col-span-3 px-2.5 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 bg-white"
+                              className="col-span-3 px-2.5 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 bg-white"
                             />
                             <button
                               type="button"
@@ -1807,7 +1807,7 @@ export default function ProductsPage({ currentUser, notify }) {
                               onChange={(e) =>
                                 setVendorsList((p) => p.map((x, idx) => (idx === i ? { ...x, cost_price: e.target.value } : x)))
                               }
-                              className="col-span-2 px-2 py-1.5 text-xs text-right font-mono rounded-lg border border-slate-300 bg-white"
+                              className="col-span-2 px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 bg-white"
                             />
                           )}
                           <input
@@ -1973,7 +1973,7 @@ export default function ProductsPage({ currentUser, notify }) {
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+              <div className="sticky bottom-0 z-20 -mx-6 -mb-5 px-6 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"

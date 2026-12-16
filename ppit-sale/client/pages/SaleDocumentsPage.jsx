@@ -570,25 +570,25 @@ export default function SaleDocumentsPage({
       </div>
 
       {/* Compact 4-KPI Strip */}
-      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500">จำนวนเอกสารทั้งหมด</div>
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">จำนวนเอกสารทั้งหมด</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total_count || 0} ฉบับ</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500">มูลค่ารวม (ไม่รวมยกเลิก)</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">มูลค่ารวม (ไม่รวมยกเลิก)</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_grand_total || 0)}
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500">รับชำระแล้ว</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">รับชำระแล้ว</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_paid_amount || 0)}
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2 shadow-2xs">
-          <div className="text-[11px] font-medium text-slate-500">ยอดค้างรับ / เกินกำหนด</div>
+        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+          <div className="text-[11px] font-semibold text-slate-500">ยอดค้างรับ / เกินกำหนด</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_balance_due || 0)}{' '}
             {(summary.overdue_count || 0) > 0 && (
@@ -994,7 +994,7 @@ export default function SaleDocumentsPage({
                         {!d.contract_no && !d.source_doc_number && (d.reference_no || '—')}
                       </td>
 
-                      <td className="py-2 px-3 align-middle text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="py-2 px-3 align-middle text-right font-mono tabular-nums font-bold text-slate-900 tabular-nums whitespace-nowrap">
                         ฿{formatCurrency(d.grand_total)}
                       </td>
 
@@ -1346,7 +1346,7 @@ export default function SaleDocumentsPage({
                 <button type="button" onClick={() => setVoidTarget(null)} className="btn-secondary">
                   ปิด
                 </button>
-                <button type="submit" className="btn-soft-rose">
+                <button type="submit" disabled={saving} className="btn-soft-rose disabled:opacity-50">
                   ยืนยันยกเลิกเอกสาร
                 </button>
               </div>
@@ -1398,7 +1398,7 @@ export default function SaleDocumentsPage({
                     </div>
                   )}
 
-                  <div className="border border-slate-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto">
+                  <div className="border border-slate-200 rounded-2xl overflow-x-auto max-h-60 overflow-y-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -1442,7 +1442,7 @@ export default function SaleDocumentsPage({
                                     <span className="text-[10px] text-slate-400">ยังไม่เคยวางบิล</span>
                                   )}
                                 </td>
-                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                                <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
                                   ฿{formatCurrency(d.balance_due)}
                                 </td>
                               </tr>
@@ -1580,7 +1580,7 @@ export default function SaleDocumentsPage({
                         <td className="py-2 px-2.5 text-center font-mono text-slate-500">{sc.seq_no}</td>
                         <td className="py-2 px-2.5 font-medium text-slate-900">{sc.title}</td>
                         <td className="py-2 px-2.5 text-slate-600">{sc.due_date ? formatThaiDate(sc.due_date) : '—'}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900">
+                        <td className="py-2 px-2.5 text-right font-mono tabular-nums font-bold text-slate-900">
                           ฿{formatCurrency(sc.amount)}
                         </td>
                         <td className="py-2 px-2.5 text-center">
