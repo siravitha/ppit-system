@@ -36,6 +36,7 @@ function calcWhtAmount(docItem, rate) {
 export default function SalePaymentModal({
   doc,
   initialMultiDocs = null,
+  draftReceiptId = null,
   currentUser,
   onClose,
   onSaved,
@@ -359,7 +360,8 @@ export default function SalePaymentModal({
             wht_cert_no: form.wht_cert_no,
             reference_no: form.reference_no,
             notes: form.notes,
-            create_receipt: form.create_receipt
+            create_receipt: form.create_receipt,
+            draft_receipt_id: draftReceiptId || undefined
           }
         });
         notify?.(
@@ -394,7 +396,8 @@ export default function SalePaymentModal({
           amount: amt,
           wht_deducted: Number(form.wht_deducted) || 0,
           retention_deducted: Number(form.retention_deducted) || 0,
-          penalty_deducted: Number(form.penalty_deducted) || 0
+          penalty_deducted: Number(form.penalty_deducted) || 0,
+          draft_receipt_id: draftReceiptId || undefined
         }
       });
       notify?.(

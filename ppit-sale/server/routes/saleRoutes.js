@@ -1916,6 +1916,7 @@ function registerSaleRoutes(app) {
       const sharedWhtCertNo = String(b.wht_cert_no || '').trim();
       const notes = String(b.notes || '').trim();
       const createReceipt = Boolean(b.create_receipt);
+      const draftReceiptId = b.draft_receipt_id ? parseInt(b.draft_receipt_id, 10) : null;
 
       assertPeriodOpen(paymentDate);
 
@@ -1950,7 +1951,6 @@ function registerSaleRoutes(app) {
 
         if (createReceipt) {
           const first = prepared[0].doc;
-          const rcNumber = generateNextSaleNumber('RC', paymentDate);
           const docNumbers = prepared.map((p) => p.doc.doc_number).join(', ');
           let sumPreVat = 0;
           let sumVat = 0;
@@ -1971,68 +1971,111 @@ function registerSaleRoutes(app) {
             sumAmt = round2(sumAmt + p.amount);
           }
 
-          const rcIns = db
-            .prepare(
-              `INSERT INTO sale_documents (
-                doc_type, doc_number, doc_date, due_date, credit_days, status,
-                partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
-                customer_contact, customer_phone, customer_email,
-                contract_id, installment_id, source_doc_id, reference_no, subject,
-                vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
-                after_discount, price_before_vat, vat_amount, grand_total,
-                wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
-                net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
-                salesperson_id, approver_id, terms_text, notes, created_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              'RC',
-              rcNumber,
+          const existingDraftRc =
+            draftReceiptId && Number.isFinite(draftReceiptId)
+              ? db.prepare(`SELECT id FROM sale_documents WHERE id = ? AND doc_type = 'RC' AND status = 'ร่าง'`).get(draftReceiptId)
+              : null;
+          const batchWhtRate = sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate;
+          const batchSubject = `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`;
+          const batchNotes = notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim();
+
+          if (existingDraftRc) {
+            db.prepare(
+              `UPDATE sale_documents
+               SET doc_date = ?, due_date = ?, status = 'รับชำระครบแล้ว',
+                   source_doc_id = ?, reference_no = ?, subject = ?,
+                   subtotal = ?, after_discount = ?, price_before_vat = ?, vat_amount = ?, grand_total = ?,
+                   wht_rate = ?, wht_amount = ?, retention_rate = 0, retention_amount = ?, penalty_amount = ?,
+                   net_receivable = ?, paid_amount = ?, balance_due = 0, notes = ?,
+                   updated_at = datetime('now', 'localtime')
+               WHERE id = ?`
+            ).run(
               paymentDate,
               paymentDate,
-              0,
-              'รับชำระครบแล้ว',
-              first.partner_id,
-              first.customer_name,
-              first.customer_tax_id,
-              first.customer_branch,
-              first.customer_address,
-              first.customer_contact,
-              first.customer_phone,
-              first.customer_email,
-              first.contract_id,
-              null,
               first.id,
               docNumbers,
-              `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`,
-              first.vat_mode,
-              first.vat_rate,
+              batchSubject,
               sumPreVat,
-              'amount',
-              0,
-              0,
               sumPreVat,
               sumPreVat,
               sumVat,
               sumGrand,
-              sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate,
+              batchWhtRate,
               sumWht,
-              0,
               sumRet,
               sumPen,
               sumAmt,
               sumAmt,
-              0,
-              0,
-              0,
-              0,
-              first.salesperson_id,
-              first.approver_id,
-              '',
-              notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim(),
-              req.user.id
+              batchNotes,
+              existingDraftRc.id
             );
-          receiptDocId = Number(rcIns.lastInsertRowid);
+            db.prepare(`DELETE FROM sale_document_items WHERE doc_id = ?`).run(existingDraftRc.id);
+            receiptDocId = existingDraftRc.id;
+          } else {
+            const rcNumber = generateNextSaleNumber('RC', paymentDate);
+            const rcIns = db
+              .prepare(
+                `INSERT INTO sale_documents (
+                  doc_type, doc_number, doc_date, due_date, credit_days, status,
+                  partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
+                  customer_contact, customer_phone, customer_email,
+                  contract_id, installment_id, source_doc_id, reference_no, subject,
+                  vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
+                  after_discount, price_before_vat, vat_amount, grand_total,
+                  wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
+                  net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+                  salesperson_id, approver_id, terms_text, notes, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              )
+              .run(
+                'RC',
+                rcNumber,
+                paymentDate,
+                paymentDate,
+                0,
+                'รับชำระครบแล้ว',
+                first.partner_id,
+                first.customer_name,
+                first.customer_tax_id,
+                first.customer_branch,
+                first.customer_address,
+                first.customer_contact,
+                first.customer_phone,
+                first.customer_email,
+                first.contract_id,
+                null,
+                first.id,
+                docNumbers,
+                batchSubject,
+                first.vat_mode,
+                first.vat_rate,
+                sumPreVat,
+                'amount',
+                0,
+                0,
+                sumPreVat,
+                sumPreVat,
+                sumVat,
+                sumGrand,
+                batchWhtRate,
+                sumWht,
+                0,
+                sumRet,
+                sumPen,
+                sumAmt,
+                sumAmt,
+                0,
+                0,
+                0,
+                0,
+                first.salesperson_id,
+                first.approver_id,
+                '',
+                batchNotes,
+                req.user.id
+              );
+            receiptDocId = Number(rcIns.lastInsertRowid);
+          }
 
           const insRcItem = db.prepare(
             `INSERT INTO sale_document_items (
@@ -2491,24 +2534,41 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+          if (src.doc_type === 'TX') {
+            const existingDraftRc = db
+              .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'RC' AND status = 'ร่าง' LIMIT 1`)
+              .get(id);
+            if (existingDraftRc) {
+              const err = new Error(`ใบกำกับภาษีนี้ถูกส่งไปรอออกใบเสร็จรับเงิน (${existingDraftRc.doc_number}) แล้ว`);
+              err.statusCode = 409;
+              throw err;
+            }
+          }
         }
 
         const creditDays = src.credit_days ?? 30;
         const dueDate = String(req.body?.due_date || '').trim() || addDaysYmd(docDate, creditDays);
         const srcItems = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
         const isCashSale = src.doc_type === 'QT' && targetType === 'RC' ? 1 : 0;
-        const settleSourceAsPayment = ['BL', 'IV', 'TX'].includes(src.doc_type) && targetType === 'RC';
+        const isTxToDraftRc = src.doc_type === 'TX' && targetType === 'RC';
+        const settleSourceAsPayment = ['BL', 'IV'].includes(src.doc_type) && targetType === 'RC';
         const settleAmount = settleSourceAsPayment ? round2(src.balance_due) : round2(src.net_receivable);
         const status =
           targetType === 'SO'
             ? 'อนุมัติ/กำลังดำเนินการ'
-            : targetType === 'RC'
-              ? 'รับชำระครบแล้ว'
-              : targetType === 'CN' || targetType === 'DN'
-                ? 'ออกเอกสารแล้ว'
-                : 'รอรับชำระ';
-        const balanceDue = ['SO', 'RC', 'CN'].includes(targetType) ? 0 : round2(src.net_receivable);
-        const paidAmount = targetType === 'RC' ? settleAmount : 0;
+            : isTxToDraftRc
+              ? 'ร่าง'
+              : targetType === 'RC'
+                ? 'รับชำระครบแล้ว'
+                : targetType === 'CN' || targetType === 'DN'
+                  ? 'ออกเอกสารแล้ว'
+                  : 'รอรับชำระ';
+        const balanceDue = isTxToDraftRc
+          ? round2(src.balance_due)
+          : ['SO', 'RC', 'CN'].includes(targetType)
+            ? 0
+            : round2(src.net_receivable);
+        const paidAmount = targetType === 'RC' && !isTxToDraftRc ? settleAmount : 0;
         const nextSalesOrderId = src.doc_type === 'SO' ? src.id : src.sales_order_id || null;
         const docNumber = generateNextDocSequence(targetType, docDate);
         const ins = db
@@ -2899,6 +2959,7 @@ function registerSaleRoutes(app) {
       const retentionDeducted = round2(Math.max(0, Number(b.retention_deducted) || 0));
       const penaltyDeducted = round2(Math.max(0, Number(b.penalty_deducted) || 0));
       const createReceipt = Boolean(b.create_receipt);
+      const draftReceiptId = b.draft_receipt_id ? parseInt(b.draft_receipt_id, 10) : null;
 
       let receiptDocId = null;
       let docNumber = '';
@@ -2908,7 +2969,6 @@ function registerSaleRoutes(app) {
         validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted, penaltyDeducted);
         docNumber = doc.doc_number;
         if (createReceipt) {
-          const rcNumber = generateNextSaleNumber('RC', paymentDate);
           const ratio = doc.net_receivable > 0 ? clamp(amount / doc.net_receivable, 0, 1) : 1;
           const rcGrand = round2(doc.grand_total * ratio);
           const rcPreVat = round2(doc.price_before_vat * ratio);
@@ -2916,69 +2976,105 @@ function registerSaleRoutes(app) {
           const rcWht = whtDeducted > 0 ? whtDeducted : round2(doc.wht_amount * ratio);
           const rcRet = retentionDeducted > 0 ? retentionDeducted : round2(doc.retention_amount * ratio);
           const rcPen = penaltyDeducted > 0 ? penaltyDeducted : round2(doc.penalty_amount * ratio);
+          const rcNotes = notes || `รับชำระ (${paymentMethod}) ${referenceNo}`.trim();
 
-          const rcIns = db
-            .prepare(
-              `INSERT INTO sale_documents (
-                doc_type, doc_number, doc_date, due_date, credit_days, status,
-                partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
-                customer_contact, customer_phone, customer_email,
-                contract_id, installment_id, source_doc_id, reference_no, subject,
-                vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
-                after_discount, price_before_vat, vat_amount, grand_total,
-                wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
-                net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
-                salesperson_id, approver_id, terms_text, notes, created_by
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            )
-            .run(
-              'RC',
-              rcNumber,
+          const existingDraftRc =
+            draftReceiptId && Number.isFinite(draftReceiptId)
+              ? db.prepare(`SELECT id FROM sale_documents WHERE id = ? AND doc_type = 'RC' AND status = 'ร่าง'`).get(draftReceiptId)
+              : null;
+
+          if (existingDraftRc) {
+            db.prepare(
+              `UPDATE sale_documents
+               SET doc_date = ?, due_date = ?, status = 'รับชำระครบแล้ว',
+                   subtotal = ?, after_discount = ?, price_before_vat = ?, vat_amount = ?, grand_total = ?,
+                   wht_amount = ?, retention_amount = ?, penalty_amount = ?,
+                   net_receivable = ?, paid_amount = ?, balance_due = 0, notes = ?,
+                   updated_at = datetime('now', 'localtime')
+               WHERE id = ?`
+            ).run(
               paymentDate,
               paymentDate,
-              0,
-              'รับชำระครบแล้ว',
-              doc.partner_id,
-              doc.customer_name,
-              doc.customer_tax_id,
-              doc.customer_branch,
-              doc.customer_address,
-              doc.customer_contact,
-              doc.customer_phone,
-              doc.customer_email,
-              doc.contract_id,
-              doc.installment_id,
-              doc.id,
-              doc.doc_number,
-              doc.subject || `รับชำระตามเอกสาร ${doc.doc_number}`,
-              doc.vat_mode,
-              doc.vat_rate,
               rcPreVat,
-              'amount',
-              0,
-              0,
               rcPreVat,
               rcPreVat,
               rcVat,
               rcGrand,
-              doc.wht_rate,
               rcWht,
-              doc.retention_rate,
               rcRet,
               rcPen,
               amount,
               amount,
-              0,
-              0,
-              0,
-              0,
-              doc.salesperson_id,
-              doc.approver_id,
-              '',
-              notes || `รับชำระ (${paymentMethod}) ${referenceNo}`.trim(),
-              req.user.id
+              rcNotes,
+              existingDraftRc.id
             );
-          receiptDocId = Number(rcIns.lastInsertRowid);
+            db.prepare(`DELETE FROM sale_document_items WHERE doc_id = ?`).run(existingDraftRc.id);
+            receiptDocId = existingDraftRc.id;
+          } else {
+            const rcNumber = generateNextSaleNumber('RC', paymentDate);
+            const rcIns = db
+              .prepare(
+                `INSERT INTO sale_documents (
+                  doc_type, doc_number, doc_date, due_date, credit_days, status,
+                  partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
+                  customer_contact, customer_phone, customer_email,
+                  contract_id, installment_id, source_doc_id, reference_no, subject,
+                  vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
+                  after_discount, price_before_vat, vat_amount, grand_total,
+                  wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
+                  net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
+                  salesperson_id, approver_id, terms_text, notes, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              )
+              .run(
+                'RC',
+                rcNumber,
+                paymentDate,
+                paymentDate,
+                0,
+                'รับชำระครบแล้ว',
+                doc.partner_id,
+                doc.customer_name,
+                doc.customer_tax_id,
+                doc.customer_branch,
+                doc.customer_address,
+                doc.customer_contact,
+                doc.customer_phone,
+                doc.customer_email,
+                doc.contract_id,
+                doc.installment_id,
+                doc.id,
+                doc.doc_number,
+                doc.subject || `รับชำระตามเอกสาร ${doc.doc_number}`,
+                doc.vat_mode,
+                doc.vat_rate,
+                rcPreVat,
+                'amount',
+                0,
+                0,
+                rcPreVat,
+                rcPreVat,
+                rcVat,
+                rcGrand,
+                doc.wht_rate,
+                rcWht,
+                doc.retention_rate,
+                rcRet,
+                rcPen,
+                amount,
+                amount,
+                0,
+                0,
+                0,
+                0,
+                doc.salesperson_id,
+                doc.approver_id,
+                '',
+                rcNotes,
+                req.user.id
+              );
+            receiptDocId = Number(rcIns.lastInsertRowid);
+          }
 
           const srcItems = db
             .prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC`)

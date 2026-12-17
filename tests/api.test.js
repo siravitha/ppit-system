@@ -2921,14 +2921,57 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.ok(etaxXml.includes('<ram:TypeCode>388</ram:TypeCode>'));
     assert.ok(etaxXml.includes(tx.doc_number));
 
+    // 6. TX -> RC convert sends draft RC job without settling TX until payment in RC
+    const txToRcRes = await fetch(`${BASE}/api/sale/documents/${tx.id}/convert`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ target_type: 'RC', doc_date: '2026-12-09' })
+    });
+    assert.equal(txToRcRes.status, 201);
+    const draftRc = (await txToRcRes.json()).data;
+    assert.equal(draftRc.doc_type, 'RC');
+    assert.equal(draftRc.status, 'ร่าง');
+    assert.equal(Number(draftRc.paid_amount), 0);
+    const txUnchanged = (await (await fetch(`${BASE}/api/sale/documents/${tx.id}`, { headers: h })).json()).data;
+    assert.equal(txUnchanged.status, 'รอรับชำระ');
+    assert.equal(Number(txUnchanged.balance_due), Number(tx.balance_due));
+    assert.equal(Number(txUnchanged.paid_amount), 0);
+
+    const dupDraftRcRes = await fetch(`${BASE}/api/sale/documents/${tx.id}/convert`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ target_type: 'RC', doc_date: '2026-12-09' })
+    });
+    assert.equal(dupDraftRcRes.status, 409);
+
+    const settleDraftRcRes = await fetch(`${BASE}/api/sale/documents/${tx.id}/payments`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({
+        payment_date: '2026-12-09',
+        amount: Number(tx.balance_due),
+        payment_method: 'โอนเงินธนาคาร',
+        create_receipt: true,
+        draft_receipt_id: draftRc.id
+      })
+    });
+    assert.equal(settleDraftRcRes.status, 201);
+    const settledJson = await settleDraftRcRes.json();
+    assert.equal(settledJson.receipt.id, draftRc.id);
+    assert.equal(settledJson.receipt.doc_number, draftRc.doc_number);
+    assert.equal(settledJson.receipt.status, 'รับชำระครบแล้ว');
+    assert.equal(settledJson.data.status, 'รับชำระครบแล้ว');
+
     // Cleanup Phase 5+ fixtures
+    db.prepare(`DELETE FROM journal_entries WHERE source_type = 'sale_payment' AND source_id IN (SELECT id FROM sale_payments WHERE doc_id = ?)`).run(tx.id);
+    db.prepare(`DELETE FROM sale_payments WHERE doc_id = ?`).run(tx.id);
     db.prepare(`DELETE FROM journal_entries WHERE source_type = 'delivery_order' AND source_id = ?`).run(doDoc.id);
-    db.prepare(`DELETE FROM journal_entries WHERE source_type = 'sale_document' AND source_id IN (?, ?)`).run(qt.id, tx.id);
+    db.prepare(`DELETE FROM journal_entries WHERE source_type = 'sale_document' AND source_id IN (?, ?, ?)`).run(qt.id, tx.id, draftRc.id);
     db.prepare(`DELETE FROM delivery_orders WHERE id = ?`).run(doDoc.id);
     db.prepare(`DELETE FROM product_serials WHERE product_id = ?`).run(prod.id);
     db.prepare(`DELETE FROM goods_receipts WHERE id = ?`).run(gr.id);
     db.prepare(`DELETE FROM purchase_documents WHERE id IN (?, ?)`).run(po1.id, po2.id);
-    db.prepare(`DELETE FROM sale_documents WHERE id IN (?, ?)`).run(qt.id, tx.id);
+    db.prepare(`DELETE FROM sale_documents WHERE id IN (?, ?, ?)`).run(qt.id, tx.id, draftRc.id);
     db.prepare(`DELETE FROM products WHERE id = ?`).run(prod.id);
   });
 

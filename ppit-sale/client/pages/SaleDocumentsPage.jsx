@@ -191,6 +191,7 @@ export default function SaleDocumentsPage({
   const [formModal, setFormModal] = useState(null); // { doc?, draft?, defaultDocType }
   const [printDoc, setPrintDoc] = useState(null);
   const [payDoc, setPayDoc] = useState(null);
+  const [draftReceiptId, setDraftReceiptId] = useState(null);
   const [convertMenuDocId, setConvertMenuDocId] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState('');
@@ -274,7 +275,11 @@ export default function SaleDocumentsPage({
     if (saving) return;
     setConvertMenuDocId(null);
     const targetMeta = SALE_DOC_TYPES[targetType];
-    if (!window.confirm(`ยืนยันแปลง ${srcDoc.doc_number} เป็น "${targetMeta?.label || targetType}" หรือไม่?`)) {
+    const isTxToDraftRc = srcDoc.doc_type === 'TX' && targetType === 'RC';
+    const confirmMsg = isTxToDraftRc
+      ? `ส่ง ${srcDoc.doc_number} ไปยังหน้าใบเสร็จรับเงิน (RC) เพื่อรอรับชำระ/ออกใบเสร็จหรือไม่?\n(สถานะและยอดค้างรับของใบกำกับภาษีจะยังไม่ถูกเปลี่ยนจนกว่าจะรับชำระจริงในหน้า RC)`
+      : `ยืนยันแปลง ${srcDoc.doc_number} เป็น "${targetMeta?.label || targetType}" หรือไม่?`;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
     setSaving(true);
@@ -283,15 +288,38 @@ export default function SaleDocumentsPage({
         method: 'POST',
         body: { target_type: targetType }
       });
-      notify?.(`สร้าง ${res.data.doc_number} จาก ${srcDoc.doc_number} เรียบร้อย`);
+      notify?.(
+        isTxToDraftRc
+          ? `ส่ง ${srcDoc.doc_number} ไปยังหน้าใบเสร็จรับเงิน (${res.data.doc_number}) แล้ว — สถานะ TX ยังคงเดิม`
+          : `สร้าง ${res.data.doc_number} จาก ${srcDoc.doc_number} เรียบร้อย`
+      );
       notifyCentralUpdate('SALE_DOCS');
       loadDocs();
       setLastCreatedLink({ docNumber: res.data.doc_number, docType: targetType, page: DOC_TYPE_TO_PAGE[targetType] });
-      setPrintDoc(res.data);
+      if (!isTxToDraftRc) {
+        setPrintDoc(res.data);
+      }
     } catch (err) {
       notify?.(err.message, 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleOpenDraftReceiptPayment(rcDoc) {
+    if (!rcDoc?.source_doc_id) return;
+    try {
+      const res = await apiRequest(`/api/sale/documents/${rcDoc.source_doc_id}`);
+      const txDoc = res?.data;
+      if (!txDoc) return notify?.('ไม่พบใบกำกับภาษีต้นทาง', 'error');
+      if (txDoc.status === 'ยกเลิก') return notify?.(`ใบกำกับภาษี ${txDoc.doc_number} ถูกยกเลิกแล้ว`, 'error');
+      if (Number(txDoc.balance_due) <= 0.009) {
+        return notify?.(`ใบกำกับภาษี ${txDoc.doc_number} รับชำระครบถ้วนแล้ว`, 'error');
+      }
+      setDraftReceiptId(rcDoc.id);
+      setPayDoc(txDoc);
+    } catch (err) {
+      notify?.(err.message, 'error');
     }
   }
 
@@ -986,6 +1014,11 @@ export default function SaleDocumentsPage({
                     d.status !== 'ยกเลิก' &&
                     !(d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว') &&
                     Number(d.balance_due) > 0.009;
+                  const canCompleteDraftRc =
+                    canWrite &&
+                    d.doc_type === 'RC' &&
+                    d.status === 'ร่าง' &&
+                    Number(d.source_doc_id) > 0;
                   const isQtApproved =
                     d.doc_type !== 'QT' ||
                     d.approval_status === 'approved' ||
@@ -1137,11 +1170,25 @@ export default function SaleDocumentsPage({
                           {canPay && (
                             <button
                               type="button"
-                              onClick={() => setPayDoc(d)}
+                              onClick={() => {
+                                setDraftReceiptId(null);
+                                setPayDoc(d);
+                              }}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
                             >
                               <Banknote className="w-3.5 h-3.5" />
                               รับชำระ
+                            </button>
+                          )}
+
+                          {canCompleteDraftRc && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDraftReceiptPayment(d)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600 text-white hover:bg-teal-700 text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Banknote className="w-3.5 h-3.5" />
+                              รับชำระ / ออกใบเสร็จ
                             </button>
                           )}
 
@@ -1394,13 +1441,16 @@ export default function SaleDocumentsPage({
         <SalePaymentModal
           doc={payDoc}
           initialMultiDocs={multiPayDocs}
+          draftReceiptId={draftReceiptId}
           currentUser={currentUser}
           onClose={() => {
             setPayDoc(null);
             setMultiPayDocs(null);
+            setDraftReceiptId(null);
           }}
           onSaved={() => {
             setSelectedPayIds([]);
+            setDraftReceiptId(null);
             loadDocs();
           }}
           onOpenPrintDoc={(rc) => setPrintDoc(rc)}
