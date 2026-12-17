@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r14) · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV`
+
+- **IV-Only Billing Note Consolidation**: ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) (`openConsolidateBlPicker`, `openConsolidateBlFromSelected`, ปุ่ม `วางบิลรวม`) และ `POST /api/sale/billing-notes/consolidate` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้เลือกและรวมวางบิลได้เฉพาะใบแจ้งหนี้ (`IV`) เท่านั้น
+- **Verification (`20261217-r14`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-17 (r13) · จำกัดบิลในหน้ารับชำระเงิน (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `TX`
 
 - **TX-Only Payment Selection**: ปรับ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) ให้ดึงเฉพาะบิล `TX` ที่ค้างชำระ (`doc_type=TX`) และปรับปุ่ม `รับชำระรวม` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ให้รับชำระเฉพาะบิล `TX` (ยังคง `วางบิลรวม` บนหน้า `IV` ไว้ตามเดิม)

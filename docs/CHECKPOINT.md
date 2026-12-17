@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 17:10 เวลาไทย · จำกัดบิลในการวางบิลเดียว / วางบิลหลายบิล (BL) ให้อ้างอิงเฉพาะบิล `IV` (`20261217-r14`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) (`openConsolidateBlPicker`, `openConsolidateBlFromSelected` และปุ่ม `วางบิลรวม`) ให้ดึงและเลือกได้เฉพาะบิล `IV` (`doc_type=IV`) เท่านั้น (ไม่รวม `TX`)
+  - แก้ไข [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) (`POST /api/sale/billing-notes/consolidate`) ให้ตรวจสอบและรับเฉพาะเอกสารประเภท `IV` เท่านั้น
+  - รัน `node --check`, `npm.cmd --prefix client run build` (`4.54s`), `prepare-release.cjs` (`20261217-r14`), และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8740`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r14`
+
 ## 2026-12-17 16:47 เวลาไทย · จำกัดบิลในหน้าต่างรับชำระเงิน (1 / หลายบิล) ให้แสดงเฉพาะบิล `TX` (`20261217-r13`)
 
 - **งานที่เสร็จ**:

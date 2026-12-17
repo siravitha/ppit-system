@@ -2172,7 +2172,7 @@ function registerSaleRoutes(app) {
       const rawIds = Array.isArray(b.doc_ids) ? b.doc_ids : [];
       const docIds = [...new Set(rawIds.map((x) => parseInt(x, 10)).filter((n) => Number.isFinite(n) && n > 0))];
       if (docIds.length === 0) {
-        return res.status(400).json({ error: 'กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษี (IV/TX) อย่างน้อย 1 รายการ' });
+        return res.status(400).json({ error: 'กรุณาเลือกใบแจ้งหนี้ (IV) อย่างน้อย 1 รายการ' });
       }
       const docDate = String(b.doc_date || todayYmd()).trim();
       assertPeriodOpen(docDate);
@@ -2193,8 +2193,8 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
-          if (!['IV', 'TX'].includes(d.doc_type)) {
-            const err = new Error(`เอกสาร ${d.doc_number} ไม่ใช่ใบแจ้งหนี้ (IV) หรือใบกำกับภาษี (TX)`);
+          if (d.doc_type !== 'IV') {
+            const err = new Error(`เอกสาร ${d.doc_number} ไม่ใช่ใบแจ้งหนี้ (IV)`);
             err.statusCode = 400;
             throw err;
           }

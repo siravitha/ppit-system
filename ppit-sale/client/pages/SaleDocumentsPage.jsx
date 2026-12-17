@@ -337,8 +337,8 @@ export default function SaleDocumentsPage({
       loadingUnpaid: true
     });
     try {
-      const res = await apiRequest('/api/sale/documents?doc_type=IV,TX&unpaid_only=1');
-      const unpaid = (res?.data || []).filter((d) => Number(d.balance_due) > 0.009 && d.status !== 'ยกเลิก');
+      const res = await apiRequest('/api/sale/documents?doc_type=IV&unpaid_only=1');
+      const unpaid = (res?.data || []).filter((d) => d.doc_type === 'IV' && Number(d.balance_due) > 0.009 && d.status !== 'ยกเลิก');
       const firstCust = unpaid[0]?.customer_name || '';
       setConsolidateBlModal((prev) =>
         prev
@@ -357,7 +357,7 @@ export default function SaleDocumentsPage({
   }
 
   function openConsolidateBlFromSelected() {
-    const chosen = docs.filter((item) => selectedPayIds.includes(item.id));
+    const chosen = docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV');
     if (chosen.length === 0) return;
     const first = chosen[0];
     const diffCust = chosen.some((d) =>
@@ -387,7 +387,7 @@ export default function SaleDocumentsPage({
     e.preventDefault();
     if (!consolidateBlModal || saving) return;
     if (!consolidateBlModal.selectedIds.length) {
-      return notify?.('กรุณาเลือกใบแจ้งหนี้/ใบกำกับภาษีอย่างน้อย 1 รายการ', 'error');
+      return notify?.('กรุณาเลือกใบแจ้งหนี้ (IV) อย่างน้อย 1 รายการ', 'error');
     }
     setSaving(true);
     try {
@@ -752,14 +752,14 @@ export default function SaleDocumentsPage({
 
             {canWrite && selectedPayIds.length > 0 && (
               <>
-                {['iv', 'tx', 'invoices'].includes(section) && (
+                {section === 'iv' && docs.some((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV') && (
                   <button
                     type="button"
                     onClick={openConsolidateBlFromSelected}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
-                    วางบิลรวม ({selectedPayIds.length} บิล)
+                    วางบิลรวม ({docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV').length} บิล)
                   </button>
                 )}
                 {docs.some((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX') && (

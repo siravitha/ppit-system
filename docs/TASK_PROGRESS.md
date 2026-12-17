@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 17:10 เวลาไทย · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV` (`20261217-r14`)
+
+- [x] ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้การวางบิลเดียว / วางบิลหลายบิลอ้างอิงเฉพาะบิล `IV`
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261217-r14`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r14`
+
 ## 2026-12-17 16:47 เวลาไทย · จำกัดบิลในหน้ารับชำระเงินให้อ้างอิงเฉพาะ `TX` (`20261217-r13`)
 
 - [x] ปรับ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) และปุ่ม `รับชำระรวม` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ให้อ้างอิงเฉพาะบิล `TX`
