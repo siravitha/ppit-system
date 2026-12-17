@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r9) · อัปเกรด PO → GR, GR → EXP และ Local AI (DGX) + EXP OCR
+
+- **PO → GR**: กรอง `GET /api/inventory/pending-pos` เฉพาะ PO ที่ยังมีรายการค้างรับ (`remaining_qty > 0`), อัปเดต `warehouse_stocks.qty_on_hand` ใน Transaction เดียวกับรับเข้า/ยกเลิก ([inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js)), และปรับปรุง [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx) ให้ Auto-fill คู่ค้า/โครงการ, เลือกคลังรายแถว, อ่านหน่วยจาก PO, จำกัดรับเข้าไม่เกินยอดค้าง, และตรวจ SN สำหรับสินค้า `track_serial = 1`
+- **GR → EXP**: เพิ่ม `source_gr_id` / `gr_variance_reason` / `billed_amount` / `billing_status` ใน [db.js](../server/db.js), `GET /api/inventory/pending-grs`, คำนวณยอดตั้งหนี้คงเหลือ + ป้องกันเลขใบกำกับภาษีซ้ำ (`409 duplicateTaxInvoice`) ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) และตัวเลือก GR + เหตุผลส่วนต่างใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) / [api.js](../client/src/api.js)
+- **Local AI (DGX) & EXP OCR**: เพิ่ม `ai_timeout_sec` (10–300s) ใน [aiClient.js](../server/aiClient.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx); เพิ่มการ map `suggested_account_code`, `suggested_wht_rate` และแสดงแบนเนอร์ `three_way_warnings` / `aiError` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx)
+- **Verification (`20261217-r9`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 
 
 ## 2026-12-16 (r31) · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) พร้อมยืนยัน 2 ชั้น

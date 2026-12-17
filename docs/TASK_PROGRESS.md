@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 15:31 เวลาไทย · อัปเกรด PO → GR, GR → EXP และ Local AI (DGX) + EXP OCR (`20261217-r9`)
+
+- [x] เพิ่ม Schema (`source_gr_id`, `gr_variance_reason`, `billed_amount`, `billing_status`, `warehouse_id`, `project_id`) ใน [db.js](../server/db.js) และ `ai_timeout_sec` ใน [aiClient.js](../server/aiClient.js) / [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] อัปเกรด PO → GR ใน [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js) และ [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx)
+- [x] อัปเกรด GR → EXP, ป้องกันตั้งหนี้ซ้ำ/ใบกำกับภาษีซ้ำ, และ EXP OCR warnings/errors ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [api.js](../client/src/api.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261217-r9`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r9`
+
 
 
 ## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) (`20261216-r31`)

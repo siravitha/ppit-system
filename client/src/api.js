@@ -57,6 +57,8 @@ export async function apiRequest(path, options = {}) {
     const err = new Error(data.error || `เกิดข้อผิดพลาด (${res.status})`);
     err.status = res.status;
     err.code = data.code;
+    err.data = data;
+    err.duplicateTaxInvoice = Boolean(data.duplicateTaxInvoice);
     throw err;
   }
   // Password change or logout-all revokes older tokens server-side and returns a fresh one for this session.

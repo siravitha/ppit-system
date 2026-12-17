@@ -279,25 +279,70 @@ function registerInventoryRoutes(app) {
       .all();
 
     const itemStmt = db.prepare(
-      `SELECT pdi.*, p.barcode, p.warranty_months, p.track_serial, p.warehouse_location
+      `SELECT pdi.*, p.barcode, p.warranty_months, p.track_serial, p.warehouse_location,
+              p.cost_price AS product_cost_price, p.last_cost_price AS product_last_cost_price
        FROM purchase_document_items pdi
        LEFT JOIN products p ON pdi.product_id = p.id
        WHERE pdi.doc_id = ?
        ORDER BY pdi.line_no ASC, pdi.id ASC`
     );
 
-    const data = pos.map((po) => {
-      const items = itemStmt.all(po.id).map((it) => {
-        const ordered = round2(it.qty || 0);
-        const received = round2(it.received_qty || 0);
-        return {
-          ...it,
-          qty: ordered,
-          received_qty: received,
-          remaining_qty: round2(Math.max(0, ordered - received))
-        };
-      });
-      return { ...po, items };
+    const data = pos
+      .map((po) => {
+        const items = itemStmt.all(po.id).map((it) => {
+          const ordered = round2(it.qty || 0);
+          const received = round2(it.received_qty || 0);
+          return {
+            ...it,
+            qty: ordered,
+            received_qty: received,
+            remaining_qty: round2(Math.max(0, ordered - received))
+          };
+        });
+        return { ...po, items };
+      })
+      .filter((po) => po.items.some((it) => it.remaining_qty > 0));
+
+    res.json({ data });
+  });
+
+  app.get('/api/inventory/pending-grs', ...requireRead, (req, res) => {
+    const grs = db
+      .prepare(
+        `SELECT g.*, po.doc_number AS po_number, c.contract_no, pr.project_code, pr.project_name,
+                COALESCE(sp.tax_id, p.tax_id, '') AS vendor_tax_id,
+                COALESCE(sp.branch_code, p.branch_code, 'สำนักงานใหญ่') AS vendor_branch,
+                COALESCE(sp.address, p.address, '') AS vendor_address
+         FROM goods_receipts g
+         LEFT JOIN purchase_documents po ON g.purchase_doc_id = po.id
+         LEFT JOIN contracts c ON g.contract_id = c.id
+         LEFT JOIN projects pr ON g.project_id = pr.id
+         LEFT JOIN sale_partners sp ON g.sale_partner_id = sp.id
+         LEFT JOIN partners p ON g.partner_id = p.id
+         WHERE g.status = 'รับเข้าแล้ว'
+           AND COALESCE(g.billing_status, 'ยังไม่ตั้งหนี้') != 'ตั้งหนี้ครบแล้ว'
+           AND ROUND(COALESCE(g.total_cost, 0) - COALESCE(g.billed_amount, 0), 2) > 0.01
+         ORDER BY g.gr_date DESC, g.id DESC`
+      )
+      .all();
+
+    const itemStmt = db.prepare(
+      `SELECT gi.*, p.expense_account_code, p.cost_price AS product_cost_price
+       FROM goods_receipt_items gi
+       LEFT JOIN products p ON gi.product_id = p.id
+       WHERE gi.gr_id = ?
+       ORDER BY gi.line_no ASC, gi.id ASC`
+    );
+
+    const data = grs.map((g) => {
+      const billed = round2(g.billed_amount || 0);
+      const totalCost = round2(g.total_cost || 0);
+      return {
+        ...g,
+        billed_amount: billed,
+        remaining_amount: round2(Math.max(0, totalCost - billed)),
+        items: itemStmt.all(g.id)
+      };
     });
 
     res.json({ data });
@@ -375,10 +420,16 @@ function registerInventoryRoutes(app) {
       const purchaseDocId = b.purchase_doc_id ? parseInt(b.purchase_doc_id, 10) || null : null;
       const updateAvgCost = b.update_avg_cost !== false && b.update_avg_cost !== 'false';
       const headerWh = String(b.warehouse_location || '').trim();
+      const headerWhId = b.warehouse_id ? parseInt(b.warehouse_id, 10) || null : null;
       const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
+      const projectId = b.project_id ? parseInt(b.project_id, 10) || null : null;
       const partnerId = resolveValidPartnerId(b.partner_id);
       const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
       const vendorName = String(b.vendor_name || '').trim();
+
+      const defaultWhRow =
+        (headerWhId ? db.prepare(`SELECT id, name FROM warehouses WHERE id = ?`).get(headerWhId) : null) ||
+        db.prepare(`SELECT id, name FROM warehouses ORDER BY is_default DESC, id ASC LIMIT 1`).get();
 
       const createdId = withImmediateTx(() => {
         let linkedPo = null;
@@ -424,8 +475,8 @@ function registerInventoryRoutes(app) {
           .prepare(
             `INSERT INTO goods_receipts (
               gr_number, gr_date, status, purchase_doc_id, partner_id, sale_partner_id, vendor_name, contract_id,
-              delivery_note_no, warehouse_location, total_qty, total_cost, notes, created_by
-            ) VALUES (?, ?, 'รับเข้าแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              project_id, warehouse_id, delivery_note_no, warehouse_location, total_qty, total_cost, notes, created_by
+            ) VALUES (?, ?, 'รับเข้าแล้ว', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             grNumber,
@@ -435,8 +486,10 @@ function registerInventoryRoutes(app) {
             salePartnerId || linkedPo?.sale_partner_id || null,
             vendorName || linkedPo?.vendor_name || 'รับเข้าคลังทั่วไป',
             contractId || linkedPo?.contract_id || null,
+            projectId || linkedPo?.project_id || null,
+            defaultWhRow?.id || null,
             String(b.delivery_note_no || '').trim(),
-            headerWh,
+            headerWh || defaultWhRow?.name || '',
             totalQty,
             totalCost,
             String(b.notes || '').trim(),
@@ -448,8 +501,8 @@ function registerInventoryRoutes(app) {
           `INSERT INTO goods_receipt_items (
             gr_id, line_no, po_item_id, product_id, sku, item_name,
             qty_ordered, qty_received, unit, unit_cost, line_cost,
-            warehouse_location, serial_numbers, notes
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            warehouse_id, warehouse_location, serial_numbers, notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         const insSerial = db.prepare(
           `INSERT INTO product_serials (
@@ -462,7 +515,9 @@ function registerInventoryRoutes(app) {
         validItems.forEach((it, idx) => {
           const lineCost = round2(it.qty_received * it.unit_cost);
           const serials = parseSerialList(it.serial_numbers);
-          const rowWh = String(it.warehouse_location || headerWh || '').trim();
+          const rowWhId = it.warehouse_id ? parseInt(it.warehouse_id, 10) || defaultWhRow?.id || null : defaultWhRow?.id || null;
+          const rowWhObj = rowWhId ? db.prepare(`SELECT id, name FROM warehouses WHERE id = ?`).get(rowWhId) : null;
+          const rowWh = String(it.warehouse_location || rowWhObj?.name || headerWh || '').trim();
           const productId = it.product_id ? parseInt(it.product_id, 10) || null : null;
           const poItemId = it.po_item_id ? parseInt(it.po_item_id, 10) || null : null;
 
@@ -478,6 +533,7 @@ function registerInventoryRoutes(app) {
             String(it.unit || 'หน่วย').trim() || 'หน่วย',
             it.unit_cost,
             lineCost,
+            rowWhId,
             rowWh,
             serials.join('\n'),
             String(it.notes || '').trim()
@@ -485,9 +541,14 @@ function registerInventoryRoutes(app) {
 
           if (productId) {
             const p = db
-              .prepare(`SELECT id, stock_qty, cost_price, warranty_months, warehouse_location FROM products WHERE id = ?`)
+              .prepare(`SELECT id, stock_qty, cost_price, warranty_months, track_serial, warehouse_location FROM products WHERE id = ?`)
               .get(productId);
             if (p) {
+              if (p.track_serial && serials.length > 0 && serials.length !== Math.round(it.qty_received)) {
+                const err = new Error(`สินค้า "${it.item_name}" คุม Serial Number กรุณาระบุ SN ให้ครบ ${Math.round(it.qty_received)} รายการ (ปัจจุบัน ${serials.length})`);
+                err.statusCode = 400;
+                throw err;
+              }
               const curQty = round2(p.stock_qty || 0);
               const curCost = round2(p.cost_price || 0);
               const nextQty = round2(curQty + it.qty_received);
@@ -508,6 +569,16 @@ function registerInventoryRoutes(app) {
                      warehouse_location = ?, updated_at = datetime('now', 'localtime')
                  WHERE id = ?`
               ).run(nextQty, nextCost, nextLastCost, nextWh, productId);
+
+              if (rowWhId) {
+                db.prepare(
+                  `INSERT INTO warehouse_stocks (warehouse_id, product_id, qty_on_hand, updated_at)
+                   VALUES (?, ?, ?, datetime('now', 'localtime'))
+                   ON CONFLICT(warehouse_id, product_id)
+                   DO UPDATE SET qty_on_hand = ROUND(qty_on_hand + excluded.qty_on_hand, 2),
+                                 updated_at = datetime('now', 'localtime')`
+                ).run(rowWhId, productId, it.qty_received);
+              }
 
               db.prepare(
                 `INSERT INTO product_stock_movements (
@@ -623,6 +694,14 @@ function registerInventoryRoutes(app) {
                 nextQty,
                 it.product_id
               );
+              const voidWhId = it.warehouse_id || freshGr.warehouse_id;
+              if (voidWhId) {
+                db.prepare(
+                  `UPDATE warehouse_stocks
+                   SET qty_on_hand = MAX(0, ROUND(qty_on_hand - ?, 2)), updated_at = datetime('now', 'localtime')
+                   WHERE warehouse_id = ? AND product_id = ?`
+                ).run(round2(it.qty_received), voidWhId, it.product_id);
+              }
               db.prepare(
                 `INSERT INTO product_stock_movements (
                   product_id, movement_type, qty_change, balance_after, unit_cost,
@@ -709,10 +788,10 @@ function registerInventoryRoutes(app) {
           .prepare(
             `SELECT id, doc_number FROM purchase_documents
              WHERE doc_type = 'EXP' AND status != 'ยกเลิก'
-               AND (notes = ? OR subject = ?)
+               AND (source_gr_id = ? OR notes = ? OR subject = ?)
              ORDER BY id DESC LIMIT 1`
           )
-          .get(`สร้างอัตโนมัติจาก ${gr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${gr.gr_number}`);
+          .get(id, `สร้างอัตโนมัติจาก ${gr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${gr.gr_number}`);
         if (existingExp) {
           const err = new Error(`ใบรับสินค้า ${gr.gr_number} ลงบิล ${existingExp.doc_number} แล้ว ไม่สามารถลงบิลซ้ำได้`);
           err.statusCode = 409;
@@ -722,6 +801,12 @@ function registerInventoryRoutes(app) {
         grNumberForLog = gr.gr_number;
         const docDate = String(b.doc_date || gr.gr_date || todayYmd()).trim();
         assertPeriodOpen(docDate);
+
+        const partnerInfo = gr.sale_partner_id
+          ? db.prepare(`SELECT tax_id, branch_code, address FROM sale_partners WHERE id = ?`).get(gr.sale_partner_id)
+          : gr.partner_id
+          ? db.prepare(`SELECT tax_id, branch_code, address FROM partners WHERE id = ?`).get(gr.partner_id)
+          : null;
 
         const vatMode = ['exclusive', 'inclusive', 'none'].includes(b.vat_mode) ? b.vat_mode : 'exclusive';
         const vatRate = vatMode === 'none' ? 0 : 7;
@@ -735,11 +820,11 @@ function registerInventoryRoutes(app) {
           .prepare(
             `INSERT INTO purchase_documents (
               doc_type, doc_number, doc_date, due_date, tax_invoice_no, tax_invoice_date, tax_period, status,
-              partner_id, vendor_name, vendor_tax_id, vendor_branch, vendor_address,
-              contract_id, source_po_id, expense_category, account_code, subject,
+              partner_id, sale_partner_id, vendor_name, vendor_tax_id, vendor_branch, vendor_address,
+              contract_id, project_id, source_po_id, source_gr_id, expense_category, account_code, subject,
               vat_mode, vat_rate, subtotal, discount_amount, price_before_vat, vat_amount, grand_total,
               wht_rate, wht_amount, net_payable, paid_amount, balance_due, notes, created_by
-            ) VALUES ('EXP', ?, ?, ?, ?, ?, ?, 'รอชำระ', ?, ?, ?, 'สำนักงานใหญ่', ?, ?, ?, 'ซื้อสินค้าเข้าคลัง', '51111', ?, ?, ?, ?, 0, ?, ?, ?, 0, 0, ?, 0, ?, ?, ?)`
+            ) VALUES ('EXP', ?, ?, ?, ?, ?, ?, 'รอชำระ', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ซื้อสินค้าเข้าคลัง', '51111', ?, ?, ?, ?, 0, ?, ?, ?, 0, 0, ?, 0, ?, ?, ?)`
           )
           .run(
             docNumber,
@@ -749,11 +834,15 @@ function registerInventoryRoutes(app) {
             String(b.tax_invoice_no || gr.delivery_note_no || '').trim() ? docDate : '',
             docDate.slice(0, 7),
             gr.partner_id || null,
+            gr.sale_partner_id || null,
             gr.vendor_name || 'ผู้ขาย',
-            '',
-            '',
+            partnerInfo?.tax_id || '',
+            partnerInfo?.branch_code || 'สำนักงานใหญ่',
+            partnerInfo?.address || '',
             gr.contract_id || null,
+            gr.project_id || null,
             gr.purchase_doc_id || null,
+            gr.id,
             `บิลซื้อสินค้าตามใบรับ ${gr.gr_number}`,
             vatMode,
             vatRate,
@@ -766,6 +855,10 @@ function registerInventoryRoutes(app) {
             `สร้างอัตโนมัติจาก ${gr.gr_number}`,
             req.user.id
           );
+
+        db.prepare(
+          `UPDATE goods_receipts SET billed_amount = ?, billing_status = 'ตั้งหนี้ครบแล้ว' WHERE id = ?`
+        ).run(subtotal, gr.id);
 
         const expId = Number(ins.lastInsertRowid);
         const insItem = db.prepare(

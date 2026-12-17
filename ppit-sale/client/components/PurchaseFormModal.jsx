@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, Bot, Upload, CheckCircle2, Package, Calculator, FileSignature, Barcode, Camera } from 'lucide-react';
+import { X, Plus, Trash2, Bot, Upload, CheckCircle2, Package, Calculator, FileSignature, Barcode, Camera, AlertTriangle } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency } from '../../../client/src/utils/format';
 import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
@@ -28,6 +28,9 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
   const [accounts, setAccounts] = useState([]);
   const [billFile, setBillFile] = useState(null);
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiWarnings, setAiWarnings] = useState([]);
+  const [aiError, setAiError] = useState('');
+  const [pendingGrs, setPendingGrs] = useState([]);
   const [boqBusy, setBoqBusy] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [saving, setSaving] = useState(false);
@@ -51,6 +54,9 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
       vendor_address: s.vendor_address || '',
       project_id: s.project_id ? String(s.project_id) : '',
       contract_id: s.contract_id ? String(s.contract_id) : '',
+      source_po_id: s.source_po_id ? String(s.source_po_id) : '',
+      source_gr_id: s.source_gr_id ? String(s.source_gr_id) : '',
+      gr_variance_reason: s.gr_variance_reason || '',
       expense_category:
         s.expense_category ||
         (docType === 'PR' ? 'ขอซื้อ/ขอจ้างโครงการ' : docType === 'WO' ? 'จ้างเหมาช่วง (Sub-contract)' : docType === 'PO' ? 'สั่งซื้อสินค้า/อุปกรณ์' : 'ค่าใช้จ่ายโครงการ'),
@@ -102,12 +108,30 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
         )
       )
       .catch(() => {});
+    if (!isEdit && docType === 'EXP') {
+      apiRequest('/api/inventory/pending-grs')
+        .then((r) => setPendingGrs(r.data || []))
+        .catch(() => {});
+    }
     if (!isEdit && !form.doc_number) {
       apiRequest(`/api/purchase/next-number?doc_type=${docType}&doc_date=${form.doc_date}`)
         .then((r) => r.doc_number && setForm((p) => ({ ...p, doc_number: p.doc_number || r.doc_number })))
         .catch(() => {});
     }
   }, [isEdit, docType]);
+
+  const selectedGr = useMemo(
+    () => pendingGrs.find((g) => String(g.id) === String(form.source_gr_id)) || null,
+    [pendingGrs, form.source_gr_id]
+  );
+
+  const grRemaining = useMemo(() => {
+    if (!selectedGr) return null;
+    if (selectedGr.remaining_amount !== undefined && selectedGr.remaining_amount !== null) {
+      return Number(selectedGr.remaining_amount) || 0;
+    }
+    return round2(Math.max(0, (Number(selectedGr.total_cost) || 0) - (Number(selectedGr.billed_amount) || 0)));
+  }, [selectedGr]);
 
   const totals = useMemo(() => {
     const vatRate = form.vat_mode === 'none' ? 0 : Number(form.vat_rate) || 0;
@@ -140,14 +164,63 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     };
   }, [items, form.vat_mode, form.vat_rate, form.discount_amount, form.wht_rate]);
 
+  const isExceedingGr = Boolean(
+    docType === 'EXP' && selectedGr && grRemaining !== null && totals.price_before_vat > grRemaining + 0.01
+  );
+
+  function handleSelectGr(grId) {
+    if (!grId) {
+      setForm((prev) => ({ ...prev, source_gr_id: '', gr_variance_reason: '' }));
+      return;
+    }
+    const gr = pendingGrs.find((g) => String(g.id) === String(grId));
+    if (!gr) return;
+    const grItems = Array.isArray(gr.items) ? gr.items : [];
+    const firstAcc = grItems.find((it) => it.expense_account_code)?.expense_account_code;
+    setForm((prev) => ({
+      ...prev,
+      source_gr_id: String(gr.id),
+      source_po_id: gr.po_id ? String(gr.po_id) : prev.source_po_id,
+      sale_partner_id: gr.sale_partner_id ? String(gr.sale_partner_id) : prev.sale_partner_id,
+      vendor_name: gr.vendor_name || prev.vendor_name,
+      vendor_tax_id: gr.vendor_tax_id || prev.vendor_tax_id,
+      vendor_branch: gr.vendor_branch || prev.vendor_branch || 'สำนักงานใหญ่',
+      vendor_address: gr.vendor_address || prev.vendor_address,
+      contract_id: gr.contract_id ? String(gr.contract_id) : prev.contract_id,
+      project_id: gr.project_id ? String(gr.project_id) : prev.project_id,
+      account_code: firstAcc || prev.account_code,
+      subject: prev.subject || `ตั้งหนี้ตามใบรับสินค้า ${gr.gr_number}${gr.po_number ? ` (PO ${gr.po_number})` : ''}`,
+      gr_variance_reason: ''
+    }));
+    if (grItems.length > 0) {
+      setItems(
+        grItems.map((it) => ({
+          product_id: it.product_id || null,
+          sku: it.sku || '',
+          item_name: it.item_name || 'รายการสินค้า',
+          description: `อ้างอิง ${gr.gr_number}`,
+          qty: String(it.qty_received ?? 1),
+          unit: it.unit || 'หน่วย',
+          unit_price: String(it.unit_cost ?? 0),
+          discount_amount: '0',
+          is_vat_exempt: false
+        }))
+      );
+    }
+    notify?.(`ดึงข้อมูลจากใบรับสินค้า ${gr.gr_number} แล้ว (${grItems.length} รายการ)`);
+  }
+
   async function handleAiOcrUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     setBillFile(file);
     setAiBusy(true);
+    setAiError('');
+    setAiWarnings([]);
     try {
       const fd = new FormData();
       fd.append('file', file);
+      if (form.source_po_id) fd.append('source_po_id', form.source_po_id);
       const res = await apiRequest('/api/purchase/ai-ocr', { method: 'POST', body: fd });
       const ex = res.extracted || {};
       setForm((prev) => ({
@@ -159,6 +232,11 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
         tax_invoice_date: ex.doc_date || prev.tax_invoice_date,
         tax_period: (ex.doc_date || prev.doc_date).slice(0, 7),
         subject: ex.subject || prev.subject,
+        account_code: ex.suggested_account_code || prev.account_code,
+        wht_rate:
+          ex.suggested_wht_rate !== undefined && ex.suggested_wht_rate !== null && ex.suggested_wht_rate !== ''
+            ? String(ex.suggested_wht_rate)
+            : prev.wht_rate,
         vat_mode: Number(ex.vat_amount) > 0 ? 'exclusive' : prev.vat_mode,
         attachment_path: res.attachment_path || '',
         attachment_name: res.attachment_name || file.name,
@@ -178,11 +256,17 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
         const pre = Number(ex.subtotal) > 0 ? Number(ex.subtotal) : round2(Number(ex.grand_total) / 1.07);
         setItems([{ ...makeEmptyItem(), item_name: ex.subject || 'ค่าสินค้า/บริการตามใบกำกับภาษี', qty: '1', unit: 'รายการ', unit_price: String(pre) }]);
       }
+      if (Array.isArray(res.three_way_warnings) && res.three_way_warnings.length > 0) {
+        setAiWarnings(res.three_way_warnings);
+      }
       notify?.('AI (MSI DGX) อ่านข้อมูลจากบิลเรียบร้อยแล้ว กรุณาตรวจสอบความถูกต้องก่อนบันทึก');
     } catch (err) {
-      notify?.(`AI OCR: ${err.message}`, 'error');
+      const msg = err.message || 'ไม่สามารถเชื่อมต่อ Local AI (DGX) ได้ กรุณากรอกข้อมูลด้วยตนเอง';
+      setAiError(msg);
+      notify?.(`AI OCR: ${msg}`, 'error');
     } finally {
       setAiBusy(false);
+      e.target.value = '';
     }
   }
 
@@ -292,11 +376,14 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     if (docType !== 'PR' && !form.vendor_name.trim()) return notify?.('กรุณาระบุชื่อผู้ขาย / ซัพพลายเออร์', 'error');
     const cleanItems = items.filter((it) => it.item_name.trim());
     if (cleanItems.length === 0) return notify?.('กรุณาระบุรายการซื้อ/ค่าใช้จ่ายอย่างน้อย 1 รายการ', 'error');
+    if (isExceedingGr && !form.gr_variance_reason.trim()) {
+      return notify?.('ยอดก่อน VAT เกินยอดคงเหลือตั้งหนี้ของใบรับสินค้า (GR) กรุณาระบุเหตุผลส่วนต่าง', 'error');
+    }
 
-    setSaving(true);
-    try {
+    async function sendForm(extraFields = {}) {
       const fd = new FormData();
       Object.entries(form).forEach(([k, v]) => fd.append(k, String(v ?? '')));
+      Object.entries(extraFields).forEach(([k, v]) => fd.append(k, String(v ?? '')));
       fd.append('doc_type', docType);
       fd.append(
         'items',
@@ -311,13 +398,30 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
       );
       if (billFile && !form.attachment_path) fd.append('file', billFile);
 
-      const res = isEdit
-        ? await apiRequest(`/api/purchase/documents/${doc.id}`, { method: 'PUT', body: fd })
-        : await apiRequest('/api/purchase/documents', { method: 'POST', body: fd });
+      return isEdit
+        ? apiRequest(`/api/purchase/documents/${doc.id}`, { method: 'PUT', body: fd })
+        : apiRequest('/api/purchase/documents', { method: 'POST', body: fd });
+    }
+
+    setSaving(true);
+    try {
+      const res = await sendForm();
       notify?.(`บันทึก ${res.data.doc_number} เรียบร้อยแล้ว`);
       notifyCentralUpdate('SALE_DOCS');
       onSaved?.(res.data);
     } catch (err) {
+      if (err.duplicateTaxInvoice && window.confirm(`${err.message}\n\nต้องการยืนยันบันทึกใบกำกับภาษีซ้ำนี้ต่อหรือไม่?`)) {
+        try {
+          const res = await sendForm({ confirm_duplicate_tax_inv: '1' });
+          notify?.(`บันทึก ${res.data.doc_number} เรียบร้อยแล้ว`);
+          notifyCentralUpdate('SALE_DOCS');
+          onSaved?.(res.data);
+          return;
+        } catch (retryErr) {
+          notify?.(retryErr.message, 'error');
+          return;
+        }
+      }
       notify?.(err.message, 'error');
     } finally {
       setSaving(false);
@@ -362,6 +466,77 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+          {aiError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <span className="font-semibold">AI อ่านบิลไม่สำเร็จ / เชื่อมต่อไม่ได้:</span> {aiError} (สามารถคีย์ข้อมูลด้วยตนเองต่อได้ทันที)
+              </div>
+              <button type="button" onClick={() => setAiError('')} className="text-rose-500 hover:text-rose-700 font-bold">✕</button>
+            </div>
+          )}
+
+          {aiWarnings.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                คำเตือนจาก AI / 3-Way Match ({aiWarnings.length} รายการ) — กรุณาตรวจสอบก่อนบันทึก
+              </div>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {aiWarnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {!isEdit && docType === 'EXP' && (
+            <div className="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-3.5 space-y-2">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-8">
+                  <label className="block text-[11px] font-semibold text-indigo-800 mb-1 flex items-center gap-1">
+                    <Package className="w-3.5 h-3.5" /> อ้างอิงใบรับสินค้า (GR ที่รอตั้งหนี้)
+                  </label>
+                  <select
+                    value={form.source_gr_id}
+                    onChange={(e) => handleSelectGr(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-indigo-300 bg-white"
+                  >
+                    <option value="">— ไม่ได้อ้างอิง GR (คีย์ค่าใช้จ่ายตรง / อ่านบิลด้วย AI) —</option>
+                    {pendingGrs.map((gr) => (
+                      <option key={gr.id} value={gr.id}>
+                        {gr.gr_number} ({gr.received_date}) | {gr.vendor_name || 'ไม่ระบุผู้ขาย'}
+                        {gr.po_number ? ` | PO ${gr.po_number}` : ''}
+                        {gr.contract_no ? ` | ${gr.contract_no}` : ''} — คงเหลือตั้งหนี้ ฿{formatCurrency(gr.remaining_amount ?? gr.total_cost)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {selectedGr && (
+                  <div className="md:col-span-4 text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2 flex items-center justify-between">
+                    <span className="text-slate-600">ยอดคงเหลือ GR:</span>
+                    <span className="font-mono font-bold text-indigo-700">฿{formatCurrency(grRemaining)}</span>
+                  </div>
+                )}
+              </div>
+              {isExceedingGr && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-amber-800 mb-1">
+                    ยอดก่อน VAT เกินยอดคงเหลือ GR (฿{formatCurrency(grRemaining)}) — กรุณาระบุเหตุผลส่วนต่าง *
+                  </label>
+                  <input
+                    type="text"
+                    value={form.gr_variance_reason}
+                    onChange={(e) => setForm({ ...form, gr_variance_reason: e.target.value })}
+                    placeholder="เช่น ค่าขนส่งเพิ่มเติม / ปรับราคาตามใบกำกับภาษีจริง"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-white"
+                    required
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
               <PartnerPicker

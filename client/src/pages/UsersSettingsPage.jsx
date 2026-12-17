@@ -150,6 +150,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     ai_fast_model: 'gemma3:latest',
     ai_vision_model: 'gemma3:latest',
     ai_embed_model: 'bge-m3',
+    ai_timeout_sec: 90,
     ai_whisper_url: '',
     ai_searxng_url: 'http://100.125.54.90:8888',
     ai_gemini_base_url: 'https://generativelanguage.googleapis.com/v1beta',
@@ -2285,6 +2286,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           ai_fast_model: aiCfg.ai_fast_model,
                           ai_vision_model: aiCfg.ai_vision_model,
                           ai_embed_model: aiCfg.ai_embed_model,
+                          ai_timeout_sec: aiCfg.ai_timeout_sec,
                           ai_whisper_url: aiCfg.ai_whisper_url,
                           ai_searxng_url: aiCfg.ai_searxng_url,
                           ai_gemini_base_url: aiCfg.ai_gemini_base_url,
@@ -2407,6 +2409,17 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       </select>
                     </div>
                     <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Timeout อ่านบิล / AI (วินาที)</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={300}
+                        value={aiCfg.ai_timeout_sec ?? 90}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_timeout_sec: Number(e.target.value) || 90 })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลงานเร็ว (Chat / POS / e-GP)</label>
                       <select
                         value={aiCfg.ai_fast_model || aiCfg.ai_text_model}
@@ -2422,6 +2435,17 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           </option>
                         ))}
                       </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Timeout อ่านบิล / AI (วินาที)</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={300}
+                        value={aiCfg.ai_timeout_sec ?? 90}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_timeout_sec: Number(e.target.value) || 90 })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลอ่านภาพ (สแกน PDF)</label>
@@ -2441,6 +2465,17 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       </select>
                     </div>
                     <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Timeout อ่านบิล / AI (วินาที)</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={300}
+                        value={aiCfg.ai_timeout_sec ?? 90}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_timeout_sec: Number(e.target.value) || 90 })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดล Embedding (RAG)</label>
                       <select
                         value={aiCfg.ai_embed_model || 'bge-m3'}
@@ -2456,6 +2491,17 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           </option>
                         ))}
                       </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Timeout อ่านบิล / AI (วินาที)</label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={300}
+                        value={aiCfg.ai_timeout_sec ?? 90}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_timeout_sec: Number(e.target.value) || 90 })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
                     </div>
                     <div className="md:col-span-2">
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Whisper STT URL (ถ้ามี)</label>

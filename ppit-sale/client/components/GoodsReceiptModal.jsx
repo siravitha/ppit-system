@@ -6,17 +6,20 @@ import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import PartnerPicker from '../../../client/src/components/PartnerPicker';
 import { fetchCentralProducts, notifyCentralUpdate } from '../../../client/src/utils/centralData';
 
-function makeEmptyGrRow() {
+function makeEmptyGrRow(defaultWarehouseId = '', defaultWarehouseName = '') {
   return {
     po_item_id: null,
     product_id: '',
     sku: '',
     item_name: '',
     qty_ordered: '0',
+    remaining_qty: '0',
     qty_received: '1',
     unit: 'เครื่อง',
     unit_cost: '0',
-    warehouse_location: '',
+    warehouse_id: defaultWarehouseId ? String(defaultWarehouseId) : '',
+    warehouse_location: defaultWarehouseName || '',
+    track_serial: false,
     serial_numbers: ''
   };
 }
@@ -26,6 +29,8 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
   const [pendingPos, setPendingPos] = useState([]);
   const [products, setProducts] = useState([]);
   const [contracts, setContracts] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -37,7 +42,9 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
     sale_partner_id: initialPo?.sale_partner_id ? String(initialPo.sale_partner_id) : '',
     vendor_name: initialPo?.vendor_name || '',
     contract_id: initialPo?.contract_id ? String(initialPo.contract_id) : '',
+    project_id: initialPo?.project_id ? String(initialPo.project_id) : '',
     delivery_note_no: '',
+    warehouse_id: '',
     warehouse_location: 'คลังหลัก',
     update_avg_cost: true,
     notes: ''
@@ -64,22 +71,45 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
     apiRequest(`/api/inventory/next-gr-number?gr_date=${today}`)
       .then((r) => r?.gr_number && setForm((p) => ({ ...p, gr_number: p.gr_number || r.gr_number })))
       .catch(() => {});
+    apiRequest('/api/warehouses')
+      .then((r) => {
+        const whList = r?.data || [];
+        setWarehouses(whList);
+        const defWh = whList.find((w) => w.is_default) || whList[0];
+        if (defWh) {
+          setForm((prev) => ({
+            ...prev,
+            warehouse_id: prev.warehouse_id || String(defWh.id),
+            warehouse_location: prev.warehouse_location === 'คลังหลัก' ? defWh.name : prev.warehouse_location
+          }));
+          setItems((prev) =>
+            prev.map((row) =>
+              row.warehouse_id ? row : { ...row, warehouse_id: String(defWh.id), warehouse_location: row.warehouse_location || defWh.name }
+            )
+          );
+        }
+      })
+      .catch(() => {});
     apiRequest('/api/inventory/pending-pos')
       .then((r) => {
         const list = r.data || [];
         setPendingPos(list);
         if (initialPo?.id) {
           const found = list.find((po) => String(po.id) === String(initialPo.id));
-          if (found) applyPoSelection(found, list);
+          if (found) applyPoSelection(found);
         }
       })
       .catch(() => {});
     fetchCentralProducts({ activeOnly: true }).then(setProducts).catch(() => {});
     apiRequest('/api/sale/contract-references').then((r) => setContracts(r.data || [])).catch(() => {});
+    apiRequest('/api/projects').then((r) => setProjects(r.data || [])).catch(() => {});
   }, [initialPo?.id]);
 
   function applyPoSelection(poObj) {
     if (!poObj) return;
+    const defWhId = form.warehouse_id || (warehouses.find((w) => w.is_default) || warehouses[0])?.id || '';
+    const defWhName =
+      warehouses.find((w) => String(w.id) === String(defWhId))?.name || form.warehouse_location || 'คลังหลัก';
     setForm((prev) => ({
       ...prev,
       purchase_doc_id: String(poObj.id),
@@ -87,28 +117,43 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
       sale_partner_id: poObj.sale_partner_id ? String(poObj.sale_partner_id) : '',
       vendor_name: poObj.vendor_name || '',
       contract_id: poObj.contract_id ? String(poObj.contract_id) : '',
+      project_id: poObj.project_id ? String(poObj.project_id) : '',
       notes: prev.notes || `รับสินค้าตาม ${poObj.doc_number}`
     }));
     const openLines = (poObj.items || [])
       .filter((it) => Number(it.remaining_qty ?? it.qty) > 0)
-      .map((it) => ({
-        po_item_id: it.id,
-        product_id: it.product_id ? String(it.product_id) : '',
-        sku: it.sku || '',
-        item_name: it.item_name || '',
-        qty_ordered: String(it.qty || 0),
-        qty_received: String(it.remaining_qty ?? it.qty ?? 1),
-        unit: it.unit || 'เครื่อง',
-        unit_cost: String(it.unit_price || 0),
-        warehouse_location: it.warehouse_location || '',
-        serial_numbers: ''
-      }));
-    if (openLines.length > 0) setItems(openLines);
+      .map((it) => {
+        const matchedWh = warehouses.find((w) => w.name === it.warehouse_location);
+        const rowWhId = matchedWh ? String(matchedWh.id) : String(defWhId || '');
+        const rowWhName = matchedWh?.name || it.warehouse_location || defWhName;
+        const unitCost =
+          Number(it.unit_price) > 0
+            ? Number(it.unit_price)
+            : Number(it.product_last_cost_price || it.product_cost_price || 0);
+        const rem = Number(it.remaining_qty ?? it.qty ?? 1);
+        return {
+          po_item_id: it.id,
+          product_id: it.product_id ? String(it.product_id) : '',
+          sku: it.sku || '',
+          item_name: it.item_name || '',
+          qty_ordered: String(it.qty || 0),
+          remaining_qty: String(rem),
+          qty_received: String(rem),
+          unit: it.unit || 'เครื่อง',
+          unit_cost: String(unitCost),
+          warehouse_id: rowWhId,
+          warehouse_location: rowWhName,
+          track_serial: Boolean(it.track_serial),
+          serial_numbers: ''
+        };
+      });
+    setItems(openLines.length > 0 ? openLines : [makeEmptyGrRow(defWhId, defWhName)]);
   }
 
   function handleSelectPo(poId) {
     if (!poId) {
       setForm((p) => ({ ...p, purchase_doc_id: '' }));
+      setItems([makeEmptyGrRow(form.warehouse_id, form.warehouse_location)]);
       return;
     }
     const found = pendingPos.find((x) => String(x.id) === String(poId));
@@ -169,6 +214,25 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
     const valid = items.filter((it) => it.item_name.trim() && Number(it.qty_received) > 0);
     if (valid.length === 0) return notify?.('กรุณาระบุรายการสินค้าและจำนวนรับเข้ามากกว่า 0', 'error');
 
+    for (const it of valid) {
+      const qtyRec = Number(it.qty_received) || 0;
+      if (qtyRec < 0) {
+        return notify?.(`จำนวนรับเข้าของ "${it.item_name}" ต้องไม่ติดลบ`, 'error');
+      }
+      if (it.po_item_id && Number(it.remaining_qty) > 0 && qtyRec > Number(it.remaining_qty) + 0.001) {
+        return notify?.(`จำนวนรับเข้า "${it.item_name}" (${qtyRec}) เกินยอดค้างรับใน PO (${it.remaining_qty})`, 'error');
+      }
+      const snList = String(it.serial_numbers || '')
+        .split(/[\r\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const prod = products.find((p) => String(p.id) === String(it.product_id));
+      const isTrackSn = Boolean(it.track_serial || prod?.track_serial);
+      if ((isTrackSn && snList.length > 0 && snList.length !== Math.round(qtyRec)) || (isTrackSn && snList.length === 0)) {
+        return notify?.(`สินค้า "${it.item_name}" คุม Serial Number กรุณาระบุ SN ให้ครบ ${Math.round(qtyRec)} รายการ`, 'error');
+      }
+    }
+
     setSaving(true);
     try {
       const res = await apiRequest('/api/inventory/receipts', {
@@ -179,9 +243,12 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
           partner_id: form.partner_id || null,
           sale_partner_id: form.sale_partner_id || null,
           contract_id: form.contract_id || null,
+          project_id: form.project_id || null,
+          warehouse_id: form.warehouse_id ? parseInt(form.warehouse_id, 10) : null,
           items: valid.map((it) => ({
             ...it,
             product_id: it.product_id ? parseInt(it.product_id, 10) : null,
+            warehouse_id: it.warehouse_id ? parseInt(it.warehouse_id, 10) : form.warehouse_id ? parseInt(form.warehouse_id, 10) : null,
             qty_ordered: Number(it.qty_ordered) || 0,
             qty_received: Number(it.qty_received) || 0,
             unit_cost: Number(it.unit_cost) || 0
@@ -264,45 +331,96 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
             </div>
             <div className="lg:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">คลังจัดเก็บหลัก</label>
-              <input
-                type="text"
-                value={form.warehouse_location}
-                onChange={(e) => setForm({ ...form, warehouse_location: e.target.value })}
-                placeholder="คลังหลัก / ชั้น A1"
-                className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-              />
+              {warehouses.length > 0 ? (
+                <select
+                  value={form.warehouse_id}
+                  onChange={(e) => {
+                    const wh = warehouses.find((w) => String(w.id) === e.target.value);
+                    setForm((p) => ({
+                      ...p,
+                      warehouse_id: e.target.value,
+                      warehouse_location: wh?.name || p.warehouse_location
+                    }));
+                    setItems((prev) =>
+                      prev.map((row) =>
+                        !row.warehouse_id || row.warehouse_id === form.warehouse_id
+                          ? { ...row, warehouse_id: e.target.value, warehouse_location: wh?.name || row.warehouse_location }
+                          : row
+                      )
+                    );
+                  }}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                >
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={form.warehouse_location}
+                  onChange={(e) => setForm({ ...form, warehouse_location: e.target.value })}
+                  placeholder="คลังหลัก / ชั้น A1"
+                  className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                />
+              )}
             </div>
 
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-5">
               <PartnerPicker
-                scope="sale"
+                apiBase="/api/sale/partners"
                 selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.vendor_name}
-                onTextChange={(v) => setForm((p) => ({ ...p, vendor_name: v }))}
-                onSelectPartner={(p) =>
+                onTextChange={(v) => {
+                  if (form.purchase_doc_id && v !== form.vendor_name) {
+                    notify?.('เอกสารนี้ผูกผู้ขายตาม PO อยู่ (หากต้องการเปลี่ยนผู้ขาย กรุณายกเลิกการเลือก PO ด้านบนก่อน)', 'error');
+                    return;
+                  }
+                  setForm((p) => ({ ...p, vendor_name: v }));
+                }}
+                onSelectPartner={(p) => {
+                  if (form.purchase_doc_id && p && p.name !== form.vendor_name) {
+                    notify?.('ไม่สามารถเปลี่ยนผู้ขายให้ขัดกับ PO ที่อ้างอิงได้', 'error');
+                    return;
+                  }
                   setForm((prev) => ({
                     ...prev,
                     partner_id: '',
                     sale_partner_id: p ? String(p.id) : '',
                     vendor_name: p ? p.name : prev.vendor_name
-                  }))
-                }
-                label="ผู้ขาย / ซัพพลายเออร์"
+                  }));
+                }}
+                label={form.purchase_doc_id ? 'ผู้ขาย / ซัพพลายเออร์ (อ้างอิงตาม PO)' : 'ผู้ขาย / ซัพพลายเออร์'}
                 compact
               />
             </div>
-            <div className="lg:col-span-3">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">ผูกสัญญา / โครงการ</label>
-              <select
-                value={form.contract_id}
-                onChange={(e) => setForm({ ...form, contract_id: e.target.value })}
-                className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-              >
-                <option value="">— ไม่ระบุสัญญา —</option>
-                {contracts.map((c) => (
-                  <option key={c.id} value={c.id}>{c.contract_no} ({c.agency})</option>
-                ))}
-              </select>
+            <div className="lg:col-span-4 grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">ผูกสัญญา</label>
+                <select
+                  value={form.contract_id}
+                  onChange={(e) => setForm({ ...form, contract_id: e.target.value })}
+                  className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value="">— ไม่ระบุ —</option>
+                  {contracts.map((c) => (
+                    <option key={c.id} value={c.id}>{c.contract_no}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">ผูกโครงการ</label>
+                <select
+                  value={form.project_id}
+                  onChange={(e) => setForm({ ...form, project_id: e.target.value })}
+                  className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value="">— ไม่ระบุ —</option>
+                  {projects.map((pr) => (
+                    <option key={pr.id} value={pr.id}>{pr.project_code} - {pr.project_name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="lg:col-span-3 flex items-end pb-1">
               <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer font-medium">
@@ -339,7 +457,7 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
                 </div>
                 <button
                   type="button"
-                  onClick={() => setItems((p) => [...p, makeEmptyGrRow()])}
+                  onClick={() => setItems((p) => [...p, makeEmptyGrRow(form.warehouse_id, form.warehouse_location)])}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> เพิ่มแถว
@@ -352,12 +470,13 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
                     <th className="py-2 px-2.5 w-8 text-center">#</th>
-                    <th className="py-2 px-2.5 min-w-[230px]">สินค้า (คลังกลาง)</th>
-                    <th className="py-2 px-2 w-18 text-right">สั่งซื้อ</th>
+                    <th className="py-2 px-2.5 min-w-[220px]">สินค้า (คลังกลาง)</th>
+                    <th className="py-2 px-2 min-w-[130px]">คลัง</th>
+                    <th className="py-2 px-2 w-20 text-right">สั่งซื้อ/ค้าง</th>
                     <th className="py-2 px-2 w-22 text-right">รับเข้า *</th>
                     <th className="py-2 px-2 w-18">หน่วย</th>
-                    <th className="py-2 px-2 w-26 text-right">ทุน/หน่วย</th>
-                    <th className="py-2 px-2 min-w-[180px]">Serial Numbers (คั่นด้วย , หรือขึ้นบรรทัด)</th>
+                    <th className="py-2 px-2 w-24 text-right">ทุน/หน่วย</th>
+                    <th className="py-2 px-2 min-w-[170px]">Serial Numbers (คั่นด้วย , หรือขึ้นบรรทัด)</th>
                     <th className="py-2 px-2 w-8"></th>
                   </tr>
                 </thead>
@@ -389,7 +508,8 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
                                           sku: pr.sku || pr.product_code || '',
                                           item_name: pr.name,
                                           unit: pr.unit || 'เครื่อง',
-                                          unit_cost: x.unit_cost !== '0' ? x.unit_cost : String(pr.last_cost_price || pr.cost_price || 0),
+                                          track_serial: Boolean(pr.track_serial),
+                                          unit_cost: Number(x.unit_cost) > 0 ? x.unit_cost : String(pr.last_cost_price || pr.cost_price || 0),
                                           warehouse_location: pr.warehouse_location || x.warehouse_location
                                         }
                                       : x
@@ -397,23 +517,47 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
                                 );
                               }
                             }}
-                            className="px-2 py-1 text-[11px] rounded-lg border border-violet-200 bg-violet-50 text-violet-700 max-w-[110px]"
+                            className="px-2 py-1 text-[11px] rounded-lg border border-violet-200 bg-violet-50 text-violet-700 max-w-[130px]"
                           >
-                            <option value="">เลือกคลัง</option>
+                            <option value="">— ผูกสินค้าคลังกลาง —</option>
                             {products.map((p) => (
                               <option key={p.id} value={p.id}>{p.product_code || p.sku}{p.sku && p.sku !== p.product_code ? ` (${p.sku})` : ''} - {p.name}</option>
                             ))}
                           </select>
                         </div>
                       </td>
-                      <td className="py-2 px-2 text-right font-mono tabular-nums text-slate-400 pt-3">
-                        {Number(it.qty_ordered) > 0 ? it.qty_ordered : '—'}
+                      <td className="py-2 px-2">
+                        <select
+                          value={it.warehouse_id || form.warehouse_id || ''}
+                          onChange={(e) => {
+                            const wh = warehouses.find((w) => String(w.id) === e.target.value);
+                            setItems((p) =>
+                              p.map((x, i) =>
+                                i === idx ? { ...x, warehouse_id: e.target.value, warehouse_location: wh?.name || x.warehouse_location } : x
+                              )
+                            );
+                          }}
+                          className="w-full px-2 py-1 text-[11px] rounded-lg border border-slate-300 bg-white"
+                        >
+                          {warehouses.map((w) => (
+                            <option key={w.id} value={w.id}>{w.name}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono tabular-nums text-slate-500 pt-2">
+                        {Number(it.qty_ordered) > 0 ? (
+                          <div>
+                            <div>{it.qty_ordered}</div>
+                            {it.po_item_id && <div className="text-[10px] text-indigo-600">ค้าง {it.remaining_qty}</div>}
+                          </div>
+                        ) : '—'}
                       </td>
                       <td className="py-2 px-2">
                         <input
                           type="number"
                           step="0.01"
                           min="0"
+                          max={it.po_item_id && Number(it.remaining_qty) > 0 ? Number(it.remaining_qty) : undefined}
                           value={it.qty_received}
                           onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, qty_received: e.target.value } : x)))}
                           className="w-full px-2 py-1 text-xs text-right font-mono tabular-nums font-bold text-emerald-700 rounded-lg border border-emerald-300"
@@ -423,8 +567,9 @@ export default function GoodsReceiptModal({ initialPo = null, initialProduct = n
                         <input
                           type="text"
                           value={it.unit}
+                          readOnly={Boolean(it.po_item_id)}
                           onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, unit: e.target.value } : x)))}
-                          className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300"
+                          className={`w-full px-2 py-1 text-xs rounded-lg border border-slate-300 ${it.po_item_id ? 'bg-slate-100 text-slate-600' : ''}`}
                         />
                       </td>
                       <td className="py-2 px-2">

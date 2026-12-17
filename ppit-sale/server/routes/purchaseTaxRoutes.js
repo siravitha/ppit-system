@@ -382,6 +382,8 @@ function registerPurchaseTaxRoutes(app) {
         if (proj?.registry_contract_id) contractId = proj.registry_contract_id;
       }
       const sourcePoId = b.source_po_id ? parseInt(b.source_po_id, 10) || null : null;
+      const sourceGrId = b.source_gr_id ? parseInt(b.source_gr_id, 10) || null : null;
+      const grVarianceReason = String(b.gr_variance_reason || '').trim();
       const markPaid = b.mark_paid === true || b.mark_paid === 'true' || b.status === 'ชำระแล้ว';
       const defaultStatus = docType === 'PR' ? 'ร่าง' : docType === 'WO' ? 'ร่าง' : docType === 'PO' ? 'อนุมัติสั่งซื้อ' : markPaid ? 'ชำระแล้ว' : 'รอชำระ';
       const status = String(b.status || '').trim() || defaultStatus;
@@ -420,24 +422,62 @@ function registerPurchaseTaxRoutes(app) {
           throw err;
         }
 
+        if (docType === 'EXP' && sourceGrId) {
+          const gr = db.prepare(`SELECT * FROM goods_receipts WHERE id = ?`).get(sourceGrId);
+          if (!gr) {
+            const err = new Error('ไม่พบใบรับสินค้า (GR) ที่อ้างอิง');
+            err.statusCode = 404;
+            throw err;
+          }
+          if (gr.status === 'ยกเลิก') {
+            const err = new Error(`ใบรับสินค้า ${gr.gr_number} ถูกยกเลิกแล้ว`);
+            err.statusCode = 409;
+            throw err;
+          }
+          const remainingGr = round2(Math.max(0, round2(gr.total_cost || 0) - round2(gr.billed_amount || 0)));
+          if (totals.price_before_vat > remainingGr + 0.01 && !grVarianceReason) {
+            const err = new Error(`ยอดตั้งหนี้ (${totals.price_before_vat.toLocaleString()}) เกินยอดคงเหลือใน GR ${gr.gr_number} (${remainingGr.toLocaleString()}) กรุณาระบุเหตุผลส่วนต่าง`);
+            err.statusCode = 409;
+            throw err;
+          }
+        }
+        const taxInvInput = String(b.tax_invoice_no || '').trim();
+        if (docType === 'EXP' && taxInvInput && !b.confirm_duplicate_tax_inv) {
+          const dupTax = db
+            .prepare(
+              `SELECT doc_number FROM purchase_documents
+               WHERE doc_type = 'EXP' AND status != 'ยกเลิก'
+                 AND TRIM(tax_invoice_no) = ?
+                 AND (LOWER(TRIM(vendor_name)) = LOWER(TRIM(?)) OR (TRIM(?) != '' AND TRIM(vendor_tax_id) = ?))
+               LIMIT 1`
+            )
+            .get(taxInvInput, vendorName, String(b.vendor_tax_id || '').trim(), String(b.vendor_tax_id || '').trim());
+          if (dupTax) {
+            const err = new Error(`เลขที่ใบกำกับภาษี ${taxInvInput} ของผู้ขาย "${vendorName}" มีอยู่แล้วในบิล ${dupTax.doc_number}`);
+            err.statusCode = 409;
+            err.duplicateTaxInvoice = true;
+            throw err;
+          }
+        }
+
         const ins = db
           .prepare(
             `INSERT INTO purchase_documents (
               doc_type, doc_number, doc_date, due_date, tax_invoice_no, tax_invoice_date, tax_period, status, approval_status,
               partner_id, sale_partner_id, vendor_name, vendor_tax_id, vendor_branch, vendor_address,
-              contract_id, project_id, source_po_id, expense_category, account_code, subject,
+              contract_id, project_id, source_po_id, source_gr_id, gr_variance_reason, expense_category, account_code, subject,
               vat_mode, vat_rate, subtotal, discount_amount, price_before_vat, vat_amount, grand_total,
               wht_form_type, wht_income_type, wht_rate, wht_amount, retention_rate, retention_amount, net_payable, paid_amount, balance_due,
               payment_date, payment_method, bank_name, payment_ref, wht_cert_no,
               attachment_path, attachment_name, ai_extracted_json, notes, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             docType,
             docNumber,
             docDate,
             dueDate,
-            String(b.tax_invoice_no || '').trim(),
+            taxInvInput,
             taxInvDate,
             taxPeriod,
             status,
@@ -451,6 +491,8 @@ function registerPurchaseTaxRoutes(app) {
             contractId,
             projectId,
             sourcePoId,
+            sourceGrId,
+            grVarianceReason,
             String(b.expense_category || '').trim(),
             String(b.account_code || '51111').trim() || '51111',
             String(b.subject || '').trim(),
@@ -535,6 +577,23 @@ function registerPurchaseTaxRoutes(app) {
                 );
               }
             }
+          }
+        }
+
+        if (sourceGrId && ['EXP', 'EXP_CN'].includes(docType)) {
+          const gr = db.prepare(`SELECT id, total_cost FROM goods_receipts WHERE id = ?`).get(sourceGrId);
+          if (gr) {
+            const agg = db
+              .prepare(
+                `SELECT COALESCE(SUM(CASE WHEN doc_type = 'EXP_CN' THEN -price_before_vat ELSE price_before_vat END), 0) AS billed
+                 FROM purchase_documents
+                 WHERE source_gr_id = ? AND doc_type IN ('EXP', 'EXP_CN') AND status != 'ยกเลิก'`
+              )
+              .get(sourceGrId);
+            const billed = round2(Math.max(0, agg?.billed || 0));
+            const totalCost = round2(gr.total_cost || 0);
+            const bStatus = billed <= 0 ? 'ยังไม่ตั้งหนี้' : billed >= totalCost - 0.01 ? 'ตั้งหนี้ครบแล้ว' : 'ตั้งหนี้บางส่วน';
+            db.prepare(`UPDATE goods_receipts SET billed_amount = ?, billing_status = ? WHERE id = ?`).run(billed, bStatus, sourceGrId);
           }
         }
 
@@ -1094,6 +1153,22 @@ function registerPurchaseTaxRoutes(app) {
                voided_at = datetime('now', 'localtime'), voided_by = ?, updated_at = datetime('now', 'localtime')
            WHERE id = ?`
         ).run(reason, req.user.id, id);
+        if (fresh.source_gr_id && ['EXP', 'EXP_CN'].includes(fresh.doc_type)) {
+          const gr = db.prepare(`SELECT id, total_cost FROM goods_receipts WHERE id = ?`).get(fresh.source_gr_id);
+          if (gr) {
+            const agg = db
+              .prepare(
+                `SELECT COALESCE(SUM(CASE WHEN doc_type = 'EXP_CN' THEN -price_before_vat ELSE price_before_vat END), 0) AS billed
+                 FROM purchase_documents
+                 WHERE source_gr_id = ? AND doc_type IN ('EXP', 'EXP_CN') AND status != 'ยกเลิก'`
+              )
+              .get(fresh.source_gr_id);
+            const billed = round2(Math.max(0, agg?.billed || 0));
+            const totalCost = round2(gr.total_cost || 0);
+            const bStatus = billed <= 0 ? 'ยังไม่ตั้งหนี้' : billed >= totalCost - 0.01 ? 'ตั้งหนี้ครบแล้ว' : 'ตั้งหนี้บางส่วน';
+            db.prepare(`UPDATE goods_receipts SET billed_amount = ?, billing_status = ? WHERE id = ?`).run(billed, bStatus, fresh.source_gr_id);
+          }
+        }
         voidSourceJournals('purchase_document', id);
         voidSourceJournals('purchase_payment', id);
       });

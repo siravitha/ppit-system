@@ -2615,6 +2615,22 @@ function ensureMultiBranchSchema(schema) {
       }
     }
 
+    const extraCols = [
+      ['purchase_documents', 'source_gr_id', 'INTEGER NULL'],
+      ['purchase_documents', 'gr_variance_reason', "TEXT DEFAULT ''"],
+      ['goods_receipts', 'project_id', 'INTEGER NULL'],
+      ['goods_receipts', 'warehouse_id', 'INTEGER NULL'],
+      ['goods_receipts', 'billed_amount', 'REAL DEFAULT 0'],
+      ['goods_receipts', 'billing_status', "TEXT DEFAULT 'ยังไม่ตั้งหนี้'"],
+      ['goods_receipt_items', 'warehouse_id', 'INTEGER NULL']
+    ];
+    for (const [tbl, col, def] of extraCols) {
+      const cols = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
+      if (!cols.has(col)) {
+        db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN ${col} ${def}`);
+      }
+    }
+
     const branchCount = db.prepare(`SELECT COUNT(*) AS cnt FROM ${schema}.branches`).get().cnt;
     let hqId = null;
     if (branchCount === 0) {

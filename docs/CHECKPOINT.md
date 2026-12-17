@@ -1,5 +1,14 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 15:31 เวลาไทย · อัปเกรด PO → GR, GR → EXP และ Local AI (DGX) + EXP OCR (`20261217-r9`)
+
+- **งานที่เสร็จ**:
+  - **PO → GR**: กรอง `GET /api/inventory/pending-pos` เฉพาะ PO ที่มียอดค้างรับจริง (`remaining_qty > 0`), อัปเดต `warehouse_stocks.qty_on_hand` แบบ Atomic ใน `POST /api/inventory/receipts` และ `/void` ([inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js)), แก้ไขป้าย `— ผูกสินค้าคลังกลาง —`, เพิ่มตัวเลือก `คลัง` รายแถว, Auto-fill ผู้ขาย/โครงการพร้อม guard, `unit` อ่านอย่างเดียวสำหรับรายการ PO, จำกัดจำนวนรับ `0..remaining_qty`, และตรวจจำนวน Serial Number เมื่อ `track_serial = 1` ([GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx))
+  - **GR → EXP & ป้องกันตั้งหนี้ซ้ำ**: เพิ่มคอลัมน์ `purchase_documents.source_gr_id`, `gr_variance_reason`, `goods_receipts.project_id`, `warehouse_id`, `billed_amount`, `billing_status`, `goods_receipt_items.warehouse_id` ใน [db.js](../server/db.js); เพิ่ม `GET /api/inventory/pending-grs` และ `billed_amount`/`billing_status` sync ใน [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) (รองรับ EXP, EXP_CN, void และแจ้งเตือน `409 duplicateTaxInvoice`); เพิ่มช่องเลือก GR ต้นทาง + เหตุผลส่วนต่าง + ยืนยันเลขใบกำกับภาษีซ้ำใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และส่ง `err.duplicateTaxInvoice` ใน [api.js](../client/src/api.js)
+  - **Local AI (DGX) & EXP OCR**: เพิ่ม `ai_timeout_sec` (10–300 วินาที, ค่าเริ่มต้น 90 วินาที) ใน [aiClient.js](../server/aiClient.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx); เพิ่มการ map `suggested_account_code`, `suggested_wht_rate` และแบนเนอร์ `three_way_warnings` / `aiError` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx)
+  - รัน `node --check`, `npm.cmd --prefix client run build` (`4.48s`), `prepare-release.cjs` (`20261217-r9`), และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8631`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r9`
+
 
 
 ## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม `Factory Reset (ล้างทุกอย่างของ PPIT Sale)` (`20261216-r31`)

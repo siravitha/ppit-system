@@ -20,6 +20,7 @@ function getAiConfig() {
     ai_fast_model: getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_vision_model: getSetting('ai_vision_model', 'gemma3:latest') || 'gemma3:latest',
     ai_embed_model: getSetting('ai_embed_model', 'bge-m3') || 'bge-m3',
+    ai_timeout_sec: Math.min(300, Math.max(10, parseInt(getSetting('ai_timeout_sec', '90'), 10) || 90)),
     ai_whisper_url: (getSetting('ai_whisper_url', '') || '').trim(),
     ai_searxng_url: (getSetting('ai_searxng_url', 'http://100.125.54.90:8888') || '').trim().replace(/\/+$/, ''),
     ai_gemini_base_url: (getSetting('ai_gemini_base_url', DEFAULT_GEMINI_URL) || DEFAULT_GEMINI_URL).replace(/\/+$/, ''),
@@ -49,6 +50,10 @@ function saveAiConfig(body = {}) {
   if (body.ai_fast_model !== undefined) setSetting('ai_fast_model', String(body.ai_fast_model || '').trim());
   if (body.ai_vision_model !== undefined) setSetting('ai_vision_model', String(body.ai_vision_model || 'gemma3:latest').trim());
   if (body.ai_embed_model !== undefined) setSetting('ai_embed_model', String(body.ai_embed_model || 'bge-m3').trim());
+  if (body.ai_timeout_sec !== undefined) {
+    const sec = Math.min(300, Math.max(10, parseInt(body.ai_timeout_sec, 10) || 90));
+    setSetting('ai_timeout_sec', String(sec));
+  }
   if (body.ai_whisper_url !== undefined) setSetting('ai_whisper_url', String(body.ai_whisper_url || '').trim().replace(/\/+$/, ''));
   if (body.ai_searxng_url !== undefined) setSetting('ai_searxng_url', String(body.ai_searxng_url || '').trim().replace(/\/+$/, ''));
   if (body.ai_gemini_base_url !== undefined) {
@@ -1586,6 +1591,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
 }
 หมายเหตุ: ถ้าวันที่ในเอกสารเป็น พ.ศ. ให้ลบ 543 เพื่อแปลงเป็น ค.ศ. YYYY-MM-DD; อัตราหัก ณ ที่จ่ายไทย (suggested_wht_rate): ค่าขนส่ง=1, ค่าโฆษณา=2, ค่าบริการ/จ้างทำของ/ซ่อม=3, ค่าเช่า=5, ซื้อสินค้าทั่วไป=0${coaHint}`;
 
+  const timeoutMs = (cfg.ai_timeout_sec || 90) * 1000;
   let rawResponse = '';
   if (ext === '.pdf') {
     const buf = fs.readFileSync(filePath);
@@ -1593,7 +1599,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
     const parsed = await parser.getText();
     const text = String(parsed?.text || '').slice(0, 9000);
     if (!text.trim()) {
-      throw new Error('ไม่พบข้อความในไฟล์ PDF กรุณากรอกข้อมูลหรืออัปโหลดเป็นรูปภาพ PNG/JPG');
+      throw new Error('ไม่พบข้อความในไฟล์ PDF (อาจเป็นไฟล์สแกน) กรุณากรอกข้อมูลเองหรืออัปโหลดเป็นรูปภาพ PNG/JPG');
     }
     rawResponse = await chatWithOllama({
       model: cfg.ai_text_model,
@@ -1601,7 +1607,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
       prompt: `${promptText}\n\nข้อความจากเอกสาร (${originalName}):\n${text}`,
       formatJson: true,
       temperature: 0.05,
-      timeoutMs: 90000
+      timeoutMs
     });
   } else {
     const b64 = fs.readFileSync(filePath).toString('base64');
@@ -1612,7 +1618,7 @@ async function extractPurchaseBillWithAi(filePath, originalName = '') {
       images: [b64],
       formatJson: true,
       temperature: 0.05,
-      timeoutMs: 90000
+      timeoutMs
     });
   }
 
