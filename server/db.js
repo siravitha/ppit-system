@@ -2606,68 +2606,12 @@ function ensureMultiBranchSchema(schema) {
         FOREIGN KEY (transfer_id) REFERENCES stock_transfers(id) ON DELETE CASCADE,
         FOREIGN KEY (product_id) REFERENCES products(id)
       );
-
-      CREATE TABLE IF NOT EXISTS ${schema}.sale_partners (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        partner_code TEXT UNIQUE NOT NULL,
-        sector TEXT NOT NULL CHECK(sector IN ('government', 'private')) DEFAULT 'government',
-        org_type TEXT DEFAULT '',
-        partner_role TEXT NOT NULL CHECK(partner_role IN ('customer', 'vendor', 'both', 'subcontractor', 'all')) DEFAULT 'customer',
-        name TEXT NOT NULL,
-        short_name TEXT DEFAULT '',
-        tax_id TEXT DEFAULT '',
-        branch_code TEXT DEFAULT 'สำนักงานใหญ่',
-        dept_code TEXT DEFAULT '',
-        address TEXT DEFAULT '',
-        province TEXT DEFAULT '',
-        phone TEXT DEFAULT '',
-        email TEXT DEFAULT '',
-        website TEXT DEFAULT '',
-        credit_term_days INTEGER DEFAULT 30,
-        payment_method TEXT DEFAULT '',
-        bank_name TEXT DEFAULT '',
-        bank_account_no TEXT DEFAULT '',
-        bank_account_name TEXT DEFAULT '',
-        contact_name TEXT DEFAULT '',
-        contact_position TEXT DEFAULT '',
-        contact_phone TEXT DEFAULT '',
-        contact_email TEXT DEFAULT '',
-        contact_line TEXT DEFAULT '',
-        notes TEXT DEFAULT '',
-        is_active INTEGER DEFAULT 1,
-        created_by INTEGER,
-        created_at TEXT DEFAULT (datetime('now', 'localtime')),
-        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-      );
-
-      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_contacts (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        partner_id INTEGER NOT NULL,
-        full_name TEXT NOT NULL,
-        position TEXT DEFAULT '',
-        department TEXT DEFAULT '',
-        phone TEXT DEFAULT '',
-        email TEXT DEFAULT '',
-        line_id TEXT DEFAULT '',
-        is_primary INTEGER DEFAULT 0,
-        notes TEXT DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now', 'localtime')),
-        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
-      );
-
-      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_aliases (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        partner_id INTEGER NOT NULL,
-        alias TEXT NOT NULL UNIQUE,
-        created_at TEXT DEFAULT (datetime('now', 'localtime')),
-        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
-      );
     `);
 
     for (const tbl of ['sale_documents', 'purchase_documents', 'projects', 'goods_receipts']) {
       const cols = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
       if (!cols.has('sale_partner_id')) {
-        db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL REFERENCES sale_partners(id) ON DELETE SET NULL`);
+        db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL`);
       }
     }
 
@@ -2741,6 +2685,16 @@ function ensureSalePartnersSchema(schema = 'main') {
         email TEXT DEFAULT '',
         website TEXT DEFAULT '',
         credit_days INTEGER DEFAULT 30,
+        credit_term_days INTEGER DEFAULT 30,
+        payment_method TEXT DEFAULT '',
+        bank_name TEXT DEFAULT '',
+        bank_account_no TEXT DEFAULT '',
+        bank_account_name TEXT DEFAULT '',
+        contact_name TEXT DEFAULT '',
+        contact_position TEXT DEFAULT '',
+        contact_phone TEXT DEFAULT '',
+        contact_email TEXT DEFAULT '',
+        contact_line TEXT DEFAULT '',
         notes TEXT DEFAULT '',
         is_active INTEGER DEFAULT 1,
         created_by INTEGER NULL,
@@ -2751,7 +2705,8 @@ function ensureSalePartnersSchema(schema = 'main') {
       CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_contacts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         partner_id INTEGER NOT NULL,
-        contact_name TEXT NOT NULL,
+        full_name TEXT DEFAULT '',
+        contact_name TEXT DEFAULT '',
         position TEXT DEFAULT '',
         department TEXT DEFAULT '',
         phone TEXT DEFAULT '',
@@ -2759,14 +2714,17 @@ function ensureSalePartnersSchema(schema = 'main') {
         line_id TEXT DEFAULT '',
         is_primary INTEGER DEFAULT 0,
         notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_aliases (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         partner_id INTEGER NOT NULL,
-        alias_name TEXT NOT NULL,
-        normalized_alias TEXT NOT NULL,
+        alias TEXT DEFAULT '',
+        alias_name TEXT DEFAULT '',
+        normalized_alias TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
       );
 

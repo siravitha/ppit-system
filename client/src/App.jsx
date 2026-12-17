@@ -60,7 +60,7 @@ import {
   parseSaleMenuVisibility,
   subscribeCentralUpdate,
   fetchCentralPartners,
-
+  fetchSalePartners,
   fetchCentralEmployees,
   fetchCentralProducts,
   fetchCentralSettings
@@ -565,7 +565,7 @@ export default function App() {
         partnerFetcher({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, partners: list.length })))
           .catch(() => {});
-        fetchCentralSalePartners({ activeOnly: true, force })
+        fetchSalePartners({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, salePartners: list.length })))
           .catch(() => {});
       }
