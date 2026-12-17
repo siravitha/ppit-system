@@ -2658,11 +2658,10 @@ function ensureMultiBranchSchema(schema) {
       CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_aliases (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         partner_id INTEGER NOT NULL,
-        alias TEXT NOT NULL,
+        alias TEXT NOT NULL UNIQUE,
         created_at TEXT DEFAULT (datetime('now', 'localtime')),
         FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
       );
-      CREATE UNIQUE INDEX IF NOT EXISTS ${schema}.idx_sale_partner_aliases_alias ON sale_partner_aliases(alias);
     `);
 
     for (const tbl of ['sale_documents', 'purchase_documents', 'projects', 'goods_receipts']) {
