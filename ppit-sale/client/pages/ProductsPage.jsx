@@ -28,6 +28,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client/src/components/BulkActionBar';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
@@ -113,6 +114,8 @@ export default function ProductsPage({ currentUser, notify }) {
   const [bundleItems, setBundleItems] = useState([]);
   const [stockMove, setStockMove] = useState({ movement_type: 'IN', qty: '', unit_cost: '', notes: '' });
   const [saving, setSaving] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulk = useBulkSelection(products);
   const [aiGenBusy, setAiGenBusy] = useState(false);
   const [aiGenMeta, setAiGenMeta] = useState(null);
   const [masterOptions, setMasterOptions] = useState({
@@ -320,6 +323,45 @@ export default function ProductsPage({ currentUser, notify }) {
       barcode: presetBarcode || ''
     });
     setModalOpen(true);
+  }
+
+  async function handleBulkProductActive(nextActive) {
+    const targets = products.filter((p) => bulk.selectedSet.has(p.id));
+    if (!targets.length) return;
+    setBulkBusy(true);
+    const { okCount, failCount, firstError } = await runBulkActions(targets, (p) =>
+      apiRequest(`/api/products/${p.id}`, {
+        method: 'PUT',
+        body: { ...p, is_active: nextActive ? 1 : 0 }
+      })
+    );
+    setBulkBusy(false);
+    if (okCount > 0) {
+      notify(`${nextActive ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}สินค้า ${okCount} รายการแล้ว`);
+      notifyCentralUpdate('PRODUCTS');
+      bulk.clear();
+      fetchProducts();
+    }
+    if (failCount > 0) notify(`ไม่สำเร็จ ${failCount} รายการ: ${firstError}`, 'error');
+  }
+
+  async function handleBulkProductDelete() {
+    if (!canDelete) return;
+    const targets = products.filter((p) => bulk.selectedSet.has(p.id));
+    if (!targets.length) return;
+    if (!window.confirm(`ยืนยันการลบสินค้า/บริการที่เลือก ${targets.length} รายการ ?`)) return;
+    setBulkBusy(true);
+    const { okCount, failCount, firstError } = await runBulkActions(targets, (p) =>
+      apiRequest(`/api/products/${p.id}`, { method: 'DELETE' })
+    );
+    setBulkBusy(false);
+    if (okCount > 0) {
+      notify(`ลบสินค้า/บริการเรียบร้อยแล้ว ${okCount} รายการ`);
+      notifyCentralUpdate('PRODUCTS');
+      bulk.clear();
+      fetchProducts();
+    }
+    if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} รายการ: ${firstError}`, 'error');
   }
 
   async function openEditModal(item) {
@@ -846,6 +888,48 @@ export default function ProductsPage({ currentUser, notify }) {
           </div>
         </div>
 
+        {(canWrite || canDelete) && (
+          <div className="px-3.5 pt-2">
+            <BulkActionBar
+              count={bulk.count}
+              totalFiltered={products.length}
+              onSelectAllFiltered={bulk.selectAll}
+              onClear={bulk.clear}
+            >
+              {canWrite && (
+                <>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkProductActive(true)}
+                    className="btn-secondary py-1! px-2.5! min-h-7! text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> เปิดใช้งาน
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkProductActive(false)}
+                    className="btn-secondary py-1! px-2.5! min-h-7! text-slate-700 border-slate-300 hover:bg-slate-100"
+                  >
+                    <Ban className="w-3.5 h-3.5" /> ปิดใช้งาน
+                  </button>
+                </>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={handleBulkProductDelete}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+                </button>
+              )}
+            </BulkActionBar>
+          </div>
+        )}
+
         <div ref={tableContainerRef} className="table-fit-hd">
           {/* Mobile Card View (< 640px) */}
           <div className="sm:hidden divide-y divide-slate-100">
@@ -917,6 +1001,17 @@ export default function ProductsPage({ currentUser, notify }) {
           <table className="hidden sm:table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                {(canWrite || canDelete) && (
+                  <th className="py-2 px-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={bulk.isPageAllSelected(pagedRows)}
+                      onChange={() => bulk.togglePage(pagedRows)}
+                      aria-label="เลือกทั้งหมดในหน้านี้"
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-2 px-3.5 w-36">รหัสสินค้า / SKU</th>
                 <th className="py-2 px-3">รายการสินค้า / รายละเอียด</th>
                 <th className="py-2 px-3 w-22">ประเภท</th>
@@ -950,7 +1045,18 @@ export default function ProductsPage({ currentUser, notify }) {
                   const margin = salePrice > 0 ? ((salePrice - costPrice) / salePrice) * 100 : 0;
                   const lowStock = Boolean(item.track_stock) && Number(item.stock_qty) <= Number(item.min_stock_qty || 0);
                   return (
-                    <tr key={item.id} className="hover:bg-violet-50/40 transition">
+                    <tr key={item.id} className={`hover:bg-violet-50/40 transition ${bulk.selectedSet.has(item.id) ? 'bg-indigo-50/50' : ''}`}>
+                      {(canWrite || canDelete) && (
+                        <td className="py-2 px-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={bulk.selectedSet.has(item.id)}
+                            onChange={() => bulk.toggleOne(item.id)}
+                            aria-label={`เลือก ${item.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2 px-3.5 align-middle">
                         <div className="font-mono font-semibold text-violet-700">{item.product_code || item.sku}</div>
                         {item.sku && item.product_code !== item.sku && (

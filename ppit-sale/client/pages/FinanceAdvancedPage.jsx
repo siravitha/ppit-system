@@ -23,6 +23,7 @@ import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 import EditableSelect from '../../../client/src/components/EditableSelect';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
 import PaginationBar, { useAutoFitPageSize, usePageSize } from '../../../client/src/components/PaginationBar';
+import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client/src/components/BulkActionBar';
 
 export default function FinanceAdvancedPage({ defaultTab = '', currentUser, notify }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
@@ -37,6 +38,8 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
   const [selectedBankId, setSelectedBankId] = useState('');
   const [bankTxs, setBankTxs] = useState([]);
   const [assets, setAssets] = useState([]);
+  const [bulkAssetBusy, setBulkAssetBusy] = useState(false);
+  const assetBulk = useBulkSelection(assets);
   const [arPreview, setArPreview] = useState(null);
   const [depPeriod, setDepPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [saving, setSaving] = useState(false);
@@ -384,9 +387,54 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
             </div>
 
             <div ref={tableRef} className="table-fit-hd">
+              {canDelete && (
+                <div className="p-2">
+                  <BulkActionBar
+                    count={assetBulk.count}
+                    totalFiltered={assets.length}
+                    onSelectAllFiltered={assetBulk.selectAll}
+                    onClear={assetBulk.clear}
+                  >
+                    <button
+                      type="button"
+                      disabled={bulkAssetBusy}
+                      onClick={async () => {
+                        const targets = assets.filter((a) => assetBulk.selectedSet.has(a.id));
+                        if (!targets.length) return;
+                        if (!window.confirm(`ยืนยันการลบสินทรัพย์ที่เลือก ${targets.length} รายการ ?`)) return;
+                        setBulkAssetBusy(true);
+                        const { okCount, failCount, firstError } = await runBulkActions(targets, (a) =>
+                          apiRequest(`/api/finance/assets/${a.id}`, { method: 'DELETE' })
+                        );
+                        setBulkAssetBusy(false);
+                        if (okCount > 0) {
+                          notify?.(`ลบสินทรัพย์แล้ว ${okCount} รายการ`);
+                          assetBulk.clear();
+                          loadData();
+                        }
+                        if (failCount > 0) notify?.(`ลบไม่สำเร็จ ${failCount} รายการ: ${firstError}`, 'error');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({assetBulk.count})
+                    </button>
+                  </BulkActionBar>
+                </div>
+              )}
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                    {canDelete && (
+                      <th className="py-2 px-2.5 w-10 text-center">
+                        <input
+                          type="checkbox"
+                          checked={assetBulk.isPageAllSelected(assetPaged.rows)}
+                          onChange={() => assetBulk.togglePage(assetPaged.rows)}
+                          aria-label="เลือกทั้งหมดในหน้านี้"
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                        />
+                      </th>
+                    )}
                     <th className="py-2 px-3">รหัส</th>
                     <th className="py-2 px-3">ชื่อสินทรัพย์ / หมวดหมู่</th>
                     <th className="py-2 px-3">วันที่ซื้อ</th>
@@ -399,7 +447,18 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {assetPaged.rows.map((a) => (
-                    <tr key={a.id}>
+                    <tr key={a.id} className={assetBulk.selectedSet.has(a.id) ? 'bg-indigo-50/50' : ''}>
+                      {canDelete && (
+                        <td className="py-2 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={assetBulk.selectedSet.has(a.id)}
+                            onChange={() => assetBulk.toggleOne(a.id)}
+                            aria-label={`เลือก ${a.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2 px-3 font-mono font-bold text-indigo-700">{a.asset_code}</td>
                       <td className="py-2 px-3">
                         <div className="font-semibold">{a.name}</div>

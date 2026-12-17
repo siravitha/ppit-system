@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 13:35 เวลาไทย · เพิ่มฟังก์ชันเลือกหลายรายการ (Multi-Select & Bulk Actions) ครบทุกหน้าหลักทั้ง 2 เฟส (`20261215-r28`)
+
+- **งานที่เสร็จ**:
+  - **Shared Bulk Component** ([BulkActionBar.jsx](../client/src/components/BulkActionBar.jsx)): สร้าง `useBulkSelection`, `BulkActionBar`, `runBulkActions` และ `exportRowsToCsv`
+  - **เฟส 1 — PPIT Sale (7 หน้าที่มีตาราง/การ์ดจัดการ)**:
+    - [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx): เปิดใช้งาน / ปิดใช้งาน / ลบที่เลือก
+    - [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx): ส่งออก CSV / ยกเลิก (Void) / ลบที่เลือก (คงระบบรับชำระรวมเดิมไว้ครบ)
+    - [SaleOrdersPage.jsx](../ppit-sale/client/pages/SaleOrdersPage.jsx): ส่งขออนุมัติ / ยกเลิก (Void) / ลบที่เลือก
+    - [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx): ส่งขออนุมัติ (PR/PO/WO) / ยกเลิก (Void) / ลบที่เลือก
+    - [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx): ส่งออก CSV / ยกเลิก (Void) ในแท็บใบรับเข้า (GR) และใบส่งสินค้า (DO)
+    - [FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx): ลบสินทรัพย์ถาวรที่เลือก
+    - [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx): ลบพนักงานที่เลือก (สิทธิ์แอดมิน)
+    - *(หมายเหตุ: `PeriodicReportPage.jsx` เป็นหน้ารายงานอ่านอย่างเดียว จึงไม่ได้เพิ่มปุ่มลบ)*
+  - **เฟส 2 — ระบบอนุมัติ & PPIT Doc (4 หน้า)**:
+    - [ApprovalsPage.jsx](../ppit-doc/client/pages/ApprovalsPage.jsx): อนุมัติเอกสารที่เลือกพร้อมกันหลายรายการ (ยังคงตรวจ MFA/PIN/Passkey ตามนโยบาย)
+    - [IncomingPage.jsx](../ppit-doc/client/pages/IncomingPage.jsx), [OutgoingPage.jsx](../ppit-doc/client/pages/OutgoingPage.jsx), [ContractsPage.jsx](../ppit-doc/client/pages/ContractsPage.jsx): ส่งออก CSV / ลบที่เลือก (สิทธิ์ `can_delete`)
+- **การตรวจสอบ**:
+  - `git diff --check -- client ppit-sale ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r28\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r28` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-17 08:18 เวลาไทย · แก้ไขเสียงพูดภาษาไทย AI Assistant ผ่าน `/api/ai/tts` (`20261215-r27`)
 
 - **งานที่เสร็จ**:

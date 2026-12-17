@@ -22,6 +22,7 @@ import { detectPasskeyCapabilities, verifyPasskeyStepUp } from '../../../client/
 import { checkCardAgentStatus, readThaiIdFromAgent } from '../../../client/src/utils/authCards';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 import { fetchCentralEmployees, subscribeCentralUpdate } from '../../../client/src/utils/centralData';
+import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client/src/components/BulkActionBar';
 
 export default function ApprovalsPage({ currentUser, initialDocId = null, onPreviewFile, onUpdated, notify }) {
   const canViewCost = hasPerm(currentUser, 'view_cost_margin');
@@ -127,6 +128,12 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
 
   const activeQueueList = approvalTab === 'qt' ? qtItems : approvalTab === 'po' ? poItems : items;
   const current = activeQueueList.find((d) => d.id === selectedId) || activeQueueList[0] || null;
+  const bulk = useBulkSelection(activeQueueList);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  useEffect(() => {
+    bulk.clear();
+  }, [approvalTab]);
 
   useEffect(() => {
     if (!current) return;
@@ -358,6 +365,62 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
         <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
           {/* Pending Queue List (Auto-Fit Paginated) */}
           <div className="lg:col-span-4 card-fit-hd">
+            {bulk.count > 0 && (
+              <div className="p-2 border-b border-slate-200 bg-white">
+                <BulkActionBar
+                  count={bulk.count}
+                  totalFiltered={activeQueueList.length}
+                  onSelectAllFiltered={bulk.selectAll}
+                  onClear={bulk.clear}
+                >
+                  <button
+                    type="button"
+                    disabled={bulkBusy || busy}
+                    onClick={async () => {
+                      const targets = activeQueueList.filter((it) => bulk.selectedSet.has(it.id));
+                      if (!targets.length) return;
+                      if (authMode === 'pin' && requireMfaPolicy === 'card_or_passkey') {
+                        return notify('นโยบายระบบกำหนดให้ต้องยืนยันด้วยบัตร NFC, บัตรประชาชน หรือ Passkey ก่อนลงนาม', 'error');
+                      }
+                      if (!window.confirm(`ยืนยันอนุมัติเอกสารที่เลือก ${targets.length} รายการ ?`)) return;
+                      const body = {
+                        approver_employee_id: selectedApproverId ? parseInt(selectedApproverId, 10) : undefined
+                      };
+                      if (authMode === 'passkey' && stepUpProof?.stepUpToken) {
+                        body.step_up_token = stepUpProof.stepUpToken;
+                      } else if (authMode === 'nfc' || authMode === 'thai_id') {
+                        body.card_type = authMode;
+                        body.card_uid = cardUidInput.trim();
+                        body.pin = pinInput.trim();
+                      } else if (pinInput.trim()) {
+                        body.pin = pinInput.trim();
+                      }
+                      setBulkBusy(true);
+                      const { okCount, failCount, firstError } = await runBulkActions(targets, (it) => {
+                        const url =
+                          approvalTab === 'qt'
+                            ? `/api/sale/documents/${it.id}/approve`
+                            : approvalTab === 'po'
+                            ? `/api/purchase/documents/${it.id}/approve`
+                            : `/api/outgoing/${it.id}/approve`;
+                        return apiRequest(url, { method: 'POST', body });
+                      });
+                      setBulkBusy(false);
+                      if (okCount > 0) {
+                        notify(`อนุมัติเอกสารเรียบร้อยแล้ว ${okCount} รายการ`);
+                        bulk.clear();
+                        await loadAll();
+                        onUpdated?.();
+                      }
+                      if (failCount > 0) notify(`อนุมัติไม่สำเร็จ ${failCount} รายการ: ${firstError}`, 'error');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติที่เลือก ({bulk.count})
+                  </button>
+                </BulkActionBar>
+              </div>
+            )}
             <div ref={queueWrapRef} className="flex-1 min-h-0 md:overflow-hidden p-2.5 space-y-2">
               {pagedQueue.map((item) => {
                 const active = current?.id === item.id;
@@ -369,13 +432,25 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
                     type="button"
                     onClick={() => setSelectedId(item.id)}
                     className={`w-full text-left px-3 py-2 rounded-xl border transition cursor-pointer ${
-                      active
+                      bulk.selectedSet.has(item.id)
+                        ? 'bg-emerald-50/70 border-emerald-300'
+                        : active
                         ? 'bg-indigo-50 border-indigo-400 shadow-xs'
                         : 'bg-white border-slate-200 hover:bg-slate-50'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <span className="text-xs font-bold text-indigo-700">{item.doc_number}</span>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700">
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedSet.has(item.id)}
+                          onChange={() => bulk.toggleOne(item.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          aria-label={`เลือก ${item.doc_number}`}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 cursor-pointer"
+                        />
+                        {item.doc_number}
+                      </span>
                       <span
                         className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
                           isRejected

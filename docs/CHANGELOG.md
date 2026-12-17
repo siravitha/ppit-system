@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (20261215-r28) · เพิ่มฟังก์ชันเลือกหลายรายการ (Multi-Select & Bulk Actions) ครบทั้ง 2 เฟส
+
+- **Shared**: สร้าง `client/src/components/BulkActionBar.jsx` (`useBulkSelection`, `BulkActionBar`, `runBulkActions`, `exportRowsToCsv`)
+- **Frontend (11 หน้า)**: เพิ่ม Checkbox เลือกรายการ + เลือกทั้งหน้า + `เลือกทั้งหมดที่กรอง` + Bulk Actions ใน `ProductsPage`, `SaleDocumentsPage`, `SaleOrdersPage`, `PurchasePage`, `InventoryPage`, `FinanceAdvancedPage`, `EmployeesPage`, `ApprovalsPage`, `IncomingPage`, `OutgoingPage` และ `ContractsPage`
+- **Verification**: `git diff --check -- client ppit-sale ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r28\ppit-release.tar.gz`
+
 ## 2026-12-17 (20261215-r27) · แก้ไขเสียงพูดภาษาไทย AI Assistant ผ่าน `/api/ai/tts`
 
 - **Backend**: เพิ่ม `POST /api/ai/tts` (`server/routes/scannerAndAiRoutes.js`) สร้างเสียงพูด `audio/mpeg` ภาษาไทยพร้อมขยายตัวย่อเอกสารและยอดเงิน `฿`
