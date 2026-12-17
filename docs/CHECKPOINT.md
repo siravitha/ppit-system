@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 16:20 เวลาไทย · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job รอรับชำระโดยยังไม่เปลี่ยนสถานะ TX (`20261217-r11`)
+
+- **งานที่เสร็จ**:
+  - **Backend ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js))**: ปรับ `POST /api/sale/documents/:id/convert` เมื่อแปลง `TX → RC` ให้สร้างเป็นใบเสร็จรับเงินฉบับร่าง (`status = 'ร่าง'`, `paid_amount = 0`, `balance_due = src.balance_due`) โดยไม่ตัดยอด/เปลี่ยนสถานะ `TX`, ไม่ซิงก์ `paid: true` และไม่ลง GL รับเงินทันที พร้อมป้องกันการส่งซ้ำ (`409`); และรองรับ `draft_receipt_id` ใน `POST /api/sale/documents/:id/payments` และ `POST /api/sale/payments/batch` เพื่ออัปเดตใบเสร็จร่างนั้นเป็น `รับชำระครบแล้ว` เมื่อรับชำระจริง
+  - **Frontend ([SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx))**: ปรับข้อความยืนยัน/แจ้งเตือนเมื่อกด **"ออกต่อ → RC"** จากหน้า TX, และเพิ่มปุ่ม **"รับชำระ / ออกใบเสร็จ"** เฉพาะแถว `RC` สถานะ `ร่าง` ที่มี `source_doc_id` เพื่อเปิด `SalePaymentModal` ดำเนินการรับชำระตามกระบวนการหลักเดิมของหน้า RC
+  - **Integration Test ([api.test.js](../tests/api.test.js))**: เพิ่มการทดสอบ `TX → RC` (สถานะ TX ยังเป็น `รอรับชำระ`, กันส่งซ้ำ `409`, และปิดยอดด้วย `draft_receipt_id`) และรัน `install-release.cjs --test` (`20261217-r11`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8704`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r11`
+
 ## 2026-12-17 15:56 เวลาไทย · บังคับกรอกเลขที่ใบกำกับภาษี (ผู้ขาย) `*` ในหน้า EXP/EXP_CN (`20261217-r10`)
 
 - **งานที่เสร็จ**:

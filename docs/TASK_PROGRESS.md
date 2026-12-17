@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 16:20 เวลาไทย · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job ไปหน้า RC โดยคงสถานะ TX เดิม (`20261217-r11`)
+
+- [x] ปรับ `TX → RC` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้สร้าง `RC` สถานะ `ร่าง` โดยไม่เปลี่ยนสถานะ/ยอดค้างของ TX และรองรับ `draft_receipt_id` ในการรับชำระ
+- [x] ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) เพิ่มปุ่ม `รับชำระ / ออกใบเสร็จ` บน `RC` ฉบับร่างโดยคง Flow หลักของหน้า RC เดิม
+- [x] เพิ่ม Integration test ใน [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM (`20261217-r11`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r11`
+
 ## 2026-12-17 15:56 เวลาไทย · บังคับกรอกเลขที่ใบกำกับภาษี (ผู้ขาย) `*` ในหน้า EXP/EXP_CN (`20261217-r10`)
 
 - [x] เพิ่ม `*`, `required` และ validation ห้ามเว้นว่างสำหรับ `tax_invoice_no` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) (เมื่อ `EXP` / `EXP_CN` และ `vat_mode !== 'none'`)

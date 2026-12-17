@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r11) · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job ไปหน้า RC โดยคงสถานะ TX เดิม
+
+- **TX → RC Draft Job**: ปรับ `POST /api/sale/documents/:id/convert` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) เมื่อแปลง `TX → RC` ให้สร้างเป็น `RC` สถานะ `ร่าง` (`paid_amount = 0`) โดยยังไม่ตัดยอด/เปลี่ยนสถานะ `TX` หรือลงบัญชีรับเงิน พร้อมกันส่งซ้ำ (`409`) และรองรับ `draft_receipt_id` ใน `/payments` และ `/payments/batch`
+- **RC Completion UI**: ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) ให้ปุ่ม **"รับชำระ / ออกใบเสร็จ"** บน `RC` ฉบับร่างเปิด `SalePaymentModal` เพื่อรับชำระตาม Flow เดิมของหน้า RC
+- **Verification (`20261217-r11`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-17 (r10) · บังคับกรอกเลขที่ใบกำกับภาษี (ผู้ขาย) `*` ในหน้า EXP/EXP_CN
 
 - **Mandatory Vendor Tax Invoice**: เพิ่ม `*` สีแดง, `required` และ validation ห้ามเว้นว่างในช่อง `เลขที่ใบกำกับภาษี (ผู้ขาย)` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) สำหรับ `EXP` / `EXP_CN` ที่มี VAT (`vat_mode !== 'none'`) เพื่อให้เอกสารเข้าเงื่อนไขรายงานภาษีซื้อ (Input VAT / ภ.พ.30) เสมอ
