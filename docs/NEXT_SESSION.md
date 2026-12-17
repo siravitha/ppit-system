@@ -4,6 +4,11 @@
 
 # เริ่มงานรอบถัดไป
 
+## 2026-12-17 15:06 เวลาไทย · Cutover รุ่น 20261217-r8
+
+- แพ็กเกจ `20261217-r8` (คืนค่า `taxBatch*` + `branchPicker` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) + รวมงานแยก `ppit-sale.db` + ภาษีขาย/ซื้อ + `r25-r31`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r8`
+
 ## 2026-12-17 15:01 เวลาไทย · Cutover รุ่น 20261217-r6
 
 - แพ็กเกจ `20261217-r6` (แก้ `isSaleScope is not defined` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) + รวมงานแยก `ppit-sale.db` + ภาษีขาย/ซื้อ + `r25-r31`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว
