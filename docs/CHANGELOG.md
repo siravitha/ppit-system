@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r10) · บังคับกรอกเลขที่ใบกำกับภาษี (ผู้ขาย) `*` ในหน้า EXP/EXP_CN
+
+- **Mandatory Vendor Tax Invoice**: เพิ่ม `*` สีแดง, `required` และ validation ห้ามเว้นว่างในช่อง `เลขที่ใบกำกับภาษี (ผู้ขาย)` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) สำหรับ `EXP` / `EXP_CN` ที่มี VAT (`vat_mode !== 'none'`) เพื่อให้เอกสารเข้าเงื่อนไขรายงานภาษีซื้อ (Input VAT / ภ.พ.30) เสมอ
+- **Verification (`20261217-r10`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-17 (r9) · อัปเกรด PO → GR, GR → EXP และ Local AI (DGX) + EXP OCR
 
 - **PO → GR**: กรอง `GET /api/inventory/pending-pos` เฉพาะ PO ที่ยังมีรายการค้างรับ (`remaining_qty > 0`), อัปเดต `warehouse_stocks.qty_on_hand` ใน Transaction เดียวกับรับเข้า/ยกเลิก ([inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js)), และปรับปรุง [GoodsReceiptModal.jsx](../ppit-sale/client/components/GoodsReceiptModal.jsx) ให้ Auto-fill คู่ค้า/โครงการ, เลือกคลังรายแถว, อ่านหน่วยจาก PO, จำกัดรับเข้าไม่เกินยอดค้าง, และตรวจ SN สำหรับสินค้า `track_serial = 1`

@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 15:56 เวลาไทย · บังคับกรอกเลขที่ใบกำกับภาษี (ผู้ขาย) `*` ในหน้า EXP/EXP_CN (`20261217-r10`)
+
+- [x] เพิ่ม `*`, `required` และ validation ห้ามเว้นว่างสำหรับ `tax_invoice_no` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) (เมื่อ `EXP` / `EXP_CN` และ `vat_mode !== 'none'`)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261217-r10`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r10`
+
 ## 2026-12-17 15:31 เวลาไทย · อัปเกรด PO → GR, GR → EXP และ Local AI (DGX) + EXP OCR (`20261217-r9`)
 
 - [x] เพิ่ม Schema (`source_gr_id`, `gr_variance_reason`, `billed_amount`, `billing_status`, `warehouse_id`, `project_id`) ใน [db.js](../server/db.js) และ `ai_timeout_sec` ใน [aiClient.js](../server/aiClient.js) / [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)

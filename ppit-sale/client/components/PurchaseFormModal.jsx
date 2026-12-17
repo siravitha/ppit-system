@@ -374,6 +374,9 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
   async function handleSubmit(e) {
     e.preventDefault();
     if (docType !== 'PR' && !form.vendor_name.trim()) return notify?.('กรุณาระบุชื่อผู้ขาย / ซัพพลายเออร์', 'error');
+    if (['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none' && !form.tax_invoice_no.trim()) {
+      return notify?.('กรุณาระบุเลขที่ใบกำกับภาษี (ผู้ขาย) เพื่อใช้บันทึกภาษีซื้อ', 'error');
+    }
     const cleanItems = items.filter((it) => it.item_name.trim());
     if (cleanItems.length === 0) return notify?.('กรุณาระบุรายการซื้อ/ค่าใช้จ่ายอย่างน้อย 1 รายการ', 'error');
     if (isExceedingGr && !form.gr_variance_reason.trim()) {
@@ -559,12 +562,18 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เลขที่ใบกำกับภาษี (ผู้ขาย)</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    เลขที่ใบกำกับภาษี (ผู้ขาย){' '}
+                    {['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none' && (
+                      <span className="text-rose-600">*</span>
+                    )}
+                  </label>
                   <input
                     type="text"
                     value={form.tax_invoice_no}
                     onChange={(e) => setForm({ ...form, tax_invoice_no: e.target.value })}
                     placeholder="TAX-xxxx"
+                    required={['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none'}
                     className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
