@@ -1038,7 +1038,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
               ฐานข้อมูลคู่ค้า & ลูกค้า (หน่วยงานรัฐ / เอกชน)
             </h1>
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
-              {isSaleScope ? 'ฐานข้อมูลแยกเฉพาะ PPIT Sale' : 'ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล'}
+              {isSalePartners ? 'ฐานข้อมูลแยกเฉพาะ PPIT Sale (ppit-sale.db)' : 'ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล'}
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block truncate">
@@ -2054,7 +2054,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                         <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
                           <div className="font-semibold flex items-center gap-1.5">
                             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                            {isSaleScope ? 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Sale แล้ว:' : 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:'}
+                            {isSalePartners ? 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Sale แล้ว:' : 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:'}
                           </div>
                           {taxLookupInfo.existing.map((dup) => (
                             <div key={dup.id} className="flex flex-wrap items-center justify-between gap-2 pl-5">
