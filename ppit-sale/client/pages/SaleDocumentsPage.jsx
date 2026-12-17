@@ -762,19 +762,21 @@ export default function SaleDocumentsPage({
                     วางบิลรวม ({selectedPayIds.length} บิล)
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = docs.filter((item) => selectedPayIds.includes(item.id));
-                    if (chosen.length === 0) return;
-                    setMultiPayDocs(chosen);
-                    setPayDoc(chosen[0]);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  <Banknote className="w-3.5 h-3.5" />
-                  รับชำระรวม ({selectedPayIds.length} บิล)
-                </button>
+                {docs.some((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX');
+                      if (chosen.length === 0) return;
+                      setMultiPayDocs(chosen);
+                      setPayDoc(chosen[0]);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+                  >
+                    <Banknote className="w-3.5 h-3.5" />
+                    รับชำระรวม ({docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX').length} บิล)
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -1167,20 +1169,6 @@ export default function SaleDocumentsPage({
 
                       <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
                         <div className="inline-flex items-center gap-1.5">
-                          {canPay && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDraftReceiptId(null);
-                                setPayDoc(d);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-[11px] font-semibold cursor-pointer"
-                            >
-                              <Banknote className="w-3.5 h-3.5" />
-                              รับชำระ
-                            </button>
-                          )}
-
                           {canCompleteDraftRc && (
                             <button
                               type="button"

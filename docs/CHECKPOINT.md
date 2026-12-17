@@ -1,5 +1,20 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 16:47 เวลาไทย · จำกัดบิลในหน้าต่างรับชำระเงิน (1 / หลายบิล) ให้แสดงเฉพาะบิล `TX` (`20261217-r13`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) (`loadAllUnpaidForStandalone`, `loadCustomerOpenBills`) ให้ดึงและแสดงเฉพาะบิล `TX` (`doc_type=TX`) เท่านั้นทั้งโหมดรับชำระบิลเดียวและหลายบิล (ไม่ปน `IV` / `BL`)
+  - แก้ไข [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ให้ปุ่ม `รับชำระรวม` แสดงและส่งเฉพาะบิล `TX` ที่เลือก (คงปุ่ม `วางบิลรวม` สำหรับ `IV` ไว้ตามเดิม)
+  - รัน `npm.cmd --prefix client run build` (`4.48s`), `prepare-release.cjs` (`20261217-r13`), และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8764`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r13`
+
+## 2026-12-17 16:41 เวลาไทย · นำปุ่ม `รับชำระ` รายแถวออกจากคอลัมน์จัดการของตารางเอกสาร (`20261217-r12`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) นำปุ่ม `รับชำระ` สีเขียวรายแถวออกจากคอลัมน์ `จัดการ` ของตารางเอกสาร (`IV`/`BL`/`TX`) โดยคงปุ่ม `รับชำระ / ออกใบเสร็จ` บนแถว `RC` ฉบับร่าง, ช่องติ๊ก `ชำระ` หลายบิล, และปุ่ม `รับชำระเงิน (1 / หลายบิล)` ในหน้า `ใบเสร็จรับเงิน (RC)` ไว้ครบถ้วน
+  - รัน `npm.cmd --prefix client run build` (`5.16s`), `prepare-release.cjs` (`20261217-r12`), และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8599`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r12`
+
 ## 2026-12-17 16:20 เวลาไทย · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job รอรับชำระโดยยังไม่เปลี่ยนสถานะ TX (`20261217-r11`)
 
 - **งานที่เสร็จ**:

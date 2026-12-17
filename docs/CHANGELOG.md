@@ -1,5 +1,15 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r13) · จำกัดบิลในหน้ารับชำระเงิน (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `TX`
+
+- **TX-Only Payment Selection**: ปรับ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) ให้ดึงเฉพาะบิล `TX` ที่ค้างชำระ (`doc_type=TX`) และปรับปุ่ม `รับชำระรวม` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ให้รับชำระเฉพาะบิล `TX` (ยังคง `วางบิลรวม` บนหน้า `IV` ไว้ตามเดิม)
+- **Verification (`20261217-r13`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-17 (r12) · นำปุ่ม `รับชำระ` รายแถวออกจากคอลัมน์จัดการในตารางเอกสาร
+
+- **Row Action Cleanup**: นำปุ่ม `รับชำระ` สีเขียวรายแถวออกจากคอลัมน์ `จัดการ` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) (คงปุ่ม `รับชำระ / ออกใบเสร็จ` บนแถว `RC` ฉบับร่างและ Flow รับชำระในหน้า `RC` ไว้ตามเดิม)
+- **Verification (`20261217-r12`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-17 (r11) · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job ไปหน้า RC โดยคงสถานะ TX เดิม
 
 - **TX → RC Draft Job**: ปรับ `POST /api/sale/documents/:id/convert` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) เมื่อแปลง `TX → RC` ให้สร้างเป็น `RC` สถานะ `ร่าง` (`paid_amount = 0`) โดยยังไม่ตัดยอด/เปลี่ยนสถานะ `TX` หรือลงบัญชีรับเงิน พร้อมกันส่งซ้ำ (`409`) และรองรับ `draft_receipt_id` ใน `/payments` และ `/payments/batch`

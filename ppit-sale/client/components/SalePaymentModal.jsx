@@ -130,9 +130,9 @@ export default function SalePaymentModal({
   async function loadAllUnpaidForStandalone() {
     setLoadingBills(true);
     try {
-      const res = await apiRequest('/api/sale/documents?doc_type=BL,IV,TX&unpaid_only=1&limit=300');
+      const res = await apiRequest('/api/sale/documents?doc_type=TX&unpaid_only=1&limit=300');
       const rows = (res.data || []).filter(
-        (r) => !(r.doc_type === 'BL' && r.status === 'ออกใบแจ้งหนี้แล้ว') && Number(r.balance_due) > 0.009
+        (r) => r.doc_type === 'TX' && Number(r.balance_due) > 0.009
       );
       setAllUnpaidBills(rows);
       if (rows.length > 0 && !selectedCustomerKey) {
@@ -155,7 +155,7 @@ export default function SalePaymentModal({
     setLoadingBills(true);
     try {
       const params = new URLSearchParams({
-        doc_type: 'BL,IV,TX',
+        doc_type: 'TX',
         unpaid_only: '1',
         limit: '100'
       });
@@ -166,7 +166,7 @@ export default function SalePaymentModal({
       }
       const res = await apiRequest(`/api/sale/documents?${params.toString()}`);
       const rows = (res.data || []).filter(
-        (r) => !(r.doc_type === 'BL' && r.status === 'ออกใบแจ้งหนี้แล้ว') && Number(r.balance_due) > 0.009
+        (r) => r.doc_type === 'TX' && Number(r.balance_due) > 0.009
       );
       setOpenBills(rows);
       setAllocMap((prev) => {

@@ -1,5 +1,17 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 16:47 เวลาไทย · จำกัดบิลในหน้ารับชำระเงินให้อ้างอิงเฉพาะ `TX` (`20261217-r13`)
+
+- [x] ปรับ [SalePaymentModal.jsx](../ppit-sale/client/components/SalePaymentModal.jsx) และปุ่ม `รับชำระรวม` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ให้อ้างอิงเฉพาะบิล `TX`
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261217-r13`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r13`
+
+## 2026-12-17 16:41 เวลาไทย · นำปุ่ม `รับชำระ` รายแถวออกจากคอลัมน์จัดการ (`20261217-r12`)
+
+- [x] นำปุ่ม `รับชำระ` รายแถวออกจากคอลัมน์ `จัดการ` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261217-r12`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r12`
+
 ## 2026-12-17 16:20 เวลาไทย · ปรับปุ่ม "ออกต่อ" จาก TX → RC ให้ส่ง Job ไปหน้า RC โดยคงสถานะ TX เดิม (`20261217-r11`)
 
 - [x] ปรับ `TX → RC` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้สร้าง `RC` สถานะ `ร่าง` โดยไม่เปลี่ยนสถานะ/ยอดค้างของ TX และรองรับ `draft_receipt_id` ในการรับชำระ
