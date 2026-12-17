@@ -1,5 +1,44 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-17 08:18 เวลาไทย · แก้ไขเสียงพูดภาษาไทย AI Assistant ผ่าน `/api/ai/tts` (`20261215-r27`)
+
+- **งานที่เสร็จ**:
+  - **Server-side Thai TTS** ([scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)): เพิ่ม `POST /api/ai/tts` แปลงยอด `฿`, ล้าง Markdown, ขยายตัวย่อเอกสาร (`QT/SO/IV/PO/...`) เป็นคำไทย แล้วสร้างไฟล์เสียง `audio/mpeg` ภาษาไทย (`tl=th`) ส่งกลับให้เบราว์เซอร์เล่นได้ทันทีโดยไม่ง้อชุดเสียงภาษาไทยของ Windows/OS
+  - **Audio Playback in Widget** ([AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)): ปรับ `speakThai()` ให้เรียก `/api/ai/tts` และเล่นผ่าน HTML5 `Audio` (คง `window.speechSynthesis` เป็น fallback หากเซิร์ฟเวอร์ออกเสียงไม่สำเร็จ) พร้อมหยุดเสียงเมื่อกดปิด/สลับโหมด
+- **การตรวจสอบ**:
+  - `node --check server/routes/scannerAndAiRoutes.js` และ `git diff --check -- server client` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r27\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r27` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
+## 2026-12-17 08:12 เวลาไทย · เพิ่ม Gemini AI API (ใส่ URL/Key/Model) และปรับเสียงพูดภาษาไทย (`20261215-r26`)
+
+- **งานที่เสร็จ**:
+  - **Gemini AI API Provider** ([aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)): เพิ่มการสลับผู้ให้บริการ AI (`ollama` / `gemini`), รองรับ `ai_gemini_base_url`, `ai_gemini_api_key` (ไม่ส่ง key กลับหน้าเว็บ), `ai_gemini_model`, ฟังก์ชัน `listGeminiModels` สำหรับทดสอบเชื่อมต่อ และปรับ System Prompt ให้สื่อสารภาษาไทยเป็นธรรมชาติ
+  - **AI Settings UI & Thai Speech** ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx), [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)): เพิ่มตัวเลือกผู้ให้บริการ AI พร้อมช่องกรอก Gemini API URL / API Key / โมเดล, ปุ่มทดสอบเชื่อมต่อ Gemini และปรับ `speakThai` ให้อ่านยอดเงิน `฿` เป็นคำว่า `บาท` + ขยายตัวย่อเอกสาร + เลือกเสียงภาษาไทย (`th-TH`)
+- **การตรวจสอบ**:
+  - `node --check server/aiClient.js`, `node --check server/routes/scannerAndAiRoutes.js` และ `git diff --check -- server client` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r26\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r26` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
+## 2026-12-17 08:05 เวลาไทย · แยกฐานข้อมูลและคำสั่งของ PPIT Sale AI Assistant ออกจากระบบอื่น (`20261215-r25`)
+
+- **งานที่เสร็จ**:
+  - **Workspace-Isolated AI Context** ([aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)): เพิ่มพารามิเตอร์ `workspace` ให้ `chatAssistantWithAi`, `buildAiContext` และ `detectVoiceAction` โดยเมื่อใช้งานจาก **PPIT Sale** จะอ่านเฉพาะตารางใน `ppit-sale.db` (`products`, `sale_partners`, `sale_documents`, `purchase_documents`, `branches`, `warehouse_stocks`, `sale_document_schedules`, `bank_accounts`) และตัดข้อมูลสัญญา/RAG/หนังสือรับ-ส่งของ PPIT Doc ออกทั้งหมด
+  - **Updated Sale Prompts & Badge** ([AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)): ส่ง `workspace: workspaceMode` ไป API, เปลี่ยนป้าย `RAG 1/1` เป็น `Sale Live DB`, อัปเดตคำทักทายประจำระบบ Sale และปรับปุ่มลัดหัวข้อใหม่ให้เป็นปัจจุบัน (สินค้าแยกประเภท/หมวดหมู่, ยอดขาย/AR, สต็อก, จัดซื้อ/AP, งวดเช่า/งวดงาน, อนุมัติ, คู่ค้า PPIT Sale และรายงานประจำ)
+- **การตรวจสอบ**:
+  - `node --check server/aiClient.js`, `node --check server/routes/scannerAndAiRoutes.js` และ `git diff --check -- server client` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r25\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r25` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
+## 2026-12-17 00:12 เวลาไทย · ปรับช่อง "รูปแบบประกัน" ในสินค้าเป็น Dropdown เพิ่ม/ลบได้ (`20261215-r24`)
+
+- **งานที่เสร็จ**:
+  - **Product Master Options** ([productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js), [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx)): เพิ่ม `warranty_terms` ใน `product_master_options` (`On-Site NBD`, `On-Site 24x7`, `Carry-in`, `Next Business Day (NBD)`, `Return to Bench (RTB)`, `Advance Replacement`, `Limited Lifetime`, `ไม่มีประกัน`) และเปลี่ยนช่อง `รูปแบบประกัน` ในฟอร์มสินค้าเป็น Dropdown พร้อมปุ่ม `+ เพิ่ม/ลบ`
+- **การตรวจสอบ**:
+  - `node --check ppit-sale/server/routes/productAdvancedRoutes.js` และ `git diff --check -- ppit-sale` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r24\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r24` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-16 23:18 เวลาไทย · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อกเมื่อค้นหาหลายรายการ (`20261215-r23`)
 
 - **งานที่เสร็จ**:

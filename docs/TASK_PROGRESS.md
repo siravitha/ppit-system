@@ -1,5 +1,30 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 08:18 เวลาไทย · แก้ไขเสียงพูดภาษาไทย AI Assistant ผ่าน `/api/ai/tts` (`20261215-r27`)
+
+- [x] เพิ่ม `POST /api/ai/tts` (ส่ง `audio/mpeg` ภาษาไทย) ใน [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)
+- [x] ปรับ `speakThai` ให้เล่นเสียงจาก `/api/ai/tts` ผ่าน HTML5 `Audio` ใน [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- server client` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r27\ppit-release.tar.gz`
+
+## 2026-12-17 08:12 เวลาไทย · เพิ่ม Gemini AI API (ใส่ URL/Key/Model) และปรับเสียงพูดภาษาไทย (`20261215-r26`)
+
+- [x] เพิ่มผู้ให้บริการ `gemini` (`ai_gemini_base_url`, `ai_gemini_api_key`, `ai_gemini_model`, `listGeminiModels`) และ System Prompt ภาษาไทยใน [aiClient.js](../server/aiClient.js) + [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)
+- [x] เพิ่มช่องกรอก Gemini API URL / Key / Model และปุ่มทดสอบเชื่อมต่อใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] ปรับ `speakThai` และแสดงชื่อผู้ให้บริการ (`Gemini AI` / `MSI DGX`) ใน [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- server client` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r26\ppit-release.tar.gz`
+
+## 2026-12-17 08:05 เวลาไทย · แยก PPIT Sale AI Assistant ให้อ่านเฉพาะข้อมูล Sale + อัปเดตหัวข้อใหม่ (`20261215-r25`)
+
+- [x] แยก `buildAiContext`, `detectVoiceAction` และ `chatAssistantWithAi` ตาม `workspace` ใน [aiClient.js](../server/aiClient.js) และ [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)
+- [x] ส่ง `workspace`, ซ่อนป้าย `RAG` ของสัญญา, แสดง `Sale Live DB` และอัปเดต `SALE_QUICK_PROMPT_DEFS` ใน [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- server client` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r25\ppit-release.tar.gz`
+
+## 2026-12-17 00:12 เวลาไทย · ปรับช่อง "รูปแบบประกัน" ในสินค้าเป็น Dropdown เพิ่ม/ลบได้ (`20261215-r24`)
+
+- [x] เพิ่ม `warranty_terms` ใน `DEFAULT_PRODUCT_MASTER_OPTIONS`, `loadProductMasterOptions` และ `PUT /api/products/master-options` ([productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js))
+- [x] เปลี่ยนช่อง `รูปแบบประกัน` เป็น Dropdown + ปุ่ม `+ เพิ่ม/ลบ` ใน [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx)
+- [x] ตรวจ `node --check`, `git diff --check -- ppit-sale` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r24\ppit-release.tar.gz`
+
 ## 2026-12-16 23:18 เวลาไทย · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อก (`20261215-r23`)
 
 - [x] เพิ่ม `scheduleDbdRequest` Pacer และ Auto-Retry 1 ครั้งใน [dbdLookup.js](../server/dbdLookup.js) และปรับ `bulk-lookup-tax-id` เป็นลำดับทีละเลขใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) + [index.js](../server/index.js)

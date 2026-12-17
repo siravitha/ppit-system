@@ -281,10 +281,13 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
   // =========================
   app.get('/api/admin/ai-settings', ...adminOnly, async (req, res) => {
     const cfg = aiClient.getAiConfig();
-    const probe = await aiClient.listOllamaModels(cfg.ai_base_url);
+    const probe =
+      cfg.ai_provider === 'gemini'
+        ? await aiClient.listGeminiModels(cfg.ai_gemini_base_url, cfg.ai_gemini_api_key)
+        : await aiClient.listOllamaModels(cfg.ai_base_url);
     res.json({
       ok: true,
-      ...cfg,
+      ...aiClient.getPublicAiConfig(cfg),
       ...probe,
       pullStatus: aiClient.getPullStatus(),
       reindexStatus: aiClient.getReindexStatus()
@@ -293,12 +296,22 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
 
   app.put('/api/admin/ai-settings', ...adminOnly, (req, res) => {
     const cfg = aiClient.saveAiConfig(req.body || {});
-    logActivity(req.user, 'UPDATE', 'settings', null, `อัปเดตการตั้งค่า Local AI (${cfg.ai_base_url})`, req);
-    res.json({ ok: true, ...cfg });
+    aiStatusCache = { at: 0, online: false };
+    logActivity(req.user, 'UPDATE', 'settings', null, `อัปเดตการตั้งค่า AI (${cfg.ai_provider})`, req);
+    res.json({ ok: true, ...aiClient.getPublicAiConfig(cfg) });
   });
 
   app.post('/api/admin/ai-test', ...adminOnly, async (req, res) => {
-    const url = req.body?.ai_base_url || aiClient.getAiConfig().ai_base_url;
+    const cfg = aiClient.getAiConfig();
+    const provider = String(req.body?.ai_provider || cfg.ai_provider || 'ollama').toLowerCase();
+    if (provider === 'gemini') {
+      const probe = await aiClient.listGeminiModels(req.body?.ai_gemini_base_url, req.body?.ai_gemini_api_key);
+      if (!probe.online) {
+        return res.status(502).json({ error: `ไม่สามารถเชื่อมต่อ Gemini AI (${probe.baseUrl}): ${probe.error}` });
+      }
+      return res.json({ ok: true, ...probe });
+    }
+    const url = req.body?.ai_base_url || cfg.ai_base_url;
     const probe = await aiClient.listOllamaModels(url);
     if (!probe.online) {
       return res.status(502).json({ error: `ไม่สามารถเชื่อมต่อ MSI DGX (${probe.baseUrl}): ${probe.error}` });
@@ -314,6 +327,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
       res.status(400).json({ error: err.message });
     }
   });
+
 
   app.get('/api/admin/ai-pull-status', ...adminOnly, (req, res) => {
     res.json({ ok: true, ...aiClient.getPullStatus() });
@@ -339,6 +353,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
       res.status(400).json({ error: err.message });
     }
   });
+
 
   app.get('/api/contracts/ai-scan-all-status', authenticate, (req, res) => {
     res.json({ ok: true, ...aiClient.getBatchAiScanStatus() });
@@ -372,6 +387,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
     }
   });
 
+
   app.post('/api/outgoing/:id/ai-summary', authenticate, async (req, res) => {
     try {
       const result = await aiClient.summarizeDocForApprovalWithAi(req.params.id);
@@ -381,6 +397,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
     }
   });
 
+
   let aiStatusCache = { at: 0, online: false };
 
   app.get('/api/ai/status', authenticate, async (req, res) => {
@@ -388,12 +405,15 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
     const totalContracts = db.prepare(`SELECT COUNT(*) AS c FROM contracts`).get().c;
     const indexedContracts = db.prepare(`SELECT COUNT(DISTINCT contract_id) AS c FROM contract_embeddings`).get().c;
 
+    const activeModel = cfg.ai_provider === 'gemini' ? cfg.ai_gemini_model : cfg.ai_fast_model || cfg.ai_text_model;
+
     if (process.env.PPIT_TEST_ISOLATED === '1' || !cfg.ai_enabled) {
       return res.json({
         ok: true,
         enabled: cfg.ai_enabled,
+        provider: cfg.ai_provider,
         online: false,
-        model: cfg.ai_text_model,
+        model: activeModel,
         embedModel: cfg.ai_embed_model,
         indexedContracts,
         totalContracts
@@ -403,7 +423,10 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
     const now = Date.now();
     let online = aiStatusCache.online;
     if (now - aiStatusCache.at > 30000) {
-      const probe = await aiClient.listOllamaModels(cfg.ai_base_url);
+      const probe =
+        cfg.ai_provider === 'gemini'
+          ? await aiClient.listGeminiModels(cfg.ai_gemini_base_url, cfg.ai_gemini_api_key)
+          : await aiClient.listOllamaModels(cfg.ai_base_url);
       online = Boolean(probe.online);
       aiStatusCache = { at: now, online };
     }
@@ -411,8 +434,9 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
     res.json({
       ok: true,
       enabled: cfg.ai_enabled,
+      provider: cfg.ai_provider,
       online,
-      model: cfg.ai_text_model,
+      model: activeModel,
       embedModel: cfg.ai_embed_model,
       indexedContracts,
       totalContracts
@@ -424,13 +448,75 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
       const result = await aiClient.chatAssistantWithAi({
         message: req.body?.message,
         history: req.body?.history,
-        user: req.user
+        user: req.user,
+        workspace: req.body?.workspace || 'doc'
       });
       res.json({ ok: true, ...result });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
   });
+
+  app.post('/api/ai/tts', authenticate, async (req, res) => {
+    try {
+      const cleaned = String(req.body?.text || '')
+        .replace(/฿\s*([\d,]+(?:\.\d+)?)/g, '$1 บาท ')
+        .replace(/[*#`•_]/g, ' ')
+        .replace(/\bQT\b/g, 'ใบเสนอราคา ')
+        .replace(/\bSO\b/g, 'ใบสั่งขาย ')
+        .replace(/\bIV\b/g, 'ใบแจ้งหนี้ ')
+        .replace(/\bTX\b/g, 'ใบกำกับภาษี ')
+        .replace(/\bRC\b/g, 'ใบเสร็จรับเงิน ')
+        .replace(/\bCN\b/g, 'ใบลดหนี้ ')
+        .replace(/\bPR\b/g, 'ใบขอซื้อ ')
+        .replace(/\bPO\b/g, 'ใบสั่งซื้อ ')
+        .replace(/\bWO\b/g, 'ใบสั่งจ้าง ')
+        .replace(/\bEXP\b/g, 'ค่าใช้จ่าย ')
+        .replace(/\bAR\b/g, 'ลูกหนี้ ')
+        .replace(/\bAP\b/g, 'เจ้าหนี้ ')
+        .replace(/\bBOQ\b/g, 'บีโอคิว ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 900);
+
+      if (!cleaned) {
+        return res.status(400).json({ error: 'ไม่มีข้อความสำหรับอ่านออกเสียง' });
+      }
+
+      const chunks = [];
+      let rest = cleaned;
+      while (rest.length > 0) {
+        if (rest.length <= 180) {
+          chunks.push(rest);
+          break;
+        }
+        let splitAt = rest.lastIndexOf(' ', 180);
+        if (splitAt < 80) splitAt = 180;
+        chunks.push(rest.slice(0, splitAt).trim());
+        rest = rest.slice(splitAt).trim();
+      }
+
+      const buffers = [];
+      for (const chunk of chunks) {
+        const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+        const upstream = await fetch(ttsUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!upstream.ok) {
+          throw new Error(`TTS HTTP ${upstream.status}`);
+        }
+        buffers.push(Buffer.from(await upstream.arrayBuffer()));
+      }
+
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(Buffer.concat(buffers));
+    } catch (err) {
+      res.status(502).json({ error: err?.message || 'ไม่สามารถสร้างเสียงพูดภาษาไทยได้' });
+    }
+  });
+
 
   app.post('/api/admin/ai-reindex', ...adminOnly, (req, res) => {
     try {
@@ -440,6 +526,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
       res.status(400).json({ error: err.message });
     }
   });
+
 
   app.get('/api/admin/ai-reindex-status', ...adminOnly, (req, res) => {
     res.json({ ok: true, ...aiClient.getReindexStatus() });
@@ -455,6 +542,7 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
       res.status(400).json({ error: err.message });
     }
   });
+
 }
 
 module.exports = { registerScannerAndAiRoutes };

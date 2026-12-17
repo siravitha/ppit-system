@@ -13,7 +13,7 @@ import {
   VolumeX,
   Navigation
 } from 'lucide-react';
-import { apiRequest } from '../api';
+import { apiRequest, getToken } from '../api';
 
 const QUICK_PROMPT_DEFS = [
   { text: 'สรุปสัญญาที่ต้องส่งมอบเร็วๆ นี้', perm: 'page_contracts' },
@@ -26,11 +26,14 @@ const QUICK_PROMPT_DEFS = [
 ];
 
 const SALE_QUICK_PROMPT_DEFS = [
+  { text: 'สินค้ามีกี่รายการ แยกตามประเภทและหมวดหมู่', perm: 'page_products' },
   { text: 'สรุปยอดขายและลูกหนี้ค้างชำระ', perm: 'page_sale' },
   { text: 'เช็กสต็อกสินค้าใกล้หมดตามสาขา/คลัง', perm: 'page_sale' },
+  { text: 'สรุปยอดจัดซื้อและเจ้าหนี้ค้างจ่าย', perm: 'page_sale' },
   { text: 'มีงวดเช่าหรืองวดงานไหนค้างออกบิลบ้าง', perm: 'page_sale' },
   { text: 'เช็กเอกสารขาย/จัดซื้อที่รออนุมัติ', permAny: ['page_approvals', 'page_sale'] },
-  { text: 'ค้นหาข้อมูลคู่ค้าและลูกค้า', perm: 'page_partners' }
+  { text: 'สรุปฐานข้อมูลคู่ค้าและลูกค้า PPIT Sale', perm: 'page_partners' },
+  { text: 'เปิดหน้ารายงานประจำ', perm: 'page_sale' }
 ];
 
 const EGP_QUICK_PROMPT_DEFS = [
@@ -144,12 +147,23 @@ export default function AiAssistantWidget({
     if (controlledOpen === undefined) setInternalOpen(val);
     onOpenChange?.(val);
   };
+  const isSaleWorkspace = workspaceMode === 'sale' || workspaceMode === 'central';
+  const greetingText = isSaleWorkspace
+    ? 'สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ PPIT Sale (MSI DGX) สามารถถามข้อมูลสินค้า ยอดขาย สต็อก จัดซื้อ และคู่ค้า หรือกดไมโครโฟนเพื่อพูดสั่งงานภาษาไทยได้เลยครับ'
+    : workspaceMode === 'egp'
+    ? 'สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ PPIT e-GP (MSI DGX) สามารถสอบถามประกาศจัดซื้อจัดจ้างตาม Watchlist ได้เลยครับ'
+    : 'สวัสดีครับ! ผมคือผู้ช่วย AI (MSI DGX) สามารถพิมพ์หรือกดปุ่มไมโครโฟนเพื่อพูดสั่งงานภาษาไทยได้เลยครับ';
+
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      content: 'สวัสดีครับ! ผมคือผู้ช่วย AI (MSI DGX) สามารถพิมพ์หรือกดปุ่มไมโครโฟนเพื่อพูดสั่งงานภาษาไทยได้เลยครับ'
+      content: greetingText
     }
   ]);
+
+  useEffect(() => {
+    setMessages((prev) => (prev.length === 1 && prev[0]?.role === 'assistant' ? [{ role: 'assistant', content: greetingText }] : prev));
+  }, [greetingText]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [activeModel, setActiveModel] = useState('');
@@ -157,6 +171,7 @@ export default function AiAssistantWidget({
     loading: false,
     online: null,
     enabled: true,
+    provider: 'ollama',
     model: '',
     indexedContracts: 0,
     totalContracts: 0
@@ -165,6 +180,7 @@ export default function AiAssistantWidget({
   const [autoSpeak, setAutoSpeak] = useState(false);
   const recognitionRef = useRef(null);
   const abortRef = useRef(null);
+  const audioRef = useRef(null);
   const endRef = useRef(null);
 
   const assistantTitle =
@@ -206,6 +222,7 @@ export default function AiAssistantWidget({
           loading: false,
           online: Boolean(res.online),
           enabled: Boolean(res.enabled),
+          provider: res.provider || 'ollama',
           model: res.model || '',
           indexedContracts: Number(res.indexedContracts || 0),
           totalContracts: Number(res.totalContracts || 0)
@@ -221,23 +238,80 @@ export default function AiAssistantWidget({
     };
   }, [open]);
 
+  function stopSpeaking() {
+    try {
+      if (audioRef.current) {
+        audioRef.current.audio.pause();
+        if (audioRef.current.url) URL.revokeObjectURL(audioRef.current.url);
+        audioRef.current = null;
+      }
+    } catch {}
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {}
+  }
+
   useEffect(() => {
     return () => {
       try {
         abortRef.current?.abort();
         recognitionRef.current?.stop();
-        window.speechSynthesis?.cancel();
+        stopSpeaking();
       } catch {}
     };
   }, []);
 
-  function speakThai(text) {
-    if (!window.speechSynthesis || !text) return;
+  async function speakThai(text) {
+    if (!text) return;
+    stopSpeaking();
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(String(text).replace(/[*#`]/g, ''));
+      const token = getToken();
+      const res = await fetch('/api/ai/tts', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ text })
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = { audio, url };
+        audio.onended = () => {
+          if (audioRef.current?.url === url) {
+            URL.revokeObjectURL(url);
+            audioRef.current = null;
+          }
+        };
+        audio.onerror = () => {
+          if (audioRef.current?.url === url) {
+            URL.revokeObjectURL(url);
+            audioRef.current = null;
+          }
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback to browser SpeechSynthesis below
+    }
+
+    if (!window.speechSynthesis) return;
+    try {
+      const spoken = String(text)
+        .replace(/฿\s*([\d,]+(?:\.\d+)?)/g, '$1 บาท ')
+        .replace(/[*#`•]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const utter = new SpeechSynthesisUtterance(spoken);
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const thaiVoice = voices.find((v) => /th/i.test(v.lang || ''));
+      if (thaiVoice) utter.voice = thaiVoice;
       utter.lang = 'th-TH';
-      utter.rate = 1.05;
+      utter.rate = 1.0;
       window.speechSynthesis.speak(utter);
     } catch {}
   }
@@ -267,7 +341,8 @@ export default function AiAssistantWidget({
         signal: controller.signal,
         body: {
           message: text,
-          history: nextHistory.slice(1, -1)
+          history: nextHistory.slice(1, -1),
+          workspace: workspaceMode
         }
       });
       if (res.model) setActiveModel(res.model);
@@ -415,12 +490,20 @@ export default function AiAssistantWidget({
                 <div className="text-[10px] text-slate-300 truncate flex items-center gap-1.5 mt-0.5">
                   <Sparkles className="w-2.5 h-2.5 text-amber-300 shrink-0" />
                   <span className="truncate">
-                    MSI DGX {displayModel ? `• ${displayModel}` : '• Voice & Chat'}
+                    {aiStatus.provider === 'gemini' ? 'Gemini AI' : 'MSI DGX'}{' '}
+                    {displayModel ? `• ${displayModel}` : '• Voice & Chat'}
                   </span>
-                  {aiStatus.totalContracts > 0 && (
-                    <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9px] text-slate-200 shrink-0">
-                      RAG {aiStatus.indexedContracts}/{aiStatus.totalContracts}
+                  {isSaleWorkspace ? (
+                    <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9px] text-emerald-200 shrink-0">
+                      Sale Live DB
                     </span>
+                  ) : (
+                    workspaceMode !== 'egp' &&
+                    aiStatus.totalContracts > 0 && (
+                      <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9px] text-slate-200 shrink-0">
+                        RAG {aiStatus.indexedContracts}/{aiStatus.totalContracts}
+                      </span>
+                    )
                   )}
                 </div>
               </div>
@@ -431,7 +514,7 @@ export default function AiAssistantWidget({
                 onClick={() => {
                   const next = !autoSpeak;
                   setAutoSpeak(next);
-                  if (!next) window.speechSynthesis?.cancel();
+                  if (!next) stopSpeaking();
                 }}
                 className={`p-1.5 rounded-lg cursor-pointer ${
                   autoSpeak ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-white/10'

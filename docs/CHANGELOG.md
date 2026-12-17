@@ -1,5 +1,28 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (20261215-r27) · แก้ไขเสียงพูดภาษาไทย AI Assistant ผ่าน `/api/ai/tts`
+
+- **Backend**: เพิ่ม `POST /api/ai/tts` (`server/routes/scannerAndAiRoutes.js`) สร้างเสียงพูด `audio/mpeg` ภาษาไทยพร้อมขยายตัวย่อเอกสารและยอดเงิน `฿`
+- **Frontend**: ปรับ `speakThai` ใน `AiAssistantWidget.jsx` ให้เล่นเสียง MP3 ภาษาไทยจาก `/api/ai/tts` โดยตรง (ใช้ได้แม้ Windows/เครื่องลูกข่ายไม่มีแพ็กเสียงภาษาไทย)
+- **Verification**: `node --check server/routes/scannerAndAiRoutes.js` และ `git diff --check -- server client` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r27\ppit-release.tar.gz`
+
+## 2026-12-17 (20261215-r26) · เพิ่ม Gemini AI API (URL/Key/Model) และปรับเสียงพูดภาษาไทย
+
+- **Backend**: เพิ่ม `ai_provider` (`ollama` / `gemini`), `ai_gemini_base_url`, `ai_gemini_api_key`, `ai_gemini_model` ใน `server/aiClient.js` และ `server/routes/scannerAndAiRoutes.js` พร้อมปรับ System Prompt ให้สื่อสารภาษาไทยเป็นธรรมชาติ
+- **Frontend**: เพิ่มช่องตั้งค่า Gemini API URL / API Key / โมเดล + ปุ่มทดสอบเชื่อมต่อใน `UsersSettingsPage.jsx` และปรับ `speakThai` ใน `AiAssistantWidget.jsx` ให้อ่านยอดเงิน/ตัวย่อเป็นภาษาไทยชัดเจน
+- **Verification**: `node --check` ผ่าน 2 ไฟล์, `git diff --check -- server client` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r26\ppit-release.tar.gz`
+
+## 2026-12-17 (20261215-r25) · แยก PPIT Sale AI Assistant ให้อ่านเฉพาะข้อมูลใน PPIT Sale และอัปเดตหัวข้อใหม่
+
+- **Backend**: เพิ่มการแยก `workspace` ใน `server/aiClient.js` และ `server/routes/scannerAndAiRoutes.js` ให้ `PPIT Sale AI Assistant` อ่านเฉพาะข้อมูล PPIT Sale (`products`, `sale_partners`, `sale_documents`, `purchase_documents`, `branches`, `warehouse_stocks`, `sale_document_schedules`, `bank_accounts`) โดยไม่ดึงข้อมูลสัญญา/RAG ของ PPIT Doc
+- **Frontend**: ส่ง `workspace: workspaceMode`, เปลี่ยนป้าย `RAG X/Y` เป็น `Sale Live DB` และอัปเดตหัวข้อ Quick Prompts ใน `AiAssistantWidget.jsx`
+- **Verification**: `node --check` ผ่าน 2 ไฟล์, `git diff --check -- server client` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r25\ppit-release.tar.gz`
+
+## 2026-12-17 (20261215-r24) · ปรับช่อง "รูปแบบประกัน" ในสินค้าเป็น Dropdown เพิ่ม/ลบได้
+
+- **Backend & Frontend**: เพิ่ม `warranty_terms` ใน `product_master_options` (`productAdvancedRoutes.js`) และเปลี่ยนช่อง `รูปแบบประกัน` ใน `ProductsPage.jsx` เป็น Dropdown ที่กด `+ เพิ่ม/ลบ` รายการได้ทันที
+- **Verification**: `node --check ppit-sale/server/routes/productAdvancedRoutes.js` และ `git diff --check -- ppit-sale` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r24\ppit-release.tar.gz`
+
 ## 2026-12-16 (20261215-r23) · เพิ่ม Request Pacer + Retry ป้องกัน DBD บล็อกเมื่อค้นหาหลายรายการ
 
 - **Backend**: เพิ่มคิวหน่วงเวลาอัตโนมัติ (`1200ms`) + retry 1 ครั้ง (`2500ms`) ใน `server/dbdLookup.js` และเปลี่ยน `bulk-lookup-tax-id` ให้ยิงทีละเลขตาม `delay_ms`

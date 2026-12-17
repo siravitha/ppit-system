@@ -123,7 +123,8 @@ export default function ProductsPage({ currentUser, notify }) {
     ],
     categories: [],
     units: ['เครื่อง', 'ชุด', 'ชิ้น', 'งาน'],
-    brands: []
+    brands: [],
+    warranty_terms: ['On-Site NBD', 'On-Site 24x7', 'Carry-in', 'Next Business Day (NBD)', 'Return to Bench (RTB)', 'Advance Replacement', 'Limited Lifetime', 'ไม่มีประกัน']
   });
   const [optionManager, setOptionManager] = useState(null); // { key, title }
   const [newOptionValue, setNewOptionValue] = useState('');
@@ -466,7 +467,7 @@ export default function ProductsPage({ currentUser, notify }) {
     const saved = await saveMasterOptions(next);
     if (saved) {
       setNewOptionValue('');
-      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand' };
+      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand', warranty_terms: 'warranty_terms' };
       const field = fieldMap[key];
       if (field) setForm((prev) => ({ ...prev, [field]: normalized }));
       notify(`เพิ่ม "${normalized}" แล้ว`);
@@ -494,7 +495,7 @@ export default function ProductsPage({ currentUser, notify }) {
     };
     const saved = await saveMasterOptions(next);
     if (saved) {
-      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand' };
+      const fieldMap = { categories: 'category', units: 'unit', brands: 'brand', warranty_terms: 'warranty_terms' };
       const field = fieldMap[key];
       if (field && form[field] === targetValue) {
         setForm((prev) => ({ ...prev, [field]: '' }));
@@ -1647,14 +1648,36 @@ export default function ProductsPage({ currentUser, notify }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">รูปแบบประกัน</label>
-                      <input
-                        type="text"
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">รูปแบบประกัน</label>
+                        {canWrite && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewOptionValue('');
+                              setOptionManager({ key: 'warranty_terms', title: 'จัดการรูปแบบประกัน' });
+                            }}
+                            className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          >
+                            + เพิ่ม/ลบ
+                          </button>
+                        )}
+                      </div>
+                      <select
                         value={form.warranty_terms}
                         onChange={(e) => setForm({ ...form, warranty_terms: e.target.value })}
-                        placeholder="On-Site NBD / Carry-in"
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300"
-                      />
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        <option value="">— เลือกรูปแบบประกัน —</option>
+                        {(masterOptions.warranty_terms || []).map((wt) => (
+                          <option key={wt} value={wt}>
+                            {wt}
+                          </option>
+                        ))}
+                        {form.warranty_terms && !(masterOptions.warranty_terms || []).includes(form.warranty_terms) && (
+                          <option value={form.warranty_terms}>{form.warranty_terms}</option>
+                        )}
+                      </select>
                     </div>
                   </div>
 
