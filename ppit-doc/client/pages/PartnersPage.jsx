@@ -130,6 +130,12 @@ const EMPTY_FORM = {
 };
 
 
+export default function PartnersPage({ currentUser, notify, apiBase = '/api/partners' }) {
+  const isSalePartners = apiBase === '/api/sale/partners';
+  const isAdmin = currentUser?.role === 'admin';
+  const canWrite = isSalePartners
+    ? hasPerm(currentUser, 'can_write_sale') || hasPerm(currentUser, 'can_write_docs')
+    : hasPerm(currentUser, 'can_write_docs');
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);

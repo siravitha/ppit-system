@@ -106,7 +106,7 @@ export default function PartnerPicker({
     const apiBase = scope === 'sale' ? '/api/sale/partners' : '/api/partners';
     const evtKey = scope === 'sale' ? 'SALE_PARTNERS' : 'PARTNERS';
     const loadDetail = () => {
-
+      apiRequest(`${apiBase}/${sid}`)
         .then((res) => {
           const detail = res?.data || (res?.partner ? { ...res.partner, contacts: res.contacts || [] } : null);
           if (active && detail) setSelectedDetail(detail);
