@@ -18,6 +18,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions, exportRowsToCsv } from '../../../client/src/components/BulkActionBar';
 import { formatCurrency, formatThaiDate, formatThaiDateTime } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
@@ -34,6 +35,7 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
   const canExport = hasPerm(currentUser, 'can_export');
 
   const [tab, setTab] = useState(defaultTab || 'stock'); // 'stock' | 'receipts' | 'deliveries' | 'movements' | 'serials'
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     if (defaultTab) setTab(defaultTab);
@@ -144,6 +146,12 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
     const start = (page - 1) * pageSize;
     return activeList.slice(start, start + pageSize);
   }, [activeList, page, pageSize]);
+
+  const bulk = useBulkSelection(activeList);
+
+  useEffect(() => {
+    bulk.clear();
+  }, [tab]);
 
   async function handleVoidGr(gr) {
     if (saving) return;
@@ -430,6 +438,66 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
         </div>
 
         <div ref={tableRef} className="table-fit-hd">
+          {(tab === 'receipts' || tab === 'deliveries') && (
+            <div className="px-3.5 pt-2">
+              <BulkActionBar
+                count={bulk.count}
+                totalFiltered={activeList.length}
+                onSelectAllFiltered={bulk.selectAll}
+                onClear={bulk.clear}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targets = activeList.filter((r) => bulk.selectedSet.has(r.id));
+                    if (tab === 'receipts') {
+                      exportRowsToCsv(
+                        'goods_receipts',
+                        ['เลขที่ GR', 'วันที่', 'ผู้ขาย', 'จำนวนรับ', 'มูลค่ารับเข้า', 'สถานะ'],
+                        targets.map((g) => [g.gr_number, g.gr_date, g.vendor_name, g.total_qty, g.total_cost, g.status])
+                      );
+                    } else {
+                      exportRowsToCsv(
+                        'delivery_orders',
+                        ['เลขที่ DO', 'วันที่', 'ลูกค้า', 'จำนวนส่ง', 'สถานะ'],
+                        targets.map((d) => [d.do_number, d.do_date, d.customer_name, d.total_qty, d.status])
+                      );
+                    }
+                  }}
+                  className="btn-secondary py-1! px-2.5! min-h-7!"
+                >
+                  <Download className="w-3.5 h-3.5" /> ส่งออก CSV
+                </button>
+                {canWrite && (
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const targets = activeList.filter((r) => bulk.selectedSet.has(r.id) && r.status !== 'ยกเลิก');
+                      if (!targets.length) return notify('ไม่มีรายการที่สามารถยกเลิกได้', 'error');
+                      if (!window.confirm(`ยืนยันยกเลิก (Void) ที่เลือก ${targets.length} รายการ ?`)) return;
+                      setBulkBusy(true);
+                      const endpointBase = tab === 'receipts' ? '/api/inventory/goods-receipts' : '/api/inventory/deliveries';
+                      const { okCount, failCount, firstError } = await runBulkActions(targets, (r) =>
+                        apiRequest(`${endpointBase}/${r.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                      );
+                      setBulkBusy(false);
+                      if (okCount > 0) {
+                        notify(`ยกเลิกเอกสารแล้ว ${okCount} รายการ`);
+                        notifyCentralUpdate('SALE_DOCS');
+                        bulk.clear();
+                        loadData();
+                      }
+                      if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} รายการ: ${firstError}`, 'error');
+                    }}
+                    className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
+                  >
+                    <Ban className="w-3.5 h-3.5" /> ยกเลิกที่เลือก (Void)
+                  </button>
+                )}
+              </BulkActionBar>
+            </div>
+          )}
           {tab === 'stock' && (
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -543,6 +611,15 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th className="py-2 px-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={bulk.isPageAllSelected(pagedRows)}
+                      onChange={() => bulk.togglePage(pagedRows)}
+                      aria-label="เลือกทั้งหมดในหน้านี้"
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                    />
+                  </th>
                   <th className="py-2 px-3.5 w-36">เลขที่ GR / วันที่</th>
                   <th className="py-2 px-3">ผู้ขาย / ใบส่งของ</th>
                   <th className="py-2 px-3 w-36">อ้างอิง PO / สัญญา</th>
@@ -559,7 +636,16 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                   <tr><td colSpan={canViewCost ? 7 : 6} className="py-10 text-center text-slate-400">ยังไม่มีใบรับสินค้าเข้าคลัง</td></tr>
                 ) : (
                   pagedRows.map((gr) => (
-                    <tr key={gr.id} className="hover:bg-emerald-50/35">
+                    <tr key={gr.id} className={`hover:bg-emerald-50/35 ${bulk.selectedSet.has(gr.id) ? 'bg-indigo-50/50' : ''}`}>
+                      <td className="py-2 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedSet.has(gr.id)}
+                          onChange={() => bulk.toggleOne(gr.id)}
+                          aria-label={`เลือก ${gr.gr_number}`}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2 px-3.5">
                         <div className="font-mono font-bold text-slate-900">{gr.gr_number}</div>
                         <div className="text-[10px] text-slate-400">{formatThaiDate(gr.gr_date)}</div>
@@ -620,6 +706,15 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th className="py-2 px-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={bulk.isPageAllSelected(pagedRows)}
+                      onChange={() => bulk.togglePage(pagedRows)}
+                      aria-label="เลือกทั้งหมดในหน้านี้"
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                    />
+                  </th>
                   <th className="py-2 px-3.5 w-36">เลขที่ DO / วันที่</th>
                   <th className="py-2 px-3">ลูกค้า / เลขพัสดุ</th>
                   <th className="py-2 px-3 w-36">อ้างอิงเอกสาร / สัญญา</th>
@@ -636,7 +731,16 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                   <tr><td colSpan={canViewCost ? 7 : 6} className="py-10 text-center text-slate-400">ยังไม่มีใบส่งสินค้า (DO)</td></tr>
                 ) : (
                   pagedRows.map((d) => (
-                    <tr key={d.id} className="hover:bg-sky-50/35">
+                    <tr key={d.id} className={`hover:bg-sky-50/35 ${bulk.selectedSet.has(d.id) ? 'bg-indigo-50/50' : ''}`}>
+                      <td className="py-2 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedSet.has(d.id)}
+                          onChange={() => bulk.toggleOne(d.id)}
+                          aria-label={`เลือก ${d.do_number}`}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2 px-3.5">
                         <div className="font-mono font-bold text-slate-900">{d.do_number}</div>
                         <div className="text-[10px] text-slate-400">{formatThaiDate(d.do_date)}</div>

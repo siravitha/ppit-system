@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, ChevronDown, MapPin, Phone, UserCheck, X } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatThaiAddress } from '../utils/address';
-import { fetchCentralPartners, fetchSalePartners, subscribeCentralUpdate } from '../utils/centralData';
+
 
 export function buildPartnerFullAddress(p = {}, multiline = false) {
   if (!p) return '';
@@ -41,6 +41,7 @@ export function buildPartnerFullAddress(p = {}, multiline = false) {
 }
 
 export default function PartnerPicker({
+  scope = 'doc', // 'doc' | 'sale'
   partners: externalPartners = null,
   selectedPartnerId = '',
   textValue = '',
@@ -73,21 +74,10 @@ export default function PartnerPicker({
   useEffect(() => {
     if (externalPartners !== null) return undefined;
     let active = true;
+    const fetcher = scope === 'sale' ? fetchCentralSalePartners : fetchCentralPartners;
+    const evtKey = scope === 'sale' ? 'SALE_PARTNERS' : 'PARTNERS';
     const load = (force = false) => {
-      const fetcher = isSalePartners ? fetchSalePartners : fetchCentralPartners;
-      fetcher({ activeOnly: true, force })
-        .then((list) => {
-          if (active) setInternalPartners(list);
-        })
-        .catch(() => {});
-    };
-    load(false);
-    const unsub = subscribeCentralUpdate('PARTNERS', () => load(true));
-    return () => {
-      active = false;
-      unsub();
-    };
-  }, [externalPartners, isSalePartners]);
+
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -113,22 +103,25 @@ export default function PartnerPicker({
     }
     const sid = String(selectedPartnerId);
     let active = true;
+    const apiBase = scope === 'sale' ? '/api/sale/partners' : '/api/partners';
+    const evtKey = scope === 'sale' ? 'SALE_PARTNERS' : 'PARTNERS';
     const loadDetail = () => {
-      apiRequest(`${resolvedApiBase}/${sid}`)
+
         .then((res) => {
-          if (active && res?.data) setSelectedDetail(res.data);
+          const detail = res?.data || (res?.partner ? { ...res.partner, contacts: res.contacts || [] } : null);
+          if (active && detail) setSelectedDetail(detail);
         })
         .catch(() => {});
     };
     if (!(selectedDetail && String(selectedDetail.id) === sid && Array.isArray(selectedDetail.contacts))) {
       loadDetail();
     }
-    const unsub = subscribeCentralUpdate('PARTNERS', loadDetail);
+    const unsub = subscribeCentralUpdate(evtKey, loadDetail);
     return () => {
       active = false;
       unsub();
     };
-  }, [selectedPartnerId]);
+  }, [selectedPartnerId, scope]);
 
   const queryText = (hideTextInput ? search : textValue).trim().toLowerCase();
 

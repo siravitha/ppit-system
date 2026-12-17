@@ -21,7 +21,8 @@ import {
   UserCheck,
   GitMerge,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  Copy
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
@@ -128,15 +129,12 @@ const EMPTY_FORM = {
   contacts: []
 };
 
-export default function PartnersPage({ currentUser, notify, apiBase = '/api/partners' }) {
-  const isSalePartners = apiBase === '/api/sale/partners';
-  const isAdmin = currentUser?.role === 'admin';
-  const canWrite = isSalePartners
-    ? hasPerm(currentUser, 'can_write_sale') || hasPerm(currentUser, 'can_write_docs')
-    : hasPerm(currentUser, 'can_write_docs');
+
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [summary, setSummary] = useState({
     total: 0,
     government_count: 0,
@@ -199,7 +197,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     try {
       await apiRequest(`${apiBase}/${keep.id}/merge`, { method: 'POST', body: { drop_id: drop.id } });
       notify('รวมรายการคู่ค้าเรียบร้อยแล้ว');
-      notifyCentralUpdate('PARTNERS');
+
       const res = await apiRequest(`${apiBase}/duplicates`);
       setDupPairs(res.data || []);
       loadData();
@@ -228,7 +226,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     } finally {
       setLoading(false);
     }
-  }, [sectorFilter, roleFilter, search, activeOnly, notify]);
+  }, [apiBase, sectorFilter, roleFilter, search, activeOnly, notify]);
 
   useEffect(() => {
     const t = setTimeout(loadData, 150);
@@ -254,12 +252,12 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     setTaxLookupInfo(null);
     try {
       const qs = editing?.id ? `?exclude_id=${editing.id}` : '';
-      const res = await apiRequest(`/api/partners/lookup-tax-id/${digits}${qs}`);
+      const res = await apiRequest(`${apiBase}/lookup-tax-id/${digits}${qs}`);
       setTaxLookupInfo(res);
 
       if (res.found && res.data) {
         let nextCode = null;
-        if (!editing && form.sector !== 'private' && (!form.partner_code || form.partner_code.startsWith('GOV-'))) {
+        if (!editing && form.sector !== 'private' && (!form.partner_code || form.partner_code.startsWith('GOV-') || form.partner_code.startsWith('SGOV-'))) {
           nextCode = await fetchNextCode('private');
         }
         const d = res.data;
@@ -311,8 +309,36 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
         } else {
           notify('ดึงข้อมูลนิติบุคคลจากกรมพัฒนาธุรกิจการค้า (DBD) เรียบร้อยแล้ว');
         }
+        if (Array.isArray(res.branches) && res.branches.length > 1) {
+          setBranchPicker({
+            taxId: digits,
+            companyName: d.name || '',
+            branches: res.branches,
+            hasMore: Boolean(res.branches_has_more),
+            nextStart: res.branches_next_start || 0,
+            loadingMore: false,
+            filterText: '',
+            searchBranchNo: '',
+            mode: 'form',
+            bulkItem: null
+          });
+        }
       } else if (res.existing?.length > 0) {
         notify('พบเลขผู้เสียภาษีนี้ในฐานข้อมูลระบบแล้ว', 'error');
+        if (Array.isArray(res.branches) && res.branches.length > 1) {
+          setBranchPicker({
+            taxId: digits,
+            companyName: res.existing[0]?.name || '',
+            branches: res.branches,
+            hasMore: Boolean(res.branches_has_more),
+            nextStart: res.branches_next_start || 0,
+            loadingMore: false,
+            filterText: '',
+            searchBranchNo: '',
+            mode: 'form',
+            bulkItem: null
+          });
+        }
       }
     } catch (err) {
       notify(err.message, 'error');
@@ -429,7 +455,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
       if (res.ok && res.data) {
         setDetailPartner((prev) => (prev && prev.id === partner.id ? { ...prev, ...res.data } : res.data));
         notify(res.message || 'อัปเดตข้อมูลล่าสุดจาก DBD เรียบร้อยแล้ว');
-        notifyCentralUpdate('PARTNERS');
+        notifyCentralUpdate(centralEvent);
         loadData();
       } else {
         notify(res.message || 'ไม่สามารถดึงข้อมูลจาก DBD ได้', 'error');
@@ -489,7 +515,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
         notify('เพิ่มข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว');
       }
       setModalOpen(false);
-      notifyCentralUpdate('PARTNERS');
+      notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
       notify(err.message, 'error');
@@ -504,10 +530,386 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
       await apiRequest(`${apiBase}/${row.id}`, { method: 'DELETE' });
       notify('ลบข้อมูลเรียบร้อยแล้ว');
       if (detailPartner?.id === row.id) setDetailPartner(null);
-      notifyCentralUpdate('PARTNERS');
+      notifyCentralUpdate(centralEvent);
       loadData();
     } catch (err) {
       notify(err.message, 'error');
+    }
+  }
+
+  function parseBatchTaxIds(raw) {
+    const tokens = String(raw || '')
+      .split(/[\r\n,;\t\s]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const valid = [];
+    const seen = new Set();
+    let invalidCount = 0;
+    for (const tok of tokens) {
+      const digits = tok.replace(/\D/g, '');
+      if (digits.length === 13) {
+        if (!seen.has(digits)) {
+          seen.add(digits);
+          valid.push(digits);
+        }
+      } else {
+        invalidCount++;
+      }
+    }
+    return { valid, invalidCount };
+  }
+
+  function applyBranchToForm(branch) {
+    if (!branch) return;
+    const formattedAddr = formatThaiAddress(
+      {
+        house_no: branch.address_no || '',
+        building: branch.address_building || '',
+        moo: branch.address_moo || '',
+        soi: branch.address_soi || '',
+        road: branch.address_road || '',
+        address_line: branch.address_line || '',
+        subdistrict: branch.address_subdistrict || '',
+        district: branch.address_district || '',
+        province: branch.province || '',
+        postal_code: branch.postal_code || ''
+      },
+      { multiline: false }
+    );
+    setForm((prev) => ({
+      ...prev,
+      branch_code: branch.branch_code || prev.branch_code || 'สำนักงานใหญ่',
+      address_no: branch.address_no || '',
+      address_building: branch.address_building || '',
+      address_moo: branch.address_moo || '',
+      address_soi: branch.address_soi || '',
+      address_road: branch.address_road || '',
+      address_line: branch.address_line || '',
+      address_subdistrict: branch.address_subdistrict || '',
+      address_district: branch.address_district || '',
+      province: branch.province || '',
+      postal_code: branch.postal_code || '',
+      address: formattedAddr || branch.address || ''
+    }));
+    notify(`เลือก ${branch.branch_code} เรียบร้อยแล้ว`);
+  }
+
+  async function openBranchPickerForBulkItem(item) {
+    if (!item?.tax_id) return;
+    setBranchPicker({
+      taxId: item.tax_id,
+      companyName: item.data?.name || '',
+      branches: [],
+      hasMore: false,
+      nextStart: 0,
+      loadingMore: true,
+      filterText: '',
+      searchBranchNo: '',
+      mode: 'bulk',
+      bulkItem: item
+    });
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${item.tax_id}?start=0&limit=15`);
+      setBranchPicker((prev) =>
+        prev && prev.taxId === item.tax_id
+          ? {
+              ...prev,
+              branches: res.branches || [],
+              hasMore: Boolean(res.has_more),
+              nextStart: res.next_start || 0,
+              loadingMore: false
+            }
+          : prev
+      );
+    } catch (err) {
+      notify(err.message || 'ดึงข้อมูลสาขาไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  async function loadMoreBranches() {
+    if (!branchPicker || branchPicker.loadingMore || !branchPicker.hasMore) return;
+    const { taxId, nextStart } = branchPicker;
+    setBranchPicker((prev) => (prev ? { ...prev, loadingMore: true } : null));
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${taxId}?start=${nextStart}&limit=15`);
+      setBranchPicker((prev) => {
+        if (!prev || prev.taxId !== taxId) return prev;
+        const existingNos = new Set(prev.branches.map((b) => b.branch_no));
+        const appended = (res.branches || []).filter((b) => !existingNos.has(b.branch_no));
+        return {
+          ...prev,
+          branches: [...prev.branches, ...appended],
+          hasMore: Boolean(res.has_more),
+          nextStart: res.next_start || 0,
+          loadingMore: false
+        };
+      });
+    } catch (err) {
+      notify(err.message || 'โหลดสาขาเพิ่มเติมไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  async function searchSpecificBranchNo() {
+    if (!branchPicker || branchPicker.loadingMore) return;
+    const digits = String(branchPicker.searchBranchNo || '').replace(/\D/g, '');
+    if (!digits) return;
+    const taxId = branchPicker.taxId;
+    setBranchPicker((prev) => (prev ? { ...prev, loadingMore: true } : null));
+    try {
+      const res = await apiRequest(`${apiBase}/lookup-branches/${taxId}?branch_no=${digits}`);
+      const hits = res.branches || [];
+      if (hits.length === 0) {
+        notify(`ไม่พบสาขาที่ ${digits.padStart(5, '0')} ในระบบกรมสรรพากร`, 'error');
+      }
+      setBranchPicker((prev) => {
+        if (!prev || prev.taxId !== taxId) return prev;
+        const existingNos = new Set(prev.branches.map((b) => b.branch_no));
+        const appended = hits.filter((b) => !existingNos.has(b.branch_no));
+        return {
+          ...prev,
+          branches: [...appended, ...prev.branches],
+          loadingMore: false
+        };
+      });
+    } catch (err) {
+      notify(err.message || 'ค้นหาสาขาไม่สำเร็จ', 'error');
+      setBranchPicker((prev) => (prev ? { ...prev, loadingMore: false } : null));
+    }
+  }
+
+  function buildPartnerPayloadFromDbd(item, role, branchOverride = null) {
+    const d = item?.data || {};
+    const addrSrc = branchOverride || d;
+    const formattedAddr = formatThaiAddress(
+      {
+        house_no: addrSrc.address_no || '',
+        building: addrSrc.address_building || '',
+        moo: addrSrc.address_moo || '',
+        soi: addrSrc.address_soi || '',
+        road: addrSrc.address_road || '',
+        address_line: addrSrc.address_line || '',
+        subdistrict: addrSrc.address_subdistrict || '',
+        district: addrSrc.address_district || '',
+        province: addrSrc.province || '',
+        postal_code: addrSrc.postal_code || ''
+      },
+      { multiline: false }
+    );
+    return {
+      sector: d.sector || 'private',
+      org_type: d.org_type || 'บริษัทจำกัด',
+      partner_role: role || 'customer',
+      name: d.name || '',
+      name_en: d.name_en || '',
+      short_name: '',
+      tax_id: item.tax_id,
+      branch_code: branchOverride?.branch_code || d.branch_code || 'สำนักงานใหญ่',
+      address_no: addrSrc.address_no || '',
+      address_building: addrSrc.address_building || '',
+      address_moo: addrSrc.address_moo || '',
+      address_soi: addrSrc.address_soi || '',
+      address_road: addrSrc.address_road || '',
+      address_line: addrSrc.address_line || '',
+      address_subdistrict: addrSrc.address_subdistrict || '',
+      address_district: addrSrc.address_district || '',
+      province: addrSrc.province || '',
+      postal_code: addrSrc.postal_code || '',
+      address: formattedAddr || addrSrc.address || d.address || '',
+      dbd_status: d.dbd_status || item.meta?.status || '',
+      register_date: d.register_date || '',
+      register_capital: d.register_capital ?? null,
+      paid_up_capital: d.paid_up_capital ?? null,
+      tsic_code: d.tsic_code || '',
+      business_objective: d.business_objective || '',
+      dbd_synced_at: new Date().toISOString(),
+      credit_term_days: 30,
+      is_active: true
+    };
+  }
+
+  function summarizeBatchItems(items) {
+    return {
+      ok: true,
+      total: items.length,
+      found_count: items.filter((it) => it.found && it.data).length,
+      ready_count: items.filter((it) => it.found && it.data && (!it.existing || it.existing.length === 0)).length,
+      existing_count: items.filter((it) => it.existing && it.existing.length > 0).length,
+      not_found_count: items.filter((it) => !it.found || !it.data).length,
+      items
+    };
+  }
+
+  function openTaxBatchModal() {
+    taxBatchAbortRef.current = true;
+    setTaxBatchText('');
+    setTaxBatchRole('customer');
+    setTaxBatchResult(null);
+    setTaxBatchProgress(null);
+    setTaxBatchBusy(false);
+    setTaxBatchImportedMap({});
+    setTaxBatchErrorMap({});
+    setTaxBatchOpen(true);
+  }
+
+  async function handleBulkTaxLookup(overrideIds = null) {
+    const isRetry = Array.isArray(overrideIds) && overrideIds.length > 0;
+    const rawIds = isRetry ? overrideIds : parseBatchTaxIds(taxBatchText).valid;
+    if (rawIds.length === 0) {
+      notify('กรุณาวางเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ', 'error');
+      return;
+    }
+    if (!isRetry && rawIds.length > 50) {
+      notify('ค้นหาได้สูงสุดครั้งละ 50 เลข (ระบบจะค้นหา 50 เลขแรกให้)', 'error');
+    }
+    const targetIds = rawIds.slice(0, 50);
+    const delayMs = Math.max(500, Number(taxBatchDelayMs) || 1500);
+
+    taxBatchAbortRef.current = false;
+    setTaxBatchBusy(true);
+    let currentItems = isRetry ? [...(taxBatchResult?.items || [])] : [];
+    if (!isRetry) {
+      setTaxBatchResult(null);
+      setTaxBatchImportedMap({});
+      setTaxBatchErrorMap({});
+    }
+
+    try {
+      for (let i = 0; i < targetIds.length; i++) {
+        if (taxBatchAbortRef.current) break;
+        const digits = targetIds[i];
+        setTaxBatchProgress({ current: i + 1, total: targetIds.length, currentTaxId: digits });
+
+        let item;
+        try {
+          const res = await apiRequest(`${apiBase}/lookup-tax-id/${digits}`);
+          item = {
+            tax_id: digits,
+            existing: res.existing || [],
+            has_branches: Array.isArray(res.branches) && res.branches.length > 1,
+            found: Boolean(res.found),
+            upstream_unavailable: Boolean(res.upstream_unavailable),
+            source: res.source || 'dbd',
+            data: res.data || null,
+            meta: res.meta || null,
+            message: res.message || ''
+          };
+        } catch (err) {
+          item = {
+            tax_id: digits,
+            existing: [],
+            has_branches: false,
+            found: false,
+            upstream_unavailable: true,
+            data: null,
+            meta: null,
+            message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
+          };
+        }
+
+        const idx = currentItems.findIndex((x) => x.tax_id === digits);
+        if (idx >= 0) {
+          currentItems[idx] = item;
+        } else {
+          currentItems.push(item);
+        }
+        setTaxBatchResult(summarizeBatchItems([...currentItems]));
+
+        if (i < targetIds.length - 1 && !taxBatchAbortRef.current) {
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
+      }
+    } finally {
+      setTaxBatchBusy(false);
+      setTaxBatchProgress(null);
+    }
+  }
+
+  async function importSingleDbdItem(item, branchOverride = null) {
+    if (!item?.tax_id || !item?.found || !item?.data) return;
+    setTaxBatchImportingId(item.tax_id);
+    setTaxBatchErrorMap((prev) => {
+      const next = { ...prev };
+      delete next[item.tax_id];
+      return next;
+    });
+    try {
+      const payload = buildPartnerPayloadFromDbd(item, taxBatchRole, branchOverride);
+      const res = await apiRequest(apiBase, { method: 'POST', body: payload });
+      const createdCode = res?.partner?.partner_code || res?.data?.partner_code || '';
+      setTaxBatchImportedMap((prev) => ({
+        ...prev,
+        [item.tax_id]: { partner_code: createdCode, name: item.data.name, branch_code: payload.branch_code }
+      }));
+      notify(`นำเข้า "${item.data.name}" (${payload.branch_code}) เรียบร้อยแล้ว`);
+      notifyCentralUpdate(centralEvent);
+      loadData();
+    } catch (err) {
+      setTaxBatchErrorMap((prev) => ({ ...prev, [item.tax_id]: err.message || 'นำเข้าไม่สำเร็จ' }));
+      notify(err.message || 'นำเข้าไม่สำเร็จ', 'error');
+    } finally {
+      setTaxBatchImportingId('');
+    }
+  }
+
+  async function importAllReadyDbdItems() {
+    const items = taxBatchResult?.items || [];
+    const targets = items.filter(
+      (it) => it.found && it.data && (!it.existing || it.existing.length === 0) && !taxBatchImportedMap[it.tax_id]
+    );
+    if (targets.length === 0) return;
+    setTaxBatchImportingAll(true);
+    let successCount = 0;
+    let failCount = 0;
+    for (const item of targets) {
+      try {
+        const payload = buildPartnerPayloadFromDbd(item, taxBatchRole);
+        const res = await apiRequest(apiBase, { method: 'POST', body: payload });
+        const createdCode = res?.partner?.partner_code || res?.data?.partner_code || '';
+        setTaxBatchImportedMap((prev) => ({
+          ...prev,
+          [item.tax_id]: { partner_code: createdCode, name: item.data.name }
+        }));
+        successCount++;
+      } catch (err) {
+        failCount++;
+        setTaxBatchErrorMap((prev) => ({ ...prev, [item.tax_id]: err.message || 'นำเข้าไม่สำเร็จ' }));
+      }
+    }
+    setTaxBatchImportingAll(false);
+    if (successCount > 0) {
+      notify(`นำเข้าคู่ค้า / ลูกค้าสำเร็จ ${successCount} รายการ${failCount > 0 ? ` (ไม่สำเร็จ ${failCount} รายการ)` : ''}`);
+      notifyCentralUpdate(centralEvent);
+      loadData();
+    } else if (failCount > 0) {
+      notify(`นำเข้าไม่สำเร็จ ${failCount} รายการ`, 'error');
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (!canDelete || selectedIds.length === 0) return;
+    if (!window.confirm(`ยืนยันการลบคู่ค้า / ลูกค้าที่เลือก ${selectedIds.length} รายการ ออกจากฐานข้อมูล ? (ย้อนกลับไม่ได้)`)) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const res = await apiRequest(`${apiBase}/bulk-delete`, {
+        method: 'POST',
+        body: { ids: selectedIds }
+      });
+      const deletedCount = res?.deleted ?? selectedIds.length;
+      notify(res?.message || `ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว ${deletedCount} รายการ`);
+      if (detailPartner?.id && selectedIds.includes(detailPartner.id)) {
+        setDetailPartner(null);
+      }
+      setSelectedIds([]);
+      notifyCentralUpdate(centralEvent);
+      loadData();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setBulkDeleting(false);
     }
   }
 
@@ -575,10 +977,50 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     setCurrentPage(1);
   }, [sectorFilter, roleFilter, search, activeOnly, pageSize]);
 
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [apiBase]);
+
+  useEffect(() => {
+    const validIds = new Set(partners.map((p) => p.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [partners]);
+
   const orgTypeOptions = form.sector === 'private' ? PRIVATE_ORG_TYPES : GOV_ORG_TYPES;
   const totalPages = Math.max(1, Math.ceil(partners.length / pageSize));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const pagedPartners = partners.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const selectedSet = new Set(selectedIds);
+  const pagedIds = pagedPartners.map((p) => p.id);
+  const allPageSelected = pagedIds.length > 0 && pagedIds.every((id) => selectedSet.has(id));
+
+  function toggleSelectOne(id) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleSelectPage() {
+    setSelectedIds((prev) => {
+      const nextSet = new Set(prev);
+      if (allPageSelected) {
+        pagedIds.forEach((id) => nextSet.delete(id));
+      } else {
+        pagedIds.forEach((id) => nextSet.add(id));
+      }
+      return Array.from(nextSet);
+    });
+  }
+
+  function selectAllFiltered() {
+    setSelectedIds(partners.map((p) => p.id));
+  }
+
+  function clearSelection() {
+    setSelectedIds([]);
+  }
 
   return (
     <div className="page-fit-hd">
@@ -590,7 +1032,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
               ฐานข้อมูลคู่ค้า & ลูกค้า (หน่วยงานรัฐ / เอกชน)
             </h1>
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
-              ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล
+              {isSaleScope ? 'ฐานข้อมูลแยกเฉพาะ PPIT Sale' : 'ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล'}
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block truncate">
@@ -616,6 +1058,17 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               ส่งออก CSV
+            </button>
+          )}
+          {canWrite && (
+            <button
+              type="button"
+              onClick={openTaxBatchModal}
+              className="btn-secondary py-1.5! min-h-8!"
+              title="นำเข้าคู่ค้า / ลูกค้าหลายรายการด้วยการค้นหาเลขผู้เสียภาษี 13 หลักจาก DBD"
+            >
+              <Search className="w-3.5 h-3.5 mr-1" />
+              นำเข้าเลขผู้เสียภาษี (DBD)
             </button>
           )}
           {canWrite && (
@@ -739,6 +1192,41 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
         </div>
       </div>
 
+      {canDelete && selectedIds.length > 0 && (
+        <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-rose-600 text-white tabular-nums">
+              เลือกแล้ว {selectedIds.length} รายการ
+            </span>
+            {selectedIds.length < partners.length && (
+              <button
+                type="button"
+                onClick={selectAllFiltered}
+                className="text-indigo-700 hover:underline font-medium"
+              >
+                เลือกทั้งหมดที่กรอง ({partners.length} รายการ)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-slate-600 hover:text-slate-900 underline"
+            >
+              ยกเลิกการเลือก
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 transition"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            {bulkDeleting ? 'กำลังลบ...' : `ลบที่เลือก (${selectedIds.length})`}
+          </button>
+        </div>
+      )}
+
       {/* Responsive List: Mobile Cards + Desktop Zero-Scroll Auto-Fit Table */}
       <div className="card-fit-hd">
         <div
@@ -772,10 +1260,22 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                   <div
                     key={p.id}
                     onClick={() => openDetail(p)}
-                    className={`p-4 space-y-2.5 cursor-pointer hover:bg-indigo-50/30 transition ${!p.is_active ? 'opacity-65 bg-slate-50/40' : ''}`}
+                    className={`p-4 space-y-2.5 cursor-pointer hover:bg-indigo-50/30 transition ${
+                      selectedSet.has(p.id) ? 'bg-rose-50/40' : !p.is_active ? 'opacity-65 bg-slate-50/40' : ''
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {canDelete && (
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(p.id)}
+                            onChange={() => toggleSelectOne(p.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`เลือก ${p.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                        )}
                         <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">
                           {p.partner_code}
                         </span>
@@ -813,6 +1313,15 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                         )}
                       </div>
                       <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                        {p.branch_code && (
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                            p.branch_code === 'สำนักงานใหญ่'
+                              ? 'bg-slate-100 text-slate-600'
+                              : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                          }`}>
+                            {p.branch_code}
+                          </span>
+                        )}
                         {p.org_type && <span>{p.org_type}</span>}
                         {p.province && (
                           <span className="inline-flex items-center gap-0.5">
@@ -883,8 +1392,20 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead className="bg-slate-50/95">
                   <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    {canDelete && (
+                      <th className="w-10 py-2.5 px-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          checked={allPageSelected}
+                          onChange={toggleSelectPage}
+                          aria-label="เลือกทั้งหมดในหน้านี้"
+                          className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                        />
+                      </th>
+                    )}
                     <th className="py-2.5 px-3 whitespace-nowrap">รหัส / สถานะ</th>
                     <th className="py-2.5 px-3">ชื่อหน่วยงาน / บริษัท</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">สาขา</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ภาคส่วน / บทบาท</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">เลขผู้เสียภาษี / รหัส e-GP</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ผู้ติดต่อหลัก</th>
@@ -899,8 +1420,24 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                     <tr
                       key={p.id}
                       onClick={() => openDetail(p)}
-                      className={`group hover:bg-indigo-50/40 transition cursor-pointer ${!p.is_active ? 'opacity-60 bg-slate-50/40' : ''}`}
+                      className={`group hover:bg-indigo-50/40 transition cursor-pointer ${
+                        selectedSet.has(p.id) ? 'bg-rose-50/40' : !p.is_active ? 'opacity-60 bg-slate-50/40' : ''
+                      }`}
                     >
+                      {canDelete && (
+                        <td
+                          className="py-2 px-2.5 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedSet.has(p.id)}
+                            onChange={() => toggleSelectOne(p.id)}
+                            aria-label={`เลือก ${p.name}`}
+                            className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2 px-3 whitespace-nowrap">
                         <div className="font-mono font-bold text-slate-800">{p.partner_code}</div>
                         {p.is_active ? (
@@ -935,6 +1472,15 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                          !p.branch_code || p.branch_code === 'สำนักงานใหญ่'
+                            ? 'bg-slate-100 text-slate-700'
+                            : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                        }`}>
+                          {p.branch_code || 'สำนักงานใหญ่'}
+                        </span>
                       </td>
                       <td className="py-2 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1">
@@ -1502,12 +2048,13 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                         <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
                           <div className="font-semibold flex items-center gap-1.5">
                             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                            พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:
+                            {isSaleScope ? 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Sale แล้ว:' : 'พบเลขผู้เสียภาษีนี้ในฐานข้อมูล PPIT Doc แล้ว:'}
                           </div>
                           {taxLookupInfo.existing.map((dup) => (
                             <div key={dup.id} className="flex flex-wrap items-center justify-between gap-2 pl-5">
                               <span>
-                                <span className="font-mono font-semibold">{dup.partner_code}</span> — {dup.name}
+                                <span className="font-mono font-semibold">{dup.partner_code}</span> — {dup.name}{' '}
+                                <span className="text-[11px] text-rose-700">({dup.branch_code || 'สำนักงานใหญ่'})</span>
                               </span>
                               <button
                                 type="button"
@@ -1699,7 +2246,31 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">สาขา</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block font-semibold text-slate-700">สาขา</label>
+                      {Array.isArray(taxLookupInfo?.branches) && taxLookupInfo.branches.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBranchPicker({
+                              taxId: String(form.tax_id || '').replace(/\D/g, ''),
+                              companyName: form.name || '',
+                              branches: taxLookupInfo.branches,
+                              hasMore: Boolean(taxLookupInfo.branches_has_more),
+                              nextStart: taxLookupInfo.branches_next_start || 0,
+                              loadingMore: false,
+                              filterText: '',
+                              searchBranchNo: '',
+                              mode: 'form',
+                              bulkItem: null
+                            })
+                          }
+                          className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          เลือกสาขาอื่น ({taxLookupInfo.branches.length}{taxLookupInfo.branches_has_more ? '+' : ''})
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
                       value={form.branch_code}
@@ -1982,6 +2553,479 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Tax ID (DBD) Import Modal */}
+      {taxBatchOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-start justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl my-6 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Search className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                  นำเข้าคู่ค้า / ลูกค้าด้วยเลขผู้เสียภาษีหลายรายการ (DBD)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  วางเลขประจำตัวผู้เสียภาษี 13 หลักหลายๆ เลขเพื่อค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้า (DBD) พร้อมกัน (สูงสุด 50 เลข/ครั้ง)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTaxBatchOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                aria-label="ปิดหน้าต่าง"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    วางเลขผู้เสียภาษี 13 หลัก (คั่นด้วยขึ้นบรรทัดใหม่, จุลภาค หรือเว้นวรรค)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={taxBatchText}
+                    onChange={(e) => setTaxBatchText(e.target.value)}
+                    placeholder={'ตัวอย่าง:\n0105560000001\n0105561000002\n0413558001059'}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  {(() => {
+                    const parsed = parseBatchTaxIds(taxBatchText);
+                    return (
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                        <span>
+                          พบเลขผู้เสียภาษี 13 หลัก{' '}
+                          <strong className="text-indigo-700 font-mono">{parsed.valid.length}</strong> เลข
+                        </span>
+                        {parsed.invalidCount > 0 && (
+                          <span className="text-amber-600">
+                            (ข้ามรูปแบบไม่ครบ 13 หลัก {parsed.invalidCount} รายการ)
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">บทบาทเมื่อนำเข้า</label>
+                    <select
+                      value={taxBatchRole}
+                      onChange={(e) => setTaxBatchRole(e.target.value)}
+                      disabled={taxBatchBusy}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="customer">ลูกค้า (Customer)</option>
+                      <option value="vendor">คู่ค้า / ผู้ขาย (Vendor)</option>
+                      <option value="both">ทั้งลูกค้าและคู่ค้า</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      หน่วงเวลาต่อเลข (กัน DBD บล็อก)
+                    </label>
+                    <select
+                      value={taxBatchDelayMs}
+                      onChange={(e) => setTaxBatchDelayMs(Number(e.target.value) || 1500)}
+                      disabled={taxBatchBusy}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value={1000}>1.0 วินาที / เลข (เร็ว)</option>
+                      <option value={1500}>1.5 วินาที / เลข (แนะนำ)</option>
+                      <option value={2000}>2.0 วินาที / เลข (ปลอดภัย)</option>
+                      <option value={3000}>3.0 วินาที / เลข (ปลอดภัยสูงสุด)</option>
+                    </select>
+                  </div>
+                  {taxBatchBusy ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        taxBatchAbortRef.current = true;
+                      }}
+                      className="w-full px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Ban className="w-4 h-4" aria-hidden="true" />
+                      หยุดค้นหา ({taxBatchProgress?.current || 0}/{taxBatchProgress?.total || 0})
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleBulkTaxLookup()}
+                      disabled={parseBatchTaxIds(taxBatchText).valid.length === 0}
+                      className="w-full btn-primary py-2! justify-center"
+                    >
+                      <Search className="w-4 h-4" aria-hidden="true" />
+                      ค้นหาข้อมูลจาก DBD ({parseBatchTaxIds(taxBatchText).valid.length} เลข)
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {taxBatchBusy && taxBatchProgress && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-indigo-900">
+                    <span className="font-semibold flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" aria-hidden="true" />
+                      กำลังค้นหา {taxBatchProgress.current} / {taxBatchProgress.total} เลข
+                      <span className="font-mono text-indigo-700">({taxBatchProgress.currentTaxId})</span>
+                    </span>
+                    <span className="text-[11px] text-indigo-700">
+                      หน่วงเวลา {(taxBatchDelayMs / 1000).toFixed(1)} วินาที/เลข เพื่อป้องกัน DBD บล็อก
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-indigo-100 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 transition-all duration-300"
+                      style={{ width: `${Math.round((taxBatchProgress.current / Math.max(1, taxBatchProgress.total)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {taxBatchResult && (() => {
+                const items = taxBatchResult.items || [];
+                const remainingReady = items.filter(
+                  (it) => it.found && it.data && (!it.existing || it.existing.length === 0) && !taxBatchImportedMap[it.tax_id]
+                );
+                const unavailableIds = items.filter((it) => it.upstream_unavailable).map((it) => it.tax_id);
+                const importedCount = Object.keys(taxBatchImportedMap).length;
+                return (
+                  <div className="space-y-3 pt-2 border-t border-slate-200">
+                    {/* Retry Failed Banner if any upstream error/rate limit */}
+                    {!taxBatchBusy && unavailableIds.length > 0 && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <span className="text-amber-900 font-medium">
+                          พบ {unavailableIds.length} รายการที่เชื่อมต่อ DBD ไม่ได้ชั่วคราว (อาจถูกจำกัดความถี่) — สามารถกดค้นหาซ้ำเฉพาะรายการที่พลาดได้
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleBulkTaxLookup(unavailableIds)}
+                          className="btn-secondary py-1! px-3! min-h-7! text-amber-800 border-amber-300 hover:bg-amber-100 shrink-0"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          ลองค้นหาซ้ำ ({unavailableIds.length} เลข)
+                        </button>
+                      </div>
+                    )}
+                    {/* Summary KPI Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                        <div className="text-[11px] text-slate-500">ค้นหาทั้งหมด</div>
+                        <div className="text-lg font-bold text-slate-900 font-mono tabular-nums">{taxBatchResult.total}</div>
+                      </div>
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                        <div className="text-[11px] text-emerald-700">พร้อมนำเข้าใหม่ (DBD)</div>
+                        <div className="text-lg font-bold text-emerald-800 font-mono tabular-nums">
+                          {remainingReady.length}
+                          {importedCount > 0 && (
+                            <span className="text-[11px] font-normal ml-1 text-emerald-700">
+                              (นำเข้าแล้ว {importedCount})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+                        <div className="text-[11px] text-amber-700">มีในระบบแล้ว (ซ้ำ)</div>
+                        <div className="text-lg font-bold text-amber-800 font-mono tabular-nums">{taxBatchResult.existing_count}</div>
+                      </div>
+                      <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
+                        <div className="text-[11px] text-rose-700">ไม่พบใน DBD</div>
+                        <div className="text-lg font-bold text-rose-800 font-mono tabular-nums">{taxBatchResult.not_found_count}</div>
+                      </div>
+                    </div>
+
+                    {/* Prompt asking Import All vs Import One-by-One */}
+                    {remainingReady.length > 0 && (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                        <div className="text-xs text-indigo-950">
+                          <div className="font-bold">
+                            พบข้อมูลพร้อมนำเข้า {remainingReady.length} รายการ — ต้องการนำเข้าทั้งหมดนี้ หรือเลือกนำเข้าทีละรายการ?
+                          </div>
+                          <div className="text-[11px] text-indigo-700 mt-0.5">
+                            กดปุ่ม &ldquo;นำเข้าทั้งหมดนี้&rdquo; เพื่อบันทึกทุกรายการที่ยังไม่ซ้ำทันที หรือกดปุ่ม &ldquo;นำเข้า&rdquo; ท้ายแถวทีละรายการ
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={importAllReadyDbdItems}
+                          disabled={taxBatchImportingAll || Boolean(taxBatchImportingId)}
+                          className="btn-primary py-1.5! px-4! shrink-0"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          {taxBatchImportingAll ? 'กำลังนำเข้าทั้งหมด...' : `นำเข้าทั้งหมดนี้ (${remainingReady.length} รายการ)`}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Results List */}
+                    <div className="max-h-[340px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                      {items.map((it) => {
+                        const importedInfo = taxBatchImportedMap[it.tax_id];
+                        const errMsg = taxBatchErrorMap[it.tax_id];
+                        const isExisting = it.existing && it.existing.length > 0;
+                        const canImport = Boolean(it.found && it.data && !isExisting && !importedInfo);
+                        return (
+                          <div key={it.tax_id} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50/70">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
+                                  {it.tax_id}
+                                </span>
+                                {it.found && it.data ? (
+                                  <>
+                                    <span className="font-semibold text-slate-900">{it.data.name}</span>
+                                    {it.data.org_type && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                                        {it.data.org_type}
+                                      </span>
+                                    )}
+                                    {it.data.dbd_status && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                        DBD: {it.data.dbd_status}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-rose-600 font-medium">{it.message || 'ไม่พบข้อมูลใน DBD'}</span>
+                                )}
+                              </div>
+                              {it.found && it.data && (
+                                <div className="text-[11px] text-slate-500 truncate">
+                                  {[
+                                    it.data.address_no,
+                                    it.data.address_subdistrict,
+                                    it.data.address_district,
+                                    it.data.province,
+                                    it.data.postal_code
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ') || it.data.address || '-'}
+                                </div>
+                              )}
+                              {isExisting && (
+                                <div className="text-[11px] text-amber-700">
+                                  มีในระบบแล้ว: {it.existing.map((e) => `${e.partner_code} ${e.name}`).join(', ')}
+                                </div>
+                              )}
+                              {errMsg && <div className="text-[11px] text-rose-600">{errMsg}</div>}
+                            </div>
+
+                            <div className="shrink-0 flex items-center gap-2">
+                              {importedInfo ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  นำเข้าแล้ว {importedInfo.partner_code ? `(${importedInfo.partner_code})` : ''}
+                                </span>
+                              ) : isExisting ? (
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                  มีในระบบแล้ว
+                                </span>
+                              ) : !it.found || !it.data ? (
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
+                                  ไม่พบใน DBD
+                                </span>
+                              ) : canImport ? (
+                                <div className="flex items-center gap-1.5">
+                                  {it.has_branches && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openBranchPickerForBulkItem(it)}
+                                      disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
+                                      className="btn-secondary py-1! px-2.5! min-h-7! text-violet-700 border-violet-200 hover:bg-violet-50"
+                                      title="นิติบุคคลนี้มีหลายสาขา คลิกเพื่อเลือกสาขา"
+                                    >
+                                      เลือกสาขา
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => importSingleDbdItem(it)}
+                                    disabled={taxBatchImportingAll || taxBatchImportingId === it.tax_id}
+                                    className="btn-secondary py-1! px-3! min-h-7! text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                    {taxBatchImportingId === it.tax_id ? 'กำลังนำเข้า...' : 'นำเข้า'}
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setTaxBatchText('');
+                  setTaxBatchResult(null);
+                  setTaxBatchImportedMap({});
+                  setTaxBatchErrorMap({});
+                }}
+                className="text-xs text-slate-600 hover:text-slate-900 underline cursor-pointer"
+              >
+                ล้างและค้นหาชุดใหม่
+              </button>
+              <button
+                type="button"
+                onClick={() => setTaxBatchOpen(false)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Branch Picker Pop-up (from Revenue Department VAT Service) */}
+      {branchPicker && (
+        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-[1px] flex items-start justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl my-8 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-indigo-50/70">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-slate-900 truncate">
+                  เลือกสาขาของนิติบุคคล ({branchPicker.taxId})
+                </h2>
+                {branchPicker.companyName && (
+                  <p className="text-xs text-slate-600 truncate mt-0.5">{branchPicker.companyName}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchPicker(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                aria-label="ปิดหน้าต่างเลือกสาขา"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={branchPicker.filterText}
+                    onChange={(e) => setBranchPicker((prev) => (prev ? { ...prev, filterText: e.target.value } : null))}
+                    placeholder="กรองชื่อสาขา / จังหวัด / รหัสสาขา..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={branchPicker.searchBranchNo}
+                    onChange={(e) => setBranchPicker((prev) => (prev ? { ...prev, searchBranchNo: e.target.value } : null))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        searchSpecificBranchNo();
+                      }
+                    }}
+                    placeholder="ระบุเลขสาขา เช่น 00025"
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={searchSpecificBranchNo}
+                    disabled={branchPicker.loadingMore || !String(branchPicker.searchBranchNo || '').trim()}
+                    className="btn-secondary py-1.5! px-3! min-h-8!"
+                  >
+                    ค้นหาสาขา
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const q = String(branchPicker.filterText || '').trim().toLowerCase();
+                const filteredBranches = branchPicker.branches.filter((b) => {
+                  if (!q) return true;
+                  return [b.branch_no, b.branch_code, b.branch_label, b.province, b.address]
+                    .filter(Boolean)
+                    .some((v) => String(v).toLowerCase().includes(q));
+                });
+                return (
+                  <div className="max-h-[360px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    {branchPicker.loadingMore && branchPicker.branches.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-500">กำลังดึงข้อมูลสาขาจากกรมสรรพากร...</div>
+                    ) : filteredBranches.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-500">ไม่พบรายการสาขาที่ตรงกับคำค้น</div>
+                    ) : (
+                      filteredBranches.map((b) => (
+                        <div
+                          key={b.branch_no}
+                          className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-indigo-50/40"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                                {b.branch_no}
+                              </span>
+                              <span className="font-semibold text-indigo-700">{b.branch_code}</span>
+                              <span className="font-medium text-slate-900">{b.branch_label}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {b.address || [b.address_no, b.address_district, b.province, b.postal_code].filter(Boolean).join(' ') || '-'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const picked = b;
+                              const mode = branchPicker.mode;
+                              const bulkItem = branchPicker.bulkItem;
+                              setBranchPicker(null);
+                              if (mode === 'bulk' && bulkItem) {
+                                importSingleDbdItem(bulkItem, picked);
+                              } else {
+                                applyBranchToForm(picked);
+                              }
+                            }}
+                            className="btn-primary py-1! px-3! min-h-7! shrink-0"
+                          >
+                            เลือกสาขานี้
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <div>
+                {branchPicker.hasMore && (
+                  <button
+                    type="button"
+                    onClick={loadMoreBranches}
+                    disabled={branchPicker.loadingMore}
+                    className="btn-secondary py-1.5! px-3! min-h-8!"
+                  >
+                    {branchPicker.loadingMore ? 'กำลังโหลด...' : 'โหลดสาขาเพิ่มเติม'}
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBranchPicker(null)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                ปิด
+              </button>
+            </div>
           </div>
         </div>
       )}

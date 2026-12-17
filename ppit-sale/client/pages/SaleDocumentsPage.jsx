@@ -28,6 +28,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions, exportRowsToCsv } from '../../../client/src/components/BulkActionBar';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { BILLING_MODES, SALE_DOC_TYPES, saleStatusBadgeClass } from '../utils/saleCalc';
@@ -168,6 +169,8 @@ export default function SaleDocumentsPage({
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulk = useBulkSelection(docs);
 
   const [subType, setSubType] = useState('all');
   const [statusFilter, setStatusFilter] = useState('');
@@ -203,6 +206,7 @@ export default function SaleDocumentsPage({
     setConvertMenuDocId(null);
     setFollowUpDraft(null);
     setSelectedPayIds([]);
+    bulk.clear();
   }, [section]);
 
   // Consume deep-link draft (e.g. created from Contract Installment tab)
@@ -759,6 +763,82 @@ export default function SaleDocumentsPage({
           </div>
         </div>
 
+        <div className="px-3.5 pt-2">
+          <BulkActionBar
+            count={bulk.count}
+            totalFiltered={docs.length}
+            onSelectAllFiltered={bulk.selectAll}
+            onClear={bulk.clear}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const targets = docs.filter((d) => bulk.selectedSet.has(d.id));
+                exportRowsToCsv(
+                  `sale_documents_${section}`,
+                  ['เลขที่', 'ประเภท', 'วันที่', 'ลูกค้า', 'รวมทั้งสิ้น', 'ค้างรับ', 'สถานะ'],
+                  targets.map((d) => [d.doc_number, d.doc_type, d.doc_date, d.customer_name, d.grand_total, d.balance_due, d.status])
+                );
+              }}
+              className="btn-secondary py-1! px-2.5! min-h-7!"
+            >
+              <Download className="w-3.5 h-3.5" /> ส่งออก CSV
+            </button>
+            {canWrite && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={async () => {
+                  const targets = docs.filter((d) => bulk.selectedSet.has(d.id) && d.status !== 'ยกเลิก');
+                  if (!targets.length) return notify('ไม่มีรายการที่สามารถยกเลิกได้', 'error');
+                  if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
+                  setBulkBusy(true);
+                  const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                    apiRequest(`/api/sale/documents/${d.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                  );
+                  setBulkBusy(false);
+                  if (okCount > 0) {
+                    notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
+                    notifyCentralUpdate('SALE_DOCS');
+                    bulk.clear();
+                    loadData();
+                  }
+                  if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                }}
+                className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
+              >
+                <Ban className="w-3.5 h-3.5" /> ยกเลิกที่เลือก (Void)
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={async () => {
+                  const targets = docs.filter((d) => bulk.selectedSet.has(d.id));
+                  if (!targets.length) return;
+                  if (!window.confirm(`ยืนยันการลบเอกสารขายที่เลือก ${targets.length} ฉบับ ?`)) return;
+                  setBulkBusy(true);
+                  const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                    apiRequest(`/api/sale/documents/${d.id}`, { method: 'DELETE' })
+                  );
+                  setBulkBusy(false);
+                  if (okCount > 0) {
+                    notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
+                    notifyCentralUpdate('SALE_DOCS');
+                    bulk.clear();
+                    loadData();
+                  }
+                  if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+              </button>
+            )}
+          </BulkActionBar>
+        </div>
+
         <div ref={tableRef} className="table-fit-hd">
           {/* Mobile Card View (< 640px) */}
           <div className="sm:hidden divide-y divide-slate-100">
@@ -855,8 +935,17 @@ export default function SaleDocumentsPage({
           <table className="hidden sm:table w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-2.5 px-2.5 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={bulk.isPageAllSelected(pagedRows)}
+                    onChange={() => bulk.togglePage(pagedRows)}
+                    aria-label="เลือกทั้งหมดในหน้านี้"
+                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                  />
+                </th>
                 {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
-                  <th className="py-2.5 pl-3 pr-1 w-8 text-center">เลือก</th>
+                  <th className="py-2.5 pl-3 pr-1 w-8 text-center">ชำระ</th>
                 )}
                 <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>
                 <th className="py-2.5 px-3">ลูกค้า / หน่วยงาน & เรื่อง</th>
@@ -918,7 +1007,16 @@ export default function SaleDocumentsPage({
                     d.approval_status !== 'approved';
 
                   return (
-                    <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${selectedPayIds.includes(d.id) ? 'bg-emerald-50/50' : ''}`}>
+                    <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${bulk.selectedSet.has(d.id) ? 'bg-indigo-50/50' : selectedPayIds.includes(d.id) ? 'bg-emerald-50/50' : ''}`}>
+                      <td className="py-2 px-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedSet.has(d.id)}
+                          onChange={() => bulk.toggleOne(d.id)}
+                          aria-label={`เลือก ${d.doc_number}`}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                        />
+                      </td>
                       {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
                         <td className="py-2 pl-3 pr-1 align-middle text-center">
                           {canPay ? (

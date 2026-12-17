@@ -33,6 +33,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
     do_date: today,
     sale_doc_id: initialSaleDoc?.id ? String(initialSaleDoc.id) : '',
     partner_id: initialSaleDoc?.partner_id ? String(initialSaleDoc.partner_id) : '',
+    sale_partner_id: initialSaleDoc?.sale_partner_id ? String(initialSaleDoc.sale_partner_id) : '',
     customer_name: initialSaleDoc?.customer_name || '',
     customer_address: initialSaleDoc?.customer_address || '',
     customer_contact: initialSaleDoc?.customer_contact || '',
@@ -106,6 +107,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
         ...prev,
         sale_doc_id: String(d.id),
         partner_id: d.partner_id ? String(d.partner_id) : '',
+        sale_partner_id: d.sale_partner_id ? String(d.sale_partner_id) : '',
         customer_name: d.customer_name || '',
         customer_address: d.customer_address || '',
         customer_contact: d.customer_contact || '',
@@ -218,6 +220,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
           ...form,
           sale_doc_id: form.sale_doc_id || null,
           partner_id: form.partner_id || null,
+          sale_partner_id: form.sale_partner_id || null,
           contract_id: form.contract_id || null,
           items: valid.map((it) => ({
             ...it,
@@ -314,13 +317,15 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
 
             <div className="lg:col-span-6">
               <PartnerPicker
-                selectedPartnerId={form.partner_id}
+                scope="sale"
+                selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.customer_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, customer_name: v }))}
                 onSelectPartner={(p) =>
                   setForm((prev) => ({
                     ...prev,
-                    partner_id: p ? String(p.id) : '',
+                    partner_id: '',
+                    sale_partner_id: p ? String(p.id) : '',
                     customer_name: p ? p.name : prev.customer_name,
                     customer_address: p ? buildPartnerFullAddress(p, false) : prev.customer_address,
                     customer_contact: p ? p.contact_name || '' : prev.customer_contact,

@@ -7,22 +7,41 @@ const { resolvePermissions } = require('./permissions');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const DEFAULT_AI_URL = 'http://100.125.54.90:11434';
+const DEFAULT_GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 
 function getAiConfig() {
+  const providerRaw = String(getSetting('ai_provider', 'ollama') || 'ollama').trim().toLowerCase();
   return {
     ai_enabled: getSetting('ai_enabled', '1') === '1',
+    ai_provider: providerRaw === 'gemini' ? 'gemini' : 'ollama',
     ai_base_url: (getSetting('ai_base_url', DEFAULT_AI_URL) || DEFAULT_AI_URL).replace(/\/+$/, ''),
     ai_text_model: getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_fast_model: getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_vision_model: getSetting('ai_vision_model', 'gemma3:latest') || 'gemma3:latest',
     ai_embed_model: getSetting('ai_embed_model', 'bge-m3') || 'bge-m3',
     ai_whisper_url: (getSetting('ai_whisper_url', '') || '').trim(),
-    ai_searxng_url: (getSetting('ai_searxng_url', 'http://100.125.54.90:8888') || '').trim().replace(/\/+$/, '')
+    ai_searxng_url: (getSetting('ai_searxng_url', 'http://100.125.54.90:8888') || '').trim().replace(/\/+$/, ''),
+    ai_gemini_base_url: (getSetting('ai_gemini_base_url', DEFAULT_GEMINI_URL) || DEFAULT_GEMINI_URL).replace(/\/+$/, ''),
+    ai_gemini_api_key: (getSetting('ai_gemini_api_key', '') || '').trim(),
+    ai_gemini_model: getSetting('ai_gemini_model', DEFAULT_GEMINI_MODEL) || DEFAULT_GEMINI_MODEL
+  };
+}
+
+function getPublicAiConfig(cfg = getAiConfig()) {
+  return {
+    ...cfg,
+    ai_gemini_api_key: '',
+    ai_gemini_has_key: Boolean(cfg.ai_gemini_api_key)
   };
 }
 
 function saveAiConfig(body = {}) {
   if (body.ai_enabled !== undefined) setSetting('ai_enabled', body.ai_enabled ? '1' : '0');
+  if (body.ai_provider !== undefined) {
+    const p = String(body.ai_provider || 'ollama').trim().toLowerCase();
+    setSetting('ai_provider', p === 'gemini' ? 'gemini' : 'ollama');
+  }
   if (body.ai_base_url !== undefined) {
     setSetting('ai_base_url', String(body.ai_base_url || DEFAULT_AI_URL).trim().replace(/\/+$/, ''));
   }
@@ -32,7 +51,52 @@ function saveAiConfig(body = {}) {
   if (body.ai_embed_model !== undefined) setSetting('ai_embed_model', String(body.ai_embed_model || 'bge-m3').trim());
   if (body.ai_whisper_url !== undefined) setSetting('ai_whisper_url', String(body.ai_whisper_url || '').trim().replace(/\/+$/, ''));
   if (body.ai_searxng_url !== undefined) setSetting('ai_searxng_url', String(body.ai_searxng_url || '').trim().replace(/\/+$/, ''));
+  if (body.ai_gemini_base_url !== undefined) {
+    setSetting('ai_gemini_base_url', String(body.ai_gemini_base_url || DEFAULT_GEMINI_URL).trim().replace(/\/+$/, ''));
+  }
+  if (body.ai_gemini_clear_key) {
+    setSetting('ai_gemini_api_key', '');
+  } else if (body.ai_gemini_api_key !== undefined) {
+    const nextKey = String(body.ai_gemini_api_key || '').trim();
+    if (nextKey) setSetting('ai_gemini_api_key', nextKey);
+  }
+  if (body.ai_gemini_model !== undefined) {
+    setSetting('ai_gemini_model', String(body.ai_gemini_model || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL);
+  }
   return getAiConfig();
+}
+
+async function listGeminiModels(baseUrlOverride, apiKeyOverride) {
+  const cfg = getAiConfig();
+  const baseUrl = String(baseUrlOverride || cfg.ai_gemini_base_url || DEFAULT_GEMINI_URL)
+    .trim()
+    .replace(/\/+$/, '');
+  const apiKey = String(apiKeyOverride || cfg.ai_gemini_api_key || '').trim();
+  if (!apiKey) {
+    return { online: false, provider: 'gemini', baseUrl, models: [], error: 'ยังไม่ได้ระบุ Gemini API Key' };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(`${baseUrl}/models?key=${encodeURIComponent(apiKey)}`, { signal: ctrl.signal });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`Gemini HTTP ${res.status}: ${txt.slice(0, 160)}`);
+    }
+    const data = await res.json();
+    const models = (Array.isArray(data?.models) ? data.models : [])
+      .filter((m) => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => ({
+        name: String(m.name || '').replace(/^models\//, ''),
+        display_name: m.displayName || ''
+      }))
+      .filter((m) => m.name);
+    return { online: true, provider: 'gemini', baseUrl, models };
+  } catch (err) {
+    return { online: false, provider: 'gemini', baseUrl, models: [], error: err.message };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function listOllamaModels(baseUrlOverride) {
@@ -418,46 +482,103 @@ function hasUserPermission(user, permKey) {
  * Detect explicit Thai voice/navigation commands to return a UI action alongside the AI reply.
  * Respects RBAC permissions when user is provided.
  */
-function detectVoiceAction(text, user = null) {
+function detectVoiceAction(text, user = null, workspace = 'doc') {
   const t = String(text || '').trim();
   if (!t) return null;
 
   const isNavVerb = /(เปิด|ไป|ดู|แสดง|เข้า|ค้นหา|หา)/.test(t);
   if (!isNavVerb) return null;
 
+  const isSaleWorkspace = workspace === 'sale' || workspace === 'central';
+  const isEgpWorkspace = workspace === 'egp';
+
   let action = null;
   let requiredPerm = null;
 
-  if (/อนุมัติ/.test(t)) {
-    action = { type: 'navigate', page: 'approvals', label: 'หน้าอนุมัติออนไลน์' };
-    requiredPerm = 'page_approvals';
-  } else if (/รายงาน/.test(t)) {
-    action = { type: 'navigate', page: 'reports', label: 'หน้ารายงาน' };
-    requiredPerm = 'page_reports';
-  } else if (/หนังสือรับ/.test(t)) {
-    action = { type: 'navigate', page: 'incoming', label: 'ทะเบียนหนังสือรับ' };
-    requiredPerm = 'page_incoming';
-  } else if (/หนังสือออก|เอกสารออก/.test(t)) {
-    action = { type: 'navigate', page: 'outgoing', label: 'ทะเบียนเอกสารออก' };
-    requiredPerm = 'page_outgoing';
-  } else if (/(คู่ค้า|ลูกค้า|พาร์ทเนอร์|partner)/i.test(t)) {
-    action = { type: 'navigate', page: 'partners', label: 'คู่ค้า & ลูกค้า' };
-    requiredPerm = 'page_partners';
-  } else if (/แจ้งเตือน|กำหนดการ/.test(t)) {
-    action = { type: 'navigate', page: 'alerts', label: 'ศูนย์แจ้งเตือน' };
-    requiredPerm = 'page_alerts';
-  } else if (/พนักงาน|ลายเซ็น/.test(t)) {
-    action = { type: 'navigate', page: 'employees', label: 'ทะเบียนพนักงาน & ลายเซ็น' };
-    requiredPerm = 'page_employees';
-  } else if (/ตั้งค่า|ผู้ใช้งาน/.test(t)) {
-    action = { type: 'navigate', page: 'settings', label: 'ผู้ใช้งาน & ตั้งค่า' };
-    requiredPerm = null;
-  } else if (/หน้าแรก|ภาพรวม|แดชบอร์ด|dashboard/i.test(t)) {
-    action = { type: 'navigate', page: 'dashboard', label: 'ภาพรวมระบบ' };
-    requiredPerm = 'page_dashboard';
-  } else if (/สัญญา/.test(t)) {
-    action = { type: 'navigate', page: 'contracts', label: 'ทะเบียนสัญญา' };
-    requiredPerm = 'page_contracts';
+  if (isSaleWorkspace) {
+    if (/รายงานประจำ/.test(t)) {
+      action = { type: 'navigate', page: 'periodic_report', label: 'รายงานประจำ (รายวัน/เดือน/ปี)' };
+      requiredPerm = 'page_sale';
+    } else if (/สินค้า|สต็อกสินค้า|boq/i.test(t)) {
+      action = { type: 'navigate', page: 'products', label: 'สินค้า บริการ และชุด BOQ' };
+      requiredPerm = 'page_products';
+    } else if (/ขายหน้าร้าน|pos/i.test(t)) {
+      action = { type: 'navigate', page: 'quick_pos', label: 'ขายหน้าร้านด่วน (POS)' };
+      requiredPerm = 'page_sale';
+    } else if (/ใบเสนอราคา|เอกสารขาย|ใบแจ้งหนี้|ใบเสร็จ|ลูกหนี้/.test(t)) {
+      action = { type: 'navigate', page: 'sale_documents', label: 'เอกสารขาย (QT/SO/BL/IV/RC)' };
+      requiredPerm = 'page_sale';
+    } else if (/จัดซื้อ|ใบสั่งซื้อ|ค่าใช้จ่าย|เจ้าหนี้/.test(t)) {
+      action = { type: 'navigate', page: 'purchase', label: 'จัดซื้อ & ค่าใช้จ่าย (PR/PO/EXP)' };
+      requiredPerm = 'page_purchase';
+    } else if (/คลัง|สต็อก|รับเข้า|ส่งมอบ/.test(t)) {
+      action = { type: 'navigate', page: 'inventory', label: 'คลังสินค้า & สต็อก (GR/DO)' };
+      requiredPerm = 'page_inventory';
+    } else if (/สาขา/.test(t)) {
+      action = { type: 'navigate', page: 'sale_branches', label: 'สาขา & คลังสินค้า' };
+      requiredPerm = 'page_sale';
+    } else if (/บัญชี|ภาษี|ผังบัญชี|งบ/.test(t)) {
+      action = { type: 'navigate', page: 'accounting', label: 'บัญชี & งบการเงิน' };
+      requiredPerm = 'page_accounting';
+    } else if (/รายงาน/.test(t)) {
+      action = { type: 'navigate', page: 'erp_reports', label: 'รายงานวิเคราะห์ ERP' };
+      requiredPerm = 'page_sale';
+    } else if (/อนุมัติ/.test(t)) {
+      action = { type: 'navigate', page: 'approvals', label: 'หน้าอนุมัติออนไลน์' };
+      requiredPerm = 'page_approvals';
+    } else if (/(คู่ค้า|ลูกค้า|พาร์ทเนอร์|partner)/i.test(t)) {
+      action = { type: 'navigate', page: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า' };
+      requiredPerm = 'page_partners';
+    } else if (/พนักงาน|ลายเซ็น/.test(t)) {
+      action = { type: 'navigate', page: 'employees', label: 'พนักงานและผู้มีอำนาจลงนาม' };
+      requiredPerm = 'page_employees';
+    } else if (/ตั้งค่า|ผู้ใช้งาน/.test(t)) {
+      action = { type: 'navigate', page: 'settings', label: 'ผู้ใช้งาน & ตั้งค่า' };
+      requiredPerm = null;
+    } else if (/หน้าแรก|ภาพรวม|แดชบอร์ด|dashboard/i.test(t)) {
+      action = { type: 'navigate', page: 'sale_dashboard', label: 'ภาพรวม PPIT Sale' };
+      requiredPerm = 'page_sale';
+    }
+  } else if (isEgpWorkspace) {
+    if (/รายงาน/.test(t)) {
+      action = { type: 'navigate', page: 'egp_reports', label: 'รายงานวิเคราะห์ e-GP' };
+      requiredPerm = 'page_egp_reports';
+    } else if (/e-?gp|ประกาศ|watchlist/i.test(t)) {
+      action = { type: 'navigate', page: 'egp_feed', label: 'ประกาศ e-GP ล่าสุด' };
+      requiredPerm = 'page_egp_feed';
+    }
+  } else {
+    if (/อนุมัติ/.test(t)) {
+      action = { type: 'navigate', page: 'approvals', label: 'หน้าอนุมัติออนไลน์' };
+      requiredPerm = 'page_approvals';
+    } else if (/รายงาน/.test(t)) {
+      action = { type: 'navigate', page: 'reports', label: 'หน้ารายงาน' };
+      requiredPerm = 'page_reports';
+    } else if (/หนังสือรับ/.test(t)) {
+      action = { type: 'navigate', page: 'incoming', label: 'ทะเบียนหนังสือรับ' };
+      requiredPerm = 'page_incoming';
+    } else if (/หนังสือออก|เอกสารออก/.test(t)) {
+      action = { type: 'navigate', page: 'outgoing', label: 'ทะเบียนเอกสารออก' };
+      requiredPerm = 'page_outgoing';
+    } else if (/(คู่ค้า|ลูกค้า|พาร์ทเนอร์|partner)/i.test(t)) {
+      action = { type: 'navigate', page: 'partners', label: 'คู่ค้า & ลูกค้า' };
+      requiredPerm = 'page_partners';
+    } else if (/แจ้งเตือน|กำหนดการ/.test(t)) {
+      action = { type: 'navigate', page: 'alerts', label: 'ศูนย์แจ้งเตือน' };
+      requiredPerm = 'page_alerts';
+    } else if (/พนักงาน|ลายเซ็น/.test(t)) {
+      action = { type: 'navigate', page: 'employees', label: 'ทะเบียนพนักงาน & ลายเซ็น' };
+      requiredPerm = 'page_employees';
+    } else if (/ตั้งค่า|ผู้ใช้งาน/.test(t)) {
+      action = { type: 'navigate', page: 'settings', label: 'ผู้ใช้งาน & ตั้งค่า' };
+      requiredPerm = null;
+    } else if (/หน้าแรก|ภาพรวม|แดชบอร์ด|dashboard/i.test(t)) {
+      action = { type: 'navigate', page: 'dashboard', label: 'ภาพรวมระบบ' };
+      requiredPerm = 'page_dashboard';
+    } else if (/สัญญา/.test(t)) {
+      action = { type: 'navigate', page: 'contracts', label: 'ทะเบียนสัญญา' };
+      requiredPerm = 'page_contracts';
+    }
   }
 
   if (!action) return null;
@@ -479,24 +600,375 @@ function cleanDateLabel(val) {
 /**
  * Build RBAC-filtered grounding context from SQLite + optional RAG search.
  */
-async function buildAiContext({ message = '', user = null } = {}) {
+async function buildAiContext({ message = '', user = null, workspace = 'doc' } = {}) {
   const cfg = getAiConfig();
   const userMsg = String(message || '').trim();
+  const isSaleWorkspace = workspace === 'sale' || workspace === 'central';
+  const isEgpWorkspace = workspace === 'egp';
 
   const isAdmin = !user || user.role === 'admin';
   const perms = user ? user.permissions || resolvePermissions(user.role, user.permissions_json) : null;
   const canViewValues = isAdmin || Boolean(perms?.view_contract_values);
-  const canSeeContracts = isAdmin || Boolean(perms?.page_contracts);
+  const canSeeContracts = !isSaleWorkspace && !isEgpWorkspace && (isAdmin || Boolean(perms?.page_contracts));
   const canSeePartners = isAdmin || Boolean(perms?.page_partners);
   const canSeeApprovals = isAdmin || Boolean(perms?.page_approvals || perms?.can_approve);
-  const canSeeOutgoing = isAdmin || Boolean(perms?.page_outgoing);
-  const canSeeIncoming = isAdmin || Boolean(perms?.page_incoming);
+  const canSeeOutgoing = !isSaleWorkspace && !isEgpWorkspace && (isAdmin || Boolean(perms?.page_outgoing));
+  const canSeeIncoming = !isSaleWorkspace && !isEgpWorkspace && (isAdmin || Boolean(perms?.page_incoming));
 
   const today = new Date().toISOString().slice(0, 10);
   const orgName = getSetting('company_name', 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที');
-  const lines = [`วันที่ปัจจุบัน: ${today} | องค์กร: ${orgName}`];
+  const wsLabel = isSaleWorkspace ? 'PPIT Sale' : isEgpWorkspace ? 'PPIT e-GP' : 'PPIT Doc';
+  const lines = [`วันที่ปัจจุบัน: ${today} | ระบบที่กำลังใช้งาน: ${wsLabel} | องค์กร: ${orgName}`];
 
   const tokens = extractSearchKeywords(userMsg);
+
+  if (isSaleWorkspace) {
+    // Strictly isolated PPIT Sale context (never reads PPIT Doc contracts/incoming/outgoing/partners)
+    if (hasUserPermission(user, 'page_products') || hasUserPermission(user, 'page_sale')) {
+      try {
+        const prodSum = db
+          .prepare(
+            `SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_count,
+                    SUM(CASE WHEN item_type = 'product' THEN 1 ELSE 0 END) AS hw_count,
+                    SUM(CASE WHEN item_type = 'service' THEN 1 ELSE 0 END) AS svc_count,
+                    SUM(CASE WHEN item_type = 'bundle' THEN 1 ELSE 0 END) AS bundle_count
+             FROM products`
+          )
+          .get();
+        lines.push(
+          `ทะเบียนสินค้า/บริการ (products): ทั้งหมด ${prodSum?.total || 0} รายการ (เปิดใช้งาน ${prodSum?.active_count || 0} | สินค้า/ฮาร์ดแวร์ ${prodSum?.hw_count || 0} | งานบริการ ${prodSum?.svc_count || 0} | ชุด BOQ ${prodSum?.bundle_count || 0})`
+        );
+
+        const catRows = db
+          .prepare(
+            `SELECT COALESCE(NULLIF(TRIM(category), ''), 'ไม่ระบุหมวดหมู่') AS cat, COUNT(*) AS c
+             FROM products
+             WHERE is_active = 1
+             GROUP BY cat
+             ORDER BY c DESC LIMIT 8`
+          )
+          .all();
+        if (catRows.length > 0) {
+          lines.push(`หมวดหมู่สินค้า (เปิดใช้งาน): ${catRows.map((r) => `${r.cat} (${r.c})`).join(', ')}`);
+        }
+
+        let matchedProducts = [];
+        if (tokens.length > 0) {
+          const pConds = [];
+          const pParams = [];
+          for (const tok of tokens) {
+            const like = `%${tok}%`;
+            pConds.push(`(product_code LIKE ? OR sku LIKE ? OR name LIKE ? OR brand LIKE ? OR model LIKE ? OR category LIKE ?)`);
+            pParams.push(like, like, like, like, like, like);
+          }
+          matchedProducts = db
+            .prepare(
+              `SELECT product_code, sku, item_type, brand, name, category, unit, track_stock, stock_qty, sale_price
+               FROM products
+               WHERE ${pConds.join(' OR ')}
+               ORDER BY is_active DESC, id DESC LIMIT 8`
+            )
+            .all(...pParams);
+        } else if (/(สินค้า|บริการ|สต็อก|ราคา|product|boq|รุ่น|ยี่ห้อ|กี่รายการ)/i.test(userMsg)) {
+          matchedProducts = db
+            .prepare(
+              `SELECT product_code, sku, item_type, brand, name, category, unit, track_stock, stock_qty, sale_price
+               FROM products
+               WHERE is_active = 1
+               ORDER BY id DESC LIMIT 8`
+            )
+            .all();
+        }
+        if (matchedProducts.length > 0) {
+          lines.push(
+            `รายการสินค้าที่พบ:\n` +
+              matchedProducts
+                .map((p) => {
+                  const priceTxt = canViewValues ? ` | ราคาขาย ฿${Number(p.sale_price || 0).toLocaleString()}` : '';
+                  const stockTxt = p.track_stock ? ` | สต็อก ${p.stock_qty || 0} ${p.unit || ''}` : '';
+                  return `- [${p.product_code}] ${p.brand ? `${p.brand} ` : ''}${p.name} (${p.category || p.item_type})${stockTxt}${priceTxt}`;
+                })
+                .join('\n')
+          );
+        }
+      } catch {
+        // Ignore if products unavailable
+      }
+    }
+
+    if (canSeePartners) {
+      try {
+        const spSum = db
+          .prepare(
+            `SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_count,
+                    SUM(CASE WHEN partner_role IN ('customer','both','all') THEN 1 ELSE 0 END) AS cust_count,
+                    SUM(CASE WHEN partner_role IN ('vendor','both','all') THEN 1 ELSE 0 END) AS vend_count
+             FROM sale_partners`
+          )
+          .get();
+        lines.push(
+          `ฐานข้อมูลคู่ค้า/ลูกค้า PPIT Sale (sale_partners): ทั้งหมด ${spSum?.total || 0} ราย (ใช้งาน ${spSum?.active_count || 0} | ลูกค้า ${spSum?.cust_count || 0} | คู่ค้า ${spSum?.vend_count || 0})`
+        );
+
+        let matchedSalePartners = [];
+        if (tokens.length > 0) {
+          const spConds = [];
+          const spParams = [];
+          for (const tok of tokens) {
+            const like = `%${tok}%`;
+            spConds.push(`(partner_code LIKE ? OR name LIKE ? OR short_name LIKE ? OR branch_code LIKE ? OR tax_id LIKE ? OR province LIKE ?)`);
+            spParams.push(like, like, like, like, like, like);
+          }
+          matchedSalePartners = db
+            .prepare(
+              `SELECT partner_code, sector, partner_role, name, branch_code, tax_id, phone, province
+               FROM sale_partners
+               WHERE ${spConds.join(' OR ')}
+               ORDER BY id DESC LIMIT 6`
+            )
+            .all(...spParams);
+        } else if (/(คู่ค้า|ลูกค้า|สาขา|เลขผู้เสียภาษี|partner|vendor|customer)/i.test(userMsg)) {
+          matchedSalePartners = db
+            .prepare(
+              `SELECT partner_code, sector, partner_role, name, branch_code, tax_id, phone, province
+               FROM sale_partners
+               ORDER BY id DESC LIMIT 6`
+            )
+            .all();
+        }
+        if (matchedSalePartners.length > 0) {
+          lines.push(
+            `คู่ค้า/ลูกค้า PPIT Sale ที่พบ:\n` +
+              matchedSalePartners
+                .map(
+                  (p) =>
+                    `- [${p.partner_code}] ${p.name} (${p.branch_code || 'สำนักงานใหญ่'}) | Tax: ${p.tax_id || '-'} | จ.${p.province || '-'}`
+                )
+                .join('\n')
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (hasUserPermission(user, 'page_sale')) {
+      try {
+        const docSummary = db
+          .prepare(
+            `SELECT doc_type, COUNT(*) AS cnt, COALESCE(SUM(grand_total), 0) AS total_amt, COALESCE(SUM(balance_due), 0) AS ar_due
+             FROM sale_documents
+             WHERE status != 'ยกเลิก'
+               AND COALESCE(notes, '') NOT LIKE '%[CONSOLIDATED_BL]%'
+               AND NOT (doc_type = 'TX' AND source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV'))
+             GROUP BY doc_type`
+          )
+          .all();
+        if (docSummary.length > 0) {
+          lines.push(
+            `สรุปเอกสารขาย (ไม่รวมยกเลิก): ` +
+              docSummary
+                .map((d) =>
+                  canViewValues
+                    ? `${d.doc_type} ${d.cnt} ฉบับ (฿${Number(d.total_amt).toLocaleString()})`
+                    : `${d.doc_type} ${d.cnt} ฉบับ`
+                )
+                .join(', ')
+          );
+        } else {
+          lines.push('สรุปเอกสารขาย: ยังไม่มีเอกสารขายในระบบ');
+        }
+
+        const unpaidAr = db
+          .prepare(
+            `SELECT doc_type, doc_number, customer_name, due_date, balance_due
+             FROM sale_documents
+             WHERE status != 'ยกเลิก'
+               AND doc_type IN ('IV', 'TX', 'BL')
+               AND balance_due > 0
+               AND COALESCE(notes, '') NOT LIKE '%[CONSOLIDATED_BL]%'
+               AND NOT (doc_type = 'TX' AND source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV'))
+             ORDER BY due_date ASC LIMIT 6`
+          )
+          .all();
+        if (unpaidAr.length > 0) {
+          const arTotal = unpaidAr.reduce((s, r) => s + Number(r.balance_due || 0), 0);
+          lines.push(
+            `ลูกหนี้ค้างรับ (${unpaidAr.length} รายการล่าสุด${canViewValues ? `, รวม ฿${arTotal.toLocaleString()}` : ''}): ` +
+              unpaidAr
+                .map((r) => `${r.doc_number} ${r.customer_name}${canViewValues ? ` ค้าง ฿${Number(r.balance_due).toLocaleString()}` : ''}`)
+                .join('; ')
+          );
+        }
+
+        const pendingSaleApprovals = db
+          .prepare(
+            `SELECT doc_type, doc_number, customer_name, grand_total
+             FROM sale_documents
+             WHERE status = 'รออนุมัติ' OR approval_status = 'pending_approval'
+             ORDER BY id DESC LIMIT 6`
+          )
+          .all();
+        if (pendingSaleApprovals.length > 0) {
+          lines.push(
+            `เอกสารขายรออนุมัติ (${pendingSaleApprovals.length}): ` +
+              pendingSaleApprovals
+                .map((d) => `${d.doc_number} (${d.customer_name}${canViewValues ? ` ฿${Number(d.grand_total || 0).toLocaleString()}` : ''})`)
+                .join('; ')
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (hasUserPermission(user, 'page_purchase') || hasUserPermission(user, 'page_sale')) {
+      try {
+        const purSum = db
+          .prepare(
+            `SELECT doc_type, COUNT(*) AS cnt, COALESCE(SUM(grand_total), 0) AS total_amt, COALESCE(SUM(balance_due), 0) AS ap_due
+             FROM purchase_documents
+             WHERE status != 'ยกเลิก'
+             GROUP BY doc_type`
+          )
+          .all();
+        if (purSum.length > 0) {
+          lines.push(
+            `สรุปเอกสารจัดซื้อ/ค่าใช้จ่าย: ` +
+              purSum
+                .map((p) =>
+                  canViewValues
+                    ? `${p.doc_type} ${p.cnt} ฉบับ (฿${Number(p.total_amt).toLocaleString()})`
+                    : `${p.doc_type} ${p.cnt} ฉบับ`
+                )
+                .join(', ')
+          );
+        }
+
+        const pendingPurchaseApprovals = db
+          .prepare(
+            `SELECT doc_type, doc_number, vendor_name, grand_total
+             FROM purchase_documents
+             WHERE status = 'รออนุมัติ' OR approval_status = 'pending_approval'
+             ORDER BY id DESC LIMIT 6`
+          )
+          .all();
+        if (pendingPurchaseApprovals.length > 0) {
+          lines.push(
+            `เอกสารจัดซื้อรออนุมัติ (${pendingPurchaseApprovals.length}): ` +
+              pendingPurchaseApprovals
+                .map((p) => `${p.doc_number} (${p.vendor_name}${canViewValues ? ` ฿${Number(p.grand_total || 0).toLocaleString()}` : ''})`)
+                .join('; ')
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (hasUserPermission(user, 'page_sale') || hasUserPermission(user, 'page_inventory')) {
+      try {
+        const branches = db.prepare(`SELECT code, name FROM branches WHERE is_active = 1 ORDER BY is_headquarters DESC, code ASC`).all();
+        if (branches.length > 0) {
+          lines.push(`สาขาที่เปิดใช้งาน (${branches.length}): ${branches.map((b) => `${b.code} ${b.name}`).join(', ')}`);
+        }
+        const lowWh = db
+          .prepare(
+            `SELECT w.name AS warehouse_name, p.product_code, p.name AS product_name, COALESCE(ws.qty_on_hand, 0) AS qty
+             FROM warehouse_stocks ws
+             JOIN warehouses w ON ws.warehouse_id = w.id
+             JOIN products p ON ws.product_id = p.id
+             WHERE p.is_active = 1 AND p.track_stock = 1 AND COALESCE(ws.qty_on_hand, 0) <= COALESCE(p.reorder_point, 0)
+             ORDER BY ws.qty_on_hand ASC LIMIT 8`
+          )
+          .all();
+        lines.push(
+          lowWh.length > 0
+            ? `สต็อกสินค้าใกล้หมดรายคลัง (${lowWh.length}): ${lowWh.map((x) => `${x.warehouse_name}: ${x.product_name} (เหลือ ${x.qty})`).join('; ')}`
+            : 'สต็อกสินค้าใกล้หมดรายคลัง: ไม่มีรายการใกล้หมด'
+        );
+
+        const dueSchedules = db
+          .prepare(
+            `SELECT sd.doc_number, sd.customer_name, sc.seq_no, sc.title, sc.due_date, sc.amount
+             FROM sale_document_schedules sc
+             JOIN sale_documents sd ON sc.doc_id = sd.id
+             WHERE sc.status = 'pending' AND sd.status != 'ยกเลิก'
+             ORDER BY sc.due_date ASC LIMIT 6`
+          )
+          .all();
+        lines.push(
+          dueSchedules.length > 0
+            ? `งวดเช่า/งวดงานรอวางบิล (${dueSchedules.length}): ` +
+              dueSchedules
+                .map((s) => `${s.doc_number} งวด ${s.seq_no} (${s.due_date || '-'}) ${s.customer_name}${canViewValues ? ` ฿${s.amount}` : ''}`)
+                .join('; ')
+            : 'งวดเช่า/งวดงานรอวางบิล: ไม่มี'
+        );
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (hasUserPermission(user, 'page_accounting')) {
+      try {
+        const badTaxBills =
+          db
+            .prepare(
+              `SELECT COUNT(*) AS cnt FROM purchase_documents
+               WHERE status != 'ยกเลิก' AND vat_amount > 0 AND length(replace(coalesce(vendor_tax_id,''), '-', '')) != 13`
+            )
+            .get()?.cnt || 0;
+        if (badTaxBills > 0) {
+          lines.push(`แจ้งเตือนบัญชีก่อนปิดงวด: พบบิลซื้อมี VAT แต่เลขผู้เสียภาษีไม่ครบ 13 หลักจำนวน ${badTaxBills} ใบ`);
+        }
+        const bankRows = db.prepare(`SELECT COUNT(*) AS cnt, COALESCE(SUM(current_balance), 0) AS bal FROM bank_accounts WHERE is_active = 1`).get();
+        if (bankRows?.cnt > 0) {
+          lines.push(
+            canViewValues
+              ? `บัญชีธนาคารใช้งานอยู่ ${bankRows.cnt} บัญชี (ยอดรวม ฿${Number(bankRows.bal || 0).toLocaleString()})`
+              : `บัญชีธนาคารใช้งานอยู่ ${bankRows.cnt} บัญชี`
+          );
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    return {
+      contextBlock: lines.filter(Boolean).join('\n'),
+      canViewValues,
+      tokens
+    };
+  }
+
+  if (isEgpWorkspace) {
+    try {
+      const wlCount = db.prepare(`SELECT COUNT(*) AS c FROM egp_watchlists WHERE is_active = 1`).get()?.c || 0;
+      const annCount = db.prepare(`SELECT COUNT(*) AS c FROM egp_announcements`).get()?.c || 0;
+      lines.push(`PPIT e-GP: Watchlist ที่เปิดใช้งาน ${wlCount} รายการ | ประกาศทั้งหมด ${annCount} รายการ`);
+      const latestAnn = db
+        .prepare(`SELECT title, agency, budget_amount, publish_date FROM egp_announcements ORDER BY id DESC LIMIT 6`)
+        .all();
+      if (latestAnn.length > 0) {
+        lines.push(
+          `ประกาศ e-GP ล่าสุด:\n` +
+            latestAnn
+              .map((a) => `- ${a.title} (${a.agency || '-'}, ${a.publish_date || '-'}${canViewValues && a.budget_amount ? `, งบ ฿${Number(a.budget_amount).toLocaleString()}` : ''})`)
+              .join('\n')
+        );
+      }
+    } catch {
+      // Ignore
+    }
+    return {
+      contextBlock: lines.filter(Boolean).join('\n'),
+      canViewValues,
+      tokens
+    };
+  }
 
   if (canSeeContracts) {
     const totalContracts = db.prepare(`SELECT COUNT(*) AS c, COALESCE(SUM(contract_value),0) AS v FROM contracts`).get();
@@ -703,64 +1175,6 @@ async function buildAiContext({ message = '', user = null } = {}) {
     );
   }
 
-  // PPIT Sale multi-branch, rental schedules & pre-close audit context (RBAC-filtered)
-  if (hasUserPermission(user, 'page_sale')) {
-    try {
-      const branches = db.prepare(`SELECT code, name FROM branches WHERE is_active = 1 ORDER BY is_headquarters DESC, code ASC`).all();
-      if (branches.length > 0) {
-        lines.push(`สาขาที่เปิดใช้งาน (${branches.length}): ${branches.map((b) => `${b.code} ${b.name}`).join(', ')}`);
-      }
-      const lowWh = db
-        .prepare(
-          `SELECT w.name AS warehouse_name, p.product_code, p.name AS product_name, COALESCE(ws.qty_on_hand, 0) AS qty
-           FROM warehouse_stocks ws
-           JOIN warehouses w ON ws.warehouse_id = w.id
-           JOIN products p ON ws.product_id = p.id
-           WHERE p.is_active = 1 AND p.track_stock = 1 AND COALESCE(ws.qty_on_hand, 0) <= COALESCE(p.reorder_point, 0)
-           ORDER BY ws.qty_on_hand ASC LIMIT 8`
-        )
-        .all();
-      if (lowWh.length > 0) {
-        lines.push(`สต็อกใกล้หมดรายคลัง (${lowWh.length}): ${lowWh.map((x) => `${x.warehouse_name}: ${x.product_name} (เหลือ ${x.qty})`).join('; ')}`);
-      }
-      const dueSchedules = db
-        .prepare(
-          `SELECT sd.doc_number, sd.customer_name, sc.seq_no, sc.title, sc.due_date, sc.amount
-           FROM sale_document_schedules sc
-           JOIN sale_documents sd ON sc.doc_id = sd.id
-           WHERE sc.status = 'pending' AND sd.status != 'ยกเลิก'
-           ORDER BY sc.due_date ASC LIMIT 6`
-        )
-        .all();
-      if (dueSchedules.length > 0) {
-        lines.push(
-          `งวดเช่า/งวดงานรอวางบิล (${dueSchedules.length}): ` +
-            dueSchedules
-              .map((s) => `${s.doc_number} งวด ${s.seq_no} (${s.due_date || '-'}) ${s.customer_name}${canViewValues ? ` ฿${s.amount}` : ''}`)
-              .join('; ')
-        );
-      }
-    } catch {
-      // Ignore if sale tables are unavailable in isolated context
-    }
-  }
-
-  if (hasUserPermission(user, 'page_accounting')) {
-    try {
-      const badTaxBills = db
-        .prepare(
-          `SELECT COUNT(*) AS cnt FROM purchase_documents
-           WHERE status != 'ยกเลิก' AND vat_amount > 0 AND length(replace(coalesce(vendor_tax_id,''), '-', '')) != 13`
-        )
-        .get()?.cnt || 0;
-      if (badTaxBills > 0) {
-        lines.push(`แจ้งเตือนบัญชีก่อนปิดงวด: พบบิลซื้อมี VAT แต่เลขผู้เสียภาษีไม่ครบ 13 หลักจำนวน ${badTaxBills} ใบ`);
-      }
-    } catch {
-      // Ignore
-    }
-  }
-
   return {
     contextBlock: lines.filter(Boolean).join('\n'),
     canViewValues,
@@ -770,20 +1184,33 @@ async function buildAiContext({ message = '', user = null } = {}) {
 
 /**
  * Data-aware AI Assistant Chatbot powered by MSI DGX.
- * Injects live summary + matching contracts/partners/documents from SQLite as RBAC-filtered grounding context.
+ * Injects live summary + matching workspace records from SQLite as RBAC-filtered grounding context.
  */
-async function chatAssistantWithAi({ message = '', history = [], user = null } = {}) {
+async function chatAssistantWithAi({ message = '', history = [], user = null, workspace = 'doc' } = {}) {
   const cfg = getAiConfig();
   const userMsg = String(message || '').trim();
   if (!userMsg) throw new Error('กรุณาพิมพ์ข้อความที่ต้องการสอบถาม');
 
-  const action = detectVoiceAction(userMsg, user);
-  const { contextBlock, canViewValues } = await buildAiContext({ message: userMsg, user });
+  const isSaleWorkspace = workspace === 'sale' || workspace === 'central';
+  const isEgpWorkspace = workspace === 'egp';
+  const action = detectVoiceAction(userMsg, user, workspace);
+  const { contextBlock, canViewValues } = await buildAiContext({ message: userMsg, user, workspace });
   const orgName = getSetting('company_name', 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที');
 
+  const assistantTitle = isSaleWorkspace
+    ? 'ผู้ช่วย AI ประจำระบบ PPIT Sale'
+    : isEgpWorkspace
+      ? 'ผู้ช่วย AI ประจำระบบ PPIT e-GP'
+      : 'ผู้ช่วย AI ประจำระบบ PPIT Doc';
+
+  const isolationRule = isSaleWorkspace
+    ? 'ให้ตอบคำถามโดยอ้างอิงข้อมูลของระบบ PPIT Sale ด้านล่างนี้เท่านั้น (ห้ามนำข้อมูลสัญญา/หนังสือรับ-ส่งของระบบอื่นมาปะปน ถ้าไม่มีข้อมูลให้แจ้งตรงๆ ว่าไม่มีข้อมูลใน PPIT Sale)'
+    : 'ตอบคำถามเป็นภาษาไทยที่สุภาพ กระชับ ชัดเจน โดยอ้างอิงข้อมูลจริงจากฐานข้อมูลด้านล่างนี้เท่านั้น (ห้ามแต่งเลขที่สัญญาหรือยอดเงินขึ้นมาเอง ถ้าไม่มีข้อมูลให้แจ้งตรงๆ)';
+
   const systemLines = [
-    `คุณคือ "ผู้ช่วย AI ประจำระบบ PPIT Doc" ของ ${orgName} ทำงานบน MSI DGX`,
-    'ตอบคำถามเป็นภาษาไทยที่สุภาพ กระชับ ชัดเจน โดยอ้างอิงข้อมูลจริงจากฐานข้อมูลด้านล่างนี้เท่านั้น (ห้ามแต่งเลขที่สัญญาหรือยอดเงินขึ้นมาเอง ถ้าไม่มีข้อมูลให้แจ้งตรงๆ)'
+    `คุณคือ "${assistantTitle}" ของ ${orgName}`,
+    isolationRule,
+    'ให้สื่อสารและตอบกลับเป็นภาษาไทยที่สุภาพ เป็นธรรมชาติ เหมือนผู้ช่วยส่วนตัวที่พูดคุยโต้ตอบได้จริง (อธิบายตัวย่อให้เข้าใจง่าย เช่น ใบเสนอราคา ใบสั่งขาย ใบแจ้งหนี้ และใช้คำว่า "บาท" แทนสัญลักษณ์เมื่อสรุปยอด เพื่อให้ฟังเสียงพูดภาษาไทยได้ลื่นไหล)'
   ];
   if (!canViewValues) {
     systemLines.push(
@@ -793,24 +1220,61 @@ async function chatAssistantWithAi({ message = '', history = [], user = null } =
   systemLines.push('', '=== ข้อมูลปัจจุบันในระบบ ===', contextBlock);
   const system = systemLines.join('\n');
 
-  const msgs = [{ role: 'system', content: system }];
   const safeHistory = Array.isArray(history) ? history.slice(-6) : [];
-  for (const h of safeHistory) {
-    if (h && (h.role === 'user' || h.role === 'assistant') && h.content) {
-      msgs.push({ role: h.role, content: String(h.content).slice(0, 1500) });
-    }
-  }
-  msgs.push({ role: 'user', content: userMsg });
-
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60000);
   try {
+    if (cfg.ai_provider === 'gemini') {
+      if (!cfg.ai_gemini_api_key) {
+        throw new Error('ยังไม่ได้ตั้งค่า Gemini API Key กรุณาไปที่ ตั้งค่าองค์กร → Local AI / Gemini API เพื่อใส่คีย์');
+      }
+      const contents = [];
+      for (const h of safeHistory) {
+        if (h && (h.role === 'user' || h.role === 'assistant') && h.content) {
+          contents.push({
+            role: h.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: String(h.content).slice(0, 1500) }]
+          });
+        }
+      }
+      contents.push({ role: 'user', parts: [{ text: userMsg }] });
+
+      const geminiModel = cfg.ai_gemini_model || DEFAULT_GEMINI_MODEL;
+      const endpoint = `${cfg.ai_gemini_base_url}/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(cfg.ai_gemini_api_key)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          generationConfig: { temperature: 0.3 }
+        })
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`Gemini API HTTP ${res.status}: ${txt.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      const reply = (data?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+      return { reply, model: geminiModel, provider: 'gemini', action };
+    }
+
+    const msgs = [{ role: 'system', content: system }];
+    for (const h of safeHistory) {
+      if (h && (h.role === 'user' || h.role === 'assistant') && h.content) {
+        msgs.push({ role: h.role, content: String(h.content).slice(0, 1500) });
+      }
+    }
+    msgs.push({ role: 'user', content: userMsg });
+
+    const fastModel = cfg.ai_fast_model || cfg.ai_text_model;
     const res = await fetch(`${cfg.ai_base_url}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal,
       body: JSON.stringify({
-        model: cfg.ai_fast_model || cfg.ai_text_model,
+        model: fastModel,
         messages: msgs,
         stream: false,
         keep_alive: '60m',
@@ -822,7 +1286,7 @@ async function chatAssistantWithAi({ message = '', history = [], user = null } =
       throw new Error(`MSI DGX Ollama HTTP ${res.status}: ${txt.slice(0, 200)}`);
     }
     const data = await res.json();
-    return { reply: (data?.message?.content || '').trim(), model: cfg.ai_text_model, action };
+    return { reply: (data?.message?.content || '').trim(), model: fastModel, provider: 'ollama', action };
   } finally {
     clearTimeout(timer);
   }
@@ -1256,8 +1720,10 @@ ${text.slice(0, 6000)}`;
 
 module.exports = {
   getAiConfig,
+  getPublicAiConfig,
   saveAiConfig,
   listOllamaModels,
+  listGeminiModels,
   startPullModel,
   getPullStatus,
   chatWithOllama,

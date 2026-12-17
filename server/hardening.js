@@ -32,6 +32,7 @@ const { registerPhase5Routes } = require('../ppit-sale/server/routes/phase5Route
 const { registerErpSettingsRoutes } = require('../ppit-sale/server/routes/erpSettingsRoutes');
 const { registerBranchWarehouseRoutes } = require('../ppit-sale/server/routes/branchWarehouseRoutes');
 const { registerFlowAccountImportRoutes } = require('../ppit-sale/server/routes/flowaccountImportRoutes');
+const { registerSalePartnerRoutes } = require('../ppit-sale/server/routes/salePartnerRoutes');
 const { registerPeriodicReportRoutes } = require('../ppit-sale/server/routes/periodicReportRoutes');
 const { registerSalePartnersRoutes } = require('../ppit-sale/server/routes/salePartnersRoutes');
 const { registerEgpRoutes } = require('../ppit-egp/server/routes/egpRoutes');
@@ -407,6 +408,7 @@ module.exports = function registerHardening(app) {
   registerErpSettingsRoutes(app);
   registerBranchWarehouseRoutes(app);
   registerFlowAccountImportRoutes(app, { adminOnly });
+  registerSalePartnerRoutes(app);
   registerPeriodicReportRoutes(app);
   registerSalePartnersRoutes(app);
   registerEgpRoutes(app);

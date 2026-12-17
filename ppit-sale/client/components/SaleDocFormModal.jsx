@@ -101,6 +101,7 @@ export default function SaleDocFormModal({
       due_date: src.due_date || addDaysToYmd(dDate, cDays),
       status: src.status || typeMeta.defaultStatus,
       partner_id: src.partner_id ? String(src.partner_id) : '',
+      sale_partner_id: src.sale_partner_id ? String(src.sale_partner_id) : '',
       customer_name: src.customer_name || '',
       customer_tax_id: src.customer_tax_id || '',
       customer_branch: src.customer_branch || 'สำนักงานใหญ่',
@@ -372,7 +373,8 @@ export default function SaleDocFormModal({
     const cDays = Number(p.credit_term_days ?? 30);
     setForm((prev) => ({
       ...prev,
-      partner_id: String(p.id),
+      partner_id: '',
+      sale_partner_id: String(p.id),
       customer_name: p.name || prev.customer_name,
       customer_tax_id: p.tax_id || '',
       customer_branch: p.branch_code || 'สำนักงานใหญ่',
@@ -671,8 +673,7 @@ export default function SaleDocFormModal({
             {/* Customer Block */}
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
               <PartnerPicker
-                apiBase="/api/sale/partners"
-                selectedPartnerId={form.sale_partner_id || form.partner_id}
+
                 textValue={form.customer_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, customer_name: v }))}
                 onSelectPartner={(p) => {

@@ -18,6 +18,7 @@ import {
   MoreVertical
 } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client/src/components/BulkActionBar';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
@@ -51,6 +52,9 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const activeList = tab === 'PV' ? pvRows : docs;
+  const bulk = useBulkSelection(activeList);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -589,6 +593,95 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
           </div>
         </div>
 
+        {(canWrite || canDelete) && tab !== 'PV' && (
+          <div className="px-3.5 pt-2">
+            <BulkActionBar
+              count={bulk.count}
+              totalFiltered={activeList.length}
+              onSelectAllFiltered={bulk.selectAll}
+              onClear={bulk.clear}
+            >
+              {canWrite && ['PR', 'PO', 'WO'].includes(tab) && (
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    const targets = docs.filter((d) => bulk.selectedSet.has(d.id) && d.status === 'ร่าง');
+                    if (!targets.length) return notify('กรุณาเลือกเอกสารสถานะ "ร่าง"', 'error');
+                    setBulkBusy(true);
+                    const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                      apiRequest(`/api/purchase/documents/${d.id}/request-approval`, { method: 'POST', body: {} })
+                    );
+                    setBulkBusy(false);
+                    if (okCount > 0) {
+                      notify(`ส่งขออนุมัติแล้ว ${okCount} ฉบับ`);
+                      notifyCentralUpdate('SALE_DOCS');
+                      bulk.clear();
+                      loadData();
+                    }
+                    if (failCount > 0) notify(`ส่งขออนุมัติไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                  }}
+                  className="btn-secondary py-1! px-2.5! min-h-7! text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                >
+                  <Send className="w-3.5 h-3.5" /> ส่งขออนุมัติ
+                </button>
+              )}
+              {canWrite && (
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    const targets = docs.filter((d) => bulk.selectedSet.has(d.id) && d.status !== 'ยกเลิก');
+                    if (!targets.length) return notify('ไม่มีรายการที่สามารถยกเลิกได้', 'error');
+                    if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
+                    setBulkBusy(true);
+                    const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                      apiRequest(`/api/purchase/documents/${d.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                    );
+                    setBulkBusy(false);
+                    if (okCount > 0) {
+                      notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
+                      notifyCentralUpdate('SALE_DOCS');
+                      bulk.clear();
+                      loadData();
+                    }
+                    if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                  }}
+                  className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
+                >
+                  <Ban className="w-3.5 h-3.5" /> ยกเลิกที่เลือก (Void)
+                </button>
+              )}
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={async () => {
+                    const targets = docs.filter((d) => bulk.selectedSet.has(d.id));
+                    if (!targets.length) return;
+                    if (!window.confirm(`ยืนยันการลบเอกสารที่เลือก ${targets.length} ฉบับ ?`)) return;
+                    setBulkBusy(true);
+                    const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                      apiRequest(`/api/purchase/documents/${d.id}`, { method: 'DELETE' })
+                    );
+                    setBulkBusy(false);
+                    if (okCount > 0) {
+                      notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
+                      notifyCentralUpdate('SALE_DOCS');
+                      bulk.clear();
+                      loadData();
+                    }
+                    if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+                </button>
+              )}
+            </BulkActionBar>
+          </div>
+        )}
+
         <div ref={tableRef} className="table-fit-hd">
           {/* Mobile Card View (< 640px) */}
           <div className="sm:hidden divide-y divide-slate-100">
@@ -691,6 +784,17 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
           <table className="hidden sm:table w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase">
+                {(canWrite || canDelete) && tab !== 'PV' && (
+                  <th className="py-2 px-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={bulk.isPageAllSelected(pagedRows)}
+                      onChange={() => bulk.togglePage(pagedRows)}
+                      aria-label="เลือกทั้งหมดในหน้านี้"
+                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-2 px-3.5 w-38">เลขที่ / วันที่</th>
                 <th className="py-2 px-3">ผู้ขาย / รายละเอียด</th>
                 <th className="py-2 px-3 w-32">สัญญา / ใบกำกับ</th>
@@ -786,7 +890,18 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 ))
               ) : (
                 pagedRows.map((d) => (
-                  <tr key={d.id} className="hover:bg-emerald-50/35 transition">
+                  <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${bulk.selectedSet.has(d.id) ? 'bg-indigo-50/50' : ''}`}>
+                    {(canWrite || canDelete) && (
+                      <td className="py-2 px-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={bulk.selectedSet.has(d.id)}
+                          onChange={() => bulk.toggleOne(d.id)}
+                          aria-label={`เลือก ${d.doc_number}`}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="py-2 px-3.5 align-middle whitespace-nowrap">
                       <div className="font-mono font-bold text-slate-900">{d.doc_number}</div>
                       <div className="text-[10px] text-slate-400">{formatThaiDate(d.doc_date)}</div>

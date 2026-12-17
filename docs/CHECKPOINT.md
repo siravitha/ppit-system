@@ -1,33 +1,6 @@
 # จุดทำงานล่าสุด
 
-## 2026-12-17 14:32 เวลาไทย · แยกฐานข้อมูลลูกค้า & คู่ค้า PPIT Sale (`sale_partners`) ลง `ppit-sale.db` (`20261217-r3`)
 
-- **งานที่เสร็จ**:
-  - เพิ่มตาราง `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` และคอลัมน์ `sale_partner_id` ใน [db.js](../server/db.js) และลงทะเบียนใน `saleTables` ของ [workspaceDatabases.js](../server/workspaceDatabases.js) เพื่อให้อยู่ใน **`ppit-sale.db`** เท่านั้น
-  - สร้าง [salePartnersRoutes.js](../ppit-sale/server/routes/salePartnersRoutes.js) (`/api/sale/partners`) และลงทะเบียนใน [hardening.js](../server/hardening.js)
-  - ปรับ [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้บันทึกและเชื่อมโยงกับ `sale_partners` (`ppit-sale.db`)
-  - ปรับ [centralData.js](../client/src/utils/centralData.js), [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [App.jsx](../client/src/App.jsx) ให้ฝั่ง PPIT Sale ใช้ `/api/sale/partners` (`ppit-sale.db`) โดยไม่ดึงจาก `ppit-doc.db`
-  - เพิ่มหมวดที่ 17 `sale_partners` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และรวมใน `all_sale` / `sale_factory_reset` (ล้างเฉพาะ `ppit-sale.db`)
-  - อัปเดต [api.test.js](../tests/api.test.js) และรัน `vite build`, `next build`, `install-release.cjs --test` (`20261217-r3`) บน VM `10.188.120.149` ผ่าน **`36/36`** (`pass 36, fail 0`)
-- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r3`
-
-## 2026-12-17 14:23 เวลาไทย · ปรับภาษีซื้อ (ภ.พ.30) และ GL ให้ตรงตามหลักใบกำกับภาษี (`20261217-r2`)
-
-- **งานที่เสร็จ**:
-  - เพิ่มบัญชี `17103 ภาษีซื้อยังไม่ถึงกำหนด / รอใบกำกับภาษี (Deferred Input VAT)` ใน [db.js](../server/db.js) (`dbdTreeCoa` + `autoGlPostableCodes`)
-  - ปรับ [accountingEngine.js](../server/accountingEngine.js) (`autoPostPurchaseDocument`) ให้ `EXP`/`AP`/`EXP_CN` ที่ยังไม่มี `tax_invoice_no` บันทึกเข้า `17103` และเมื่อกรอก `tax_invoice_no` จึงเข้า `17101 ภาษีซื้อ`
-  - ปรับ `queryVatPeriod` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้รายงานภาษีซื้อ (ภ.พ.30) ดึงเฉพาะรายการที่มี `tax_invoice_no` เท่านั้น
-  - อัปเดต [api.test.js](../tests/api.test.js), อัปโหลดขึ้น VM `10.188.120.149` และรัน `install-release.cjs --test` (`20261217-r2`) ผ่าน **`36/36`** (`pass 36, fail 0`)
-- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r2`
-
-## 2026-12-17 14:12 เวลาไทย · ปรับภาษีขาย (ภ.พ.30) และ GL ตามแนวทางที่ 1 (`20261217-r1` ผ่านทดสอบ VM)
-
-- **งานที่เสร็จ**:
-  - เพิ่มบัญชี `27103 ภาษีขายยังไม่ถึงกำหนด (Deferred Output VAT)` ใน [db.js](../server/db.js) (`dbdTreeCoa` + `autoGlPostableCodes`)
-  - ปรับ [accountingEngine.js](../server/accountingEngine.js) ให้ `IV` บันทึก VAT เข้า `27103 ภาษีขายยังไม่ถึงกำหนด`, และเมื่อแปลง `IV -> TX` ให้โอน `Dr 27103 / Cr 27101` (ส่วน `TX`, `CN`, `DN`, `RC ขายสด` เข้า `27101` โดยตรง)
-  - ปรับ `queryVatPeriod` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้รายงานภาษีขาย / ภ.พ.30 ดึงเฉพาะ `TX`, `CN`, `DN` และ `RC` ขายสด (ไม่ดึง `IV` ซ้ำ)
-  - อัปเดต [api.test.js](../tests/api.test.js), อัปโหลดขึ้น VM `10.188.120.149` และรัน `install-release.cjs --test` (`20261217-r1`) ผ่าน **`36/36`** (`pass 36, fail 0`)
-- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r1`
 
 ## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม `Factory Reset (ล้างทุกอย่างของ PPIT Sale)` (`20261216-r31`)
 

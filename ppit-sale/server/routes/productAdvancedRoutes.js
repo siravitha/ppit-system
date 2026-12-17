@@ -90,6 +90,16 @@ function registerProductAdvancedRoutes(app) {
       'SAMSUNG',
       'LG',
       'LOGITECH'
+    ],
+    warranty_terms: [
+      'On-Site NBD',
+      'On-Site 24x7',
+      'Carry-in',
+      'Next Business Day (NBD)',
+      'Return to Bench (RTB)',
+      'Advance Replacement',
+      'Limited Lifetime',
+      'ไม่มีประกัน'
     ]
   };
 
@@ -134,7 +144,11 @@ function registerProductAdvancedRoutes(app) {
       item_types: Array.from(typeMap.values()),
       categories: mergeStrings(Array.isArray(saved?.categories) ? saved.categories : DEFAULT_PRODUCT_MASTER_OPTIONS.categories, 'category'),
       units: mergeStrings(Array.isArray(saved?.units) ? saved.units : DEFAULT_PRODUCT_MASTER_OPTIONS.units, 'unit'),
-      brands: mergeStrings(Array.isArray(saved?.brands) ? saved.brands : DEFAULT_PRODUCT_MASTER_OPTIONS.brands, 'brand')
+      brands: mergeStrings(Array.isArray(saved?.brands) ? saved.brands : DEFAULT_PRODUCT_MASTER_OPTIONS.brands, 'brand'),
+      warranty_terms: mergeStrings(
+        Array.isArray(saved?.warranty_terms) ? saved.warranty_terms : DEFAULT_PRODUCT_MASTER_OPTIONS.warranty_terms,
+        'warranty_terms'
+      )
     };
   }
 
@@ -171,7 +185,8 @@ function registerProductAdvancedRoutes(app) {
       item_types: nextTypes,
       categories: cleanList(b.categories, current.categories),
       units: cleanList(b.units, current.units),
-      brands: cleanList(b.brands, current.brands)
+      brands: cleanList(b.brands, current.brands),
+      warranty_terms: cleanList(b.warranty_terms, current.warranty_terms)
     };
     setSetting('product_master_options', JSON.stringify(next));
     logActivity(req.user, 'UPDATE', 'settings', null, 'อัปเดตรายการตัวเลือกสินค้า (ประเภท/หมวดหมู่/หน่วยนับ/ยี่ห้อ)', req);

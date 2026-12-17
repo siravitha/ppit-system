@@ -14,6 +14,7 @@ const egpRssService = require('../ppit-egp/server/egpRssService');
 const aiClient = require('./aiClient');
 const { lookupByPostalCode } = require('./thaiAddress');
 const { lookupDbdByTaxId, normalizeTaxIdDigits } = require('./dbdLookup');
+const { lookupRdVatBranches, hasMultipleRdBranches } = require('./rdVatLookup');
 const { computeFileSha256 } = require('./pdfExtractor');
 
 const {
@@ -2156,8 +2157,100 @@ app.get('/api/partners/lookup-tax-id/:taxId', authenticate, async (req, res) => 
     });
   }
 
-  const dbd = await lookupDbdByTaxId(taxId);
-  res.json({ ok: true, tax_id: taxId, existing, ...dbd });
+  const [dbd, rd] = await Promise.all([
+    lookupDbdByTaxId(taxId),
+    lookupRdVatBranches(taxId, { start: 0, limit: 15 })
+  ]);
+  res.json({
+    ok: true,
+    tax_id: taxId,
+    existing,
+    ...dbd,
+    branches: rd.branches || [],
+    branches_has_more: Boolean(rd.has_more),
+    branches_next_start: rd.next_start || 0
+  });
+});
+
+app.get('/api/partners/lookup-branches/:taxId', authenticate, async (req, res) => {
+  const taxId = normalizeTaxIdDigits(req.params.taxId);
+  if (!/^\d{13}$/.test(taxId)) {
+    return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลักให้ครบถ้วน' });
+  }
+  const start = Math.max(0, parseInt(req.query.start || '0', 10) || 0);
+  const limit = Math.min(25, Math.max(1, parseInt(req.query.limit || '15', 10) || 15));
+  const branchNo = req.query.branch_no !== undefined ? String(req.query.branch_no).trim() : null;
+  const rd = await lookupRdVatBranches(taxId, { start, limit, branchNo });
+  res.json({
+    ok: true,
+    tax_id: taxId,
+    branches: rd.branches || [],
+    has_more: Boolean(rd.has_more),
+    next_start: rd.next_start || 0
+  });
+});
+
+app.post('/api/partners/bulk-lookup-tax-id', authenticate, async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body?.tax_ids) ? req.body.tax_ids : [];
+    const taxIds = Array.from(
+      new Set(
+        rawList
+          .map((v) => normalizeTaxIdDigits(v))
+          .filter((d) => /^\d{13}$/.test(d))
+      )
+    ).slice(0, 50);
+
+    if (taxIds.length === 0) {
+      return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ' });
+    }
+
+    const stmtExisting = db.prepare(
+      `SELECT id, partner_code, name, sector, org_type, tax_id, branch_code, is_active
+       FROM partners
+       WHERE REPLACE(REPLACE(COALESCE(tax_id, ''), '-', ''), ' ', '') = ?
+       ORDER BY id ASC
+       LIMIT 5`
+    );
+
+    const delayMs = Math.min(5000, Math.max(500, parseInt(req.body?.delay_ms ?? '1500', 10) || 1500));
+    const items = [];
+    for (const digits of taxIds) {
+      const existing = stmtExisting.all(digits);
+      try {
+        const dbd = await lookupDbdByTaxId(digits, { delayMs });
+        const rdCheck = dbd.found ? await hasMultipleRdBranches(digits) : { has_branches: false };
+        items.push({ tax_id: digits, existing, has_branches: rdCheck.has_branches, ...dbd });
+      } catch (err) {
+        items.push({
+          tax_id: digits,
+          existing,
+          has_branches: false,
+          found: false,
+          data: null,
+          meta: null,
+          message: err?.message || 'ค้นหาข้อมูลไม่สำเร็จ'
+        });
+      }
+    }
+
+    const found_count = items.filter((it) => it.found && it.data).length;
+    const existing_count = items.filter((it) => it.existing && it.existing.length > 0).length;
+    const ready_count = items.filter((it) => it.found && it.data && (!it.existing || it.existing.length === 0)).length;
+    const not_found_count = items.filter((it) => !it.found || !it.data).length;
+
+    res.json({
+      ok: true,
+      total: items.length,
+      found_count,
+      ready_count,
+      existing_count,
+      not_found_count,
+      items
+    });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || 'ค้นหาข้อมูลจาก DBD ไม่สำเร็จ' });
+  }
 });
 
 app.get('/api/partners', authenticate, (req, res) => {
@@ -2744,6 +2837,40 @@ app.post('/api/partners/:id/sync-dbd', authenticate, async (req, res) => {
     address_filled: shouldFillAddress,
     message: 'อัปเดตข้อมูลล่าสุดจากกรมพัฒนาธุรกิจการค้า (DBD) เรียบร้อยแล้ว'
   });
+});
+
+app.post('/api/partners/bulk-delete', authenticate, requirePermission('can_delete'), (req, res) => {
+  const ids = Array.from(
+    new Set(
+      (Array.isArray(req.body?.ids) ? req.body.ids : [])
+        .map((v) => parseInt(v, 10))
+        .filter((n) => Number.isInteger(n) && n > 0)
+    )
+  );
+  if (ids.length === 0) {
+    return res.status(400).json({ error: 'กรุณาเลือกรายการที่ต้องการลบอย่างน้อย 1 รายการ' });
+  }
+  const placeholders = ids.map(() => '?').join(',');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    const info = db.prepare(`DELETE FROM partners WHERE id IN (${placeholders})`).run(...ids);
+    db.exec('COMMIT');
+    const deleted = info.changes || 0;
+    logActivity(req.user, 'DELETE', 'partners', null, `ลบคู่ค้า/ลูกค้าหลายรายการ (${deleted} รายการ)`, req);
+    res.json({ ok: true, deleted, message: `ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว ${deleted} รายการ` });
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore rollback error
+    }
+    const isFk = /FOREIGN KEY/i.test(err?.message || '');
+    res.status(isFk ? 409 : 500).json({
+      error: isFk
+        ? 'ไม่สามารถลบบางรายการได้เนื่องจากมีการอ้างอิงอยู่ในสัญญาหรือเอกสารอื่น'
+        : `ลบข้อมูลไม่สำเร็จ: ${err?.message || 'เกิดข้อผิดพลาด'}`
+    });
+  }
 });
 
 app.delete('/api/partners/:id', authenticate, requirePermission('can_delete'), (req, res) => {

@@ -8,7 +8,8 @@ const {
   db,
   logActivity,
   withImmediateTx,
-  generateNextPartnerCode
+  generateNextPartnerCode,
+  generateNextSalePartnerCode
 } = require('../../../server/db');
 const backup = require('../../../server/backup');
 
@@ -717,7 +718,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
           if (info.changes > 0) imported.coa_created++;
         }
 
-        // 2. Auto-create missing sale_partners in ppit-sale.db and build lookup map
+
         const partnerIdByName = new Map(
           db.prepare(`SELECT id, name FROM sale_partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
         );
@@ -736,8 +737,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         for (const p of analysis.newPartners) {
           const key = p.name.trim().toLowerCase();
           if (partnerIdByName.has(key)) continue;
-          maxPrv += 1;
-          const pCode = `PRV-${String(maxPrv).padStart(4, '0')}`;
+
           const info = insertPartner.run(pCode, p.role || 'both', p.name.trim(), req.user?.id || null);
           partnerIdByName.set(key, info.lastInsertRowid);
           imported.partners_created++;
@@ -750,7 +750,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
            VALUES (?, ?, ?, ?, 'flowaccount_import', ?, ?, ?, ?)`
         );
         const insertLine = db.prepare(
-          `INSERT INTO journal_lines (entry_id, line_no, account_code, description, debit, credit, partner_id)
+          `INSERT INTO journal_lines (entry_id, line_no, account_code, description, debit, credit, sale_partner_id)
            VALUES (?, ?, ?, ?, ?, ?, ?)`
         );
 
@@ -898,7 +898,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         );
         const insertArchiveDoc = db.prepare(
           `INSERT INTO sale_documents (
-             doc_type, doc_number, doc_date, status, partner_id,
+             doc_type, doc_number, doc_date, status, sale_partner_id,
              customer_name, subject, vat_mode, vat_rate,
              subtotal, price_before_vat, vat_amount, grand_total, wht_amount,
              net_receivable, paid_amount, balance_due,

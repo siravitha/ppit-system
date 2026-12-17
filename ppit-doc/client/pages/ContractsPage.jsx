@@ -22,6 +22,7 @@ import {
   Users
 } from 'lucide-react';
 import { apiRequest, downloadExport, openWithTicket } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions, exportRowsToCsv } from '../../../client/src/components/BulkActionBar';
 import {
   CONTRACT_STATUSES,
   CONTRACT_TYPES_SUGGESTED,
@@ -118,6 +119,7 @@ export default function ContractsPage({
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const canViewValues = hasPerm(currentUser, 'view_contract_values');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [excelModal, setExcelModal] = useState(false);
   const [excelFile, setExcelFile] = useState(null);
   const [excelPreview, setExcelPreview] = useState(null);
@@ -530,6 +532,7 @@ export default function ContractsPage({
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const pagedItems = filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const bulk = useBulkSelection(filteredItems);
   const backgroundBusy = Boolean(ocrStatus?.running || aiScanStatus?.running || importing);
   const hasLegacyRefCodes = items.some((c) => {
     const r = String(c.ref_no || '').trim();
@@ -831,6 +834,54 @@ export default function ContractsPage({
 
       {/* Responsive Contracts List: Mobile Cards + Desktop Zero-Scroll Auto-Fit Table */}
       <div className="card-fit-hd">
+        <div className="px-3 pt-2.5">
+          <BulkActionBar
+            count={bulk.count}
+            totalFiltered={filteredItems.length}
+            onSelectAllFiltered={bulk.selectAll}
+            onClear={bulk.clear}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const targets = filteredItems.filter((c) => bulk.selectedSet.has(c.id));
+                exportRowsToCsv(
+                  'contracts',
+                  ['เลขที่สัญญา', 'หน่วยงาน', 'ประเภท', 'มูลค่า', 'กำหนดส่งมอบ', 'หมดประกัน', 'สถานะ'],
+                  targets.map((c) => [c.contract_no, c.agency, c.contract_type, canViewValues ? c.contract_value : '', c.delivery_date, c.warranty_end_date, c.status])
+                );
+              }}
+              className="btn-secondary py-1! px-2.5! min-h-7!"
+            >
+              <Download className="w-3.5 h-3.5" /> ส่งออก CSV
+            </button>
+            {canDelete && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={async () => {
+                  const targets = filteredItems.filter((c) => bulk.selectedSet.has(c.id));
+                  if (!targets.length) return;
+                  if (!window.confirm(`ยืนยันลบสัญญาที่เลือก ${targets.length} ฉบับ ?`)) return;
+                  setBulkBusy(true);
+                  const { okCount, failCount, firstError } = await runBulkActions(targets, (c) =>
+                    apiRequest(`/api/contracts/${c.id}`, { method: 'DELETE' })
+                  );
+                  setBulkBusy(false);
+                  if (okCount > 0) {
+                    notify(`ลบสัญญาแล้ว ${okCount} ฉบับ`);
+                    bulk.clear();
+                    loadData();
+                  }
+                  if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+              </button>
+            )}
+          </BulkActionBar>
+        </div>
         <div
           ref={tableWrapRef}
           tabIndex={0}
@@ -996,6 +1047,15 @@ export default function ContractsPage({
               <table className="hidden md:table w-full text-left border-collapse">
                 <thead className="bg-slate-50/95">
                   <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                    <th className="py-2.5 px-2.5 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={bulk.isPageAllSelected(pagedItems)}
+                        onChange={() => bulk.togglePage(pagedItems)}
+                        aria-label="เลือกทั้งหมดในหน้านี้"
+                        className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2.5 px-3 min-w-[250px]">สัญญา / หน่วยงาน</th>
                     <th className="py-2.5 px-3 text-right whitespace-nowrap">มูลค่า / การรับเงิน</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">หลักประกัน</th>
@@ -1017,8 +1077,19 @@ export default function ContractsPage({
                     return (
                       <tr
                         key={item.id}
-                        className="group odd:bg-white even:bg-slate-50/45 hover:bg-indigo-50/40 transition-colors"
+                        className={`group transition-colors ${
+                          bulk.selectedSet.has(item.id) ? 'bg-indigo-50/60' : 'odd:bg-white even:bg-slate-50/45 hover:bg-indigo-50/40'
+                        }`}
                       >
+                        <td className="py-2 px-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={bulk.selectedSet.has(item.id)}
+                            onChange={() => bulk.toggleOne(item.id)}
+                            aria-label={`เลือก ${item.contract_no}`}
+                            className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                          />
+                        </td>
                         <td className="py-2 px-3 align-middle max-w-[330px]">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <button

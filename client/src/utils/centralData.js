@@ -2,6 +2,7 @@ import { apiRequest } from '../api';
 
 export const CENTRAL_EVENTS = {
   PARTNERS: 'ppit-central-partners-updated',
+  SALE_PARTNERS: 'ppit-sale-partners-updated',
   EMPLOYEES: 'ppit-central-employees-updated',
   PRODUCTS: 'ppit-central-products-updated',
   SALE_DOCS: 'ppit-sale-docs-updated',
@@ -298,12 +299,12 @@ async function cachedFetch(cacheKey, url, extract, force = false) {
 
 export function fetchCentralPartners({ activeOnly = true, force = false } = {}) {
   const qs = activeOnly ? '?active_only=1' : '';
-  return cachedFetch(`PARTNERS:${activeOnly ? 'active' : 'all'}`, `/api/partners${qs}`, (r) => r.data || [], force);
+  return cachedFetch(PARTNERS:\, /api/partners\, (r) => r.data || [], force);
 }
 
 export function fetchSalePartners({ activeOnly = true, force = false } = {}) {
   const qs = activeOnly ? '?active_only=1' : '';
-  return cachedFetch(`SALE_PARTNERS:${activeOnly ? 'active' : 'all'}`, `/api/sale/partners${qs}`, (r) => r.data || [], force);
+  return cachedFetch(SALE_PARTNERS:\, /api/sale/partners\, (r) => r.data || [], force);
 }
 
 export function fetchCentralEmployees({ activeOnly = true, force = false } = {}) {

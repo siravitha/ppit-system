@@ -2,8 +2,27 @@ const { findPostalCode, stripThaiAdminPrefix } = require('./thaiAddress');
 
 const DBD_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const DBD_CACHE_MAX = 500;
+const DEFAULT_DBD_MIN_DELAY_MS = 1200;
 const dbdCache = new Map();
 const inFlight = new Map();
+let nextDbdSlotAt = 0;
+let dbdQueue = Promise.resolve();
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function scheduleDbdRequest(minDelayMs, task) {
+  const delay = Math.max(0, Number(minDelayMs) || 0);
+  const run = dbdQueue.then(async () => {
+    const waitMs = Math.max(0, nextDbdSlotAt - Date.now());
+    if (waitMs > 0) await sleep(waitMs);
+    nextDbdSlotAt = Date.now() + delay;
+    return task();
+  });
+  dbdQueue = run.catch(() => {});
+  return run;
+}
 
 function normalizeTaxIdDigits(raw = '') {
   return String(raw || '').replace(/\D/g, '');
@@ -193,7 +212,7 @@ function getCachedResult(taxId) {
  */
 async function lookupDbdByTaxId(
   rawTaxId,
-  { fetchImpl = globalThis.fetch, timeoutMs = 8000, forceRefresh = false } = {}
+  { fetchImpl = globalThis.fetch, timeoutMs = 8000, forceRefresh = false, delayMs = DEFAULT_DBD_MIN_DELAY_MS } = {}
 ) {
   const taxId = normalizeTaxIdDigits(rawTaxId);
   if (!/^\d{13}$/.test(taxId)) {
@@ -228,7 +247,7 @@ async function lookupDbdByTaxId(
     return inFlight.get(taxId);
   }
 
-  const runFetch = async () => {
+  const fetchOnce = async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -241,68 +260,24 @@ async function lookupDbdByTaxId(
         signal: controller.signal
       });
       const text = await resp.text();
-      if (!resp.ok) {
-        return {
-          found: false,
-          upstream_unavailable: true,
-          source: 'dbd',
-          data: null,
-          meta: null,
-          message:
-            'ไม่สามารถเชื่อมต่อฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) ได้ชั่วคราว กรุณาลองใหม่อีกครั้งในอีกสักครู่ หรือกรอกข้อมูลด้วยตนเอง'
-        };
-      }
+      return { ok: resp.ok, status: resp.status, text };
+    } catch (err) {
+      return { ok: false, status: 0, text: '', error: err };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-      let payload = null;
-      try {
-        payload = JSON.parse(text);
-      } catch {
-        return {
-          found: false,
-          upstream_unavailable: true,
-          source: 'dbd',
-          data: null,
-          meta: null,
-          message:
-            'ระบบกรมพัฒนาธุรกิจการค้า (DBD) ตอบกลับในรูปแบบที่ไม่ใช่ข้อมูล JSON กรุณาลองใหม่อีกครั้ง หรือกรอกข้อมูลด้วยตนเอง'
-        };
-      }
+  const runFetch = async () => {
+    const effectiveDelay = useCache ? Math.max(300, Number(delayMs) || DEFAULT_DBD_MIN_DELAY_MS) : 0;
+    let res = useCache ? await scheduleDbdRequest(effectiveDelay, fetchOnce) : await fetchOnce();
 
-      if (String(payload?.status?.code || '') === '1004') {
-        const notFoundRes = {
-          found: false,
-          source: 'dbd',
-          data: null,
-          meta: null,
-          message: 'ไม่พบข้อมูลนิติบุคคลนี้ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) กรุณากรอกข้อมูลด้วยตนเอง'
-        };
-        if (useCache) setCachedResult(taxId, notFoundRes);
-        return notFoundRes;
-      }
+    if (!res.ok && useCache) {
+      await sleep(2500);
+      res = await scheduleDbdRequest(effectiveDelay, fetchOnce);
+    }
 
-      const parsed = parseDbdJuristicResponse(payload);
-      if (!parsed) {
-        const fallbackRes = {
-          found: false,
-          source: 'dbd',
-          data: null,
-          meta: null,
-          message: 'ไม่พบข้อมูลนิติบุคคลนี้ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) กรุณากรอกข้อมูลด้วยตนเอง'
-        };
-        if (useCache) setCachedResult(taxId, fallbackRes);
-        return fallbackRes;
-      }
-
-      const successRes = {
-        found: true,
-        source: 'dbd',
-        data: parsed.data,
-        meta: parsed.meta,
-        message: 'พบข้อมูลนิติบุคคลจากกรมพัฒนาธุรกิจการค้า (DBD)'
-      };
-      if (useCache) setCachedResult(taxId, successRes);
-      return successRes;
-    } catch {
+    if (!res.ok) {
       return {
         found: false,
         upstream_unavailable: true,
@@ -312,9 +287,57 @@ async function lookupDbdByTaxId(
         message:
           'ไม่สามารถเชื่อมต่อฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) ได้ชั่วคราว กรุณาลองใหม่อีกครั้งในอีกสักครู่ หรือกรอกข้อมูลด้วยตนเอง'
       };
-    } finally {
-      clearTimeout(timer);
     }
+
+    let payload = null;
+    try {
+      payload = JSON.parse(res.text);
+    } catch {
+      return {
+        found: false,
+        upstream_unavailable: true,
+        source: 'dbd',
+        data: null,
+        meta: null,
+        message:
+          'ระบบกรมพัฒนาธุรกิจการค้า (DBD) ตอบกลับในรูปแบบที่ไม่ใช่ข้อมูล JSON กรุณาลองใหม่อีกครั้ง หรือกรอกข้อมูลด้วยตนเอง'
+      };
+    }
+
+    if (String(payload?.status?.code || '') === '1004') {
+      const notFoundRes = {
+        found: false,
+        source: 'dbd',
+        data: null,
+        meta: null,
+        message: 'ไม่พบข้อมูลนิติบุคคลนี้ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) กรุณากรอกข้อมูลด้วยตนเอง'
+      };
+      if (useCache) setCachedResult(taxId, notFoundRes);
+      return notFoundRes;
+    }
+
+    const parsed = parseDbdJuristicResponse(payload);
+    if (!parsed) {
+      const fallbackRes = {
+        found: false,
+        source: 'dbd',
+        data: null,
+        meta: null,
+        message: 'ไม่พบข้อมูลนิติบุคคลนี้ในฐานข้อมูลกรมพัฒนาธุรกิจการค้า (DBD) กรุณากรอกข้อมูลด้วยตนเอง'
+      };
+      if (useCache) setCachedResult(taxId, fallbackRes);
+      return fallbackRes;
+    }
+
+    const successRes = {
+      found: true,
+      source: 'dbd',
+      data: parsed.data,
+      meta: parsed.meta,
+      message: 'พบข้อมูลนิติบุคคลจากกรมพัฒนาธุรกิจการค้า (DBD)'
+    };
+    if (useCache) setCachedResult(taxId, successRes);
+    return successRes;
   };
 
   if (!useCache) return runFetch();

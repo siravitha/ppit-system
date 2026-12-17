@@ -9,9 +9,11 @@ import {
   Upload,
   FileInput,
   Reply,
-  Printer
+  Printer,
+  Download
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
+import BulkActionBar, { useBulkSelection, runBulkActions, exportRowsToCsv } from '../../../client/src/components/BulkActionBar';
 import { formatThaiDate, statusBadgeClass } from '../../../client/src/utils/format';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 import PartnerPicker from '../../../client/src/components/PartnerPicker';
@@ -22,7 +24,10 @@ const INCOMING_STATUSES = ['รับเข้า', 'กำลังดำเน
 
 export default function IncomingPage({ currentUser, onPreviewFile, onReplyIncoming, notify }) {
   const isAdmin = currentUser?.role === 'admin';
+  const canDelete = isAdmin || currentUser?.permissions?.can_delete;
   const [items, setItems] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulk = useBulkSelection(items);
   const [contracts, setContracts] = useState([]);
   const [partnersList, setPartnersList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -316,10 +321,67 @@ export default function IncomingPage({ currentUser, onPreviewFile, onReplyIncomi
 
       {/* Table */}
       <div className="card-fit-hd">
+        <div className="px-3 pt-2.5">
+          <BulkActionBar
+            count={bulk.count}
+            totalFiltered={items.length}
+            onSelectAllFiltered={bulk.selectAll}
+            onClear={bulk.clear}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const targets = items.filter((it) => bulk.selectedSet.has(it.id));
+                exportRowsToCsv(
+                  'incoming_documents',
+                  ['เลขที่รับ', 'วันที่รับ', 'เลขที่หนังสือต้นทาง', 'หน่วยงานผู้ส่ง', 'เรื่อง', 'สถานะ'],
+                  targets.map((i) => [i.doc_number, i.received_date, i.sender_doc_no, i.sender_org, i.subject, i.status])
+                );
+              }}
+              className="btn-secondary py-1! px-2.5! min-h-7!"
+            >
+              <Download className="w-3.5 h-3.5" /> ส่งออก CSV
+            </button>
+            {canDelete && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={async () => {
+                  const targets = items.filter((it) => bulk.selectedSet.has(it.id));
+                  if (!targets.length) return;
+                  if (!window.confirm(`ยืนยันลบหนังสือรับที่เลือก ${targets.length} ฉบับ ?`)) return;
+                  setBulkBusy(true);
+                  const { okCount, failCount, firstError } = await runBulkActions(targets, (it) =>
+                    apiRequest(`/api/incoming/${it.id}`, { method: 'DELETE' })
+                  );
+                  setBulkBusy(false);
+                  if (okCount > 0) {
+                    notify(`ลบหนังสือรับแล้ว ${okCount} ฉบับ`);
+                    bulk.clear();
+                    loadData();
+                  }
+                  if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+              </button>
+            )}
+          </BulkActionBar>
+        </div>
         <div ref={tableWrapRef} className="table-fit-hd">
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-50/95">
               <tr className="border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th className="py-2.5 px-2.5 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={bulk.isPageAllSelected(items)}
+                    onChange={() => bulk.togglePage(items)}
+                    aria-label="เลือกทั้งหมดในหน้านี้"
+                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                  />
+                </th>
                 <th className="py-2.5 px-3 whitespace-nowrap">เลขที่รับ</th>
                 <th className="py-2.5 px-3 whitespace-nowrap">วันที่รับ / ลงวันที่</th>
                 <th className="py-2.5 px-3">หน่วยงานผู้ส่ง / เรื่อง</th>
@@ -344,7 +406,16 @@ export default function IncomingPage({ currentUser, onPreviewFile, onReplyIncomi
                 </tr>
               ) : (
                 items.map((item) => (
-                  <tr key={item.id} className="group hover:bg-slate-50/70 transition">
+                  <tr key={item.id} className={`group hover:bg-slate-50/70 transition ${bulk.selectedSet.has(item.id) ? 'bg-indigo-50/50' : ''}`}>
+                    <td className="py-2 px-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={bulk.selectedSet.has(item.id)}
+                        onChange={() => bulk.toggleOne(item.id)}
+                        aria-label={`เลือก ${item.doc_number}`}
+                        className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                      />
+                    </td>
                     <td className="py-2 px-3 whitespace-nowrap">
                       <span className="font-semibold text-indigo-700">{item.doc_number}</span>
                       {item.sender_doc_no && (

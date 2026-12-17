@@ -16,6 +16,7 @@ import SignaturePad from '../../../client/src/components/SignaturePad';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 import EditableSelect from '../../../client/src/components/EditableSelect';
 import { notifyCentralUpdate } from '../../../client/src/utils/centralData';
+import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client/src/components/BulkActionBar';
 
 const EMPTY_EMP = {
   emp_code: '',
@@ -32,6 +33,8 @@ const EMPTY_EMP = {
 export default function EmployeesPage({ currentUser, notify }) {
   const isAdmin = currentUser?.role === 'admin';
   const [employees, setEmployees] = useState([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulk = useBulkSelection(employees);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -154,6 +157,41 @@ export default function EmployeesPage({ currentUser, notify }) {
       </div>
 
       <div className="card-fit-hd">
+        {isAdmin && (
+          <div className="px-3 pt-2.5">
+            <BulkActionBar
+              count={bulk.count}
+              totalFiltered={employees.length}
+              onSelectAllFiltered={bulk.selectAll}
+              onClear={bulk.clear}
+            >
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={async () => {
+                  const targets = employees.filter((e) => bulk.selectedSet.has(e.id));
+                  if (!targets.length) return;
+                  if (!window.confirm(`ยืนยันลบพนักงานที่เลือก ${targets.length} คน ?`)) return;
+                  setBulkBusy(true);
+                  const { okCount, failCount, firstError } = await runBulkActions(targets, (e) =>
+                    apiRequest(`/api/employees/${e.id}`, { method: 'DELETE' })
+                  );
+                  setBulkBusy(false);
+                  if (okCount > 0) {
+                    notify(`ลบพนักงานแล้ว ${okCount} คน`);
+                    notifyCentralUpdate('EMPLOYEES');
+                    bulk.clear();
+                    loadEmployees();
+                  }
+                  if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} คน: ${firstError}`, 'error');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> ลบที่เลือก ({bulk.count})
+              </button>
+            </BulkActionBar>
+          </div>
+        )}
         <div ref={gridWrapRef} className="flex-1 min-h-0 md:overflow-hidden p-3">
           {loading ? (
             <div className="py-12 text-center text-slate-400 text-sm">กำลังโหลดทะเบียนพนักงาน...</div>
@@ -167,12 +205,23 @@ export default function EmployeesPage({ currentUser, notify }) {
               {pagedEmployees.map((emp) => (
                 <div
                   key={emp.id}
-                  className="bg-slate-50/40 rounded-xl border border-slate-200/90 p-3 flex flex-col justify-between gap-2 hover:border-indigo-300 transition"
+                  className={`rounded-xl border p-3 flex flex-col justify-between gap-2 hover:border-indigo-300 transition ${
+                    bulk.selectedSet.has(emp.id) ? 'bg-indigo-50/60 border-indigo-300' : 'bg-slate-50/40 border-slate-200/90'
+                  }`}
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          {isAdmin && (
+                            <input
+                              type="checkbox"
+                              checked={bulk.selectedSet.has(emp.id)}
+                              onChange={() => bulk.toggleOne(emp.id)}
+                              aria-label={`เลือก ${emp.full_name}`}
+                              className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer shrink-0"
+                            />
+                          )}
                           <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
                             {emp.emp_code}
                           </span>

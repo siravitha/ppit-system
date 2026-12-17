@@ -144,6 +144,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
   const [resetRunning, setResetRunning] = useState(false);
   const [aiCfg, setAiCfg] = useState({
     ai_enabled: true,
+    ai_provider: 'ollama',
     ai_base_url: 'http://100.125.54.90:11434',
     ai_text_model: 'gemma3:latest',
     ai_fast_model: 'gemma3:latest',
@@ -151,6 +152,10 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     ai_embed_model: 'bge-m3',
     ai_whisper_url: '',
     ai_searxng_url: 'http://100.125.54.90:8888',
+    ai_gemini_base_url: 'https://generativelanguage.googleapis.com/v1beta',
+    ai_gemini_api_key: '',
+    ai_gemini_has_key: false,
+    ai_gemini_model: 'gemini-2.5-flash',
     online: false,
     models: [],
     reindexStatus: { indexedCount: 0, running: false }
@@ -2218,7 +2223,9 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-slate-900">Local AI (MSI DGX — On-Premise)</h2>
+                    <h2 className="text-sm font-bold text-slate-900">
+                      {aiCfg.ai_provider === 'gemini' ? 'Gemini AI API & Local AI (MSI DGX)' : 'Local AI (MSI DGX — On-Premise)'}
+                    </h2>
                     <span
                       className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${
                         aiCfg.online
@@ -2237,10 +2244,19 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       try {
                         const r = await apiRequest('/api/admin/ai-test', {
                           method: 'POST',
-                          body: { ai_base_url: aiCfg.ai_base_url }
+                          body: {
+                            ai_provider: aiCfg.ai_provider,
+                            ai_base_url: aiCfg.ai_base_url,
+                            ai_gemini_base_url: aiCfg.ai_gemini_base_url,
+                            ai_gemini_api_key: aiCfg.ai_gemini_api_key
+                          }
                         });
                         setAiCfg((prev) => ({ ...prev, online: true, models: r.models || [] }));
-                        notify(`เชื่อมต่อ MSI DGX สำเร็จ พบ ${r.models?.length || 0} โมเดล`);
+                        notify(
+                          aiCfg.ai_provider === 'gemini'
+                            ? `เชื่อมต่อ Gemini AI สำเร็จ พบ ${r.models?.length || 0} โมเดล`
+                            : `เชื่อมต่อ MSI DGX สำเร็จ พบ ${r.models?.length || 0} โมเดล`
+                        );
                       } catch (err) {
                         setAiCfg((prev) => ({ ...prev, online: false }));
                         notify(err.message, 'error');
@@ -2250,7 +2266,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer disabled:opacity-60"
                   >
-                    {aiTesting ? 'กำลังทดสอบ...' : 'ทดสอบเชื่อมต่อ DGX'}
+                    {aiTesting ? 'กำลังทดสอบ...' : aiCfg.ai_provider === 'gemini' ? 'ทดสอบเชื่อมต่อ Gemini' : 'ทดสอบเชื่อมต่อ DGX'}
                   </button>
                 </div>
 
@@ -2259,35 +2275,109 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   onSubmit={async (e) => {
                     e.preventDefault();
                     try {
-                      await apiRequest('/api/admin/ai-settings', {
+                      const saved = await apiRequest('/api/admin/ai-settings', {
                         method: 'PUT',
                         body: {
                           ai_enabled: aiCfg.ai_enabled,
+                          ai_provider: aiCfg.ai_provider,
                           ai_base_url: aiCfg.ai_base_url,
                           ai_text_model: aiCfg.ai_text_model,
                           ai_fast_model: aiCfg.ai_fast_model,
                           ai_vision_model: aiCfg.ai_vision_model,
                           ai_embed_model: aiCfg.ai_embed_model,
                           ai_whisper_url: aiCfg.ai_whisper_url,
-                          ai_searxng_url: aiCfg.ai_searxng_url
+                          ai_searxng_url: aiCfg.ai_searxng_url,
+                          ai_gemini_base_url: aiCfg.ai_gemini_base_url,
+                          ai_gemini_api_key: aiCfg.ai_gemini_api_key,
+                          ai_gemini_model: aiCfg.ai_gemini_model
                         }
                       });
-                      notify('บันทึกการตั้งค่า Local AI (MSI DGX) เรียบร้อยแล้ว');
+                      setAiCfg((prev) => ({
+                        ...prev,
+                        ...saved,
+                        ai_gemini_api_key: ''
+                      }));
+                      notify('บันทึกการตั้งค่า AI เรียบร้อยแล้ว');
                     } catch (err) {
                       notify(err.message, 'error');
                     }
                   }}
                   className="space-y-2.5"
                 >
-                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={aiCfg.ai_enabled}
-                      onChange={(e) => setAiCfg({ ...aiCfg, ai_enabled: e.target.checked })}
-                      className="rounded border-slate-300 text-indigo-600"
-                    />
-                    เปิดใช้งาน MSI DGX ช่วยอ่าน PDF สัญญา, ร่างหนังสือ และสรุปก่อนอนุมัติ
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={aiCfg.ai_enabled}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_enabled: e.target.checked })}
+                        className="rounded border-slate-300 text-indigo-600"
+                      />
+                      เปิดใช้งาน AI Assistant ช่วยตอบคำถาม วิเคราะห์ และสรุปข้อมูล
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium text-slate-600">ผู้ให้บริการ AI Assistant:</span>
+                      <select
+                        value={aiCfg.ai_provider || 'ollama'}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_provider: e.target.value, online: false })}
+                        className="px-2.5 py-1 text-xs rounded-xl border border-slate-300 bg-white font-semibold text-slate-800"
+                      >
+                        <option value="ollama">Local AI (MSI DGX / Ollama)</option>
+                        <option value="gemini">Gemini AI API (Google / Custom URL)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Gemini AI API Configuration */}
+                  <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-indigo-900">ตั้งค่า Gemini AI API</div>
+                      {aiCfg.ai_gemini_has_key && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                          บันทึก API Key แล้ว
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Gemini API URL</label>
+                        <input
+                          type="text"
+                          value={aiCfg.ai_gemini_base_url || ''}
+                          onChange={(e) => setAiCfg({ ...aiCfg, ai_gemini_base_url: e.target.value })}
+                          placeholder="https://generativelanguage.googleapis.com/v1beta"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Gemini API Key</label>
+                        <input
+                          type="password"
+                          value={aiCfg.ai_gemini_api_key || ''}
+                          onChange={(e) => setAiCfg({ ...aiCfg, ai_gemini_api_key: e.target.value })}
+                          placeholder={aiCfg.ai_gemini_has_key ? 'บันทึกไว้แล้ว (เว้นว่างหากไม่เปลี่ยน)' : 'AIza...'}
+                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดล Gemini</label>
+                        <input
+                          type="text"
+                          list="gemini-model-presets"
+                          value={aiCfg.ai_gemini_model || 'gemini-2.5-flash'}
+                          onChange={(e) => setAiCfg({ ...aiCfg, ai_gemini_model: e.target.value })}
+                          placeholder="gemini-2.5-flash"
+                          className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono"
+                        />
+                        <datalist id="gemini-model-presets">
+                          <option value="gemini-2.5-flash" />
+                          <option value="gemini-2.5-pro" />
+                          <option value="gemini-2.0-flash" />
+                          {aiCfg.ai_provider === 'gemini' &&
+                            (aiCfg.models || []).map((m) => <option key={m.name} value={m.name} />)}
+                        </datalist>
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     <div>
