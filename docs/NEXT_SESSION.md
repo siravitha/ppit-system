@@ -4,6 +4,11 @@
 
 # เริ่มงานรอบถัดไป
 
+## 2026-12-17 14:58 เวลาไทย · Cutover รุ่น 20261217-r5
+
+- แพ็กเกจ `20261217-r5` (แก้ `fetchSalePartners is not defined` ใน [App.jsx](../client/src/App.jsx) + รวมงานแยก `ppit-sale.db` + ภาษีขาย/ซื้อ + `r25-r31`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r5`
+
 ## 2026-12-17 14:55 เวลาไทย · Cutover รุ่น 20261217-r4
 
 - แพ็กเกจ `20261217-r4` (แก้ `sale_partner_aliases` + รวมงานแยก `ppit-sale.db` + ภาษีขาย/ซื้อ + `r25-r31`) ผ่าน `install-release.cjs --test` บน VM ครบ **`36/36`** แล้ว
