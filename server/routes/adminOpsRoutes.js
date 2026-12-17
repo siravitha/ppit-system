@@ -147,6 +147,14 @@ const RESET_CATEGORY_META = [
     description: 'ข้อมูลสาขา คลังสินค้า ยอดสต็อกคงเหลือรายคลัง และแบบพิมพ์/ฟอร์มเอกสารที่กำหนดเอง',
     tables: ['branches', 'warehouses', 'print_templates'],
     uploadSubdir: null
+  },
+  {
+    key: 'sale_partners',
+    group: 'PPIT Sale — ลูกค้า & คู่ค้า',
+    label: 'ฐานข้อมูลลูกค้า & คู่ค้า (PPIT Sale)',
+    description: 'รายชื่อลูกค้า/ผู้ขาย ผู้ติดต่อ และชื่อเรียกแทนของ PPIT Sale ใน ppit-sale.db (ไม่กระทบ PPIT Doc)',
+    tables: ['sale_partners', 'sale_partner_contacts', 'sale_partner_aliases'],
+    uploadSubdir: null
   }
 ];
 
@@ -159,7 +167,8 @@ const RESET_ALL_SALE_EXPANDED = [
   'sale_documents',
   'projects',
   'products',
-  'sale_branches_templates'
+  'sale_branches_templates',
+  'sale_partners'
 ];
 const RESET_ALL_EXPANDED = [
   'accounting',
@@ -173,6 +182,7 @@ const RESET_ALL_EXPANDED = [
   'incoming',
   'egp',
   'products',
+  'sale_partners',
   'partners',
   'employees',
   'activity_logs'
@@ -592,6 +602,19 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
               seqTables.add(tbl);
             }
             cleared.sale_branches_templates = sbtCount;
+          } else if (key === 'sale_partners') {
+            const spCount = countRows('sale_partners');
+            db.exec(`UPDATE sale_documents SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE purchase_documents SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE projects SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`UPDATE goods_receipts SET sale_partner_id = NULL WHERE sale_partner_id IS NOT NULL`);
+            db.exec(`DELETE FROM sale_partner_aliases`);
+            db.exec(`DELETE FROM sale_partner_contacts`);
+            db.exec(`DELETE FROM sale_partners`);
+            for (const tbl of ['sale_partner_aliases', 'sale_partner_contacts', 'sale_partners']) {
+              seqTables.add(tbl);
+            }
+            cleared.sale_partners = spCount;
           } else if (key === 'contracts') {
             const cCount = countRows('contracts');
             db.exec(`UPDATE outgoing_documents SET reference_contract_id = NULL WHERE reference_contract_id IS NOT NULL`);

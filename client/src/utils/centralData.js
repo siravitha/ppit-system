@@ -301,6 +301,11 @@ export function fetchCentralPartners({ activeOnly = true, force = false } = {}) 
   return cachedFetch(`PARTNERS:${activeOnly ? 'active' : 'all'}`, `/api/partners${qs}`, (r) => r.data || [], force);
 }
 
+export function fetchSalePartners({ activeOnly = true, force = false } = {}) {
+  const qs = activeOnly ? '?active_only=1' : '';
+  return cachedFetch(`SALE_PARTNERS:${activeOnly ? 'active' : 'all'}`, `/api/sale/partners${qs}`, (r) => r.data || [], force);
+}
+
 export function fetchCentralEmployees({ activeOnly = true, force = false } = {}) {
   const qs = activeOnly ? '?active=1' : '';
   return cachedFetch(`EMPLOYEES:${activeOnly ? 'active' : 'all'}`, `/api/employees${qs}`, (r) => r.data || [], force);

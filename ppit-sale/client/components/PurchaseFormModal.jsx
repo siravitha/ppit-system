@@ -187,13 +187,14 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
 
   function handleSelectPartner(p) {
     if (!p) {
-      setForm((prev) => ({ ...prev, partner_id: '' }));
+      setForm((prev) => ({ ...prev, partner_id: '', sale_partner_id: '' }));
       return;
     }
     const tax = String(p.tax_id || '').replace(/\D/g, '');
     setForm((prev) => ({
       ...prev,
-      partner_id: String(p.id),
+      partner_id: '',
+      sale_partner_id: String(p.id),
       vendor_name: p.name || prev.vendor_name,
       vendor_tax_id: p.tax_id || '',
       vendor_branch: p.branch_code || 'สำนักงานใหญ่',
@@ -363,7 +364,8 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
               <PartnerPicker
-                selectedPartnerId={form.partner_id}
+                apiBase="/api/sale/partners"
+                selectedPartnerId={form.sale_partner_id || form.partner_id}
                 textValue={form.vendor_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, vendor_name: v }))}
                 onSelectPartner={handleSelectPartner}

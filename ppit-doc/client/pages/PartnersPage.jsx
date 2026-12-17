@@ -128,9 +128,12 @@ const EMPTY_FORM = {
   contacts: []
 };
 
-export default function PartnersPage({ currentUser, notify }) {
+export default function PartnersPage({ currentUser, notify, apiBase = '/api/partners' }) {
+  const isSalePartners = apiBase === '/api/sale/partners';
   const isAdmin = currentUser?.role === 'admin';
-  const canWrite = hasPerm(currentUser, 'can_write_docs');
+  const canWrite = isSalePartners
+    ? hasPerm(currentUser, 'can_write_sale') || hasPerm(currentUser, 'can_write_docs')
+    : hasPerm(currentUser, 'can_write_docs');
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
   const [partners, setPartners] = useState([]);
@@ -175,7 +178,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setDupOpen(true);
     setDupLoading(true);
     try {
-      const res = await apiRequest('/api/partners/duplicates');
+      const res = await apiRequest(`${apiBase}/duplicates`);
       setDupPairs(res.data || []);
     } catch (err) {
       notify(err.message, 'error');
@@ -194,10 +197,10 @@ export default function PartnersPage({ currentUser, notify }) {
       return;
     }
     try {
-      await apiRequest(`/api/partners/${keep.id}/merge`, { method: 'POST', body: { drop_id: drop.id } });
+      await apiRequest(`${apiBase}/${keep.id}/merge`, { method: 'POST', body: { drop_id: drop.id } });
       notify('รวมรายการคู่ค้าเรียบร้อยแล้ว');
       notifyCentralUpdate('PARTNERS');
-      const res = await apiRequest('/api/partners/duplicates');
+      const res = await apiRequest(`${apiBase}/duplicates`);
       setDupPairs(res.data || []);
       loadData();
     } catch (err) {
@@ -215,8 +218,8 @@ export default function PartnersPage({ currentUser, notify }) {
       if (activeOnly) qs.set('active_only', '1');
 
       const [listRes, sumRes] = await Promise.all([
-        apiRequest(`/api/partners?${qs.toString()}`),
-        apiRequest('/api/partners/summary')
+        apiRequest(`${apiBase}?${qs.toString()}`),
+        apiRequest(`${apiBase}/summary`)
       ]);
       setPartners(listRes.data || []);
       if (sumRes.summary) setSummary(sumRes.summary);
@@ -234,7 +237,7 @@ export default function PartnersPage({ currentUser, notify }) {
 
   async function fetchNextCode(sector) {
     try {
-      const res = await apiRequest(`/api/partners/next-code?sector=${sector}`);
+      const res = await apiRequest(`${apiBase}/next-code?sector=${sector}`);
       return res.partner_code || '';
     } catch {
       return '';
@@ -337,7 +340,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setTaxLookupBusy(false);
     setTaxLookupInfo(null);
     try {
-      const res = await apiRequest(`/api/partners/${row.id}`);
+      const res = await apiRequest(`${apiBase}/${row.id}`);
       const d = res.data || row;
       const hasStructured = Boolean(
         d.address_line ||
@@ -409,7 +412,7 @@ export default function PartnersPage({ currentUser, notify }) {
     setDetailPartner(row);
     setDetailLoading(true);
     try {
-      const res = await apiRequest(`/api/partners/${row.id}`);
+      const res = await apiRequest(`${apiBase}/${row.id}`);
       setDetailPartner(res.data);
     } catch (err) {
       notify(err.message, 'error');
@@ -422,7 +425,7 @@ export default function PartnersPage({ currentUser, notify }) {
     if (!partner?.id) return;
     setSyncingDbdId(partner.id);
     try {
-      const res = await apiRequest(`/api/partners/${partner.id}/sync-dbd`, { method: 'POST', body: {} });
+      const res = await apiRequest(`${apiBase}/${partner.id}/sync-dbd`, { method: 'POST', body: {} });
       if (res.ok && res.data) {
         setDetailPartner((prev) => (prev && prev.id === partner.id ? { ...prev, ...res.data } : res.data));
         notify(res.message || 'อัปเดตข้อมูลล่าสุดจาก DBD เรียบร้อยแล้ว');
@@ -479,10 +482,10 @@ export default function PartnersPage({ currentUser, notify }) {
     setSaving(true);
     try {
       if (editing) {
-        await apiRequest(`/api/partners/${editing.id}`, { method: 'PUT', body: form });
+        await apiRequest(`${apiBase}/${editing.id}`, { method: 'PUT', body: form });
         notify('อัปเดตข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว');
       } else {
-        await apiRequest('/api/partners', { method: 'POST', body: form });
+        await apiRequest(apiBase, { method: 'POST', body: form });
         notify('เพิ่มข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว');
       }
       setModalOpen(false);
@@ -498,7 +501,7 @@ export default function PartnersPage({ currentUser, notify }) {
   async function handleDelete(row) {
     if (!window.confirm(`ยืนยันการลบ "${row.name}" (${row.partner_code}) ออกจากฐานข้อมูล ?`)) return;
     try {
-      await apiRequest(`/api/partners/${row.id}`, { method: 'DELETE' });
+      await apiRequest(`${apiBase}/${row.id}`, { method: 'DELETE' });
       notify('ลบข้อมูลเรียบร้อยแล้ว');
       if (detailPartner?.id === row.id) setDetailPartner(null);
       notifyCentralUpdate('PARTNERS');

@@ -374,6 +374,7 @@ function registerPurchaseTaxRoutes(app) {
       const taxPeriod = String(b.tax_period || '').trim() || (taxInvDate || docDate).slice(0, 7);
       const dueDate = String(b.due_date || '').trim() || docDate;
       const partnerId = resolveValidPartnerId(b.partner_id);
+      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
       const projectId = b.project_id ? parseInt(b.project_id, 10) || null : null;
       let contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
       if (!contractId && projectId) {
@@ -423,13 +424,13 @@ function registerPurchaseTaxRoutes(app) {
           .prepare(
             `INSERT INTO purchase_documents (
               doc_type, doc_number, doc_date, due_date, tax_invoice_no, tax_invoice_date, tax_period, status, approval_status,
-              partner_id, vendor_name, vendor_tax_id, vendor_branch, vendor_address,
+              partner_id, sale_partner_id, vendor_name, vendor_tax_id, vendor_branch, vendor_address,
               contract_id, project_id, source_po_id, expense_category, account_code, subject,
               vat_mode, vat_rate, subtotal, discount_amount, price_before_vat, vat_amount, grand_total,
               wht_form_type, wht_income_type, wht_rate, wht_amount, retention_rate, retention_amount, net_payable, paid_amount, balance_due,
               payment_date, payment_method, bank_name, payment_ref, wht_cert_no,
               attachment_path, attachment_name, ai_extracted_json, notes, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             docType,
@@ -442,6 +443,7 @@ function registerPurchaseTaxRoutes(app) {
             status,
             approvalStatus,
             partnerId,
+            salePartnerId,
             vendorName,
             String(b.vendor_tax_id || '').trim(),
             String(b.vendor_branch || 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่',
@@ -599,6 +601,12 @@ function registerPurchaseTaxRoutes(app) {
           : b.partner_id !== undefined
           ? resolveValidPartnerId(b.partner_id)
           : ex.partner_id;
+      const salePartnerId =
+        b.sale_partner_id === '' || b.sale_partner_id === null
+          ? null
+          : b.sale_partner_id !== undefined
+          ? parseInt(b.sale_partner_id, 10) || null
+          : ex.sale_partner_id;
       const projectId =
         b.project_id === '' || b.project_id === null
           ? null
@@ -619,7 +627,7 @@ function registerPurchaseTaxRoutes(app) {
         db.prepare(
           `UPDATE purchase_documents
            SET doc_date = ?, due_date = ?, tax_invoice_no = ?, tax_invoice_date = ?, tax_period = ?, status = ?, approval_status = ?,
-               partner_id = ?, vendor_name = ?, vendor_tax_id = ?, vendor_branch = ?, vendor_address = ?,
+               partner_id = ?, sale_partner_id = ?, vendor_name = ?, vendor_tax_id = ?, vendor_branch = ?, vendor_address = ?,
                contract_id = ?, project_id = ?, expense_category = ?, account_code = ?, subject = ?,
                vat_mode = ?, vat_rate = ?, subtotal = ?, discount_amount = ?, price_before_vat = ?,
                vat_amount = ?, grand_total = ?, wht_form_type = ?, wht_income_type = ?,
@@ -635,6 +643,7 @@ function registerPurchaseTaxRoutes(app) {
           nextStatus,
           nextApprovalStatus,
           partnerId,
+          salePartnerId,
           vendorName,
           String(b.vendor_tax_id ?? ex.vendor_tax_id).trim(),
           String(b.vendor_branch ?? ex.vendor_branch).trim() || 'สำนักงานใหญ่',
@@ -1402,7 +1411,7 @@ function registerPurchaseTaxRoutes(app) {
         `SELECT id, doc_type, doc_number, doc_date, customer_name, customer_tax_id, customer_branch,
                 price_before_vat, vat_amount, grand_total, vat_mode, status
          FROM sale_documents
-         WHERE doc_type IN ('IV', 'TX', 'CN', 'DN')
+         WHERE (doc_type IN ('TX', 'CN', 'DN') OR (doc_type = 'RC' AND is_cash_sale = 1))
            AND status NOT IN ('ร่าง', 'ยกเลิก')
            AND substr(doc_date, 1, 7) = ?
            AND vat_mode != 'none'
@@ -1429,6 +1438,7 @@ function registerPurchaseTaxRoutes(app) {
            AND (tax_period = ? OR (tax_period = '' AND substr(doc_date, 1, 7) = ?))
            AND vat_mode != 'none'
            AND vat_amount > 0
+           AND TRIM(COALESCE(tax_invoice_no, '')) != ''
          ORDER BY COALESCE(NULLIF(tax_invoice_date, ''), doc_date) ASC, id ASC`
       )
       .all(p, p)

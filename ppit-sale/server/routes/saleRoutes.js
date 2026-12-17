@@ -1384,6 +1384,7 @@ function registerSaleRoutes(app) {
       const creditDays = Math.max(0, parseInt(b.credit_days ?? 30, 10) || 0);
       const dueDate = String(b.due_date || '').trim() || addDaysYmd(docDate, creditDays);
       const partnerId = resolveValidPartnerId(b.partner_id);
+      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
       const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
       const installmentId = b.installment_id ? parseInt(b.installment_id, 10) || null : null;
       const projectId = b.project_id ? parseInt(b.project_id, 10) || null : null;
@@ -1416,7 +1417,7 @@ function registerSaleRoutes(app) {
           .prepare(
             `INSERT INTO sale_documents (
               doc_type, doc_number, doc_date, due_date, credit_days, status, approval_status,
-              partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
+              partner_id, sale_partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
               customer_contact, customer_phone, customer_email,
               contract_id, installment_id, project_id, sales_order_id, source_doc_id, is_cash_sale, reference_no, subject,
               vat_mode, vat_rate, subtotal, discount_type, discount_value, discount_amount,
@@ -1425,7 +1426,7 @@ function registerSaleRoutes(app) {
               net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
               billing_mode, contract_months, billing_cycle, rental_start_date, rental_end_date, monthly_subtotal, onetime_subtotal,
               salesperson_id, approver_id, terms_text, notes, internal_notes, reason_text, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             docType,
@@ -1436,6 +1437,7 @@ function registerSaleRoutes(app) {
             status,
             approvalStatus,
             partnerId,
+            salePartnerId,
             customerName,
             String(b.customer_tax_id || '').trim(),
             String(b.customer_branch || 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่',
@@ -1698,6 +1700,12 @@ function registerSaleRoutes(app) {
           : b.partner_id !== undefined
           ? resolveValidPartnerId(b.partner_id)
           : ex.partner_id;
+      const salePartnerId =
+        b.sale_partner_id === '' || b.sale_partner_id === null
+          ? null
+          : b.sale_partner_id !== undefined
+          ? parseInt(b.sale_partner_id, 10) || null
+          : ex.sale_partner_id;
       const contractId =
         b.contract_id === '' || b.contract_id === null
           ? null
@@ -1735,7 +1743,7 @@ function registerSaleRoutes(app) {
         db.prepare(
           `UPDATE sale_documents
            SET doc_date = ?, due_date = ?, credit_days = ?, status = ?,
-               partner_id = ?, customer_name = ?, customer_tax_id = ?, customer_branch = ?, customer_address = ?,
+               partner_id = ?, sale_partner_id = ?, customer_name = ?, customer_tax_id = ?, customer_branch = ?, customer_address = ?,
                customer_contact = ?, customer_phone = ?, customer_email = ?,
                contract_id = ?, installment_id = ?, reference_no = ?, subject = ?,
                vat_mode = ?, vat_rate = ?, subtotal = ?, discount_type = ?, discount_value = ?, discount_amount = ?,
@@ -1752,6 +1760,7 @@ function registerSaleRoutes(app) {
           creditDays,
           nextStatus,
           partnerId,
+          salePartnerId,
           customerName,
           String(b.customer_tax_id ?? ex.customer_tax_id).trim(),
           String(b.customer_branch ?? ex.customer_branch).trim() || 'สำนักงานใหญ่',

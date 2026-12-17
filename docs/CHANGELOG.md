@@ -1,5 +1,24 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-17 (r3) · แยกฐานข้อมูลลูกค้า & คู่ค้าของ PPIT Sale ลง `ppit-sale.db`
+
+- **แยกตารางใน `ppit-sale.db`**: เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` และคอลัมน์ `sale_partner_id` ใน [db.js](../server/db.js) + [workspaceDatabases.js](../server/workspaceDatabases.js)
+- **API & UI เฉพาะ PPIT Sale**: สร้าง [salePartnersRoutes.js](../ppit-sale/server/routes/salePartnersRoutes.js) (`/api/sale/partners`) และปรับ `PartnerPicker`, `PartnersPage`, `SaleDocFormModal`, `PurchaseFormModal`, `FlowAccountImport` ให้ฝั่ง Sale ใช้ `ppit-sale.db` เท่านั้น
+- **ล้างข้อมูลระบบ Sale**: เพิ่มหมวด `sale_partners` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) และรวมใน `all_sale` / `sale_factory_reset` (ล้างเฉพาะ `ppit-sale.db` ไม่แตะ `ppit-doc.db`)
+- **Verification (`20261217-r3`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-17 (r2) · ปรับภาษีซื้อ (ภ.พ.30) และ GL ให้รองรับใบกำกับภาษีซื้อ
+
+- **ผังบัญชี**: เพิ่ม `17103 ภาษีซื้อยังไม่ถึงกำหนด / รอใบกำกับภาษี` ใน [db.js](../server/db.js)
+- **สมุดรายวัน GL & รายงานภาษีซื้อ (ภ.พ.30)**: ปรับ [accountingEngine.js](../server/accountingEngine.js) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้เฉพาะบิลซื้อ (`EXP`/`AP`/`EXP_CN`) ที่กรอก `tax_invoice_no` แล้วเท่านั้นเข้าบัญชี `17101` และรายงานภาษีซื้อ ภ.พ.30 (ส่วนที่ยังไม่มีเลขที่ใบกำกับภาษีพักที่ `17103`)
+- **Verification (`20261217-r2`)**: อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-17 · ปรับภาษีขาย (ภ.พ.30) และ GL ตามหลักสรรพากร (ไม่นำ IV มาตั้งภาษีขาย)
+
+- **ผังบัญชี**: เพิ่ม `27103 ภาษีขายยังไม่ถึงกำหนด` ใน [db.js](../server/db.js)
+- **สมุดรายวัน GL**: ปรับ [accountingEngine.js](../server/accountingEngine.js) ให้ `IV` พัก VAT ไว้ที่ `27103` และโอนเป็น `27101 ภาษีขาย` เมื่อออก `TX`
+- **รายงานภาษีขาย (ภ.พ.30)**: ปรับ `queryVatPeriod` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้ดึงเฉพาะ `TX`, `CN`, `DN` และ `RC` ขายสด (ตัด `IV` ออกเพื่อไม่ให้ภาษีขายเบิ้ล)
+
 ## 2026-12-16 (r31) · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) พร้อมยืนยัน 2 ชั้น
 
 - **Sale Factory Reset API**: เพิ่ม `targets: ['sale_factory_reset']` ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) บังคับ `confirm === 'RESET SALE'` เพื่อล้างครบทั้ง 8 หมวดของ PPIT Sale + ตั้งค่าเฉพาะของ Sale (`company_bank_accounts`, `sale_menu_visibility`, `product_master_options`, `system_master_options`) โดยไม่กระทบ PPIT Doc และ PPIT e-GP

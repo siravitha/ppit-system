@@ -4009,7 +4009,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     className="mt-0.5 rounded border-rose-400 text-rose-700"
                   />
                   <span className="font-semibold">
-                    ฉันเข้าใจและยืนยันว่าจะล้างข้อมูลและตั้งค่าของ PPIT Sale ทั้งหมดทุกฟังก์ชัน (บัญชีธนาคารบริษัท, เมนู, ตัวเลือก Dropdown, สินค้า, เอกสาร, คลัง, บัญชี — ไม่กระทบ PPIT Doc และ PPIT e-GP)
+                    ฉันเข้าใจและยืนยันว่าจะล้างข้อมูลและตั้งค่าของ PPIT Sale ทั้งหมดทุกฟังก์ชันใน ppit-sale.db (ลูกค้า/คู่ค้า Sale, บัญชีธนาคารบริษัท, เมนู, ตัวเลือก Dropdown, สินค้า, เอกสาร, คลัง, บัญชี — ไม่กระทบ PPIT Doc และ PPIT e-GP)
                   </span>
                 </label>
               )}

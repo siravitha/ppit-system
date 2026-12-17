@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, ChevronDown, MapPin, Phone, UserCheck, X } from 'lucide-react';
 import { apiRequest } from '../api';
 import { formatThaiAddress } from '../utils/address';
-import { fetchCentralPartners, subscribeCentralUpdate } from '../utils/centralData';
+import { fetchCentralPartners, fetchSalePartners, subscribeCentralUpdate } from '../utils/centralData';
 
 export function buildPartnerFullAddress(p = {}, multiline = false) {
   if (!p) return '';
@@ -47,6 +47,7 @@ export default function PartnerPicker({
   onTextChange,
   onSelectPartner,
   onSelectContact,
+  apiBase = null,
   label = 'หน่วยงาน / คู่ค้า',
   placeholder = 'พิมพ์ชื่อ รหัสคู่ค้า หรือจังหวัด เพื่อค้นหา...',
   required = false,
@@ -60,13 +61,21 @@ export default function PartnerPicker({
   const [selectedDetail, setSelectedDetail] = useState(null);
   const wrapRef = useRef(null);
 
+  const resolvedApiBase =
+    apiBase ||
+    (typeof window !== 'undefined' && (window.location.pathname.startsWith('/sale') || document.body.dataset.ppitWorkspace === 'sale')
+      ? '/api/sale/partners'
+      : '/api/partners');
+  const isSalePartners = resolvedApiBase === '/api/sale/partners';
+
   const partners = externalPartners ?? internalPartners;
 
   useEffect(() => {
     if (externalPartners !== null) return undefined;
     let active = true;
     const load = (force = false) => {
-      fetchCentralPartners({ activeOnly: true, force })
+      const fetcher = isSalePartners ? fetchSalePartners : fetchCentralPartners;
+      fetcher({ activeOnly: true, force })
         .then((list) => {
           if (active) setInternalPartners(list);
         })
@@ -78,7 +87,7 @@ export default function PartnerPicker({
       active = false;
       unsub();
     };
-  }, [externalPartners]);
+  }, [externalPartners, isSalePartners]);
 
   useEffect(() => {
     const handleOutside = (e) => {
@@ -105,7 +114,7 @@ export default function PartnerPicker({
     const sid = String(selectedPartnerId);
     let active = true;
     const loadDetail = () => {
-      apiRequest(`/api/partners/${sid}`)
+      apiRequest(`${resolvedApiBase}/${sid}`)
         .then((res) => {
           if (active && res?.data) setSelectedDetail(res.data);
         })
@@ -154,7 +163,7 @@ export default function PartnerPicker({
     setSearch('');
     let full = partner;
     try {
-      const res = await apiRequest(`/api/partners/${partner.id}`);
+      const res = await apiRequest(`${resolvedApiBase}/${partner.id}`);
       if (res?.data) {
         full = res.data;
         setSelectedDetail(full);

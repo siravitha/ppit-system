@@ -60,6 +60,7 @@ import {
   parseSaleMenuVisibility,
   subscribeCentralUpdate,
   fetchCentralPartners,
+  fetchSalePartners,
   fetchCentralEmployees,
   fetchCentralProducts,
   fetchCentralSettings
@@ -556,8 +557,12 @@ export default function App() {
         .catch(() => {});
     };
     const refreshCentralCounts = (force = false) => {
+      if (typeof document !== 'undefined') {
+        document.body.dataset.ppitWorkspace = workspaceMode || '';
+      }
       if (hasPerm(user, 'page_partners')) {
-        fetchCentralPartners({ activeOnly: true, force })
+        const partnerFetcher = workspaceMode === 'sale' ? fetchSalePartners : fetchCentralPartners;
+        partnerFetcher({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, partners: list.length })))
           .catch(() => {});
       }
@@ -2008,6 +2013,7 @@ export default function App() {
               <PartnersPage
                 currentUser={user}
                 notify={notify}
+                apiBase={workspaceMode === 'sale' ? '/api/sale/partners' : '/api/partners'}
                 onOpenContract={handleOpenContractFromAlert}
               />
             )}

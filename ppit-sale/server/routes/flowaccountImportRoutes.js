@@ -485,7 +485,7 @@ function analyzeParsedData(parsedFiles) {
   const existingPurchaseDocs = new Set(db.prepare(`SELECT doc_number FROM purchase_documents`).all().map((r) => r.doc_number));
   const existingCoa = new Set(db.prepare(`SELECT code FROM chart_of_accounts`).all().map((r) => r.code));
   const existingPartners = new Map(
-    db.prepare(`SELECT id, name FROM partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
+    db.prepare(`SELECT id, name FROM sale_partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
   );
 
   const newCoaMap = new Map();
@@ -717,18 +717,27 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
           if (info.changes > 0) imported.coa_created++;
         }
 
-        // 2. Auto-create missing partners and build lookup map
+        // 2. Auto-create missing sale_partners in ppit-sale.db and build lookup map
         const partnerIdByName = new Map(
-          db.prepare(`SELECT id, name FROM partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
+          db.prepare(`SELECT id, name FROM sale_partners`).all().map((r) => [String(r.name || '').trim().toLowerCase(), r.id])
         );
         const insertPartner = db.prepare(
-          `INSERT INTO partners (partner_code, sector, partner_role, name, branch_code, created_by)
+          `INSERT INTO sale_partners (partner_code, sector, partner_role, name, branch_code, created_by)
            VALUES (?, 'private', ?, ?, 'สำนักงานใหญ่', ?)`
         );
+        const existingCodes = new Set(
+          db.prepare(`SELECT partner_code FROM sale_partners WHERE partner_code LIKE 'PRV-%'`).all().map((r) => r.partner_code)
+        );
+        let maxPrv = 0;
+        for (const c of existingCodes) {
+          const m = String(c || '').match(/^PRV-(\d+)$/);
+          if (m) maxPrv = Math.max(maxPrv, parseInt(m[1], 10));
+        }
         for (const p of analysis.newPartners) {
           const key = p.name.trim().toLowerCase();
           if (partnerIdByName.has(key)) continue;
-          const pCode = generateNextPartnerCode('private');
+          maxPrv += 1;
+          const pCode = `PRV-${String(maxPrv).padStart(4, '0')}`;
           const info = insertPartner.run(pCode, p.role || 'both', p.name.trim(), req.user?.id || null);
           partnerIdByName.set(key, info.lastInsertRowid);
           imported.partners_created++;
@@ -765,9 +774,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
             const entryId = resEntry.lastInsertRowid;
             imported.journal_entries++;
             for (const ln of e.lines) {
-              const pKey = String(ln.contact_name || '').trim().toLowerCase();
-              const partnerId = pKey ? (partnerIdByName.get(pKey) || null) : null;
-              insertLine.run(entryId, ln.line_no, ln.account_code, ln.description || '', ln.debit, ln.credit, partnerId);
+              insertLine.run(entryId, ln.line_no, ln.account_code, ln.description || '', ln.debit, ln.credit, null);
               imported.journal_lines++;
             }
           }
@@ -777,7 +784,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         const checkSaleDoc = db.prepare(`SELECT id FROM sale_documents WHERE doc_number = ?`);
         const insertSaleDoc = db.prepare(
           `INSERT INTO sale_documents (
-             doc_type, doc_number, doc_date, due_date, status, partner_id,
+             doc_type, doc_number, doc_date, due_date, status, sale_partner_id,
              customer_name, customer_branch, reference_no, subject,
              vat_mode, vat_rate, subtotal, price_before_vat, vat_amount,
              grand_total, net_receivable, paid_amount, balance_due, notes, created_by
@@ -826,7 +833,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
         const checkPurchaseDoc = db.prepare(`SELECT id FROM purchase_documents WHERE doc_number = ?`);
         const insertPurchaseDoc = db.prepare(
           `INSERT INTO purchase_documents (
-             doc_type, doc_number, doc_date, due_date, tax_invoice_no, status, partner_id,
+             doc_type, doc_number, doc_date, due_date, tax_invoice_no, status, sale_partner_id,
              vendor_name, vendor_branch, subject, vat_mode, vat_rate,
              subtotal, price_before_vat, vat_amount, grand_total, net_payable,
              paid_amount, balance_due, notes, created_by

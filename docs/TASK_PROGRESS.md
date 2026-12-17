@@ -1,5 +1,29 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-17 14:32 เวลาไทย · แยกฐานข้อมูลลูกค้า & คู่ค้า PPIT Sale ลง `ppit-sale.db` (`20261217-r3`)
+
+- [x] เพิ่ม `sale_partners`, `sale_partner_contacts`, `sale_partner_aliases` และ `sale_partner_id` ใน [db.js](../server/db.js) + [workspaceDatabases.js](../server/workspaceDatabases.js)
+- [x] สร้าง `/api/sale/partners` ([salePartnersRoutes.js](../ppit-sale/server/routes/salePartnersRoutes.js)) และเชื่อม `FlowAccountImport`, `SaleDocFormModal`, `PurchaseFormModal`, `PartnerPicker`, `PartnersPage`
+- [x] เพิ่ม `sale_partners` ใน `RESET_CATEGORY_META` + `RESET_ALL_SALE_EXPANDED` ([adminOpsRoutes.js](../server/routes/adminOpsRoutes.js))
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM (`20261217-r3`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r3`
+
+## 2026-12-17 14:23 เวลาไทย · ปรับภาษีซื้อ (ภ.พ.30) และ GL ตามหลักใบกำกับภาษี (`20261217-r2`)
+
+- [x] เพิ่มบัญชี `17103 ภาษีซื้อยังไม่ถึงกำหนด / รอใบกำกับภาษี` ใน [db.js](../server/db.js)
+- [x] ปรับ `autoPostPurchaseDocument` ใน [accountingEngine.js](../server/accountingEngine.js) และ `queryVatPeriod` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้กรองด้วย `tax_invoice_no`
+- [x] อัปเดต [api.test.js](../tests/api.test.js) และรัน `install-release.cjs --test` บน VM (`20261217-r2`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r2`
+
+## 2026-12-17 14:10 เวลาไทย · ปรับภาษีขาย (ภ.พ.30) และ GL ตามแนวทางที่ 1 (`20261217-r1`)
+
+- [x] เพิ่มบัญชี `27103 ภาษีขายยังไม่ถึงกำหนด` ใน [db.js](../server/db.js)
+- [x] ปรับ GL `autoPostSaleDocument` ใน [accountingEngine.js](../server/accountingEngine.js) (`IV -> 27103`, `TX -> 27101`)
+- [x] ปรับ `queryVatPeriod` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) ให้ใช้เฉพาะ `TX`, `CN`, `DN`, `RC` ขายสด
+- [x] อัปเดต [api.test.js](../tests/api.test.js), ตรวจ `node --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261217-r1`
+- [x] อัปโหลดขึ้น VM และรัน `install-release.cjs --test` (`20261217-r1`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r1`
+
 ## 2026-12-16 19:38 เวลาไทย · เพิ่มปุ่ม Factory Reset (ล้างทุกอย่างของ PPIT Sale) (`20261216-r31`)
 
 - [x] เพิ่ม `sale_factory_reset` (บังคับ `RESET SALE`) ใน [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) ล้างทั้ง 8 หมวดของ Sale + ตั้งค่าเฉพาะของ Sale

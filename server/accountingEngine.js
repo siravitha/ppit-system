@@ -141,11 +141,40 @@ function autoPostSaleDocument(docId, user = null) {
   if ((!['IV', 'TX', 'CN', 'DN'].includes(doc.doc_type) && !isCashReceipt) || doc.status === 'ร่าง' || doc.status === 'ยกเลิก') {
     return null;
   }
-  // Prevent double-posting AR & Revenue when TX is converted directly from an active IV that already posted AR/Revenue
+  // Prevent double-posting AR & Revenue when TX is converted directly from an active IV that already posted AR/Revenue.
+  // Instead, reclassify Deferred Output VAT (27103) -> Output VAT (27101) when TX is issued.
   if (doc.doc_type === 'TX' && doc.source_doc_id) {
     const srcDoc = db.prepare(`SELECT doc_type, status FROM sale_documents WHERE id = ?`).get(doc.source_doc_id);
     if (srcDoc && srcDoc.doc_type === 'IV' && srcDoc.status !== 'ยกเลิก' && srcDoc.status !== 'ร่าง') {
-      return null;
+      const vatAmt = round2(doc.vat_amount);
+      if (vatAmt <= 0) return null;
+      return postJournalEntry({
+        entryDate: doc.doc_date,
+        journalType: 'SJ',
+        description: `โอนรับรู้ภาษีขาย ${doc.doc_number} (จากใบแจ้งหนี้)`,
+        sourceType: 'sale_document',
+        sourceId: doc.id,
+        contractId: doc.contract_id,
+        lines: [
+          {
+            account_code: '27103',
+            description: `ล้างภาษีขายยังไม่ถึงกำหนด ${doc.doc_number}`,
+            debit: vatAmt,
+            credit: 0,
+            partner_id: doc.partner_id,
+            contract_id: doc.contract_id
+          },
+          {
+            account_code: '27101',
+            description: `ภาษีขาย ${doc.doc_number}`,
+            debit: 0,
+            credit: vatAmt,
+            partner_id: doc.partner_id,
+            contract_id: doc.contract_id
+          }
+        ],
+        user
+      });
     }
   }
   if (round2(doc.grand_total) <= 0) return null;
@@ -206,9 +235,10 @@ function autoPostSaleDocument(docId, user = null) {
 
   const vatAmt = round2(doc.vat_amount);
   if (vatAmt > 0) {
+    const isDeferredVat = doc.doc_type === 'IV';
     lines.push({
-      account_code: '27101',
-      description: `ภาษีขาย ${doc.doc_number}`,
+      account_code: isDeferredVat ? '27103' : '27101',
+      description: `${isDeferredVat ? 'ภาษีขายยังไม่ถึงกำหนด' : 'ภาษีขาย'} ${doc.doc_number}`,
       debit: isCreditNote ? vatAmt : 0,
       credit: isCreditNote ? 0 : vatAmt,
       partner_id: doc.partner_id,
@@ -365,6 +395,8 @@ function autoPostPurchaseDocument(docId, user = null) {
   if (grandTotal <= 0) return null;
 
   const expCode = resolveCoaCode(doc.account_code || '51111');
+  const hasTaxInvoice = Boolean(String(doc.tax_invoice_no || '').trim());
+  const inputVatAccount = hasTaxInvoice ? '17101' : '17103';
   const lines = [];
 
   if (doc.doc_type === 'EXP_CN') {
@@ -409,8 +441,8 @@ function autoPostPurchaseDocument(docId, user = null) {
     }
     if (vatAmt > 0) {
       lines.push({
-        account_code: '17101',
-        description: `ลดยอดภาษีซื้อ ${doc.tax_invoice_no || doc.doc_number}`,
+        account_code: inputVatAccount,
+        description: `${hasTaxInvoice ? 'ลดยอดภาษีซื้อ' : 'ลดยอดภาษีซื้อรอใบกำกับภาษี'} ${doc.tax_invoice_no || doc.doc_number}`,
         debit: 0,
         credit: vatAmt,
         partner_id: doc.partner_id,
@@ -441,8 +473,8 @@ function autoPostPurchaseDocument(docId, user = null) {
   }
   if (vatAmt > 0) {
     lines.push({
-      account_code: '17101',
-      description: `ภาษีซื้อ ${doc.tax_invoice_no || doc.doc_number}`,
+      account_code: inputVatAccount,
+      description: `${hasTaxInvoice ? 'ภาษีซื้อ' : 'ภาษีซื้อรอใบกำกับภาษี'} ${doc.tax_invoice_no || doc.doc_number}`,
       debit: vatAmt,
       credit: 0,
       partner_id: doc.partner_id,

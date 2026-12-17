@@ -1432,7 +1432,7 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(rstSumRes.status, 200);
     const rstSum = await rstSumRes.json();
     assert.equal(rstSum.ok, true);
-    assert.equal(rstSum.categories.length, 16);
+    assert.equal(rstSum.categories.length, 17);
 
     const rstBadConfirm = await fetch(`${BASE}/api/admin/data-reset`, {
       method: 'POST',
@@ -2300,8 +2300,29 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.ok(paidExp.wht_cert_no.startsWith('WHT-'));
 
     // 4. VAT PP30, WHT PND53, RD Prep & Excel Tax Export
+    const noTaxExpRes = await fetch(`${BASE}/api/purchase/documents`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({
+        doc_type: 'EXP',
+        doc_date: '2026-12-06',
+        vendor_name: 'ร้านค้าไม่มีใบกำกับภาษี',
+        vat_mode: 'exclude',
+        vat_rate: 7,
+        tax_invoice_no: '',
+        items: [{ item_name: 'วัสดุเบ็ดเตล็ด', qty: 1, unit_price: 1000 }]
+      })
+    });
+    assert.equal(noTaxExpRes.status, 201);
+    const noTaxExp = (await noTaxExpRes.json()).data;
+
     const vatRep = await (await fetch(`${BASE}/api/tax/vat-report?period=2026-12`, { headers: h })).json();
     assert.ok(vatRep.pp30.input_vat >= 700);
+    assert.equal((vatRep.sales_vat || []).some((r) => r.doc_type === 'IV'), false, 'IV must not be included in PP30 Output VAT');
+    assert.equal((vatRep.purchase_vat || []).some((r) => r.id === noTaxExp.id), false, 'EXP without tax_invoice_no must not be included in PP30 Input VAT');
+    db.prepare(`DELETE FROM journal_entries WHERE source_type = 'purchase_document' AND source_id = ?`).run(noTaxExp.id);
+    db.prepare(`DELETE FROM purchase_document_items WHERE doc_id = ?`).run(noTaxExp.id);
+    db.prepare(`DELETE FROM purchase_documents WHERE id = ?`).run(noTaxExp.id);
 
     const whtRep = await (await fetch(`${BASE}/api/tax/wht-report?period=2026-12&form=PND53`, { headers: h })).json();
     assert.ok(whtRep.summary.pnd53_wht >= 300);
@@ -3722,7 +3743,7 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.equal(p360Xl.status, 200);
   });
 
-  await t.test('27. System Data Reset (All 16 categories: single, Sale-all & full reset without FK errors)', async () => {
+  await t.test('27. System Data Reset (All 17 categories: single, Sale-all & full reset without FK errors)', async () => {
     const login = await (
       await fetch(`${BASE}/api/auth/login`, {
         method: 'POST',
@@ -3732,13 +3753,13 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     ).json();
     const h = { Authorization: `Bearer ${login.token}`, 'Content-Type': 'application/json' };
 
-    // 1. Summary returns all 16 categories with group metadata
+    // 1. Summary returns all 17 categories with group metadata
     const sumRes = await fetch(`${BASE}/api/admin/data-reset/summary`, { headers: h });
     assert.equal(sumRes.status, 200);
     const sum = await sumRes.json();
     assert.equal(sum.ok, true);
-    assert.equal(sum.categories.length, 16);
-    for (const reqKey of ['sale_documents', 'projects', 'purchase_documents', 'inventory', 'finance', 'accounting', 'egp', 'products', 'sale_branches_templates']) {
+    assert.equal(sum.categories.length, 17);
+    for (const reqKey of ['sale_documents', 'projects', 'purchase_documents', 'inventory', 'finance', 'accounting', 'egp', 'products', 'sale_branches_templates', 'sale_partners']) {
       const cat = sum.categories.find((c) => c.key === reqKey);
       assert.ok(cat && cat.group, `Missing category or group for ${reqKey}`);
     }
@@ -3774,7 +3795,15 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM print_templates`).get().c > 0);
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM chart_of_accounts`).get().c > 0);
 
-    // 4. PPIT Sale full reset ('all_sale') clears Sale branches, warehouses, cost codes & custom templates without touching chart_of_accounts
+    // 4. PPIT Sale full reset ('all_sale') clears Sale partners, branches, warehouses, cost codes & custom templates without touching chart_of_accounts or Doc partners
+    const spRes = await fetch(`${BASE}/api/sale/partners`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ name: 'Sale Isolated Vendor Co.', sector: 'private', partner_role: 'vendor' })
+    });
+    assert.equal(spRes.status, 201);
+    assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM sale_partners`).get().c >= 1);
+
     const saleAllRes = await fetch(`${BASE}/api/admin/data-reset`, {
       method: 'POST',
       headers: h,
@@ -3782,6 +3811,7 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     });
     const saleAllBody = await saleAllRes.json();
     assert.equal(saleAllRes.status, 200, JSON.stringify(saleAllBody));
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM sale_partners`).get().c, 0);
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM project_cost_codes`).get().c, 0);
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM branches`).get().c, 0);
     assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM warehouses`).get().c, 0);

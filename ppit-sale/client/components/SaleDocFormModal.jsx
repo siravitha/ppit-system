@@ -360,7 +360,7 @@ export default function SaleDocFormModal({
 
   function handleSelectPartner(p) {
     if (!p) {
-      setForm((prev) => ({ ...prev, partner_id: '' }));
+      setForm((prev) => ({ ...prev, partner_id: '', sale_partner_id: '' }));
       return;
     }
     if (p.sector === 'government') {
@@ -671,10 +671,16 @@ export default function SaleDocFormModal({
             {/* Customer Block */}
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
               <PartnerPicker
-                selectedPartnerId={form.partner_id}
+                apiBase="/api/sale/partners"
+                selectedPartnerId={form.sale_partner_id || form.partner_id}
                 textValue={form.customer_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, customer_name: v }))}
-                onSelectPartner={handleSelectPartner}
+                onSelectPartner={(p) => {
+                  handleSelectPartner(p);
+                  if (p) {
+                    setForm((prev) => ({ ...prev, sale_partner_id: String(p.id), partner_id: '' }));
+                  }
+                }}
                 onSelectContact={(ct) =>
                   setForm((p) => ({
                     ...p,

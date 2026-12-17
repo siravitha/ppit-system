@@ -1564,6 +1564,7 @@ function normalizeChartOfAccounts() {
       ['17100', 'สินทรัพย์ทางภาษีหมุนเวียน', 'Current Tax Assets', 'asset', 'tax', 'debit', '17000', 1, 1],
       ['17101', 'ภาษีซื้อ', 'Input VAT', 'asset', 'tax', 'debit', '17100', 0, 1],
       ['17102', 'ภาษีเงินได้หัก ณ ที่จ่ายถูกหัก (สินทรัพย์)', 'Withholding Tax Receivable', 'asset', 'tax', 'debit', '17100', 0, 1],
+      ['17103', 'ภาษีซื้อยังไม่ถึงกำหนด / รอใบกำกับภาษี', 'Deferred Input VAT', 'asset', 'tax', 'debit', '17100', 0, 1],
       ['17200', 'สินทรัพย์ภาษีเงินได้รอตัดบัญชี', 'Deferred Tax Assets', 'asset', 'tax', 'debit', '17000', 0, 1],
 
       ['18000', 'ค่าเสื่อมราคา ด้อยค่า และการตีราคา', 'Accumulated Depreciation & Allowance', 'asset', 'contra_asset', 'credit', '10000', 1, 1],
@@ -1608,6 +1609,7 @@ function normalizeChartOfAccounts() {
       ['27100', 'หนี้สินทางภาษีหมุนเวียน', 'Current Tax Liabilities', 'liability', 'tax', 'credit', '27000', 1, 1],
       ['27101', 'ภาษีขาย', 'Output VAT', 'liability', 'tax', 'credit', '27100', 0, 1],
       ['27102', 'ภาษีหัก ณ ที่จ่ายค้างจ่าย (ภ.ง.ด.3/53)', 'Withholding Tax Payable', 'liability', 'tax', 'credit', '27100', 0, 1],
+      ['27103', 'ภาษีขายยังไม่ถึงกำหนด', 'Deferred Output VAT', 'liability', 'tax', 'credit', '27100', 0, 1],
       ['27200', 'หนี้สินภาษีเงินได้รอตัดบัญชี', 'Deferred Tax Liabilities', 'liability', 'tax', 'credit', '27000', 0, 1],
 
       // ==================== 30000 ส่วนของผู้ถือหุ้น/ผู้เป็นหุ้นส่วน ====================
@@ -1723,8 +1725,8 @@ function normalizeChartOfAccounts() {
     // must not turn these into control/folder accounts.
     const autoGlPostableCodes = [
       '11101', '11102', '11120', '11301', '11310', '11320',
-      '11501', '17101', '17102', '18601',
-      '21301', '21310', '21901', '27101', '27102',
+      '11501', '17101', '17102', '17103', '18601',
+      '21301', '21310', '21901', '27101', '27102', '27103',
       '41101', '41201', '49010',
       '51111', '51210', '51211', '52011', '53011', '53050',
       '53151', '53211', '53990', '58010'
@@ -2602,7 +2604,71 @@ function ensureMultiBranchSchema(schema) {
         FOREIGN KEY (transfer_id) REFERENCES stock_transfers(id) ON DELETE CASCADE,
         FOREIGN KEY (product_id) REFERENCES products(id)
       );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_code TEXT UNIQUE NOT NULL,
+        sector TEXT NOT NULL CHECK(sector IN ('government', 'private')) DEFAULT 'government',
+        org_type TEXT DEFAULT '',
+        partner_role TEXT NOT NULL CHECK(partner_role IN ('customer', 'vendor', 'both', 'subcontractor', 'all')) DEFAULT 'customer',
+        name TEXT NOT NULL,
+        short_name TEXT DEFAULT '',
+        tax_id TEXT DEFAULT '',
+        branch_code TEXT DEFAULT 'สำนักงานใหญ่',
+        dept_code TEXT DEFAULT '',
+        address TEXT DEFAULT '',
+        province TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        website TEXT DEFAULT '',
+        credit_term_days INTEGER DEFAULT 30,
+        payment_method TEXT DEFAULT '',
+        bank_name TEXT DEFAULT '',
+        bank_account_no TEXT DEFAULT '',
+        bank_account_name TEXT DEFAULT '',
+        contact_name TEXT DEFAULT '',
+        contact_position TEXT DEFAULT '',
+        contact_phone TEXT DEFAULT '',
+        contact_email TEXT DEFAULT '',
+        contact_line TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        is_active INTEGER DEFAULT 1,
+        created_by INTEGER,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_id INTEGER NOT NULL,
+        full_name TEXT NOT NULL,
+        position TEXT DEFAULT '',
+        department TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        line_id TEXT DEFAULT '',
+        is_primary INTEGER DEFAULT 0,
+        notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_partner_aliases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        partner_id INTEGER NOT NULL,
+        alias TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (partner_id) REFERENCES sale_partners(id) ON DELETE CASCADE
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS ${schema}.idx_sale_partner_aliases_alias ON sale_partner_aliases(alias);
     `);
+
+    for (const tbl of ['sale_documents', 'purchase_documents', 'projects', 'goods_receipts']) {
+      const cols = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
+      if (!cols.has('sale_partner_id')) {
+        db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL REFERENCES sale_partners(id) ON DELETE SET NULL`);
+      }
+    }
 
     const branchCount = db.prepare(`SELECT COUNT(*) AS cnt FROM ${schema}.branches`).get().cnt;
     let hqId = null;
