@@ -1,0 +1,171 @@
+// Opt-in audit. Run only through tests/run-isolated.js --split-workspaces.
+// Each case is an expected business invariant, including known failures on r29.
+const { test, before } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+
+const { PPIT_TEST_ISOLATED, PPIT_DATA_DIR, PPIT_WORKSPACE_DB_DIR, TEST_BASE_URL } = process.env;
+assert.equal(PPIT_TEST_ISOLATED, '1', 'Use tests/run-isolated.js --split-workspaces');
+assert.match(TEST_BASE_URL, /^http:\/\/127\.0\.0\.1:\d+$/);
+assert.equal(path.dirname(fs.realpathSync.native(PPIT_DATA_DIR)), fs.realpathSync.native(os.tmpdir()));
+assert.match(path.basename(PPIT_DATA_DIR), /^ppit-doc-test-[a-zA-Z0-9]+$/);
+assert.equal(fs.realpathSync.native(PPIT_WORKSPACE_DB_DIR), path.join(fs.realpathSync.native(PPIT_DATA_DIR), 'workspaces'));
+
+const { db } = require('../server/db');
+const bcrypt = require('bcryptjs');
+const date = '2026-12-12';
+const item = { item_name: 'QA', unit_price: 100, qty: 1 };
+const docs = '/sale/documents';
+let token;
+
+async function call(route, body, method = body ? 'POST' : 'GET', expectSuccess = true) {
+  const multipart = body instanceof FormData;
+  const response = await fetch(TEST_BASE_URL + '/api' + route, {
+    method, redirect: 'error',
+    headers: { ...(multipart ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: multipart ? body : JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (expectSuccess) assert.ok(response.ok, route + ' HTTP ' + response.status + ' ' + (result.error || ''));
+  return { http: response.status, result };
+}
+
+before(async () => {
+  const username = randomUUID();
+  const password = randomUUID();
+  db.prepare("INSERT INTO users (username,password_hash,full_name,role,department,is_active,must_change_password) VALUES (?,?,'QA','admin','QA',1,0)")
+    .run(username, bcrypt.hashSync(password, 10));
+  token = (await call('/auth/login', { username, password })).result.token;
+  assert.ok(token);
+});
+
+const make = async (doc_type, extra = {}) => (await call(docs, {
+  doc_type, customer_name: 'QA', doc_date: date, vat_mode: 'none', items: [item], ...extra
+})).result.data;
+const convert = async (doc, target_type) => (await call(docs + '/' + doc.id + '/convert', { target_type, doc_date: date })).result.data;
+const pay = async doc => (await call(docs + '/' + doc.id + '/payments', {
+  amount: doc.balance_due, payment_date: date, create_receipt: true
+})).result.receipt;
+const read = doc => db.prepare('SELECT * FROM sale_documents WHERE id=?').get(doc.id);
+const cancel = doc => call(docs + '/' + doc.id + '/void', { reason_text: 'QA' });
+const ar = async () => (await call('/sale/dashboard')).result.kpis.ar_balance;
+async function quote(extra) {
+  const q = await make('QT', extra);
+  await call(docs + '/' + q.id + '/request-approval', {});
+  await call(docs + '/' + q.id + '/approve', {});
+  return q;
+}
+
+test('IV to TX to receipt clears the original receivable on the dashboard', async () => {
+  const initial = await ar();
+  const iv = await make('IV');
+  const tx = await convert(iv, 'TX');
+  await pay(tx);
+  assert.equal(await ar(), initial);
+});
+
+test('a settled TX cannot be collected again against the IV', async () => {
+  const iv = await make('IV');
+  await pay(await convert(iv, 'TX'));
+  const retry = await call(docs + '/' + iv.id + '/payments', { amount: 100, payment_date: date }, 'POST', false);
+  assert.ok([400, 409].includes(retry.http), 'Second payment returned HTTP ' + retry.http);
+});
+
+test('a receipt draft cannot be used for a different customer', async () => {
+  const a = await make('TX');
+  const b = await make('TX', { customer_name: 'QB' });
+  const draft = await convert(a, 'RC');
+  await call(docs + '/' + b.id + '/payments', {
+    amount: 100, payment_date: date, create_receipt: true, draft_receipt_id: draft.id
+  }, 'POST', false);
+  assert.equal(read(draft).paid_amount, 0);
+});
+
+test('voiding one combined receipt restores both TX balances', async () => {
+  const bills = [await make('TX'), await make('TX')];
+  const { result } = await call('/sale/payments/batch', {
+    allocations: bills.map(b => ({ doc_id: b.id, amount: 100 })), payment_date: date, create_receipt: true
+  });
+  assert.deepEqual(bills.map(b => read(b).balance_due), [0, 0]);
+  await cancel(result.receipt);
+  assert.deepEqual(bills.map(b => read(b).balance_due), [100, 100]);
+});
+
+test('voiding a receipt reopens the linked schedule', async () => {
+  const q = await quote({ schedules: [{ title: 'QA', amount: 100, percent: 100, due_date: date }] });
+  const schedule = () => db.prepare('SELECT * FROM sale_document_schedules WHERE doc_id=?').get(q.id);
+  const url = docs + '/' + q.id + '/schedules/' + schedule().id + '/bill';
+  const tx = (await call(url, { target_type: 'TX', doc_date: date })).result.data;
+  const receipt = await pay(tx);
+  assert.equal(schedule().status, 'paid');
+  await cancel(receipt);
+  assert.equal(read(tx).balance_due, 100);
+  assert.equal(schedule().status, 'billed');
+});
+
+test('retention after release agrees with the SO workspace', async () => {
+  const so = await convert(await quote({ retention_rate: 5 }), 'SO');
+  const root = '/sale/orders/' + so.id;
+  await call(root + '/ensure-project', {});
+  await convert(so, 'IV');
+  await call(root + '/retention-release', { transaction_date: date, amount: 2 });
+  const balance = (await call(root + '/workspace')).result.retention_summary.balance;
+  assert.equal(balance, 3);
+  assert.equal((await call('/sale/periodic-report?as_of=2026-12-31')).result.position.retention_ar, balance);
+});
+
+test('later payment preserves the previous month-end receivable', async () => {
+  const month = async () => (await call('/sale/periodic-report?as_of=2025-11-30')).result.position.ar_balance;
+  const iv = await make('IV', { doc_date: '2025-11-20' });
+  const outstanding = await month();
+  await pay(iv);
+  assert.equal(await month(), outstanding);
+});
+
+test('edit and void a direct TX restores the original stock', async () => {
+  const p = (await call('/products', { name: 'QA', item_type: 'product', unit: 'pcs', track_stock: true, stock_qty: 10 })).result.data;
+  const qty = () => db.prepare('SELECT stock_qty FROM products WHERE id=?').get(p.id).stock_qty;
+  const lines = n => [{ ...item, product_id: p.id, qty: n }];
+  assert.equal(qty(), 10);
+  const tx = await make('TX', { items: lines(2) });
+  assert.equal(qty(), 8);
+  await call(docs + '/' + tx.id, { customer_name: 'QA', doc_date: date, vat_mode: 'none', items: lines(3) }, 'PUT');
+  await cancel(tx);
+  assert.equal(qty(), 10);
+});
+
+for (const doc_type of ['RC', 'TX']) {
+  test('Quick POS saves a cash sale as ' + doc_type, async () => {
+    const { result } = await call('/sale/quick-cash-sale', { doc_type, doc_date: date, vat_mode: 'inclusive', items: [item] });
+    assert.equal(result.data.balance_due, 0);
+    assert.equal(result.data.paid_amount, 100);
+  });
+}
+
+test('a balanced opening journal can be saved', async () => {
+  const { result } = await call('/opening-balances/coa', {
+    opening_date: date, lines: [{ account_code: '11101', debit: 100 }, { account_code: '31201', credit: 100 }]
+  });
+  assert.equal(result.data.total_debit, 100);
+  assert.equal(result.data.total_credit, 100);
+});
+
+test('FlowAccount imports an AR row for a new partner after preview', async () => {
+  const ExcelJS = require('exceljs');
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('AR');
+  sheet.getCell('B5').value = 'ชื่อลูกค้า/เลขที่เอกสาร';
+  sheet.getCell('K5').value = 'ยอดค้างรับคงเหลือ';
+  sheet.getCell('B6').value = 'QA Flow';
+  sheet.getRow(7).values = ['', 'QA-IV-001', new Date(date), new Date(date), 'QA', '', '', 100, '', 0, 100];
+  const form = new FormData();
+  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  form.append('files', new Blob([await book.xlsx.writeBuffer()], { type }), 'QA.xlsx');
+  const preview = await call('/sale/flowaccount/preview', form);
+  assert.equal(preview.result.new_partners.length, 1);
+  const imported = await call('/sale/flowaccount/import', form);
+  assert.equal(imported.result.imported.ar_docs, 1);
+});
