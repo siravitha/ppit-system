@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-18 07:50 เวลาไทย · ยืนยันการนำคอลัมน์ "ชำระ" ที่ซ้ำซ้อนออกจากตารางเอกสารขาย (`20261215-r29`)
+
+- [x] ยืนยันการนำคอลัมน์ `ชำระ` ที่ซ้ำซ้อนออกจาก [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) เหลือคอลัมน์ Checkbox กลางเพียงคอลัมน์เดียว
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r29\ppit-release.tar.gz`
+
 ## 2026-12-17 17:10 เวลาไทย · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV` (`20261217-r14`)
 
 - [x] ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้การวางบิลเดียว / วางบิลหลายบิลอ้างอิงเฉพาะบิล `IV`

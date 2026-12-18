@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-18 (20261215-r29) · ยืนยันการนำคอลัมน์ "ชำระ" ที่ซ้ำซ้อนออกจากตารางเอกสารขาย
+
+- **Frontend**: ตรวจสอบ `SaleDocumentsPage.jsx` คอลัมน์ Checkbox `ชำระ` ที่ซ้ำซ้อนถูกนำออกแล้ว เหลือคอลัมน์เลือกกลางเพียง 1 คอลัมน์
+- **Verification**: `git diff --check -- ppit-sale/client/pages/SaleDocumentsPage.jsx` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r29\ppit-release.tar.gz`
+
 ## 2026-12-17 (r14) · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV`
 
 - **IV-Only Billing Note Consolidation**: ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) (`openConsolidateBlPicker`, `openConsolidateBlFromSelected`, ปุ่ม `วางบิลรวม`) และ `POST /api/sale/billing-notes/consolidate` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้เลือกและรวมวางบิลได้เฉพาะใบแจ้งหนี้ (`IV`) เท่านั้น
