@@ -1,5 +1,5 @@
 const { syncSaleStock, adjustWarehouse, seedWarehouse, warehouse } = require('../stock');
-const { displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote } = require('../receivables');
+const { assertUnmatched, displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote } = require('../receivables');
 const crypto = require('crypto');
 const ExcelJS = require('exceljs');
 const {
@@ -3148,6 +3148,8 @@ function registerSaleRoutes(app) {
     try {
       assertPeriodOpen(pay.payment_date);
       withImmediateTx(() => {
+        assertUnmatched(db, 'sale_payment', payId);
+        if (db.prepare('SELECT 1 FROM sale_documents WHERE id=? AND is_cash_sale=1').get(id)) conflict('กรุณายกเลิกเอกสารขายสด');
         if (pay.receipt_doc_id) conflict('กรุณายกเลิกใบเสร็จที่เชื่อมกับรายการนี้เพื่อย้อนยอดพร้อมกัน');
         voidSourceJournals('sale_payment', payId);
         db.prepare(`DELETE FROM sale_payments WHERE id = ?`).run(payId);
@@ -3207,8 +3209,10 @@ function registerSaleRoutes(app) {
 
         // หากยกเลิก RC ให้ย้อนคืนรายการรับชำระและสมุดรายวันของบิลที่ผูกอยู่
         if (ex.doc_type === 'RC') {
+          assertUnmatched(db, 'sale_receipt', id);
           const linkedPays = db.prepare(`SELECT id, doc_id, payment_date FROM sale_payments WHERE receipt_doc_id = ?`).all(id);
           for (const lp of linkedPays) {
+            assertUnmatched(db, 'sale_payment', lp.id);
             assertPeriodOpen(lp.payment_date);
             voidSourceJournals('sale_payment', lp.id);
           }
@@ -3227,8 +3231,10 @@ function registerSaleRoutes(app) {
 
         // หากยกเลิก BL/IV/TX ให้ย้อนคืนรายการรับชำระที่ไม่มี RC หรือผูกตรงกับเอกสารนี้
         if (['BL', 'IV', 'TX', 'RC', 'DN'].includes(ex.doc_type)) {
-          const directPays = db.prepare(`SELECT id FROM sale_payments WHERE doc_id = ?`).all(id);
+          const directPays = db.prepare(`SELECT id, payment_date FROM sale_payments WHERE doc_id = ?`).all(id);
           for (const dp of directPays) {
+            assertUnmatched(db, 'sale_payment', dp.id);
+            assertPeriodOpen(dp.payment_date);
             voidSourceJournals('sale_payment', dp.id);
           }
           db.prepare(`DELETE FROM sale_payments WHERE doc_id = ?`).run(id);

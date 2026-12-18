@@ -291,3 +291,65 @@ test('source journal cannot be voided directly or duplicated by backfill', async
   await call('/accounting/backfill', {});
   assert.deepEqual(posted(), original);
 });
+
+function bankRow(deposit, withdrawal = 0) {
+  const account = db.prepare("INSERT INTO bank_accounts (bank_name,account_no) VALUES ('QA',?)").run(randomUUID());
+  const row = db.prepare('INSERT INTO bank_transactions(bank_account_id,tx_date,deposit,withdrawal) VALUES (?,?,?,?)')
+    .run(account.lastInsertRowid,date,deposit,withdrawal);
+  return '/finance/bank-transactions/' + row.lastInsertRowid;
+}
+
+test('bank matching checks receipt amount, allocation, uniqueness and cancellation', async () => {
+  const tx = await make('TX', { items:[{...item, unit_price:741.24}] });
+  const receipt = await pay(tx);
+  const target = {matched_type:'sale_receipt', matched_id: receipt.id};
+  const payment = db.prepare('SELECT id FROM sale_payments WHERE doc_id=?').get(tx.id);
+  const first = bankRow(741.24);
+  const second = bankRow(741.24);
+  const reject = async (path, body) => {
+    const { http, result } = await call(path,body,'POST',false);
+    assert.equal(http,409,path + ' ' + result.error);
+  };
+  await reject(first + '/match', {...target, matched_id:999999});
+  await reject(bankRow(742) + '/match',target);
+  await reject(first + '/match',{matched_type:'sale_payment', matched_id:payment.id});
+  await call(first + '/match',target);
+  await reject(second + '/match',target);
+  await reject(docs + '/' + receipt.id + '/void',{reason_text:'QA'});
+  await call(first + '/unmatch',{});
+  await call(second + '/match',{reconcile_status:'ignored'});
+  await call('/finance/bank-transactions/auto-match',{});
+  await reject(docs + '/' + receipt.id + '/void',{reason_text:'QA'});
+  await call(first + '/unmatch',{});
+  await cancel(receipt);
+});
+
+test('partial PO receipt, EXP, PV and statement reverse in dependency order', async () => {
+  const p = await stocked();
+  const buy = '/purchase/documents';
+  const grs = '/inventory/receipts';
+  const pvs = '/purchase/payment-vouchers';
+  const order = (await call(buy,{doc_type:'PO',doc_date:date,vendor_name:'QA',vat_mode:'none',items:[{...item,qty:3,product_id:p.id}]})).result.data;
+  const request = qty => ({gr_date:date,purchase_doc_id:order.id,vendor_name:'QA',
+    items:[{item_name:'QA',product_id:p.id,qty_received:qty,unit_cost:100}]});
+  const gr = (await call(grs,request(2))).result.data;
+  assert.equal((await call(grs,request(2),'POST',false)).http,409);
+  assert.equal(warehouseTotal(p),7);
+  assert.equal((await call(buy+'/'+order.id+'/convert',{target_type:'EXP',doc_date:date},'POST',false)).http,409);
+  const expense = (await call(grs+'/'+gr.id+'/create-expense',{doc_date:date,vat_mode:'none'})).result.data;
+  const billed = () => db.prepare('SELECT billed_amount FROM goods_receipts WHERE id=?').get(gr.id).billed_amount;
+  assert.equal(billed(),200);
+  assert.equal((await call(grs+'/'+gr.id+'/create-expense',{doc_date:date},'POST',false)).http,409);
+  const pv = (await call(pvs,{pv_date:date,allocations:[{purchase_doc_id:expense.id,allocated_amount:expense.balance_due}]})).result.data;
+  const bank = bankRow(0,pv.net_paid);
+  await call('/finance/bank-transactions/auto-match',{});
+  const reason = {reason_text:'QA'};
+  assert.equal((await call(pvs+'/'+pv.id+'/void',reason,'POST',false)).http,409);
+  await call(bank+'/unmatch',{});
+  await call(pvs+'/'+pv.id+'/void',reason);
+  assert.equal(db.prepare('SELECT balance_due FROM purchase_documents WHERE id=?').get(expense.id).balance_due,expense.balance_due);
+  await call(buy+'/'+expense.id+'/void',reason);
+  assert.equal(billed(),0);
+  await call(grs+'/'+gr.id+'/void',reason);
+  assert.equal(warehouseTotal(p),5);
+});

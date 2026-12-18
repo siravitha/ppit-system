@@ -79,4 +79,10 @@ function activeBillingNote(db, invoiceId) {
       AND i.source_item_id=? LIMIT 1`).get(invoiceId);
 }
 
-module.exports = { displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote };
+function assertUnmatched(db, type, id) {
+  if (db.prepare("SELECT 1 FROM bank_transactions WHERE reconcile_status='matched' AND matched_type=? AND matched_id=?").get(type, id)) {
+    conflict('กรุณายกเลิกการจับคู่ธนาคารก่อนย้อนรายการ');
+  }
+}
+
+module.exports = { assertUnmatched, displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote };

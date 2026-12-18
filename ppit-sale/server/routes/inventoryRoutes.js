@@ -442,6 +442,9 @@ function registerInventoryRoutes(app) {
             err.statusCode = 404;
             throw err;
           }
+          if (db.prepare("SELECT 1 FROM purchase_documents WHERE source_po_id=? AND doc_type IN ('EXP','AP') AND source_gr_id IS NULL AND status!='ยกเลิก'").get(purchaseDocId)) {
+            conflict('ใบสั่งซื้อนี้ตั้งหนี้โดยตรงแล้ว');
+          }
           if (linkedPo.status === 'ยกเลิก') {
             const err = new Error('ไม่สามารถตรวจรับจากใบสั่งซื้อ/สั่งจ้างที่ถูกยกเลิกแล้ว');
             err.statusCode = 409;
@@ -521,7 +524,15 @@ function registerInventoryRoutes(app) {
           const rowWhObj = rowWhId ? db.prepare(`SELECT id, name FROM warehouses WHERE id = ?`).get(rowWhId) : null;
           const rowWh = String(it.warehouse_location || rowWhObj?.name || headerWh || '').trim();
           const productId = it.product_id ? parseInt(it.product_id, 10) || null : null;
-          const poItemId = it.po_item_id ? parseInt(it.po_item_id, 10) || null : null;
+          let poItemId = it.po_item_id ? parseInt(it.po_item_id, 10) || null : null;
+          if (purchaseDocId) {
+            const rows = poItemId
+              ? db.prepare('SELECT * FROM purchase_document_items WHERE doc_id=? AND id=?').all(purchaseDocId,poItemId)
+              : db.prepare('SELECT * FROM purchase_document_items WHERE doc_id=? AND product_id IS ?').all(purchaseDocId,productId);
+            if (rows.length !== 1 || rows[0].product_id !== productId) conflict('กรุณาระบุรายการสินค้าให้ตรงกับบรรทัดในใบสั่งซื้อ');
+            poItemId = rows[0].id;
+            if (round2((rows[0].received_qty || 0) + it.qty_received) > round2(rows[0].qty)) conflict('จำนวนรับเกินยอดค้างในใบสั่งซื้อ');
+          } else if (poItemId) conflict('กรุณาระบุใบสั่งซื้อของรายการรับ');
 
           insItem.run(
             newGrId,
@@ -546,7 +557,7 @@ function registerInventoryRoutes(app) {
               .prepare(`SELECT id, stock_qty, cost_price, warranty_months, track_serial, warehouse_location FROM products WHERE id = ?`)
               .get(productId);
             if (p) {
-              if (p.track_serial && serials.length > 0 && serials.length !== Math.round(it.qty_received)) {
+              if (p.track_serial && serials.length !== it.qty_received) {
                 const err = new Error(`สินค้า "${it.item_name}" คุม Serial Number กรุณาระบุ SN ให้ครบ ${Math.round(it.qty_received)} รายการ (ปัจจุบัน ${serials.length})`);
                 err.statusCode = 400;
                 throw err;
@@ -611,22 +622,8 @@ function registerInventoryRoutes(app) {
           }
 
           if (purchaseDocId) {
-            if (poItemId) {
-              const poIt = db.prepare(`SELECT qty, COALESCE(received_qty, 0) AS received_qty, item_name FROM purchase_document_items WHERE id = ? AND doc_id = ?`).get(poItemId, purchaseDocId);
-              if (poIt && round2(poIt.received_qty + it.qty_received) > round2(poIt.qty) + 0.001) {
-                const err = new Error(`จำนวนรับเข้า "${poIt.item_name}" (${it.qty_received}) เกินยอดค้างรับใน PO (${round2(poIt.qty - poIt.received_qty)})`);
-                err.statusCode = 409;
-                throw err;
-              }
-              db.prepare(
-                `UPDATE purchase_document_items SET received_qty = ROUND(COALESCE(received_qty, 0) + ?, 2) WHERE id = ? AND doc_id = ?`
-              ).run(it.qty_received, poItemId, purchaseDocId);
-            } else if (productId) {
-              db.prepare(
-                `UPDATE purchase_document_items SET received_qty = ROUND(COALESCE(received_qty, 0) + ?, 2)
-                 WHERE id = (SELECT id FROM purchase_document_items WHERE doc_id = ? AND product_id = ? LIMIT 1)`
-              ).run(it.qty_received, purchaseDocId, productId);
-            }
+            db.prepare('UPDATE purchase_document_items SET received_qty=ROUND(COALESCE(received_qty,0)+?,2) WHERE id=? AND doc_id=?')
+              .run(it.qty_received,poItemId,purchaseDocId);
           }
         });
 
@@ -670,8 +667,8 @@ function registerInventoryRoutes(app) {
           throw err;
         }
         const linkedExp = db
-          .prepare(`SELECT doc_number FROM purchase_documents WHERE doc_type = 'EXP' AND status != 'ยกเลิก' AND (notes = ? OR subject = ?) LIMIT 1`)
-          .get(`สร้างอัตโนมัติจาก ${freshGr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${freshGr.gr_number}`);
+          .prepare(`SELECT doc_number FROM purchase_documents WHERE doc_type = 'EXP' AND status != 'ยกเลิก' AND (source_gr_id = ? OR notes = ? OR subject = ?) LIMIT 1`)
+          .get(id, `สร้างอัตโนมัติจาก ${freshGr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${freshGr.gr_number}`);
         if (linkedExp) {
           const err = new Error(`ไม่สามารถยกเลิก GR ที่ลงบิลค่าใช้จ่าย (${linkedExp.doc_number}) แล้ว กรุณายกเลิกบิล EXP ก่อน`);
           err.statusCode = 409;
@@ -876,6 +873,7 @@ function registerInventoryRoutes(app) {
           }
         }
 
+        db.prepare("UPDATE goods_receipts SET billed_amount=total_cost, billing_status='ตั้งหนี้ครบแล้ว' WHERE id=?").run(id);
         autoPostPurchaseDocument(expId, req.user);
         return expId;
       });
