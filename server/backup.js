@@ -15,8 +15,8 @@ const SOURCE_DIRS = [
   { src: path.join(ROOT_DIR, 'สัญญาจริง'), name: 'สัญญาจริง' }
 ];
 
-const KEEP = { auto: 14, manual: 30, 'pre-restore': 10, 'pre-reset': 10 };
-const NAME_RE = /^(auto|manual|pre-restore|pre-reset)_\d{4}-\d{2}-\d{2}_\d{6}\.db$/;
+const KEEP = { auto: 14, manual: 30, 'pre-restore': 10, 'pre-reset': 10, 'pre-import': 10 };
+const NAME_RE = /^(auto|manual|pre-restore|pre-reset|pre-import)_\d{4}-\d{2}-\d{2}_\d{6}\.db$/;
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -154,6 +154,10 @@ test('a balanced opening journal can be saved', async () => {
   });
   assert.equal(result.data.total_debit, 100);
   assert.equal(result.data.total_credit, 100);
+  const repeat = await call('/opening-balances/coa', {
+    opening_date: date, lines: [{ account_code:'11101', debit:100 }, { account_code:'31201', credit:100 }]
+  }, 'POST', false);
+  assert.equal(repeat.http, 409);
 });
 
 test('FlowAccount imports an AR row for a new partner after preview', async () => {
@@ -171,6 +175,19 @@ test('FlowAccount imports an AR row for a new partner after preview', async () =
   assert.equal(preview.result.new_partners.length, 1);
   const imported = await call('/sale/flowaccount/import', form);
   assert.equal(imported.result.imported.ar_docs, 1);
+  const snapshot = imported.result.safety_backup;
+  assert.match(snapshot, /^pre-import_/);
+  assert.ok((await call('/admin/backups')).result.backups.some(b => b.name === snapshot));
+  const repeat = (await call('/sale/flowaccount/import', form)).result;
+  assert.equal(repeat.imported.ar_docs, 0);
+  assert.equal(repeat.imported.partners_created, 0);
+  const row = () => db.prepare("SELECT id FROM sale_documents WHERE doc_number='QA-IV-001'").get();
+  assert.ok(row());
+  await call('/accounting/backfill', {});
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM journal_entries WHERE source_type='sale_document' AND source_id=?").get(row().id).n, 0);
+  await call('/admin/restore-from/' + snapshot, { confirm: 'RESTORE' });
+  assert.equal(row(), undefined);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM sale_partners WHERE name='QA Flow'").get().n, 0);
 });
 
 test('partial TX payment is visible on IV, cannot be repeated, and can be reversed', async () => {
@@ -262,4 +279,15 @@ test('draft TX, delivery limits, QT conversion and reversal use one issue', asyn
   assert.equal(warehouseTotal(p), 3);
   await cancel(cash);
   assert.equal(warehouseTotal(p), 5);
+});
+
+test('source journal cannot be voided directly or duplicated by backfill', async () => {
+  const iv = await make('IV');
+  const posted = () => db.prepare("SELECT id FROM journal_entries WHERE source_type='sale_document' AND source_id=? AND status='posted'").all(iv.id);
+  const original = posted();
+  assert.equal(original.length, 1);
+  assert.equal((await call('/accounting/journals/' + original[0].id + '/void', {}, 'POST', false)).http, 409);
+  await call('/accounting/backfill', {});
+  await call('/accounting/backfill', {});
+  assert.deepEqual(posted(), original);
 });

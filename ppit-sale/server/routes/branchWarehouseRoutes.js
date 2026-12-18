@@ -3,11 +3,10 @@ const {
   db,
   logActivity,
   withImmediateTx,
-  generateNextDocSequence,
-  generateNextJournalNumber
+  generateNextDocSequence
 } = require('../../../server/db');
 const { authenticate, requirePermission } = require('../../../server/auth');
-const { autoPostSaleDocument, autoPostSalePayment, assertPeriodOpen } = require('../../../server/accountingEngine');
+const { autoPostSaleDocument, autoPostSalePayment, postJournalEntry, assertPeriodOpen } = require('../../../server/accountingEngine');
 
 function round2(n) {
   const num = Number(n);
@@ -326,7 +325,10 @@ function registerBranchWarehouseRoutes(app) {
       }
       const totalDr = round2(rawLines.reduce((s, l) => s + (Number(l.debit) || 0), 0));
       const totalCr = round2(rawLines.reduce((s, l) => s + (Number(l.credit) || 0), 0));
-      if (Math.abs(totalDr - totalCr) > 0.01) {
+      if (rawLines.some(l => [l.debit, l.credit].some(v => !Number.isFinite(Number(v ?? 0)) || Number(v) < 0))) {
+        return res.status(400).json({ error: 'กรุณาตรวจจำนวนเดบิตและเครดิต' });
+      }
+      if (totalDr !== totalCr) {
         return res.status(400).json({ error: `ยอดรวมเดบิต (${totalDr}) ต้องเท่ากับยอดรวมเครดิต (${totalCr})` });
       }
 
@@ -337,31 +339,11 @@ function registerBranchWarehouseRoutes(app) {
         if (dupOpening) {
           throw Object.assign(new Error(`มียอดยกมาผังบัญชีของวันที่ ${entryDate} (${dupOpening.entry_no}) อยู่แล้ว กรุณายกเลิกใบเดิมก่อนบันทึกใหม่`), { statusCode: 409 });
         }
-        const entryNo = generateNextJournalNumber('JV', entryDate);
-        const ins = db
-          .prepare(
-            `INSERT INTO journal_entries (entry_no, entry_date, journal_type, description, source_type, status, total_debit, total_credit, created_by)
-             VALUES (?, ?, 'JV', ?, 'opening_balance', 'posted', ?, ?, ?)`
-          )
-          .run(entryNo, entryDate, String(b.description || `ยอดยกมาต้นปีบัญชี (${entryDate})`).trim(), totalDr, totalCr, req.user.id);
-        const id = Number(ins.lastInsertRowid);
-        const insLine = db.prepare(
-          `INSERT INTO journal_lines (entry_id, line_no, account_code, account_name, description, debit, credit)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        );
-        rawLines.forEach((l, idx) => {
-          const acc = db.prepare(`SELECT name FROM chart_of_accounts WHERE code = ?`).get(String(l.account_code));
-          insLine.run(
-            id,
-            idx + 1,
-            String(l.account_code),
-            acc?.name || String(l.account_name || ''),
-            String(l.description || 'ยอดยกมาต้นปี').trim(),
-            round2(l.debit || 0),
-            round2(l.credit || 0)
-          );
+        return postJournalEntry({
+          entryDate, journalType: 'JV', sourceType: 'opening_balance',
+          description: String(b.description || `ยอดยกมาต้นปีบัญชี (${entryDate})`).trim(),
+          lines: rawLines, user: req.user
         });
-        return id;
       });
       res.status(201).json({ data: db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(jvId) });
     } catch (err) {
