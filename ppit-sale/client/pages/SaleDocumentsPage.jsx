@@ -163,7 +163,6 @@ export default function SaleDocumentsPage({
   const [scheduleBillingId, setScheduleBillingId] = useState(null);
   const [moreMenuDocId, setMoreMenuDocId] = useState(null);
   const [lastCreatedLink, setLastCreatedLink] = useState(null);
-  const [selectedPayIds, setSelectedPayIds] = useState([]);
   const [multiPayDocs, setMultiPayDocs] = useState(null);
   const [consolidateBlModal, setConsolidateBlModal] = useState(null);
   const [summary, setSummary] = useState({});
@@ -206,7 +205,6 @@ export default function SaleDocumentsPage({
     setPage(1);
     setConvertMenuDocId(null);
     setFollowUpDraft(null);
-    setSelectedPayIds([]);
     bulk.clear();
   }, [section]);
 
@@ -356,33 +354,6 @@ export default function SaleDocumentsPage({
     }
   }
 
-  function openConsolidateBlFromSelected() {
-    const chosen = docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV');
-    if (chosen.length === 0) return;
-    const first = chosen[0];
-    const diffCust = chosen.some((d) =>
-      first.partner_id && d.partner_id
-        ? Number(d.partner_id) !== Number(first.partner_id)
-        : String(d.customer_name || '').trim() !== String(first.customer_name || '').trim()
-    );
-    if (diffCust) {
-      notify?.('กรุณาเลือกใบแจ้งหนี้ของลูกค้ารายเดียวกันเพื่อรวมวางบิล', 'error');
-      return;
-    }
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const dueStr = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-    setConsolidateBlModal({
-      mode: 'selected',
-      availableDocs: chosen,
-      selectedIds: chosen.map((d) => d.id),
-      customerName: first.customer_name,
-      doc_date: todayStr,
-      due_date: dueStr,
-      notes: '',
-      loadingUnpaid: false
-    });
-  }
-
   async function handleConfirmConsolidateBl(e) {
     e.preventDefault();
     if (!consolidateBlModal || saving) return;
@@ -402,7 +373,6 @@ export default function SaleDocumentsPage({
       });
       notify?.(`สร้างใบวางบิลรวม ${res.data.doc_number} เรียบร้อยแล้ว`);
       setConsolidateBlModal(null);
-      setSelectedPayIds([]);
       notifyCentralUpdate('SALE_DOCS');
       loadDocs();
       setLastCreatedLink({ docNumber: res.data.doc_number, docType: 'BL', page: 'sale_bl' });
@@ -750,35 +720,6 @@ export default function SaleDocumentsPage({
               </label>
             )}
 
-            {canWrite && selectedPayIds.length > 0 && (
-              <>
-                {section === 'iv' && docs.some((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV') && (
-                  <button
-                    type="button"
-                    onClick={openConsolidateBlFromSelected}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    วางบิลรวม ({docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'IV').length} บิล)
-                  </button>
-                )}
-                {docs.some((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const chosen = docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX');
-                      if (chosen.length === 0) return;
-                      setMultiPayDocs(chosen);
-                      setPayDoc(chosen[0]);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-                  >
-                    <Banknote className="w-3.5 h-3.5" />
-                    รับชำระรวม ({docs.filter((item) => selectedPayIds.includes(item.id) && item.doc_type === 'TX').length} บิล)
-                  </button>
-                )}
-              </>
-            )}
           </div>
 
           <div className="relative min-w-[220px] flex-1 max-w-sm">
@@ -974,9 +915,6 @@ export default function SaleDocumentsPage({
                     className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
                   />
                 </th>
-                {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
-                  <th className="py-2.5 pl-3 pr-1 w-8 text-center">ชำระ</th>
-                )}
                 <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>
                 <th className="py-2.5 px-3">ลูกค้า / หน่วยงาน & เรื่อง</th>
                 <th className="py-2.5 px-3 w-32">สัญญา / อ้างอิง</th>
@@ -992,13 +930,13 @@ export default function SaleDocumentsPage({
             <tbody className="divide-y divide-slate-100 text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">
+                  <td colSpan={section === 'quotations' && canViewCost ? 9 : 8} className="py-10 text-center text-slate-400">
                     กำลังโหลดข้อมูล...
                   </td>
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">
+                  <td colSpan={section === 'quotations' && canViewCost ? 9 : 8} className="py-10 text-center text-slate-400">
                     ไม่พบรายการเอกสารในหมวดนี้ กดปุ่ม "{cfg.createLabel}" เพื่อสร้างรายการแรก
                   </td>
                 </tr>
@@ -1042,7 +980,7 @@ export default function SaleDocumentsPage({
                     d.approval_status !== 'approved';
 
                   return (
-                    <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${bulk.selectedSet.has(d.id) ? 'bg-indigo-50/50' : selectedPayIds.includes(d.id) ? 'bg-emerald-50/50' : ''}`}>
+                    <tr key={d.id} className={`hover:bg-emerald-50/35 transition ${bulk.selectedSet.has(d.id) ? 'bg-indigo-50/50' : ''}`}>
                       <td className="py-2 px-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
@@ -1052,35 +990,6 @@ export default function SaleDocumentsPage({
                           className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
                         />
                       </td>
-                      {canWrite && ['bl', 'iv', 'tx', 'billing', 'invoices', 'tax'].includes(section) && (
-                        <td className="py-2 pl-3 pr-1 align-middle text-center">
-                          {canPay ? (
-                            <input
-                              type="checkbox"
-                              checked={selectedPayIds.includes(d.id)}
-                              onChange={() => {
-                                setSelectedPayIds((prev) => {
-                                  if (prev.includes(d.id)) return prev.filter((id) => id !== d.id);
-                                  if (prev.length > 0) {
-                                    const firstDoc = docs.find((x) => x.id === prev[0]);
-                                    const samePartner = firstDoc && (
-                                      (firstDoc.partner_id && d.partner_id && firstDoc.partner_id === d.partner_id) ||
-                                      firstDoc.customer_name === d.customer_name
-                                    );
-                                    if (!samePartner) {
-                                      notify?.('กรุณาเลือกบิลของลูกค้า/คู่ค้ารายเดียวกันเพื่อรับชำระรวม', 'error');
-                                      return prev;
-                                    }
-                                  }
-                                  return [...prev, d.id];
-                                });
-                              }}
-                              className="rounded border-slate-300 text-emerald-600 cursor-pointer"
-                              title="เลือกเพื่อรับชำระรวมหลายบิล"
-                            />
-                          ) : null}
-                        </td>
-                      )}
                       <td className="py-2 px-3.5 align-middle whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
@@ -1437,7 +1346,6 @@ export default function SaleDocumentsPage({
             setDraftReceiptId(null);
           }}
           onSaved={() => {
-            setSelectedPayIds([]);
             setDraftReceiptId(null);
             loadDocs();
           }}
