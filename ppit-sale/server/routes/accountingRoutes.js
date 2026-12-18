@@ -12,6 +12,8 @@ const {
 } = require('../../../server/accountingEngine');
 const { authenticate, authenticateDownload, requireAdmin, requirePermission } = require('../../../server/auth');
 
+const { displayedDocuments, receivableFilter } = require('../receivables');
+
 function registerAccountingRoutes(app) {
   require('./accountingPrintRoutes')(app, { buildArApAgingData, buildProjectCostingData });
   const requireRead = [authenticate, requirePermission('page_sale')];
@@ -1349,15 +1351,10 @@ function registerAccountingRoutes(app) {
       .prepare(
         `SELECT d.id, d.doc_type, d.doc_number, d.doc_date, d.due_date, d.customer_name, d.net_receivable, d.paid_amount, d.balance_due,
                 d.retention_amount, c.contract_no, pr.project_code
-         FROM sale_documents d
+         FROM ${displayedDocuments(db)} d
          LEFT JOIN contracts c ON d.contract_id = c.id
          LEFT JOIN projects pr ON d.project_id = pr.id
-         WHERE d.doc_type IN ('IV', 'BL', 'TX')
-           AND d.status NOT IN ('ร่าง', 'ยกเลิก', 'ชำระแล้ว')
-           AND NOT (d.doc_type = 'BL' AND d.status = 'ออกใบแจ้งหนี้แล้ว')
-           AND NOT (d.doc_type = 'BL' AND COALESCE(d.internal_notes, '') = '[CONSOLIDATED_BL]')
-           AND NOT (d.doc_type = 'TX' AND d.source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'))
-           AND d.balance_due > 0.01
+         WHERE ${receivableFilter('d')} AND d.balance_due > 0.009
          ORDER BY COALESCE(NULLIF(d.due_date,''), d.doc_date) ASC`
       )
       .all()

@@ -1,3 +1,4 @@
+const { displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote } = require('../receivables');
 const crypto = require('crypto');
 const ExcelJS = require('exceljs');
 const {
@@ -286,7 +287,7 @@ function recomputeDocPaymentState(docId) {
   const balanceDue = round2(Math.max(0, netReceivable - effectiveSettled));
 
   let nextStatus = doc.status;
-  if (doc.status !== 'ยกเลิก' && ['BL', 'IV', 'TX'].includes(doc.doc_type)) {
+  if (doc.status !== 'ยกเลิก' && ['BL', 'IV', 'TX', 'DN'].includes(doc.doc_type)) {
     if (balanceDue <= 0.009 && netReceivable > 0) {
       nextStatus = 'รับชำระครบแล้ว';
     } else if (paidAmount > 0) {
@@ -302,10 +303,22 @@ function recomputeDocPaymentState(docId) {
      WHERE id = ?`
   ).run(paidAmount, balanceDue, nextStatus, docId);
 
-  if (balanceDue <= 0.009 && netReceivable > 0) {
-    db.prepare(`UPDATE sale_document_schedules SET status = 'paid' WHERE billed_doc_id = ? AND status = 'billed'`).run(docId);
-  }
+  const scheduleStatus = balanceDue <= 0.009 && netReceivable > 0 ? 'paid' : 'billed';
+  db.prepare(`UPDATE sale_document_schedules SET status=? WHERE billed_doc_id IN (?,?)
+              AND status IN ('billed','paid')`).run(scheduleStatus, docId,
+    doc.doc_type === 'TX' ? doc.source_doc_id : null);
 
+  const invoiceId = doc.doc_type === 'IV' ? doc.id : doc.doc_type === 'TX' ? doc.source_doc_id : null;
+  if (invoiceId) {
+    const note = activeBillingNote(db, invoiceId);
+    if (note) {
+      const totals = db.prepare(`SELECT SUM(i.balance_due) due, SUM(i.paid_amount) paid
+        FROM sale_document_items line JOIN ${displayedDocuments(db)} i ON i.id=line.source_item_id
+        WHERE line.doc_id=? AND i.doc_type='IV'`).get(note.id);
+      const status = totals.due <= 0.009 ? 'รับชำระครบแล้ว' : totals.paid > 0 ? 'รับชำระบางส่วน' : 'รอรับชำระ';
+      db.prepare('UPDATE sale_documents SET status=? WHERE id=?').run(status, note.id);
+    }
+  }
   return db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
 }
 
@@ -320,7 +333,8 @@ function validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted,
     err.statusCode = 409;
     throw err;
   }
-  if (!['BL', 'IV', 'TX'].includes(doc.doc_type)) {
+  checkCollection(db, doc);
+  if (!['BL', 'IV', 'TX', 'DN'].includes(doc.doc_type)) {
     const err = new Error(`เอกสาร ${doc.doc_number} ไม่ใช่ใบวางบิล/ใบแจ้งหนี้/ใบกำกับภาษี`);
     err.statusCode = 400;
     throw err;
@@ -348,11 +362,25 @@ function validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted,
     Math.max(0, Number(prior?.pen || 0) + penaltyDeducted - Number(doc.penalty_amount || 0)) -
       Math.max(0, Number(prior?.pen || 0) - Number(doc.penalty_amount || 0))
   );
+  if (round2(doc.balance_due) <= 0) conflict('บิลนี้ไม่มียอดค้างรับแล้ว');
   const effectivePay = round2(amount + extraWht + extraRet + extraPen);
-  if (effectivePay > round2(doc.balance_due) + 0.01) {
+  if (effectivePay > round2(doc.balance_due)) {
     const err = new Error(`ยอดรับชำระรวมรายการหักของ ${doc.doc_number} (${effectivePay}) เกินยอดคงเหลือ (${doc.balance_due})`);
     err.statusCode = 400;
     throw err;
+  }
+}
+
+function carrySalePartner(id, source) {
+  if (source.sale_partner_id) {
+    db.prepare('UPDATE sale_documents SET sale_partner_id=? WHERE id=?').run(source.sale_partner_id, id);
+  }
+}
+
+function assertFinancialStatus(type, status) {
+  if (status === 'ยกเลิก' || (['IV','BL','TX','DN'].includes(type) &&
+      ['รับชำระครบแล้ว','รับชำระบางส่วน','ปิดยอดด้วยใบลดหนี้'].includes(status))) {
+    conflict('สถานะการชำระต้องมาจากรายการรับเงินหรือใบลดหนี้');
   }
 }
 
@@ -405,8 +433,9 @@ function syncContractAndInstallment(contractId, installmentId, { billed = false,
           paymentDate || todayYmd(),
           inst.id
         );
-      } else if (billed && (inst.status === 'รอดำเนินการ' || inst.status === 'ส่งมอบแล้ว')) {
-        db.prepare(`UPDATE contract_installments SET status = 'วางบิลแล้ว' WHERE id = ?`).run(inst.id);
+      } else if (billed && ['รอดำเนินการ', 'ส่งมอบแล้ว', 'รับเงินแล้ว'].includes(inst.status) &&
+                 !db.prepare("SELECT 1 FROM sale_documents WHERE installment_id=? AND status='รับชำระครบแล้ว' AND doc_type IN ('IV','TX','BL')").get(inst.id)) {
+        db.prepare(`UPDATE contract_installments SET status = 'วางบิลแล้ว', paid_date = '' WHERE id = ?`).run(inst.id);
       }
       if (!contractId && inst.contract_id) {
         contractId = inst.contract_id;
@@ -433,7 +462,7 @@ function syncContractAndInstallment(contractId, installmentId, { billed = false,
   // No installments defined on contract: infer from active sale docs linked to this contract
   const docs = db
     .prepare(
-      `SELECT doc_type, status FROM sale_documents
+      `SELECT doc_type, status FROM ${displayedDocuments(db)}
        WHERE contract_id = ? AND doc_type IN ('BL', 'IV', 'TX', 'RC') AND status NOT IN ('ร่าง', 'ยกเลิก')`
     )
     .all(contractId);
@@ -476,7 +505,7 @@ function buildSaleDocumentDetail(id, user) {
               ap.full_name AS approver_name, ap.position AS approver_position,
               src.doc_number AS source_doc_number, src.doc_type AS source_doc_type,
               u.full_name AS created_by_name
-       FROM sale_documents s
+       FROM ${displayedDocuments(db)} s
        LEFT JOIN partners p ON s.partner_id = p.id
        LEFT JOIN contracts c ON s.contract_id = c.id
        LEFT JOIN contract_installments ci ON s.installment_id = ci.id
@@ -882,28 +911,12 @@ function registerSaleRoutes(app) {
     const curMonth = today.slice(0, 7);
     const curYear = today.slice(0, 4);
 
-    // Exclude BL already converted into IV/TX to avoid double counting AR & Revenue
-    const unbilledWhere = `
-      s.status NOT IN ('ร่าง', 'ยกเลิก')
-      AND s.doc_type IN ('BL', 'IV', 'TX')
-      AND NOT (
-        s.doc_type = 'BL' AND EXISTS (
-          SELECT 1 FROM sale_documents c
-          WHERE c.source_doc_id = s.id AND c.doc_type IN ('IV', 'TX') AND c.status != 'ยกเลิก'
-        )
-      )
-      AND NOT (s.doc_type = 'BL' AND COALESCE(s.internal_notes, '') = '[CONSOLIDATED_BL]')
-      AND NOT (
-        s.doc_type = 'TX' AND s.source_doc_id IN (
-          SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'
-        )
-      )
-    `;
+    const unbilledWhere = receivableFilter('s');
 
     const monthSalesRow = db
       .prepare(
         `SELECT COALESCE(SUM(grand_total), 0) AS total, COUNT(*) AS cnt
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          WHERE ${unbilledWhere} AND substr(s.doc_date, 1, 7) = ?`
       )
       .get(curMonth);
@@ -913,7 +926,7 @@ function registerSaleRoutes(app) {
         `SELECT COALESCE(SUM(grand_total), 0) AS total, COUNT(*) AS cnt,
                 COALESCE(SUM(price_before_vat), 0) AS pre_vat,
                 COALESCE(SUM(gross_profit), 0) AS profit
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          WHERE ${unbilledWhere} AND substr(s.doc_date, 1, 4) = ?`
       )
       .get(curYear);
@@ -931,7 +944,7 @@ function registerSaleRoutes(app) {
         `SELECT s.id, s.doc_type, s.doc_number, s.doc_date, s.due_date, s.customer_name, s.partner_id,
                 s.grand_total, s.net_receivable, s.paid_amount, s.balance_due, s.status,
                 c.contract_no
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          LEFT JOIN contracts c ON s.contract_id = c.id
          WHERE ${unbilledWhere} AND s.status != 'รับชำระครบแล้ว' AND s.balance_due > 0.009
          ORDER BY CASE WHEN s.due_date != '' THEN s.due_date ELSE s.doc_date END ASC`
@@ -994,7 +1007,7 @@ function registerSaleRoutes(app) {
       const billedRow = db
         .prepare(
           `SELECT COALESCE(SUM(grand_total), 0) AS total
-           FROM sale_documents s
+           FROM ${displayedDocuments(db)} s
            WHERE ${unbilledWhere} AND substr(s.doc_date, 1, 7) = ?`
         )
         .get(ym);
@@ -1016,7 +1029,7 @@ function registerSaleRoutes(app) {
       .prepare(
         `SELECT s.id, s.doc_type, s.doc_number, s.doc_date, s.due_date, s.customer_name, s.subject,
                 s.grand_total, s.margin_percent, s.status, c.contract_no
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          LEFT JOIN contracts c ON s.contract_id = c.id
          WHERE s.doc_type = 'QT' AND s.status IN ('ร่าง', 'รออนุมัติ', 'อนุมัติแล้ว', 'ส่งแล้ว')
          ORDER BY s.id DESC LIMIT 15`
@@ -1028,7 +1041,7 @@ function registerSaleRoutes(app) {
       .prepare(
         `SELECT s.id, s.doc_type, s.doc_number, s.doc_date, s.due_date, s.customer_name, s.subject,
                 s.grand_total, s.net_receivable, s.balance_due, s.status, c.contract_no
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          LEFT JOIN contracts c ON s.contract_id = c.id
          ORDER BY s.id DESC LIMIT 15`
       )
@@ -1101,7 +1114,7 @@ function registerSaleRoutes(app) {
       const rows = db
         .prepare(
           `SELECT s.*, c.contract_no, sp.full_name AS salesperson_name
-           FROM sale_documents s
+           FROM ${displayedDocuments(db)} s
            LEFT JOIN contracts c ON s.contract_id = c.id
            LEFT JOIN employees sp ON s.salesperson_id = sp.id
            ${where}
@@ -1230,7 +1243,7 @@ function registerSaleRoutes(app) {
       params.push(String(customer_name).trim());
     }
     if (String(unpaid_only) === '1' || String(unpaid_only) === 'true') {
-      where += ` AND s.balance_due > 0.009 AND s.status != 'ยกเลิก'`;
+      where += ` AND s.balance_due > 0.009 AND s.status NOT IN ('ร่าง','ยกเลิก','ออกใบแจ้งหนี้แล้ว')`;
     }
     if (contract_id) {
       where += ` AND s.contract_id = ?`;
@@ -1263,7 +1276,7 @@ function registerSaleRoutes(app) {
                 COALESCE(SUM(CASE WHEN s.status != 'ยกเลิก' THEN s.paid_amount ELSE 0 END), 0) AS sum_paid_amount,
                 SUM(CASE WHEN s.status = 'รับชำระครบแล้ว' THEN 1 ELSE 0 END) AS paid_count,
                 SUM(CASE WHEN s.due_date != '' AND s.due_date < ? AND s.balance_due > 0.009 AND s.status NOT IN ('ร่าง', 'ยกเลิก', 'รับชำระครบแล้ว') THEN 1 ELSE 0 END) AS overdue_count
-         FROM sale_documents s
+         FROM ${displayedDocuments(db)} s
          ${scopeWhere}`
       )
       .get(today, ...scopeParams);
@@ -1290,7 +1303,7 @@ function registerSaleRoutes(app) {
               JOIN sale_documents b ON b.id = bi.doc_id
               WHERE b.doc_type = 'BL' AND b.status != 'ยกเลิก' AND s.doc_type IN ('IV', 'TX')
                 AND ((b.internal_notes = '[CONSOLIDATED_BL]' AND bi.source_item_id = s.id) OR bi.sku = s.doc_number)) AS bl_numbers
-      FROM sale_documents s
+      FROM ${displayedDocuments(db)} s
       LEFT JOIN partners p ON s.partner_id = p.id
       LEFT JOIN contracts c ON s.contract_id = c.id
       LEFT JOIN contract_installments ci ON s.installment_id = ci.id
@@ -1307,7 +1320,7 @@ function registerSaleRoutes(app) {
       const total = db
         .prepare(
           `SELECT COUNT(*) AS cnt
-           FROM sale_documents s
+           FROM ${displayedDocuments(db)} s
            LEFT JOIN partners p ON s.partner_id = p.id
            LEFT JOIN contracts c ON s.contract_id = c.id
            ${where}`
@@ -1391,6 +1404,8 @@ function registerSaleRoutes(app) {
       const salesOrderId = b.sales_order_id ? parseInt(b.sales_order_id, 10) || null : null;
       const sourceDocId = b.source_doc_id ? parseInt(b.source_doc_id, 10) || null : null;
       const status = defaultStatusForDocType(docType, b.status);
+      assertFinancialStatus(docType, status);
+      if (sourceDocId) conflict('กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร');
       const approvalStatus =
         docType === 'QT'
           ? status === 'รออนุมัติ'
@@ -1402,7 +1417,7 @@ function registerSaleRoutes(app) {
 
       const totals = computeSaleTotals(b, validItems);
       const balanceDue = ['QT', 'SO', 'RC', 'CN'].includes(docType) || status === 'ยกเลิก' ? 0 : totals.net_receivable;
-      const paidAmount = docType === 'RC' ? totals.net_receivable : 0;
+      const paidAmount = docType === 'RC' && status !== 'ร่าง' ? totals.net_receivable : 0;
 
       const createdId = withImmediateTx(() => {
         const docNumber = String(b.doc_number || '').trim() || generateNextDocSequence(docType, docDate);
@@ -1450,7 +1465,7 @@ function registerSaleRoutes(app) {
             projectId,
             salesOrderId,
             sourceDocId,
-            b.is_cash_sale ? 1 : 0,
+            docType === 'RC' || b.is_cash_sale ? 1 : 0,
             String(b.reference_no || '').trim(),
             String(b.subject || '').trim(),
             totals.vat_mode,
@@ -1719,6 +1734,12 @@ function registerSaleRoutes(app) {
           ? parseInt(b.installment_id, 10) || null
           : ex.installment_id;
       const nextStatus = b.status !== undefined ? String(b.status).trim() || ex.status : ex.status;
+      assertFinancialStatus(ex.doc_type, nextStatus);
+      if (ex.internal_notes === '[CONSOLIDATED_BL]' || (ex.doc_type === 'RC' && ex.source_doc_id) ||
+          (ex.doc_type === 'IV' && activeBillingNote(db, id)) ||
+          db.prepare("SELECT 1 FROM sale_documents WHERE source_doc_id=? AND status!='ยกเลิก' AND doc_type IN ('IV','TX','RC','CN','DN')").get(id)) {
+        conflict('เอกสารเชื่อมโยงกับบิลอื่นแล้ว กรุณาตรวจเอกสารปลายทางก่อนแก้ไข');
+      }
 
       const totals = computeSaleTotals(
         {
@@ -1872,6 +1893,9 @@ function registerSaleRoutes(app) {
     }
     const nextStatus = String(req.body?.status || '').trim();
     if (!nextStatus) return res.status(400).json({ error: 'กรุณาระบุสถานะใหม่' });
+    if (['ยกเลิก','รับชำระครบแล้ว','รับชำระบางส่วน','ปิดยอดด้วยใบลดหนี้'].includes(nextStatus) || ex.paid_amount > 0) {
+      return res.status(409).json({ error: 'กรุณาใช้ขั้นตอนรับเงินหรือยกเลิกเอกสารเพื่อเปลี่ยนสถานะ' });
+    }
 
     try {
       assertPeriodOpen(ex.doc_date);
@@ -1946,6 +1970,7 @@ function registerSaleRoutes(app) {
           const retentionDeducted = round2(Math.max(0, Number(item.retention_deducted) || 0));
           const penaltyDeducted = round2(Math.max(0, Number(item.penalty_deducted) || 0));
           validateSalePaymentAmounts(doc, amount, whtDeducted, retentionDeducted, penaltyDeducted);
+          if (prepared.length && !sameCustomer(prepared[0].doc, doc)) conflict('กรุณาเลือกรับเงินจากลูกค้ารายเดียวกัน');
           prepared.push({ doc, amount, whtDeducted, whtCertNo, retentionDeducted, penaltyDeducted });
         }
 
@@ -1971,10 +1996,7 @@ function registerSaleRoutes(app) {
             sumAmt = round2(sumAmt + p.amount);
           }
 
-          const existingDraftRc =
-            draftReceiptId && Number.isFinite(draftReceiptId)
-              ? db.prepare(`SELECT id FROM sale_documents WHERE id = ? AND doc_type = 'RC' AND status = 'ร่าง'`).get(draftReceiptId)
-              : null;
+          const existingDraftRc = receiptDraft(db, prepared.map(p => p.doc), draftReceiptId);
           const batchWhtRate = sumWht > 0 && sumPreVat > 0 ? round2((sumWht / sumPreVat) * 100) : first.wht_rate;
           const batchSubject = `รับชำระรวม ${prepared.length} เอกสาร (${docNumbers})`;
           const batchNotes = notes || `รับชำระรวม (${paymentMethod}) ${referenceNo}`.trim();
@@ -2107,6 +2129,7 @@ function registerSaleRoutes(app) {
           });
         }
 
+        if (receiptDocId) carrySalePartner(receiptDocId, prepared[0].doc);
         const insPay = db.prepare(
           `INSERT INTO sale_payments (
             doc_id, receipt_doc_id, payment_date, amount,
@@ -2182,7 +2205,7 @@ function registerSaleRoutes(app) {
       const createdId = withImmediateTx(() => {
         const docs = [];
         for (const docId of docIds) {
-          const d = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(docId);
+          const d = db.prepare(`SELECT * FROM ${displayedDocuments(db)} WHERE id = ?`).get(docId);
           if (!d) {
             const err = new Error(`ไม่พบเอกสาร #${docId}`);
             err.statusCode = 404;
@@ -2203,16 +2226,13 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+          if (d.status === 'ร่าง' || activeBillingNote(db, d.id)) conflict('ใบแจ้งหนี้เป็นร่างหรือมีใบวางบิลที่ยังไม่ยกเลิก');
           docs.push(d);
         }
 
         const first = docs[0];
         for (const d of docs) {
-          const sameCustomer =
-            first.partner_id && d.partner_id
-              ? Number(d.partner_id) === Number(first.partner_id)
-              : String(d.customer_name || '').trim() === String(first.customer_name || '').trim();
-          if (!sameCustomer) {
+          if (!sameCustomer(first, d)) {
             const err = new Error('กรุณาเลือกใบแจ้งหนี้ของลูกค้ารายเดียวกันเพื่อรวมวางบิล');
             err.statusCode = 400;
             throw err;
@@ -2284,6 +2304,7 @@ function registerSaleRoutes(app) {
           );
 
         const blId = Number(ins.lastInsertRowid);
+        carrySalePartner(blId, first);
         const insItem = db.prepare(
           `INSERT INTO sale_document_items (
             doc_id, line_no, product_id, sku, item_name, description,
@@ -2340,6 +2361,7 @@ function registerSaleRoutes(app) {
       err.statusCode = 409;
       throw err;
     }
+    if (ex.doc_type === 'RC' && ex.source_doc_id) conflict('กรุณารับชำระผ่านบิลต้นทางเพื่อออกใบเสร็จ');
     if (ex.approved_at || ex.approval_status === 'approved') {
       const err = new Error(`เอกสาร ${ex.doc_number} อนุมัติไปแล้ว`);
       err.statusCode = 409;
@@ -2431,7 +2453,6 @@ function registerSaleRoutes(app) {
       const targetType = String(req.body?.target_type || '').toUpperCase();
       const docDate = String(req.body?.doc_date || todayYmd()).trim();
       assertPeriodOpen(docDate);
-      assertPeriodOpen(docDate);
 
       let srcDocNumber = '';
       const newId = withImmediateTx(() => {
@@ -2442,6 +2463,12 @@ function registerSaleRoutes(app) {
           throw err;
         }
         srcDocNumber = src.doc_number;
+        if (src.status === 'ร่าง') conflict('กรุณาออกเอกสารให้เรียบร้อยก่อนแปลง');
+        if (['IV','BL','TX'].includes(src.doc_type)) checkCollection(db, src);
+        if (targetType === 'CN' && db.prepare("SELECT 1 FROM sale_documents WHERE source_doc_id=? AND doc_type='CN' AND status!='ยกเลิก'").get(id)) {
+          conflict('เอกสารนี้มีใบลดหนี้เต็มจำนวนแล้ว');
+        }
+        if (targetType === 'TX' && src.doc_type === 'IV' && src.balance_due <= 0.009) conflict('ใบแจ้งหนี้นี้ปิดยอดแล้ว');
         if (src.status === 'ยกเลิก') {
           const err = new Error('เอกสารที่ยกเลิกแล้วไม่สามารถแปลงเป็นเอกสารอื่นได้');
           err.statusCode = 409;
@@ -2467,6 +2494,14 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+        }
+        if (['QT', 'SO'].includes(src.doc_type)) {
+          const root = src.doc_type === 'QT' ? src.id : src.source_doc_id || src.id;
+          const billed = db.prepare(`SELECT 1 FROM sale_documents b
+            WHERE b.status!='ยกเลิก' AND b.doc_type IN ('BL','IV','TX','RC')
+            AND (b.source_doc_id=? OR b.sales_order_id=? OR b.source_doc_id IN
+              (SELECT id FROM sale_documents WHERE doc_type='SO' AND source_doc_id=? AND status!='ยกเลิก'))`).get(root, src.id, root);
+          if (billed) conflict('มีการออกบิลจากใบเสนอราคาหรือใบสั่งขายชุดนี้แล้ว');
         }
         if (src.doc_type === 'QT') {
           if (targetType === 'SO') {
@@ -2549,7 +2584,7 @@ function registerSaleRoutes(app) {
         const creditDays = src.credit_days ?? 30;
         const dueDate = String(req.body?.due_date || '').trim() || addDaysYmd(docDate, creditDays);
         const srcItems = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC`).all(id);
-        const isCashSale = src.doc_type === 'QT' && targetType === 'RC' ? 1 : 0;
+        const isCashSale = ['QT','SO'].includes(src.doc_type) && targetType === 'RC' ? 1 : 0;
         const isTxToDraftRc = src.doc_type === 'TX' && targetType === 'RC';
         const settleSourceAsPayment = ['BL', 'IV'].includes(src.doc_type) && targetType === 'RC';
         const settleAmount = settleSourceAsPayment ? round2(src.balance_due) : round2(src.net_receivable);
@@ -2647,6 +2682,7 @@ function registerSaleRoutes(app) {
           );
 
         const createdDocId = Number(ins.lastInsertRowid);
+        carrySalePartner(createdDocId, src);
         const insItem = db.prepare(
           `INSERT INTO sale_document_items (
             doc_id, line_no, product_id, sku, item_name, description,
@@ -2738,7 +2774,7 @@ function registerSaleRoutes(app) {
         if (['BL', 'IV', 'TX'].includes(targetType) && (src.contract_id || src.installment_id)) {
           syncContractAndInstallment(src.contract_id, src.installment_id, { billed: true });
         }
-        if (['BL', 'IV', 'TX'].includes(targetType) && src.project_id && Number(src.retention_amount) > 0) {
+        if (!['IV', 'BL'].includes(src.doc_type) && ['BL', 'IV', 'TX'].includes(targetType) && src.project_id && Number(src.retention_amount) > 0) {
           recordProjectRetentionIfNeeded(src.project_id, createdDocId, src.retention_amount, docDate, `หักประกันผลงาน ${docNumber}`, req.user.id);
         }
 
@@ -2908,6 +2944,8 @@ function registerSaleRoutes(app) {
           );
 
         const newId = Number(ins.lastInsertRowid);
+        carrySalePartner(newId, src);
+        if (targetType === 'RC') db.prepare('UPDATE sale_documents SET is_cash_sale=1 WHERE id=?').run(newId);
         const it = totals.items[0];
         db.prepare(
           `INSERT INTO sale_document_items (
@@ -2978,10 +3016,7 @@ function registerSaleRoutes(app) {
           const rcPen = penaltyDeducted > 0 ? penaltyDeducted : round2(doc.penalty_amount * ratio);
           const rcNotes = notes || `รับชำระ (${paymentMethod}) ${referenceNo}`.trim();
 
-          const existingDraftRc =
-            draftReceiptId && Number.isFinite(draftReceiptId)
-              ? db.prepare(`SELECT id FROM sale_documents WHERE id = ? AND doc_type = 'RC' AND status = 'ร่าง'`).get(draftReceiptId)
-              : null;
+          const existingDraftRc = receiptDraft(db, [doc], draftReceiptId);
 
           if (existingDraftRc) {
             db.prepare(
@@ -3124,6 +3159,7 @@ function registerSaleRoutes(app) {
           }
         }
 
+        if (receiptDocId) carrySalePartner(receiptDocId, doc);
         const payIns = db
           .prepare(
             `INSERT INTO sale_payments (
@@ -3186,6 +3222,7 @@ function registerSaleRoutes(app) {
     try {
       assertPeriodOpen(pay.payment_date);
       withImmediateTx(() => {
+        if (pay.receipt_doc_id) conflict('กรุณายกเลิกใบเสร็จที่เชื่อมกับรายการนี้เพื่อย้อนยอดพร้อมกัน');
         voidSourceJournals('sale_payment', payId);
         db.prepare(`DELETE FROM sale_payments WHERE id = ?`).run(payId);
         const updated = recomputeDocPaymentState(id);
@@ -3222,6 +3259,13 @@ function registerSaleRoutes(app) {
           err.statusCode = 409;
           throw err;
         }
+        if (ex.doc_type === 'IV' && activeBillingNote(db, id)) conflict('กรุณายกเลิกใบวางบิลรวมก่อน');
+        if (db.prepare("SELECT 1 FROM delivery_orders WHERE (sale_doc_id=? OR sales_order_id=?) AND status!='ยกเลิก'").get(id,id)) {
+          conflict('กรุณายกเลิกใบส่งของที่เกี่ยวข้องก่อน');
+        }
+        if (db.prepare("SELECT 1 FROM sale_payments WHERE doc_id=? AND receipt_doc_id IS NOT NULL").get(id)) {
+          conflict('กรุณายกเลิกใบเสร็จที่รับชำระก่อน');
+        }
         // ตรวจสอบว่ามีเอกสารปลายทางที่ผูกกับเอกสารนี้อยู่หรือไม่
         if (['QT', 'SO', 'BL', 'IV', 'TX'].includes(ex.doc_type)) {
           const childDocs = db.prepare(
@@ -3237,8 +3281,9 @@ function registerSaleRoutes(app) {
 
         // หากยกเลิก RC ให้ย้อนคืนรายการรับชำระและสมุดรายวันของบิลที่ผูกอยู่
         if (ex.doc_type === 'RC') {
-          const linkedPays = db.prepare(`SELECT id, doc_id FROM sale_payments WHERE receipt_doc_id = ?`).all(id);
+          const linkedPays = db.prepare(`SELECT id, doc_id, payment_date FROM sale_payments WHERE receipt_doc_id = ?`).all(id);
           for (const lp of linkedPays) {
+            assertPeriodOpen(lp.payment_date);
             voidSourceJournals('sale_payment', lp.id);
           }
           db.prepare(`DELETE FROM sale_payments WHERE receipt_doc_id = ?`).run(id);
@@ -3371,8 +3416,10 @@ function registerSaleRoutes(app) {
           recomputeDocPaymentState(ex.source_doc_id);
         }
         if (ex.installment_id && ['BL', 'IV', 'TX'].includes(ex.doc_type)) {
-          db.prepare(
-            `UPDATE contract_installments SET payment_status = 'รอวางบิล', updated_at = datetime('now', 'localtime') WHERE id = ?`
+          const remaining = db.prepare(`SELECT 1 FROM sale_documents WHERE installment_id=? AND doc_type IN ('BL','IV','TX')
+            AND status NOT IN ('ร่าง','ยกเลิก')`).get(ex.installment_id);
+          if (!remaining) db.prepare(
+            `UPDATE contract_installments SET status = 'รอดำเนินการ', paid_date = '' WHERE id = ?`
           ).run(ex.installment_id);
         }
       });
@@ -3570,6 +3617,10 @@ function registerSaleRoutes(app) {
       withImmediateTx(() => {
         const project = ensureProjectForSalesOrder(so, req.user);
         const satang = Math.round(amount * 100);
+        assertPeriodOpen(txDate);
+        const held = db.prepare(`SELECT COALESCE(SUM(amount_satang),0) AS amount FROM project_retention_transactions
+          WHERE project_id=? AND transaction_date<=?`).get(project.id, txDate);
+        if (satang > held.amount) conflict('ยอดขอคืนเกินเงินประกันที่คงเหลือ ณ วันที่เลือก');
         db.prepare(
           `INSERT INTO project_retention_transactions (project_id, sale_doc_id, transaction_type, amount_satang, transaction_date, notes, created_by)
            VALUES (?, ?, 'released', ?, ?, ?, ?)`

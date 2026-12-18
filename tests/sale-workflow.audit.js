@@ -1,5 +1,5 @@
 // Opt-in audit. Run only through tests/run-isolated.js --split-workspaces.
-// Each case is an expected business invariant, including known failures on r29.
+// The original twelve cases cover the audit findings for r29. Additional checks follow.
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -168,4 +168,43 @@ test('FlowAccount imports an AR row for a new partner after preview', async () =
   assert.equal(preview.result.new_partners.length, 1);
   const imported = await call('/sale/flowaccount/import', form);
   assert.equal(imported.result.imported.ar_docs, 1);
+});
+
+test('partial TX payment is visible on IV, cannot be repeated, and can be reversed', async () => {
+  const initial = await ar();
+  const iv = await make('IV');
+  const tx = await convert(iv, 'TX');
+  const draft = await convert(tx, 'RC');
+  const post = (bill, amount) => call(docs + '/' + bill.id + '/payments',
+    { payment_date: date, amount, create_receipt: true }, 'POST', false);
+  const part = await post(tx, 40);
+  assert.equal(part.result.receipt.id, draft.id);
+  assert.equal(await ar(), initial + 60);
+  const invoice = async () => (await call(docs + '/' + iv.id)).result.data;
+  assert.equal((await invoice()).balance_due, 60);
+  assert.equal((await post(iv, 60)).http, 409);
+  const batch = await call('/sale/payments/batch', {
+    payment_date: date, create_receipt: true, allocations: [{ doc_id: iv.id, amount: 60 }]
+  }, 'POST', false);
+  assert.equal(batch.http, 409);
+  const replies = await Promise.all([post(tx, 60), post(tx, 60)]);
+  assert.deepEqual(replies.map(x => x.http).sort(), [201, 409]);
+  assert.equal(await ar(), initial);
+  assert.equal((await invoice()).balance_due, 0);
+  await cancel(replies.find(x => x.http === 201).result.receipt);
+  assert.equal((await invoice()).balance_due, 60);
+  await cancel(draft);
+  assert.equal((await invoice()).balance_due, 100);
+});
+
+test('consolidated billing protects all invoices until voided', async () => {
+  const a = await make('IV');
+  const b = await make('IV');
+  const consolidate = () => call('/sale/billing-notes/consolidate', { doc_date: date, doc_ids: [a.id,b.id] }, 'POST', false);
+  const note = await consolidate();
+  assert.equal(note.http, 201);
+  assert.equal((await consolidate()).http, 409);
+  assert.equal((await call(docs + '/' + b.id + '/void', { reason_text: 'QA' }, 'POST', false)).http, 409);
+  await cancel(note.result.data);
+  await cancel(b);
 });
