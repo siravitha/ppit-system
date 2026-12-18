@@ -934,6 +934,8 @@ function registerPurchaseTaxRoutes(app) {
           );
 
         const createdId = Number(ins.lastInsertRowid);
+        const salePartnerId = b.sale_partner_id === undefined ? src.sale_partner_id : Number(b.sale_partner_id) || null;
+        if (salePartnerId) db.prepare('UPDATE purchase_documents SET sale_partner_id=? WHERE id=?').run(salePartnerId,createdId);
         const insItem = db.prepare(
           `INSERT INTO purchase_document_items (
             doc_id, line_no, product_id, sku, item_name, description, qty, unit, unit_price, discount_amount, line_total, is_vat_exempt

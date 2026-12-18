@@ -1323,10 +1323,12 @@ function registerInventoryRoutes(app) {
         return res.status(400).json({ error: 'กรุณาระบุรายการสินค้าและจำนวนที่ส่งมอบมากกว่า 0' });
       }
 
-      const saleDocId = b.sale_doc_id ? parseInt(b.sale_doc_id, 10) || null : null;
-      const partnerId = resolveValidPartnerId(b.partner_id);
-      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
-      const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
+      const saleDocId = Number(b.sale_doc_id) || null;
+      const source = saleDocId ? db.prepare('SELECT * FROM sale_documents WHERE id=?').get(saleDocId) : null;
+      const partnerId = resolveValidPartnerId(b.partner_id || source?.partner_id);
+      const salePartnerId = Number(b.sale_partner_id) || source?.sale_partner_id || null;
+      if (source?.sale_partner_id && salePartnerId !== source.sale_partner_id) conflict('คู่ค้าไม่ตรงกับเอกสารขาย');
+      const contractId = Number(b.contract_id) || source?.contract_id || null;
       const startWarrantyOnDelivery = b.start_warranty_on_delivery !== false && b.start_warranty_on_delivery !== 'false';
 
       const createdId = withImmediateTx(() => {

@@ -353,3 +353,28 @@ test('partial PO receipt, EXP, PV and statement reverse in dependency order', as
   await call(grs+'/'+gr.id+'/void',reason);
   assert.equal(warehouseTotal(p),5);
 });
+
+test('partner contacts and Sale IDs survive quote, receipt and purchase conversion', async () => {
+  const partners = '/sale/partners';
+  const partner = (await call(partners,{name:'QA Partner',partner_role:'both'})).result.partner;
+  const path = partners + '/' + partner.id;
+  const contact = (await call(path+'/contacts',{full_name:'QA contact'})).result.data;
+  assert.equal((await call(path)).result.contacts[0].contact_name,'QA contact');
+  await call(path+'/contacts/'+contact.id,undefined,'DELETE');
+  assert.equal((await call(path)).result.contacts.length,0);
+  const q = await quote({sale_partner_id:partner.id,customer_name:partner.name});
+  const iv = await convert(q,'IV');
+  const tx = await convert(iv,'TX');
+  const rc = await pay(tx);
+  for (const d of [q, iv, tx, rc]) {
+    assert.equal(read(d).sale_partner_id,partner.id);
+    assert.equal(read(d).partner_id,null);
+  }
+  const detail = (await call(docs + '/' + iv.id)).result.data;
+  assert.equal(detail.collection_tx_id,tx.id);
+  assert.equal(detail.payments[0].receipt_doc_id,rc.id);
+  const purchase = '/purchase/documents';
+  const po = (await call(purchase,{doc_type:'PO',doc_date:date,sale_partner_id:partner.id,vendor_name:partner.name,items:[item]})).result.data;
+  const bill = (await call(purchase+'/'+po.id+'/convert',{target_type:'EXP',doc_date:date})).result.data;
+  assert.equal(bill.sale_partner_id,partner.id);
+});

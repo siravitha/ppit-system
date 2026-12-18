@@ -540,7 +540,7 @@ function buildSaleDocumentDetail(id, user) {
        WHERE sp.doc_id = ?
        ORDER BY sp.payment_date DESC, sp.id DESC`
     )
-    .all(id);
+    .all(row.collection_tx_id || id);
   const childDocs = db
     .prepare(
       `SELECT id, doc_type, doc_number, doc_date, status, grand_total, net_receivable
@@ -1242,6 +1242,10 @@ function registerSaleRoutes(app) {
     if (String(status).trim()) {
       where += ` AND s.status = ?`;
       params.push(String(status).trim());
+    }
+    if (req.query.sale_partner_id) {
+      where += ' AND s.sale_partner_id = ?';
+      params.push(Number(req.query.sale_partner_id));
     }
     if (partner_id) {
       where += ` AND s.partner_id = ?`;

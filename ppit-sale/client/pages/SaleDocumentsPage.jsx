@@ -130,6 +130,12 @@ const SECTION_CONFIG = {
   }
 };
 
+function canCollect(doc) {
+  if (doc.collection_tx_id || !['BL','IV','TX','DN'].includes(doc.doc_type)) return false;
+  if (['ร่าง','ยกเลิก','รออนุมัติ','ส่งกลับแก้ไข'].includes(doc.status) || Number(doc.balance_due) <= 0.009) return false;
+  return doc.doc_type !== 'BL' || (doc.internal_notes !== '[CONSOLIDATED_BL]' && doc.status !== 'ออกใบแจ้งหนี้แล้ว');
+}
+
 const DOC_TYPE_TO_PAGE = {
   QT: 'sale_quotations',
   SO: 'sale_orders',
@@ -336,7 +342,7 @@ export default function SaleDocumentsPage({
     });
     try {
       const res = await apiRequest('/api/sale/documents?doc_type=IV&unpaid_only=1');
-      const unpaid = (res?.data || []).filter((d) => d.doc_type === 'IV' && Number(d.balance_due) > 0.009 && d.status !== 'ยกเลิก');
+      const unpaid = (res?.data || []).filter((d) => d.doc_type === 'IV' && d.status !== 'ร่าง' && !Number(d.bl_count) && Number(d.balance_due) > 0.009 && d.status !== 'ยกเลิก');
       const firstCust = unpaid[0]?.customer_name || '';
       setConsolidateBlModal((prev) =>
         prev
@@ -523,7 +529,7 @@ export default function SaleDocumentsPage({
               className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              + รวมใบแจ้งหนี้ (IV/TX) วางบิล
+              + รวมใบแจ้งหนี้ (IV) วางบิล
             </button>
           )}
           {canWrite && section === 'billing' && (
@@ -765,7 +771,7 @@ export default function SaleDocumentsPage({
                   if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
                   setBulkBusy(true);
                   const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                    apiRequest(`/api/sale/documents/${d.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                    apiRequest(`/api/sale/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
                   );
                   setBulkBusy(false);
                   if (okCount > 0) {
@@ -822,12 +828,7 @@ export default function SaleDocumentsPage({
             ) : (
               pagedRows.map((d) => {
                 const meta = SALE_DOC_TYPES[d.doc_type] || SALE_DOC_TYPES.QT;
-                const canPay =
-                  canWrite &&
-                  ['BL', 'IV', 'TX'].includes(d.doc_type) &&
-                  d.status !== 'ยกเลิก' &&
-                  !(d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว') &&
-                  Number(d.balance_due) > 0.009;
+                const canPay = canWrite && canCollect(d);
                 return (
                   <div key={`m-${d.id}`} className="p-3.5 space-y-2.5 bg-white">
                     <div className="flex items-start justify-between gap-2">
@@ -948,12 +949,7 @@ export default function SaleDocumentsPage({
                     d.due_date < today &&
                     Number(d.balance_due) > 0.009 &&
                     !['ร่าง', 'ยกเลิก', 'รับชำระครบแล้ว'].includes(d.status);
-                  const canPay =
-                    canWrite &&
-                    ['BL', 'IV', 'TX'].includes(d.doc_type) &&
-                    d.status !== 'ยกเลิก' &&
-                    !(d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว') &&
-                    Number(d.balance_due) > 0.009;
+                  const canPay = canWrite && canCollect(d);
                   const canCompleteDraftRc =
                     canWrite &&
                     d.doc_type === 'RC' &&
@@ -966,8 +962,9 @@ export default function SaleDocumentsPage({
                   const hasSchedules = Number(d.schedule_count) > 0;
                   const isAlreadyConverted =
                     (d.doc_type === 'QT' || d.doc_type === 'SO') && d.status === 'แปลงเอกสารแล้ว';
-                  const rawTargets = d.status !== 'ยกเลิก' && !isAlreadyConverted && isQtApproved ? meta.convertTargets : [];
+                  const rawTargets = !['ยกเลิก','ร่าง','รออนุมัติ','ส่งกลับแก้ไข'].includes(d.status) && !d.collection_tx_id && d.internal_notes !== '[CONSOLIDATED_BL]' && !isAlreadyConverted && isQtApproved ? meta.convertTargets : [];
                   const convertTargets = rawTargets.filter((t) => {
+                    if (t.type === 'RC' && ['BL','IV','TX'].includes(d.doc_type) && !canCollect(d)) return false;
                     if (hasSchedules && ['QT', 'SO'].includes(d.doc_type) && t.type !== 'SO') return false;
                     if (d.doc_type === 'BL' && d.status === 'ออกใบแจ้งหนี้แล้ว' && ['IV', 'TX', 'RC'].includes(t.type)) return false;
                     if (d.doc_type === 'IV' && Number(d.paid_amount) > 0 && t.type === 'TX') return false;
@@ -1214,7 +1211,7 @@ export default function SaleDocumentsPage({
                                     <Pencil className="w-3.5 h-3.5" /> ดู / แก้ไขเอกสาร
                                   </button>
                                 )}
-                                {canWrite && ['QT', 'BL', 'IV', 'TX'].includes(d.doc_type) && d.status !== 'ยกเลิก' && (
+                                {canWrite && ['QT', 'BL', 'IV', 'TX'].includes(d.doc_type) && !['ร่าง','ยกเลิก','ส่งกลับแก้ไข'].includes(d.status) && !d.collection_tx_id && d.internal_notes !== '[CONSOLIDATED_BL]' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1406,7 +1403,7 @@ export default function SaleDocumentsPage({
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
-                  รวมหลายใบแจ้งหนี้ (IV/TX) เป็นใบวางบิลเดียว (BL)
+                  รวมหลายใบแจ้งหนี้ (IV) เป็นใบวางบิลเดียว (BL)
                 </h3>
                 <p className="text-[11px] text-slate-600 mt-0.5">เลือกลูกค้าและใบแจ้งหนี้ที่ค้างชำระเพื่อออกใบวางบิลรวม</p>
               </div>

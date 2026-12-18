@@ -636,7 +636,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                     if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
                     setBulkBusy(true);
                     const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                      apiRequest(`/api/purchase/documents/${d.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                      apiRequest(`/api/purchase/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
                     );
                     setBulkBusy(false);
                     if (okCount > 0) {

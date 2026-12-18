@@ -417,7 +417,7 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
                           if (!window.confirm(`ยืนยันยกเลิก (Void) ใบสั่งขายที่เลือก ${targets.length} ฉบับ ?`)) return;
                           setBulkBusy(true);
                           const { okCount, failCount, firstError } = await runBulkActions(targets, (o) =>
-                            apiRequest(`/api/sale/documents/${o.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                            apiRequest(`/api/sale/documents/${o.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
                           );
                           setBulkBusy(false);
                           if (okCount > 0) {

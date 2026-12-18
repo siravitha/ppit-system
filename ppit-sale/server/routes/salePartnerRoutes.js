@@ -13,6 +13,42 @@ function registerSalePartnerRoutes(app) {
   const requireSalePartnersWrite = [authenticate, requirePermission('can_write_sale')];
   const requireDelete = [authenticate, requirePermission('can_delete')];
 
+  app.post('/api/sale/partners/:id/contacts', ...requireSalePartnersWrite, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const ex = db.prepare(`SELECT id FROM sale_partners WHERE id = ?`).get(id);
+    if (!ex) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า' });
+    const b = req.body || {};
+    const fullName = String(b.contact_name || b.full_name || '').trim();
+    if (!fullName) return res.status(400).json({ error: 'กรุณาระบุชื่อผู้ติดต่อ' });
+    const info = db
+      .prepare(
+        `INSERT INTO sale_partner_contacts (partner_id, contact_name, full_name, position, department, phone, email, line_id, is_primary, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        fullName, fullName,
+        String(b.position || '').trim(),
+        String(b.department || '').trim(),
+        String(b.phone || '').trim(),
+        String(b.email || '').trim(),
+        String(b.line_id || '').trim(),
+        b.is_primary ? 1 : 0,
+        String(b.notes || '').trim()
+      );
+    logActivity(req.user, 'CREATE', 'sale_partner_contacts', Number(info.lastInsertRowid), 'เพิ่มผู้ติดต่อคู่ค้า Sale', req);
+    res.status(201).json({ data: db.prepare(`SELECT * FROM sale_partner_contacts WHERE id = ?`).get(Number(info.lastInsertRowid)) });
+  });
+
+  app.delete('/api/sale/partners/:id/contacts/:cid', ...requireSalePartnersWrite, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const cid = parseInt(req.params.cid, 10);
+    const result = db.prepare(`DELETE FROM sale_partner_contacts WHERE id = ? AND partner_id = ?`).run(cid, id);
+    if (!result.changes) return res.status(404).json({ error: 'ไม่พบผู้ติดต่อในคู่ค้านี้' });
+    logActivity(req.user, 'DELETE', 'sale_partner_contacts', cid, 'ลบผู้ติดต่อคู่ค้า Sale', req);
+    res.json({ ok: true });
+  });
+
   app.get('/api/sale/partners/next-code', ...requireSalePartnersRead, (req, res) => {
     const sector = req.query.sector === 'government' ? 'government' : 'private';
     res.json({ partner_code: generateNextSalePartnerCode(sector) });
@@ -215,7 +251,8 @@ function registerSalePartnerRoutes(app) {
   app.get('/api/sale/partners/:id', ...requireSalePartnersRead, (req, res) => {
     const partner = db.prepare(`SELECT * FROM sale_partners WHERE id = ?`).get(req.params.id);
     if (!partner) return res.status(404).json({ error: 'ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale' });
-    const contacts = db.prepare(`SELECT * FROM sale_partner_contacts WHERE partner_id = ? ORDER BY is_primary DESC, id ASC`).all(partner.id);
+    const contacts = db.prepare(`SELECT * FROM sale_partner_contacts WHERE partner_id = ? ORDER BY is_primary DESC, id ASC`).all(partner.id)
+      .map(c => ({ ...c, contact_name: c.contact_name || c.full_name, full_name: c.full_name || c.contact_name }));
     const aliases = db.prepare(`SELECT * FROM sale_partner_aliases WHERE partner_id = ? ORDER BY id ASC`).all(partner.id);
     const saleDocs = db
       .prepare(
@@ -285,7 +322,7 @@ function registerSalePartnerRoutes(app) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const c of contacts) {
-          const cName = String(c?.contact_name || '').trim();
+          const cName = String(c?.contact_name || c?.full_name || '').trim();
           if (!cName) continue;
           insContact.run(
             newId, cName, String(c.position || ''), String(c.department || ''),
@@ -357,7 +394,7 @@ function registerSalePartnerRoutes(app) {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
           );
           for (const c of b.contacts) {
-            const cName = String(c?.contact_name || '').trim();
+            const cName = String(c?.contact_name || c?.full_name || '').trim();
             if (!cName) continue;
             insContact.run(
               existing.id, cName, String(c.position || ''), String(c.department || ''),
