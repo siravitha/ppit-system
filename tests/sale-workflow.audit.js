@@ -133,8 +133,11 @@ test('edit and void a direct TX restores the original stock', async () => {
   const tx = await make('TX', { items: lines(2) });
   assert.equal(qty(), 8);
   await call(docs + '/' + tx.id, { customer_name: 'QA', doc_date: date, vat_mode: 'none', items: lines(3) }, 'PUT');
+  assert.equal(qty(), 7);
+  assert.equal(warehouseTotal(p), 7);
   await cancel(tx);
   assert.equal(qty(), 10);
+  assert.equal(warehouseTotal(p), 10);
 });
 
 for (const doc_type of ['RC', 'TX']) {
@@ -207,4 +210,56 @@ test('consolidated billing protects all invoices until voided', async () => {
   assert.equal((await call(docs + '/' + b.id + '/void', { reason_text: 'QA' }, 'POST', false)).http, 409);
   await cancel(note.result.data);
   await cancel(b);
+});
+
+const warehouseTotal = p => db.prepare('SELECT SUM(qty_on_hand) n FROM warehouse_stocks WHERE product_id=?').get(p.id).n;
+const stocked = extra => call('/products', { name: 'QA Stock', item_type: 'product', track_stock: true, stock_qty: 5, cost_price: 20, ...extra }).then(r => r.result.data);
+
+for (const doc_type of ['RC','TX']) {
+  test('POS ' + doc_type + ' posts cash and COGS once and voids both with stock', async () => {
+    const product = await stocked();
+    const payload = { doc_type, doc_date: date, payment_method: 'เงินสด', vat_mode: 'none', items: [{ ...item, product_id: product.id, qty: 2 }] };
+    const sale = (await call('/sale/quick-cash-sale', payload)).result.data;
+    const payment = db.prepare('SELECT id FROM sale_payments WHERE doc_id=?').get(sale.id);
+    const debits = code => db.prepare(`SELECT COALESCE(SUM(l.debit),0) n FROM journal_entries e JOIN journal_lines l ON l.entry_id=e.id
+      WHERE e.status='posted' AND l.account_code=? AND ((e.source_type='sale_document' AND e.source_id=?) OR
+      (e.source_type='sale_payment' AND e.source_id=?))`).get(code,sale.id,payment.id).n;
+    assert.equal(warehouseTotal(product), 3);
+    assert.equal(debits('11101'), 200);
+    assert.equal(debits('51111'), 40);
+    const count = () => db.prepare('SELECT COUNT(*) n FROM sale_documents').get().n;
+    const before = count();
+    assert.equal((await call('/sale/quick-cash-sale', { ...payload, items: [...payload.items, ...payload.items] }, 'POST', false)).http, 409);
+    assert.equal(count(), before);
+    assert.equal(warehouseTotal(product), 3);
+    await cancel(sale);
+    assert.equal(warehouseTotal(product), 5);
+    assert.equal(debits('11101'), 0);
+    assert.equal(debits('51111'), 0);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM sale_payments WHERE doc_id=?').get(sale.id).n, 0);
+  });
+}
+
+test('draft TX, delivery limits, QT conversion and reversal use one issue', async () => {
+  const p = await stocked();
+  const items = [{ ...item, product_id: p.id, qty: 2 }];
+  const draft = await make('TX', {status: 'ร่าง', items});
+  assert.equal(warehouseTotal(p), 5);
+  await cancel(draft);
+  const q = await quote({ items });
+  const delivery = { sale_doc_id: q.id, do_date: date, customer_name: 'QA', items: [{...items[0], qty_delivered: 2}] };
+  const route = '/inventory/deliveries';
+  const d = (await call(route, delivery)).result.data;
+  assert.equal((await call(route, delivery, 'POST', false)).http, 409);
+  assert.equal((await call(docs + '/' + q.id + '/void', {reason_text:'QA'}, 'POST', false)).http, 409);
+  const tx = await convert(q, 'TX');
+  assert.equal(warehouseTotal(p), 3);
+  await cancel(tx);
+  assert.equal(warehouseTotal(p), 3);
+  await call(route + '/' + d.id + '/void', {reason_text:'QA'});
+  assert.equal(warehouseTotal(p), 5);
+  const cash = await convert(q, 'RC');
+  assert.equal(warehouseTotal(p), 3);
+  await cancel(cash);
+  assert.equal(warehouseTotal(p), 5);
 });

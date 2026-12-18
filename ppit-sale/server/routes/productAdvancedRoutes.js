@@ -1,3 +1,4 @@
+const { adjustWarehouse, seedWarehouse } = require('../stock');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -420,9 +421,12 @@ function registerProductAdvancedRoutes(app) {
           const warrantyMonths = Math.max(0, parseInt(getVal(row, 'warranty_months', 'ประกัน (เดือน)') || 12, 10) || 12);
           const vatMode = String(getVal(row, 'vat_mode') || 'vat7').trim() === 'exempt' ? 'exempt' : 'vat7';
           const trackStock = ['1', 'true', 'ใช่', 'yes'].includes(String(getVal(row, 'track_stock', 'คุมสต็อก')).trim().toLowerCase()) ? 1 : 0;
-          const stockQty = round2(Number(getVal(row, 'stock_qty', 'คงเหลือ')) || 0);
+          const qtyCell = getVal(row, 'stock_qty', 'คงเหลือ');
+          const previous = existing ? db.prepare('SELECT stock_qty FROM products WHERE id=?').get(existing.id).stock_qty : 0;
+          const stockQty = String(qtyCell ?? '').trim() === '' ? previous : round2(Math.max(0, Number(qtyCell) || 0));
 
           if (existing) {
+            if (stockQty !== previous) adjustWarehouse(db, existing.id, null, round2(stockQty - previous));
             db.prepare(
               `UPDATE products
                SET sku = COALESCE(NULLIF(?, ''), sku), item_type = ?, barcode = COALESCE(NULLIF(?, ''), barcode), category = ?, brand = ?, model = ?, part_number = ?,
@@ -454,7 +458,7 @@ function registerProductAdvancedRoutes(app) {
             );
             updated += 1;
           } else {
-            db.prepare(
+            const inserted = db.prepare(
               `INSERT INTO products (
                 product_code, sku, barcode, item_type, category, brand, model, part_number,
                 name, description, unit, cost_price, sale_price,
@@ -484,6 +488,7 @@ function registerProductAdvancedRoutes(app) {
               stockQty,
               req.user.id
             );
+            if (stockQty) seedWarehouse(db, Number(inserted.lastInsertRowid));
             created += 1;
           }
         }
@@ -686,7 +691,9 @@ function registerProductAdvancedRoutes(app) {
     if (mType !== 'ADJUST' && qtyInput <= 0) {
       return res.status(400).json({ error: 'กรุณาระบุจำนวนสินค้ามากกว่า 0' });
     }
-
+    if (['DO','TX','RC'].includes(String(b.ref_doc_type || '').trim().toUpperCase())) {
+      return res.status(409).json({ error: 'กรุณาปรับรายการผ่านเอกสารต้นทาง' });
+    }
     const result = withImmediateTx(() => {
       const fresh = db.prepare(`SELECT stock_qty FROM products WHERE id = ?`).get(id);
       const curQty = round2(fresh.stock_qty || 0);
@@ -703,6 +710,7 @@ function registerProductAdvancedRoutes(app) {
         delta = round2(nextQty - curQty);
       }
 
+      const wh = adjustWarehouse(db, id, b.warehouse_id, delta);
       db.prepare(`UPDATE products SET track_stock = 1, stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
         nextQty,
         id
@@ -710,8 +718,8 @@ function registerProductAdvancedRoutes(app) {
       db.prepare(
         `INSERT INTO product_stock_movements (
           product_id, movement_type, qty_change, balance_after, unit_cost,
-          ref_doc_type, ref_doc_no, contract_id, notes, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ref_doc_type, ref_doc_no, contract_id, notes, created_by, warehouse_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
         mType,
@@ -722,7 +730,7 @@ function registerProductAdvancedRoutes(app) {
         String(b.ref_doc_no || '').trim(),
         b.contract_id ? parseInt(b.contract_id, 10) || null : null,
         String(b.notes || '').trim(),
-        req.user.id
+        req.user.id, wh
       );
       return { balance_after: nextQty, qty_change: delta };
     });

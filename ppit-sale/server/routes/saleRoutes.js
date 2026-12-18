@@ -1,3 +1,4 @@
+const { syncSaleStock, adjustWarehouse, seedWarehouse, warehouse } = require('../stock');
 const { displayedDocuments, receivableFilter, conflict, sameCustomer, checkCollection, receiptDraft, activeBillingNote } = require('../receivables');
 const crypto = require('crypto');
 const ExcelJS = require('exceljs');
@@ -685,7 +686,8 @@ function registerSaleRoutes(app) {
       const stockQty = round2(Math.max(0, Number(b.stock_qty) || 0));
       const minStockQty = round2(Math.max(0, Number(b.min_stock_qty) || 0));
 
-      const result = db
+      const result = withImmediateTx(() => {
+        const inserted = db
         .prepare(
           `INSERT INTO products (
             product_code, sku, item_type, category, sub_category, brand, model, part_number, tags,
@@ -732,6 +734,9 @@ function registerSaleRoutes(app) {
           b.is_active === false || b.is_active === 0 ? 0 : 1,
           req.user.id
         );
+        if (stockQty) seedWarehouse(db, Number(inserted.lastInsertRowid));
+        return inserted;
+      });
 
       const created = db.prepare(`SELECT * FROM products WHERE id = ?`).get(Number(result.lastInsertRowid));
       logActivity(req.user, 'CREATE', 'products', created.id, `เพิ่มสินค้า/บริการ ${created.product_code}: ${created.name}`, req);
@@ -788,6 +793,10 @@ function registerSaleRoutes(app) {
       b.gov_ref_price !== undefined ? round2(Math.max(0, Number(b.gov_ref_price) || 0)) : round2(ex.gov_ref_price || 0);
 
     withImmediateTx(() => {
+      if (b.stock_qty !== undefined) {
+        const delta = round2(Math.max(0, Number(b.stock_qty) || 0) - ex.stock_qty);
+        if (delta) adjustWarehouse(db, id, b.warehouse_id, delta);
+      }
       db.prepare(
         `UPDATE products
          SET product_code = ?, sku = ?, item_type = ?, category = ?, sub_category = ?, brand = ?, model = ?, part_number = ?, tags = ?,
@@ -1544,97 +1553,9 @@ function registerSaleRoutes(app) {
           recordProjectRetentionIfNeeded(projectId, newId, totals.retention_amount, docDate, `หักประกันผลงาน ${docNumber}`, req.user.id);
         }
 
+        if (b.warehouse_id) db.prepare('UPDATE sale_documents SET warehouse_id=? WHERE id=?').run(warehouse(db,b.warehouse_id),newId);
+        syncSaleStock(db, newId, req.user);
         autoPostSaleDocument(newId, req.user);
-
-        // ตัดสต็อกอัตโนมัติถ้าเป็นเอกสาร TX หรือ RC โดยไม่มี DO
-        if (['TX', 'RC'].includes(docType) && !sourceDocId) {
-          for (const it of totals.items) {
-            if (it.product_id && it.qty > 0) {
-              const p = db.prepare(`SELECT id, stock_qty, item_type, track_stock FROM products WHERE id = ?`).get(it.product_id);
-              if (p) {
-                const itemType = String(p.item_type || '').trim();
-                
-                // จัดการสินค้าชุด (Bundle Items)
-                if (itemType === 'bundle' && p.track_stock === 1) {
-                  const bundleItems = db.prepare(
-                    `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.id AS child_product_id
-                     FROM product_bundle_items bi
-                     JOIN products c ON bi.child_product_id = c.id
-                     WHERE bi.bundle_product_id = ?`
-                  ).all(it.product_id);
-                  
-                  // ตรวจสอบสต็อกสินค้าลูกแต่ละตัวก่อนตัด
-                  for (const bi of bundleItems) {
-                    const childQtyNeeded = round2(it.qty * bi.qty_per_bundle);
-                    if (bi.stock_qty < childQtyNeeded) {
-                      const childProd = db.prepare(`SELECT product_code, name FROM products WHERE id = ?`).get(bi.child_product_id);
-                      const err = new Error(`สินค้า ${childProd?.product_code || childProd?.name || 'ลูกชุด'} มีคงเหลือ ${bi.stock_qty} ไม่เพียงพอสำหรับส่งมอบ (${childQtyNeeded})`);
-                      err.statusCode = 409;
-                      throw err;
-                    }
-                  }
-                  
-                  // หากมีสต็อกเพียงพอ ตัดสต็อกสินค้าลูกทั้งหมด
-                  for (const bi of bundleItems) {
-                    const childQtyNeeded = round2(it.qty * bi.qty_per_bundle);
-                    const curQty = round2(bi.stock_qty || 0);
-                    const nextQty = round2(curQty - childQtyNeeded);
-                    
-                    db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                      nextQty,
-                      bi.child_product_id
-                    );
-                    
-                    db.prepare(
-                      `INSERT INTO product_stock_movements (
-                        product_id, movement_type, qty_change, balance_after, unit_cost,
-                        ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                      ) VALUES (?, 'OUT', ?, ?, ?, '${docType}', ?, ?, ?, ?)`
-                    ).run(
-                      bi.child_product_id,
-                      -round2(childQtyNeeded),
-                      nextQty,
-                      round2(it.cost_unit || 0),
-                      docNumber,
-                      contractId || null,
-                      `สร้าง ${docNumber} (${ DOC_TYPE_THAI[docType] })`,
-                      req.user.id
-                    );
-                  }
-                } else if (p.track_stock === 1 && itemType !== 'service') {
-                  // สินค้าทั่วไปที่คุมสต็อก: ตรวจสอบสต็อกก่อนตัด (ห้ามปัดเศษเป็น 0 อัตโนมัติ)
-                  const curQty = round2(p.stock_qty || 0);
-                  if (curQty < it.qty) {
-                    const err = new Error(`สินค้า ${p.product_code || p.name} มีคงเหลือ ${curQty} ไม่เพียงพอสำหรับส่งมอบ (${it.qty})`);
-                    err.statusCode = 409;
-                    throw err;
-                  }
-                  
-                  const nextQty = round2(curQty - it.qty);
-                  db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                    nextQty,
-                    it.product_id
-                  );
-                  db.prepare(
-                    `INSERT INTO product_stock_movements (
-                      product_id, movement_type, qty_change, balance_after, unit_cost,
-                      ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                    ) VALUES (?, 'OUT', ?, ?, ?, '${docType}', ?, ?, ?, ?)`
-                  ).run(
-                    it.product_id,
-                    -round2(it.qty),
-                    nextQty,
-                    round2(it.cost_unit || 0),
-                    docNumber,
-                    contractId || null,
-                    `สร้าง ${docNumber} (${ DOC_TYPE_THAI[docType] })`,
-                    req.user.id
-                  );
-                }
-              }
-            }
-          }
-        }
 
         return newId;
       });
@@ -1865,6 +1786,8 @@ function registerSaleRoutes(app) {
           syncContractAndInstallment(contractId, installmentId, { billed: true });
         }
 
+        if (b.warehouse_id) db.prepare('UPDATE sale_documents SET warehouse_id=? WHERE id=?').run(warehouse(db,b.warehouse_id),id);
+        syncSaleStock(db, id, req.user);
         autoPostSaleDocument(id, req.user);
       });
 
@@ -1907,6 +1830,7 @@ function registerSaleRoutes(app) {
         if (['BL', 'IV', 'TX'].includes(ex.doc_type) && nextStatus !== 'ร่าง' && (ex.contract_id || ex.installment_id)) {
           syncContractAndInstallment(ex.contract_id, ex.installment_id, { billed: true });
         }
+        syncSaleStock(db, id, req.user);
         autoPostSaleDocument(id, req.user);
       });
 
@@ -2405,6 +2329,7 @@ function registerSaleRoutes(app) {
       if (['BL', 'IV', 'TX'].includes(ex.doc_type) && ex.project_id && Number(ex.retention_amount) > 0) {
         recordProjectRetentionIfNeeded(ex.project_id, id, ex.retention_amount, ex.doc_date, `หักประกันผลงาน ${ex.doc_number}`, actor?.id || null);
       }
+      syncSaleStock(db, id, actor);
       autoPostSaleDocument(id, actor);
     });
     return ex;
@@ -2778,6 +2703,7 @@ function registerSaleRoutes(app) {
           recordProjectRetentionIfNeeded(src.project_id, createdDocId, src.retention_amount, docDate, `หักประกันผลงาน ${docNumber}`, req.user.id);
         }
 
+        syncSaleStock(db, createdDocId, req.user);
         autoPostSaleDocument(createdDocId, req.user);
 
         return createdDocId;
@@ -3300,7 +3226,7 @@ function registerSaleRoutes(app) {
         }
 
         // หากยกเลิก BL/IV/TX ให้ย้อนคืนรายการรับชำระที่ไม่มี RC หรือผูกตรงกับเอกสารนี้
-        if (['BL', 'IV', 'TX'].includes(ex.doc_type)) {
+        if (['BL', 'IV', 'TX', 'RC', 'DN'].includes(ex.doc_type)) {
           const directPays = db.prepare(`SELECT id FROM sale_payments WHERE doc_id = ?`).all(id);
           for (const dp of directPays) {
             voidSourceJournals('sale_payment', dp.id);
@@ -3309,77 +3235,7 @@ function registerSaleRoutes(app) {
           db.prepare(`DELETE FROM project_retention_transactions WHERE sale_doc_id = ?`).run(id);
         }
         
-        // คืนสต็อกถ้าเป็นเอกสาร TX หรือ RC ที่ไม่ได้แปลงมาจาก DO
-        if (['TX', 'RC'].includes(ex.doc_type) && !ex.source_doc_id) {
-          const items = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ?`).all(id);
-          for (const it of items) {
-            if (it.product_id) {
-              const p = db.prepare(`SELECT stock_qty, item_type, track_stock FROM products WHERE id = ?`).get(it.product_id);
-              if (p) {
-                const itemType = String(p.item_type || '').trim();
-                
-                // จัดการสินค้าชุด (Bundle Items)
-                if (itemType === 'bundle' && p.track_stock === 1) {
-                  const bundleItems = db.prepare(
-                    `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.id AS child_product_id
-                     FROM product_bundle_items bi
-                     JOIN products c ON bi.child_product_id = c.id
-                     WHERE bi.bundle_product_id = ?`
-                  ).all(it.product_id);
-                  
-                  for (const bi of bundleItems) {
-                    const childQtyToReturn = round2(it.qty * bi.qty_per_bundle);
-                    const nextQty = round2(bi.stock_qty + childQtyToReturn);
-                    
-                    db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                      nextQty,
-                      bi.child_product_id
-                    );
-                    
-                    db.prepare(
-                      `INSERT INTO product_stock_movements (
-                        product_id, movement_type, qty_change, balance_after, unit_cost,
-                        ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                      ) VALUES (?, 'IN', ?, ?, ?, 'TX_VOID', ?, ?, ?, ?)`
-                    ).run(
-                      bi.child_product_id,
-                      round2(childQtyToReturn),
-                      nextQty,
-                      round2(it.cost_unit || 0),
-                      ex.doc_number,
-                      ex.contract_id || null,
-                      `ยกเลิก ${ex.doc_number}: ${reason}`,
-                      req.user.id
-                    );
-                  }
-                } else if (p.track_stock === 1 && itemType !== 'service') {
-                  // สินค้าทั่วไปที่คุมสต็อก
-                  const nextQty = round2(p.stock_qty + it.qty);
-                  db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                    nextQty,
-                    it.product_id
-                  );
-                  db.prepare(
-                    `INSERT INTO product_stock_movements (
-                      product_id, movement_type, qty_change, balance_after, unit_cost,
-                      ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                    ) VALUES (?, 'IN', ?, ?, ?, 'TX_VOID', ?, ?, ?, ?)`
-                  ).run(
-                    it.product_id,
-                    round2(it.qty),
-                    nextQty,
-                    round2(it.cost_unit || 0),
-                    ex.doc_number,
-                    ex.contract_id || null,
-                    `ยกเลิก ${ex.doc_number}: ${reason}`,
-                    req.user.id
-                  );
-                }
-              }
-            }
-          }
-        }
-        
+        syncSaleStock(db, id, req.user, true);
         db.prepare(
           `UPDATE sale_documents
            SET status = 'ยกเลิก', reason_text = ?, balance_due = 0,
