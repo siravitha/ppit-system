@@ -1,5 +1,20 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-21 (20261221-r6) · ปลดล็อก `LIMIT 200` ของสมุดรายวันให้แสดงครบทุกรายการ
+
+- **Full Journal Listing**: นำ `LIMIT 200` แบบตายตัวออกจาก `GET /api/accounting/journals` ใน [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js) (รองรับ `?limit=` เป็นทางเลือก) เพื่อให้แสดงรายการสมุดรายวันครบทุกเล่มและทุกงวด
+- **Verification (`20261221-r6`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-21 (20261221-r5) · แสดงแถบปุ่มแยกสมุดรายวัน 5 เล่มเมื่อเข้าผ่านเมนู `สมุดรายวัน (JV)` โดยตรง
+
+- **Toolbar Visibility Fix**: เพิ่ม `'journals'` ในเงื่อนไขแสดงแถบเครื่องมือของ [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) เพื่อแสดงปุ่มแยกสมุดรายวัน 5 เล่ม (`ทุกเล่ม`, `JV`, `PJ`, `SJ`, `PV`, `RV`) เมื่อเปิดจากเมนูด้านซ้าย (`defaultTab="journals"`)
+- **Verification (`20261221-r5`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-21 (20261221-r4) · เพิ่มปุ่มแยกดูสมุดรายวันครบทั้ง 5 เล่ม (JV / PJ / SJ / PV / RV)
+
+- **5-Book Journal Filter**: เพิ่มปุ่มแยกดูสมุดรายวันครบทั้ง 5 เล่ม (`ทุกเล่ม`, `สมุดรายวันทั่วไป (JV)`, `สมุดรายวันซื้อ (PJ)`, `สมุดรายวันขาย (SJ)`, `สมุดรายวันจ่าย (PV)`, `สมุดรายวันรับ (RV)`) พร้อมตัวนับจำนวนรายการใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- **Verification (`20261221-r4`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-21 (20261221-r3) · ปรับช่องเลือกโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown จากระบบ
 
 - **Dropdown Model Pickers**: ปรับช่อง `PPIT Sale AI (แชท — พิมพ์ถาม-ตอบ)` และ `PPIT Sale AI (เสียงพูด — MSI DGX)` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เป็น `<select>` dropdown เลือกจากรายการโมเดลในระบบ (`aiCfg.models`) เหมือนช่องอื่น

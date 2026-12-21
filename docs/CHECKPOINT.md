@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-21 17:25 เวลาไทย · ปลดล็อก `LIMIT 200` ใน `/api/accounting/journals` ให้แสดงสมุดรายวันครบทุกรายการ (`20261221-r6`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js) (`GET /api/accounting/journals`) นำ `LIMIT 200` แบบตายตัวออก (รองรับ `?limit=` เป็นทางเลือก) เพื่อให้รายการสมุดรายวันทั้ง 5 เล่มแสดงครบทุกรายการไม่ถูกตัดที่ 200 รายการ
+  - `node --check`, `vite build`, `next build` และรัน `install-release.cjs --test` (`20261221-r6`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8153`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r6`
+
+## 2026-12-21 17:20 เวลาไทย · แก้ไขเงื่อนไขแสดงปุ่มสมุดรายวัน 5 เล่มเมื่อเปิดผ่านเมนู `defaultTab="journals"` (`20261221-r5`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) เพิ่ม `'journals'` ในเงื่อนไขแถบ Toolbar (`!defaultTab || ['journals', 'gl', 'periods', 'statements', 'contract_pnl'].includes(tab)`) เพื่อให้ปุ่มแยกดูสมุดรายวัน 5 เล่ม (`ทุกเล่ม`, `JV`, `PJ`, `SJ`, `PV`, `RV`) แสดงเมื่อเข้าจากเมนู `สมุดรายวัน (JV)` โดยตรง
+  - `npm.cmd --prefix client run build` (`4.85s`), `next build` และรัน `install-release.cjs --test` (`20261221-r5`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 7986`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r5`
+
+## 2026-12-21 17:16 เวลาไทย · เพิ่มปุ่มแยกดูสมุดรายวันครบทั้ง 5 เล่มในหน้าบัญชี (`20261221-r4`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) เปลี่ยนชื่อแท็บเป็น `สมุดรายวัน (5 เล่ม)` และเพิ่มปุ่มแยกดูครบทั้ง 5 เล่ม (`ทุกเล่ม`, `สมุดรายวันทั่วไป (JV)`, `สมุดรายวันซื้อ (PJ)`, `สมุดรายวันขาย (SJ)`, `สมุดรายวันจ่าย (PV)`, `สมุดรายวันรับ (RV)`) พร้อมแสดงจำนวนรายการของแต่ละเล่ม
+  - `npm.cmd --prefix client run build` (`4.65s`), `next build` และรัน `install-release.cjs --test` (`20261221-r4`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8272`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r4`
+
 ## 2026-12-21 16:41 เวลาไทย · ปรับช่องโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown (`select`) เลือกจากระบบ (`20261221-r3`)
 
 - **งานที่เสร็จ**:

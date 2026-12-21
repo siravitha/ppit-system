@@ -1,5 +1,23 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-21 17:25 เวลาไทย · ปลดล็อก `LIMIT 200` ของสมุดรายวัน (`20261221-r6`)
+
+- [x] นำ `LIMIT 200` แบบตายตัวออกจาก `GET /api/accounting/journals` ใน [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r6`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r6`
+
+## 2026-12-21 17:20 เวลาไทย · แสดงแถบปุ่มสมุดรายวัน 5 เล่มในเมนู `สมุดรายวัน (JV)` (`20261221-r5`)
+
+- [x] แก้ไขเงื่อนไขแสดงแถบ Toolbar ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) ให้รวม `'journals'`
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r5`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r5`
+
+## 2026-12-21 17:16 เวลาไทย · เพิ่มปุ่มแยกดูสมุดรายวันครบทั้ง 5 เล่ม (`20261221-r4`)
+
+- [x] เพิ่มปุ่มแยกดูสมุดรายวันครบทั้ง 5 เล่ม (`JV`, `PJ`, `SJ`, `PV`, `RV`) ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r4`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r4`
+
 ## 2026-12-21 16:38 เวลาไทย · ปรับช่องเลือกโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown (`20261221-r3`)
 
 - [x] เปลี่ยนช่อง `PPIT Sale AI (แชท)` และ `PPIT Sale AI (เสียงพูด)` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เป็น `<select>` เลือกจากระบบ

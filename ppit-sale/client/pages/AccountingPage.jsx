@@ -159,6 +159,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   const [loading, setLoading] = useState(true);
 
   const [glAccount, setGlAccount] = useState('');
+  const [journalTypeFilter, setJournalTypeFilter] = useState('ALL'); // 'ALL' | 'JV' | 'PJ' | 'SJ' | 'PV' | 'RV'
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
@@ -659,12 +660,26 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   const jvSumDr = useMemo(() => jvForm.lines.reduce((s, l) => s + (Number(l.debit) || 0), 0), [jvForm.lines]);
   const jvSumCr = useMemo(() => jvForm.lines.reduce((s, l) => s + (Number(l.credit) || 0), 0), [jvForm.lines]);
 
+  const filteredJournals = useMemo(() => {
+    if (journalTypeFilter === 'ALL') return journals;
+    return journals.filter((j) => String(j.journal_type || '').toUpperCase() === journalTypeFilter);
+  }, [journals, journalTypeFilter]);
+
+  const journalBookCounts = useMemo(() => {
+    const counts = { ALL: journals.length, JV: 0, PJ: 0, SJ: 0, PV: 0, RV: 0 };
+    for (const j of journals) {
+      const jt = String(j.journal_type || '').toUpperCase();
+      if (counts[jt] !== undefined) counts[jt] += 1;
+    }
+    return counts;
+  }, [journals]);
+
   const activeRows = useMemo(() => {
     const src =
       tab === 'coa'
         ? filteredCoa
         : tab === 'journals'
-        ? journals
+        ? filteredJournals
         : tab === 'gl'
         ? glRows
         : tab === 'tb'
@@ -674,13 +689,13 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         : [];
     const start = (page - 1) * pageSize;
     return src.slice(start, start + pageSize);
-  }, [tab, filteredCoa, journals, glRows, tbData, contractPnl, page, pageSize]);
+  }, [tab, filteredCoa, filteredJournals, glRows, tbData, contractPnl, page, pageSize]);
 
   const activeTotal =
     tab === 'coa'
       ? filteredCoa.length
       : tab === 'journals'
-      ? journals.length
+      ? filteredJournals.length
       : tab === 'gl'
       ? glRows.length
       : tab === 'tb'
@@ -734,13 +749,13 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       </div>
 
       <div className="card-fit-hd">
-        {(!defaultTab || ['gl', 'periods', 'statements', 'contract_pnl'].includes(tab)) && (
+        {(!defaultTab || ['journals', 'gl', 'periods', 'statements', 'contract_pnl'].includes(tab)) && (
           <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 print:hidden!">
             {!defaultTab ? (
               <div className="inline-flex flex-wrap bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
                 {[
                   { id: 'coa', label: `ผังบัญชี (${accounts.length})` },
-                  { id: 'journals', label: 'สมุดรายวัน (JV)' },
+                  { id: 'journals', label: 'สมุดรายวัน (5 เล่ม)' },
                   { id: 'gl', label: 'แยกประเภท (GL)' },
                   { id: 'tb', label: 'งบทดลอง (Trial Balance)' },
                   { id: 'statements', label: 'งบกำไรขาดทุน & งบดุล' },
@@ -768,7 +783,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                   ปิดงวดบัญชี
                 </button>
               </div>
-            ) : (
+            ) : ['statements', 'contract_pnl'].includes(tab) ? (
               <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
                 <button type="button" onClick={() => setTab('statements')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'statements' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
                   งบกำไรขาดทุน & งบดุล
@@ -776,6 +791,35 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                 <button type="button" onClick={() => setTab('contract_pnl')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${tab === 'contract_pnl' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
                   กำไรขาดทุนรายสัญญา
                 </button>
+              </div>
+            ) : null}
+
+            {tab === 'journals' && (
+              <div className="inline-flex flex-wrap items-center bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
+                {[
+                  { id: 'ALL', label: 'ทุกเล่ม' },
+                  { id: 'JV', label: 'สมุดรายวันทั่วไป (JV)' },
+                  { id: 'PJ', label: 'สมุดรายวันซื้อ (PJ)' },
+                  { id: 'SJ', label: 'สมุดรายวันขาย (SJ)' },
+                  { id: 'PV', label: 'สมุดรายวันจ่าย (PV)' },
+                  { id: 'RV', label: 'สมุดรายวันรับ (RV)' }
+                ].map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => {
+                      setJournalTypeFilter(b.id);
+                      setPage(1);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                      journalTypeFilter === b.id
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {b.label} ({journalBookCounts[b.id] || 0})
+                  </button>
+                ))}
               </div>
             )}
 

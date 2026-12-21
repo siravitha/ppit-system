@@ -845,6 +845,9 @@ function registerAccountingRoutes(app) {
       params.push(like, like, like);
     }
 
+    const limitNum = parseInt(req.query.limit, 10);
+    const limitSql = Number.isFinite(limitNum) && limitNum > 0 ? ` LIMIT ${Math.min(10000, limitNum)}` : '';
+
     const entries = db
       .prepare(
         `SELECT je.*, c.contract_no, u.full_name AS created_by_name
@@ -852,8 +855,7 @@ function registerAccountingRoutes(app) {
          LEFT JOIN contracts c ON je.contract_id = c.id
          LEFT JOIN users u ON je.created_by = u.id
          ${where}
-         ORDER BY je.entry_date DESC, je.id DESC
-         LIMIT 200`
+         ORDER BY je.entry_date DESC, je.id DESC${limitSql}`
       )
       .all(...params);
 
