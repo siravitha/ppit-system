@@ -1,12 +1,12 @@
+const { syncSaleStock, seedWarehouse } = require('../stock');
 const {
   db,
   logActivity,
   withImmediateTx,
-  generateNextDocSequence,
-  generateNextJournalNumber
+  generateNextDocSequence
 } = require('../../../server/db');
 const { authenticate, requirePermission } = require('../../../server/auth');
-const { autoPostSaleDocument, assertPeriodOpen } = require('../../../server/accountingEngine');
+const { autoPostSaleDocument, autoPostSalePayment, postJournalEntry, assertPeriodOpen } = require('../../../server/accountingEngine');
 
 function round2(n) {
   const num = Number(n);
@@ -254,6 +254,7 @@ function registerBranchWarehouseRoutes(app) {
         for (const it of items) {
           const pid = parseInt(it.product_id, 10);
           const qty = round2(it.qty);
+          seedWarehouse(db, pid);
           const srcStock = db
             .prepare(`SELECT qty_on_hand FROM warehouse_stocks WHERE warehouse_id = ? AND product_id = ?`)
             .get(fromId, pid);
@@ -324,7 +325,10 @@ function registerBranchWarehouseRoutes(app) {
       }
       const totalDr = round2(rawLines.reduce((s, l) => s + (Number(l.debit) || 0), 0));
       const totalCr = round2(rawLines.reduce((s, l) => s + (Number(l.credit) || 0), 0));
-      if (Math.abs(totalDr - totalCr) > 0.01) {
+      if (rawLines.some(l => [l.debit, l.credit].some(v => !Number.isFinite(Number(v ?? 0)) || Number(v) < 0))) {
+        return res.status(400).json({ error: 'กรุณาตรวจจำนวนเดบิตและเครดิต' });
+      }
+      if (totalDr !== totalCr) {
         return res.status(400).json({ error: `ยอดรวมเดบิต (${totalDr}) ต้องเท่ากับยอดรวมเครดิต (${totalCr})` });
       }
 
@@ -335,31 +339,11 @@ function registerBranchWarehouseRoutes(app) {
         if (dupOpening) {
           throw Object.assign(new Error(`มียอดยกมาผังบัญชีของวันที่ ${entryDate} (${dupOpening.entry_no}) อยู่แล้ว กรุณายกเลิกใบเดิมก่อนบันทึกใหม่`), { statusCode: 409 });
         }
-        const entryNo = generateNextJournalNumber('JV', entryDate);
-        const ins = db
-          .prepare(
-            `INSERT INTO journal_entries (entry_no, entry_date, journal_type, description, source_type, status, total_debit, total_credit, created_by)
-             VALUES (?, ?, 'JV', ?, 'opening_balance', 'posted', ?, ?, ?)`
-          )
-          .run(entryNo, entryDate, String(b.description || `ยอดยกมาต้นปีบัญชี (${entryDate})`).trim(), totalDr, totalCr, req.user.id);
-        const id = Number(ins.lastInsertRowid);
-        const insLine = db.prepare(
-          `INSERT INTO journal_lines (entry_id, line_no, account_code, account_name, description, debit, credit)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        );
-        rawLines.forEach((l, idx) => {
-          const acc = db.prepare(`SELECT name FROM chart_of_accounts WHERE code = ?`).get(String(l.account_code));
-          insLine.run(
-            id,
-            idx + 1,
-            String(l.account_code),
-            acc?.name || String(l.account_name || ''),
-            String(l.description || 'ยอดยกมาต้นปี').trim(),
-            round2(l.debit || 0),
-            round2(l.credit || 0)
-          );
+        return postJournalEntry({
+          entryDate, journalType: 'JV', sourceType: 'opening_balance',
+          description: String(b.description || `ยอดยกมาต้นปีบัญชี (${entryDate})`).trim(),
+          lines: rawLines, user: req.user
         });
-        return id;
       });
       res.status(201).json({ data: db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(jvId) });
     } catch (err) {
@@ -509,36 +493,15 @@ function registerBranchWarehouseRoutes(app) {
         );
         for (const it of items) {
           insItem.run(docId, it.line_no, it.product_id, it.sku, it.item_name, it.qty, it.unit, it.unit_price, it.discount_amount, it.line_total);
-          if (it.product_id && warehouseId) {
-            const p = db.prepare(`SELECT track_stock, item_type FROM products WHERE id = ?`).get(it.product_id);
-            if (p && p.track_stock === 1 && p.item_type !== 'service') {
-              const cur = db
-                .prepare(`SELECT qty_on_hand FROM warehouse_stocks WHERE warehouse_id = ? AND product_id = ?`)
-                .get(warehouseId, it.product_id);
-              const curOnHand = round2(cur?.qty_on_hand || 0);
-              if (curOnHand < it.qty) {
-                throw Object.assign(new Error(`สินค้า "${it.item_name}" คงเหลือในคลัง ${curOnHand} ไม่เพียงพอสำหรับขาย (${it.qty})`), { statusCode: 409 });
-              }
-              const nextQty = round2(curOnHand - it.qty);
-              db.prepare(
-                `INSERT INTO warehouse_stocks (warehouse_id, product_id, qty_on_hand)
-                 VALUES (?, ?, ?)
-                 ON CONFLICT(warehouse_id, product_id) DO UPDATE SET qty_on_hand = excluded.qty_on_hand, updated_at = datetime('now', 'localtime')`
-              ).run(warehouseId, it.product_id, nextQty);
-              db.prepare(
-                `INSERT INTO product_stock_movements (product_id, movement_type, qty_change, balance_after, ref_doc_type, ref_doc_no, warehouse_id, notes, created_by)
-                 VALUES (?, 'OUT', ?, ?, ?, ?, ?, 'ขายสดหน้าร้าน', ?)`
-              ).run(it.product_id, -it.qty, nextQty, docType, docNumber, warehouseId, req.user.id);
-              syncProductTotalStock(it.product_id);
-            }
-          }
         }
-        db.prepare(
-          `INSERT INTO sale_payments (doc_id, payment_date, amount, payment_method, payment_ref, created_by)
+        syncSaleStock(db, docId, req.user);
+        const payment = db.prepare(
+          `INSERT INTO sale_payments (doc_id, payment_date, amount, payment_method, reference_no, created_by)
            VALUES (?, ?, ?, ?, ?, ?)`
         ).run(docId, docDate, grandTotal, String(b.payment_method || 'เงินสด'), String(b.payment_ref || ''), req.user.id);
 
         autoPostSaleDocument(docId, req.user);
+        if (docType === 'TX') autoPostSalePayment(Number(payment.lastInsertRowid), req.user);
         return docId;
       });
 

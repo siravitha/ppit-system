@@ -1,3 +1,5 @@
+const { warehouse, adjustWarehouse, validateDelivery, stockLines, reconcileStock } = require('../stock');
+const { conflict } = require('../receivables');
 const ExcelJS = require('exceljs');
 const {
   db,
@@ -440,6 +442,9 @@ function registerInventoryRoutes(app) {
             err.statusCode = 404;
             throw err;
           }
+          if (db.prepare("SELECT 1 FROM purchase_documents WHERE source_po_id=? AND doc_type IN ('EXP','AP') AND source_gr_id IS NULL AND status!='ยกเลิก'").get(purchaseDocId)) {
+            conflict('ใบสั่งซื้อนี้ตั้งหนี้โดยตรงแล้ว');
+          }
           if (linkedPo.status === 'ยกเลิก') {
             const err = new Error('ไม่สามารถตรวจรับจากใบสั่งซื้อ/สั่งจ้างที่ถูกยกเลิกแล้ว');
             err.statusCode = 409;
@@ -519,7 +524,15 @@ function registerInventoryRoutes(app) {
           const rowWhObj = rowWhId ? db.prepare(`SELECT id, name FROM warehouses WHERE id = ?`).get(rowWhId) : null;
           const rowWh = String(it.warehouse_location || rowWhObj?.name || headerWh || '').trim();
           const productId = it.product_id ? parseInt(it.product_id, 10) || null : null;
-          const poItemId = it.po_item_id ? parseInt(it.po_item_id, 10) || null : null;
+          let poItemId = it.po_item_id ? parseInt(it.po_item_id, 10) || null : null;
+          if (purchaseDocId) {
+            const rows = poItemId
+              ? db.prepare('SELECT * FROM purchase_document_items WHERE doc_id=? AND id=?').all(purchaseDocId,poItemId)
+              : db.prepare('SELECT * FROM purchase_document_items WHERE doc_id=? AND product_id IS ?').all(purchaseDocId,productId);
+            if (rows.length !== 1 || rows[0].product_id !== productId) conflict('กรุณาระบุรายการสินค้าให้ตรงกับบรรทัดในใบสั่งซื้อ');
+            poItemId = rows[0].id;
+            if (round2((rows[0].received_qty || 0) + it.qty_received) > round2(rows[0].qty)) conflict('จำนวนรับเกินยอดค้างในใบสั่งซื้อ');
+          } else if (poItemId) conflict('กรุณาระบุใบสั่งซื้อของรายการรับ');
 
           insItem.run(
             newGrId,
@@ -544,7 +557,7 @@ function registerInventoryRoutes(app) {
               .prepare(`SELECT id, stock_qty, cost_price, warranty_months, track_serial, warehouse_location FROM products WHERE id = ?`)
               .get(productId);
             if (p) {
-              if (p.track_serial && serials.length > 0 && serials.length !== Math.round(it.qty_received)) {
+              if (p.track_serial && serials.length !== it.qty_received) {
                 const err = new Error(`สินค้า "${it.item_name}" คุม Serial Number กรุณาระบุ SN ให้ครบ ${Math.round(it.qty_received)} รายการ (ปัจจุบัน ${serials.length})`);
                 err.statusCode = 400;
                 throw err;
@@ -563,6 +576,7 @@ function registerInventoryRoutes(app) {
               const nextLastCost = it.unit_cost > 0 ? it.unit_cost : round2(p.cost_price || 0);
               const nextWh = p.warehouse_location || rowWh;
 
+              const movementWh = adjustWarehouse(db, productId, rowWhId, it.qty_received);
               db.prepare(
                 `UPDATE products
                  SET track_stock = 1, stock_qty = ?, cost_price = ?, last_cost_price = ?,
@@ -570,21 +584,11 @@ function registerInventoryRoutes(app) {
                  WHERE id = ?`
               ).run(nextQty, nextCost, nextLastCost, nextWh, productId);
 
-              if (rowWhId) {
-                db.prepare(
-                  `INSERT INTO warehouse_stocks (warehouse_id, product_id, qty_on_hand, updated_at)
-                   VALUES (?, ?, ?, datetime('now', 'localtime'))
-                   ON CONFLICT(warehouse_id, product_id)
-                   DO UPDATE SET qty_on_hand = ROUND(qty_on_hand + excluded.qty_on_hand, 2),
-                                 updated_at = datetime('now', 'localtime')`
-                ).run(rowWhId, productId, it.qty_received);
-              }
-
               db.prepare(
                 `INSERT INTO product_stock_movements (
                   product_id, movement_type, qty_change, balance_after, unit_cost,
-                  ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                ) VALUES (?, 'IN', ?, ?, ?, 'GR', ?, ?, ?, ?)`
+                  ref_doc_type, ref_doc_no, contract_id, notes, created_by, warehouse_id
+                ) VALUES (?, 'IN', ?, ?, ?, 'GR', ?, ?, ?, ?, ?)`
               ).run(
                 productId,
                 it.qty_received,
@@ -593,7 +597,7 @@ function registerInventoryRoutes(app) {
                 grNumber,
                 contractId || linkedPo?.contract_id || null,
                 linkedPo ? `รับเข้าตาม ${linkedPo.doc_number}` : 'รับสินค้าเข้าคลัง (GR)',
-                req.user.id
+                req.user.id, movementWh
               );
 
               const warrantyMonths = Math.max(0, parseInt(it.warranty_months ?? p.warranty_months ?? 12, 10) || 0);
@@ -618,22 +622,8 @@ function registerInventoryRoutes(app) {
           }
 
           if (purchaseDocId) {
-            if (poItemId) {
-              const poIt = db.prepare(`SELECT qty, COALESCE(received_qty, 0) AS received_qty, item_name FROM purchase_document_items WHERE id = ? AND doc_id = ?`).get(poItemId, purchaseDocId);
-              if (poIt && round2(poIt.received_qty + it.qty_received) > round2(poIt.qty) + 0.001) {
-                const err = new Error(`จำนวนรับเข้า "${poIt.item_name}" (${it.qty_received}) เกินยอดค้างรับใน PO (${round2(poIt.qty - poIt.received_qty)})`);
-                err.statusCode = 409;
-                throw err;
-              }
-              db.prepare(
-                `UPDATE purchase_document_items SET received_qty = ROUND(COALESCE(received_qty, 0) + ?, 2) WHERE id = ? AND doc_id = ?`
-              ).run(it.qty_received, poItemId, purchaseDocId);
-            } else if (productId) {
-              db.prepare(
-                `UPDATE purchase_document_items SET received_qty = ROUND(COALESCE(received_qty, 0) + ?, 2)
-                 WHERE id = (SELECT id FROM purchase_document_items WHERE doc_id = ? AND product_id = ? LIMIT 1)`
-              ).run(it.qty_received, purchaseDocId, productId);
-            }
+            db.prepare('UPDATE purchase_document_items SET received_qty=ROUND(COALESCE(received_qty,0)+?,2) WHERE id=? AND doc_id=?')
+              .run(it.qty_received,poItemId,purchaseDocId);
           }
         });
 
@@ -677,8 +667,8 @@ function registerInventoryRoutes(app) {
           throw err;
         }
         const linkedExp = db
-          .prepare(`SELECT doc_number FROM purchase_documents WHERE doc_type = 'EXP' AND status != 'ยกเลิก' AND (notes = ? OR subject = ?) LIMIT 1`)
-          .get(`สร้างอัตโนมัติจาก ${freshGr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${freshGr.gr_number}`);
+          .prepare(`SELECT doc_number FROM purchase_documents WHERE doc_type = 'EXP' AND status != 'ยกเลิก' AND (source_gr_id = ? OR notes = ? OR subject = ?) LIMIT 1`)
+          .get(id, `สร้างอัตโนมัติจาก ${freshGr.gr_number}`, `บิลซื้อสินค้าตามใบรับ ${freshGr.gr_number}`);
         if (linkedExp) {
           const err = new Error(`ไม่สามารถยกเลิก GR ที่ลงบิลค่าใช้จ่าย (${linkedExp.doc_number}) แล้ว กรุณายกเลิกบิล EXP ก่อน`);
           err.statusCode = 409;
@@ -689,24 +679,17 @@ function registerInventoryRoutes(app) {
           if (it.product_id && it.qty_received > 0) {
             const p = db.prepare(`SELECT stock_qty FROM products WHERE id = ?`).get(it.product_id);
             if (p) {
-              const nextQty = round2(Math.max(0, round2(p.stock_qty || 0) - round2(it.qty_received)));
+              const voidWhId = adjustWarehouse(db, it.product_id, it.warehouse_id || freshGr.warehouse_id, -it.qty_received);
+              const nextQty = round2(p.stock_qty - it.qty_received);
               db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
                 nextQty,
                 it.product_id
               );
-              const voidWhId = it.warehouse_id || freshGr.warehouse_id;
-              if (voidWhId) {
-                db.prepare(
-                  `UPDATE warehouse_stocks
-                   SET qty_on_hand = MAX(0, ROUND(qty_on_hand - ?, 2)), updated_at = datetime('now', 'localtime')
-                   WHERE warehouse_id = ? AND product_id = ?`
-                ).run(round2(it.qty_received), voidWhId, it.product_id);
-              }
               db.prepare(
                 `INSERT INTO product_stock_movements (
                   product_id, movement_type, qty_change, balance_after, unit_cost,
-                  ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                ) VALUES (?, 'OUT', ?, ?, ?, 'GR_VOID', ?, ?, ?, ?)`
+                  ref_doc_type, ref_doc_no, contract_id, notes, created_by, warehouse_id
+                ) VALUES (?, 'OUT', ?, ?, ?, 'GR_VOID', ?, ?, ?, ?, ?)`
               ).run(
                 it.product_id,
                 -round2(it.qty_received),
@@ -715,7 +698,7 @@ function registerInventoryRoutes(app) {
                 gr.gr_number,
                 gr.contract_id || null,
                 `ยกเลิก ${gr.gr_number}: ${reason}`,
-                req.user.id
+                req.user.id, voidWhId
               );
             }
           }
@@ -890,6 +873,7 @@ function registerInventoryRoutes(app) {
           }
         }
 
+        db.prepare("UPDATE goods_receipts SET billed_amount=total_cost, billing_status='ตั้งหนี้ครบแล้ว' WHERE id=?").run(id);
         autoPostPurchaseDocument(expId, req.user);
         return expId;
       });
@@ -1044,6 +1028,7 @@ function registerInventoryRoutes(app) {
             delta = round2(nextQty - curQty);
           }
 
+          const movementWh = adjustWarehouse(db, productId, it.warehouse_id || b.warehouse_id, delta);
           db.prepare(
             `UPDATE products SET track_stock = 1, stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
           ).run(nextQty, productId);
@@ -1052,8 +1037,8 @@ function registerInventoryRoutes(app) {
           db.prepare(
             `INSERT INTO product_stock_movements (
               product_id, movement_type, qty_change, balance_after, unit_cost,
-              ref_doc_type, ref_doc_no, contract_id, notes, created_by
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ref_doc_type, ref_doc_no, contract_id, notes, created_by, warehouse_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).run(
             productId,
             mType,
@@ -1064,7 +1049,7 @@ function registerInventoryRoutes(app) {
             refDocNo,
             contractId,
             String(it.notes || notes).trim(),
-            req.user.id
+            req.user.id, movementWh
           );
 
           const serialNos = parseSerialList(it.serial_nos);
@@ -1338,13 +1323,18 @@ function registerInventoryRoutes(app) {
         return res.status(400).json({ error: 'กรุณาระบุรายการสินค้าและจำนวนที่ส่งมอบมากกว่า 0' });
       }
 
-      const saleDocId = b.sale_doc_id ? parseInt(b.sale_doc_id, 10) || null : null;
-      const partnerId = resolveValidPartnerId(b.partner_id);
-      const salePartnerId = b.sale_partner_id ? parseInt(b.sale_partner_id, 10) || null : null;
-      const contractId = b.contract_id ? parseInt(b.contract_id, 10) || null : null;
+      const saleDocId = Number(b.sale_doc_id) || null;
+      const source = saleDocId ? db.prepare('SELECT * FROM sale_documents WHERE id=?').get(saleDocId) : null;
+      const partnerId = resolveValidPartnerId(b.partner_id || source?.partner_id);
+      const salePartnerId = Number(b.sale_partner_id) || source?.sale_partner_id || null;
+      if (source?.sale_partner_id && salePartnerId !== source.sale_partner_id) conflict('คู่ค้าไม่ตรงกับเอกสารขาย');
+      const contractId = Number(b.contract_id) || source?.contract_id || null;
       const startWarrantyOnDelivery = b.start_warranty_on_delivery !== false && b.start_warranty_on_delivery !== 'false';
 
       const createdId = withImmediateTx(() => {
+        validateDelivery(db, saleDocId, validItems);
+        const wh = warehouse(db, b.warehouse_id);
+        const lines = [];
         const doNumber = String(b.do_number || '').trim() || generateNextDoNumber(doDate);
         const dup = db.prepare(`SELECT id FROM delivery_orders WHERE do_number = ?`).get(doNumber);
         if (dup) {
@@ -1397,94 +1387,14 @@ function registerInventoryRoutes(app) {
           let unitCost = round2(Math.max(0, Number(it.unit_cost) || 0));
 
           if (productId) {
-            const p = db.prepare(`SELECT id, stock_qty, cost_price, warranty_months, item_type, track_stock FROM products WHERE id = ?`).get(productId);
+            const p = db.prepare(`SELECT id, stock_qty, cost_price, warranty_months, item_type, track_stock, track_serial FROM products WHERE id = ?`).get(productId);
             if (p) {
               if (unitCost <= 0) unitCost = round2(p.cost_price || 0);
               
-              // ตรวจสอบประเภทสินค้า
-              const itemType = String(p.item_type || '').trim();
-              
-              // จัดการสินค้าชุด (Bundle Items)
-              let itemsToProcess = [];
-              if (itemType === 'bundle' && p.track_stock === 1) {
-                // สินค้าชุด: ดึงรายการสินค้าลูกจาก product_bundle_items
-                const bundleItems = db.prepare(
-                  `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.cost_price, c.id AS child_product_id
-                   FROM product_bundle_items bi
-                   JOIN products c ON bi.child_product_id = c.id
-                   WHERE bi.bundle_product_id = ?`
-                ).all(productId);
-                
-                // ตรวจสอบสต็อกสินค้าลูกแต่ละตัวก่อนตัด
-                for (const bi of bundleItems) {
-                  const childQtyNeeded = round2(it.qty_delivered * bi.qty_per_bundle);
-                  if (bi.stock_qty < childQtyNeeded) {
-                    const childProd = db.prepare(`SELECT product_code, name FROM products WHERE id = ?`).get(bi.child_product_id);
-                    const err = new Error(`สินค้า ${childProd?.product_code || childProd?.name || 'ลูกชุด'} มีคงเหลือ ${bi.stock_qty} ไม่เพียงพอสำหรับส่งมอบ (${childQtyNeeded})`);
-                    err.statusCode = 409;
-                    throw err;
-                  }
-                }
-                
-                // หากมีสต็อกเพียงพอ บันทึกรายการสินค้าลูกทั้งหมด
-                for (const bi of bundleItems) {
-                  const childQtyNeeded = round2(it.qty_delivered * bi.qty_per_bundle);
-                  itemsToProcess.push({
-                    productId: bi.child_product_id,
-                    qty: childQtyNeeded,
-                    unitCost: round2(bi.cost_price || 0)
-                  });
-                }
-              } else if (p.track_stock === 1 && itemType !== 'service') {
-                // สินค้าทั่วไปที่คุมสต็อก: ตรวจสอบสต็อกก่อนตัด (ห้ามปัดเศษเป็น 0 อัตโนมัติ)
-                const curQty = round2(p.stock_qty || 0);
-                if (curQty < it.qty_delivered) {
-                  const err = new Error(`สินค้า ${p.product_code || p.name} มีคงเหลือ ${curQty} ไม่เพียงพอสำหรับส่งมอบ (${it.qty_delivered})`);
-                  err.statusCode = 409;
-                  throw err;
-                }
-                itemsToProcess.push({
-                  productId: productId,
-                  qty: it.qty_delivered,
-                  unitCost: unitCost
-                });
-              } else {
-                // Service หรือไม่คุมสต็อก: ไม่ต้องตรวจสอบสต็อก
-                itemsToProcess.push({
-                  productId: productId,
-                  qty: it.qty_delivered,
-                  unitCost: unitCost
-                });
-              }
-              
-              // ตัดสต็อกและบันทึกประวัติ
-              for (const item of itemsToProcess) {
-                const prodId = item.productId;
-                const productForStock = db.prepare(`SELECT stock_qty FROM products WHERE id = ?`).get(prodId);
-                const curQty = round2(productForStock?.stock_qty || 0);
-                const nextQty = round2(curQty - item.qty);
-                
-                db.prepare(
-                  `UPDATE products SET track_stock = 1, stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`
-                ).run(nextQty, prodId);
-                
-                db.prepare(
-                  `INSERT INTO product_stock_movements (
-                    product_id, movement_type, qty_change, balance_after, unit_cost,
-                    ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                  ) VALUES (?, 'OUT', ?, ?, ?, 'DO', ?, ?, ?, ?)`
-                ).run(
-                  prodId,
-                  -item.qty,
-                  nextQty,
-                  item.unitCost,
-                  doNumber,
-                  contractId,
-                  `ส่งมอบสินค้าตาม ${doNumber} (${customerName})`,
-                  req.user.id
-                );
-              }
-              
+              if (p.track_serial && serials.length !== it.qty_delivered) conflict('กรุณาระบุ Serial ให้ครบตามจำนวนส่งมอบ');
+              const parts = stockLines(db, productId, it.qty_delivered, unitCost, true);
+              lines.push(...parts);
+              if (p.item_type === 'bundle') unitCost = round2(parts.reduce((sum, part) => sum + part.qty * part.cost, 0) / it.qty_delivered);
               const warrantyMonths = Math.max(0, parseInt(p.warranty_months ?? 12, 10) || 0);
               const warrantyExp = warrantyMonths > 0 ? addMonthsToYmd(doDate, warrantyMonths) : '';
               
@@ -1492,6 +1402,7 @@ function registerInventoryRoutes(app) {
                 const exSn = db
                   .prepare(`SELECT id, status, warranty_months, warranty_expiry FROM product_serials WHERE product_id = ? AND UPPER(serial_no) = UPPER(?) AND status != 'void' LIMIT 1`)
                   .get(productId, sn);
+                if (p.track_serial && !exSn) conflict('ไม่พบ Serial ในสต็อก');
                 if (exSn && exSn.status !== 'in_stock') {
                   const err = new Error(`Serial ${sn} ถูกเบิก/ส่งมอบไปแล้ว (${exSn.status})`);
                   err.statusCode = 409;
@@ -1554,6 +1465,8 @@ function registerInventoryRoutes(app) {
           );
         });
 
+        reconcileStock(db, 'DO', doNumber, contractId, wh, lines, req.user);
+        db.prepare('UPDATE delivery_orders SET warehouse_id=? WHERE id=?').run(wh, newDoId);
         db.prepare(`UPDATE delivery_orders SET total_qty = ?, total_cogs = ? WHERE id = ?`).run(totalQty, totalCogs, newDoId);
         autoPostDeliveryCogs(newDoId, req.user);
         return newDoId;
@@ -1584,78 +1497,7 @@ function registerInventoryRoutes(app) {
           err.statusCode = 409;
           throw err;
         }
-        const items = db.prepare(`SELECT * FROM delivery_order_items WHERE do_id = ?`).all(id);
-        for (const it of items) {
-          if (it.product_id && it.qty_delivered > 0) {
-            const p = db.prepare(`SELECT stock_qty, item_type, track_stock FROM products WHERE id = ?`).get(it.product_id);
-            if (p) {
-              // ตรวจสอบประเภทสินค้า
-              const itemType = String(p.item_type || '').trim();
-              
-              // จัดการสินค้าชุด (Bundle Items)
-              if (itemType === 'bundle' && p.track_stock === 1) {
-                // สินค้าชุด: ดึงรายการสินค้าลูกจาก product_bundle_items
-                const bundleItems = db.prepare(
-                  `SELECT bi.qty AS qty_per_bundle, c.stock_qty, c.id AS child_product_id
-                   FROM product_bundle_items bi
-                   JOIN products c ON bi.child_product_id = c.id
-                   WHERE bi.bundle_product_id = ?`
-                ).all(it.product_id);
-                
-                // คืนสต็อกสินค้าลูกแต่ละตัว
-                for (const bi of bundleItems) {
-                  const childQtyToReturn = round2(it.qty_delivered * bi.qty_per_bundle);
-                  const nextQty = round2(bi.stock_qty + childQtyToReturn);
-                  
-                  db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                    nextQty,
-                    bi.child_product_id
-                  );
-                  
-                  db.prepare(
-                    `INSERT INTO product_stock_movements (
-                      product_id, movement_type, qty_change, balance_after, unit_cost,
-                      ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                    ) VALUES (?, 'IN', ?, ?, ?, 'DO_VOID', ?, ?, ?, ?)`
-                  ).run(
-                    bi.child_product_id,
-                    round2(childQtyToReturn),
-                    nextQty,
-                    round2(it.unit_cost || 0),
-                    d.do_number,
-                    d.contract_id || null,
-                    `ยกเลิก ${d.do_number}: ${reason}`,
-                    req.user.id
-                  );
-                }
-              } else if (p.track_stock === 1 && itemType !== 'service') {
-                // สินค้าทั่วไปที่คุมสต็อก
-                const nextQty = round2(p.stock_qty + it.qty_delivered);
-                db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(
-                  nextQty,
-                  it.product_id
-                );
-                db.prepare(
-                  `INSERT INTO product_stock_movements (
-                    product_id, movement_type, qty_change, balance_after, unit_cost,
-                    ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                  ) VALUES (?, 'IN', ?, ?, ?, 'DO_VOID', ?, ?, ?, ?)`
-                ).run(
-                  it.product_id,
-                  round2(it.qty_delivered),
-                  nextQty,
-                  round2(it.unit_cost || 0),
-                  d.do_number,
-                  d.contract_id || null,
-                  `ยกเลิก ${d.do_number}: ${reason}`,
-                  req.user.id
-                );
-              }
-              // Service หรือไม่คุมสต็อก: ไม่ต้องคืนสต็อก
-            }
-          }
-        }
-
+        reconcileStock(db, 'DO', freshDo.do_number, freshDo.contract_id, null, [], req.user);
         // Revert serials linked to this DO
         db.prepare(
           `UPDATE product_serials

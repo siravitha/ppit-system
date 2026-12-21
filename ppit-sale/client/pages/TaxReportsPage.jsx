@@ -8,7 +8,7 @@ import Wht50TawiPrintModal from '../components/Wht50TawiPrintModal';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 
-export default function TaxReportsPage({ defaultTab = '', currentUser, notify }) {
+export default function TaxReportsPage({ defaultTab = '', rdPrep = false, currentUser, notify }) {
   const canExport = hasPerm(currentUser, 'can_export');
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [tab, setTab] = useState(defaultTab || 'pp30'); // 'pp30' | 'sales_vat' | 'purchase_vat' | 'wht'
@@ -74,9 +74,9 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Landmark className="w-5 h-5 text-emerald-600" />
-            ภาษีไทย: ภ.พ.30 / ภาษีซื้อ-ขาย / ภ.ง.ด. 3, 53 & RD Prep
+            {rdPrep ? 'เตรียมไฟล์ RD Prep สำหรับ ภ.ง.ด. 3 และ 53' : defaultTab === 'wht' ? 'รายงานภาษีหัก ณ ที่จ่าย' : 'ภ.พ.30 และรายงานภาษีซื้อขาย'}
           </h1>
-          <p className="text-xs text-slate-500">สรุปรายงานภาษีรายเดือนตามเกณฑ์กรมสรรพากร พร้อมส่งออก Excel และไฟล์ RD Prep (.txt)</p>
+          <p className="text-xs text-slate-500">{rdPrep ? 'เลือกเดือน ตรวจผู้รับเงินและยอดภาษี แล้วดาวน์โหลดไฟล์ตามแบบที่ต้องยื่น' : 'ตรวจยอดภาษีรายเดือนและพิมพ์รายงาน'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AccountingPrintCenter initial={({pp30:'PP30',sales_vat:'VAT-S',purchase_vat:'VAT-P',wht:'WHT-OUT'})[tab]}
@@ -97,14 +97,14 @@ export default function TaxReportsPage({ defaultTab = '', currentUser, notify })
               <button
                 type="button"
                 onClick={() => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND53`).catch((e) => notify?.(e.message, 'error'))}
-                className="btn-secondary"
+                className={rdPrep ? 'btn-primary' : 'btn-secondary'}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600" /> RD Prep ภ.ง.ด.53 (.txt)
               </button>
               <button
                 type="button"
                 onClick={() => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND3`).catch((e) => notify?.(e.message, 'error'))}
-                className="btn-secondary"
+                className={rdPrep ? 'btn-primary' : 'btn-secondary'}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-sky-600" /> RD Prep ภ.ง.ด.3 (.txt)
               </button>

@@ -1,3 +1,4 @@
+const { conflict } = require('../receivables');
 const multer = require('multer');
 const ExcelJS = require('exceljs');
 const { db, logActivity, withImmediateTx, generateNextAssetCode, generateNextDocSequence } = require('../../../server/db');
@@ -364,125 +365,73 @@ function registerFinanceAdvancedRoutes(app) {
     }
   });
 
+  // Exclude payment rows already represented by their RC or PV.
+  function candidates(tx, manual = false) {
+    const deposit = round2(tx.deposit);
+    const withdrawal = round2(tx.withdrawal);
+    if ((deposit > 0) === (withdrawal > 0) || deposit < 0 || withdrawal < 0) return [];
+    const sources = deposit > 0 ? `
+      SELECT 'sale_receipt' kind, r.id, r.doc_number label, r.doc_date dt, r.net_receivable amount
+      FROM sale_documents r
+      WHERE r.doc_type='RC' AND r.status='รับชำระครบแล้ว'
+        AND NOT EXISTS (SELECT 1 FROM sale_payments p JOIN bank_transactions b ON b.matched_type='sale_payment'
+          AND b.matched_id=p.id AND b.reconcile_status='matched' WHERE p.receipt_doc_id=r.id OR p.doc_id=r.id)
+      UNION ALL
+      SELECT 'sale_payment', p.id, d.doc_number, p.payment_date, p.amount
+      FROM sale_payments p JOIN sale_documents d ON d.id=p.doc_id
+      WHERE p.receipt_doc_id IS NULL AND d.doc_type!='RC' AND d.status!='ยกเลิก'`
+      : `SELECT 'payment_voucher' kind, v.id, v.pv_number label, v.pv_date dt, v.net_paid amount
+         FROM payment_vouchers v WHERE v.status!='ยกเลิก' AND (v.bank_account_id IS NULL OR v.bank_account_id=@bank)
+         AND NOT EXISTS (SELECT 1 FROM payment_voucher_allocations a JOIN bank_transactions b
+           ON b.matched_type='purchase_document' AND b.matched_id=a.purchase_doc_id AND b.reconcile_status='matched'
+           WHERE a.pv_id=v.id)
+         UNION ALL
+         SELECT 'purchase_document', d.id, d.doc_number, d.payment_date, d.paid_amount
+         FROM purchase_documents d WHERE d.doc_type IN ('EXP','AP') AND d.status!='ยกเลิก' AND d.payment_date!=''
+         AND NOT EXISTS (SELECT 1 FROM payment_voucher_allocations a JOIN payment_vouchers v ON v.id=a.pv_id
+           WHERE a.purchase_doc_id=d.id AND v.status!='ยกเลิก')`;
+    return db.prepare(`SELECT * FROM (${sources}) c WHERE ROUND(c.amount,2)=@amount
+        AND (@manual=1 OR ABS(julianday(c.dt)-julianday(@date))<=30)
+        AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.reconcile_status='matched'
+          AND b.matched_type=c.kind AND b.matched_id=c.id)`)
+      .all({ amount: deposit || withdrawal, date: tx.tx_date, manual: manual ? 1 : 0, ...(withdrawal > 0 ? { bank: tx.bank_account_id } : {}) });
+  }
+
+  function match(tx, candidate, user) {
+    db.prepare(`UPDATE bank_transactions SET reconcile_status=?, matched_type=?, matched_id=?, matched_label=?, matched_by=?
+      WHERE id=? AND reconcile_status='unmatched'`).run(candidate ? 'matched' : 'ignored', candidate?.kind || '',
+        candidate?.id || null, candidate?.label || 'ไม่จับคู่/ค่าธรรมเนียม', user.id, tx.id);
+  }
+
   app.post('/api/finance/bank-transactions/auto-match', ...requireWrite, (req, res) => {
-    const unmatched = db.prepare(`SELECT * FROM bank_transactions WHERE reconcile_status = 'unmatched'`).all();
     let matched = 0;
-
     withImmediateTx(() => {
-      const upd = db.prepare(
-        `UPDATE bank_transactions
-         SET reconcile_status = 'matched', matched_type = ?, matched_id = ?, matched_label = ?, matched_by = ?
-         WHERE id = ?`
-      );
-      for (const tx of unmatched) {
-        if (round2(tx.deposit) > 0) {
-          const depAmt = round2(tx.deposit);
-          // 1) Try combined/single Receipt (RC) first (handles multi-bill batch payments)
-          const rcCand = db
-            .prepare(
-              `SELECT id, doc_number, customer_name, net_receivable
-               FROM sale_documents
-               WHERE doc_type = 'RC' AND status != 'ยกเลิก'
-                 AND ABS(net_receivable - ?) <= 0.01
-                 AND ABS(julianday(doc_date) - julianday(?)) <= 30
-                 AND NOT EXISTS (
-                   SELECT 1 FROM bank_transactions bt2
-                   WHERE bt2.matched_type = 'sale_receipt' AND bt2.matched_id = sale_documents.id AND bt2.reconcile_status = 'matched'
-                 )
-               ORDER BY ABS(julianday(doc_date) - julianday(?)) ASC LIMIT 1`
-            )
-            .get(depAmt, tx.tx_date, tx.tx_date);
-          if (rcCand) {
-            upd.run('sale_receipt', rcCand.id, `รับเงิน ${rcCand.doc_number} (${rcCand.customer_name})`, req.user.id, tx.id);
-            matched += 1;
-            continue;
-          }
-
-          // 2) Fallback: individual sale_payment (when RC wasn't created)
-          const cand = db
-            .prepare(
-              `SELECT sp.id, sp.amount, s.doc_number, s.customer_name
-               FROM sale_payments sp
-               JOIN sale_documents s ON sp.doc_id = s.id
-               WHERE ABS(sp.amount - ?) <= 0.01
-                 AND ABS(julianday(sp.payment_date) - julianday(?)) <= 30
-                 AND NOT EXISTS (
-                   SELECT 1 FROM bank_transactions bt2
-                   WHERE bt2.matched_type = 'sale_payment' AND bt2.matched_id = sp.id AND bt2.reconcile_status = 'matched'
-                 )
-               ORDER BY ABS(julianday(sp.payment_date) - julianday(?)) ASC LIMIT 1`
-            )
-            .get(depAmt, tx.tx_date, tx.tx_date);
-          if (cand) {
-            upd.run('sale_payment', cand.id, `รับเงิน ${cand.doc_number} (${cand.customer_name})`, req.user.id, tx.id);
-            matched += 1;
-          }
-        } else if (round2(tx.withdrawal) > 0) {
-          const wAmt = round2(tx.withdrawal);
-          // 1) Try Payment Voucher (PV) first
-          const pvCand = db
-            .prepare(
-              `SELECT id, pv_number, vendor_name
-               FROM payment_vouchers
-               WHERE status != 'ยกเลิก'
-                 AND (ABS(net_paid_amount - ?) <= 0.01 OR ABS(total_amount - ?) <= 0.01)
-                 AND ABS(julianday(pv_date) - julianday(?)) <= 30
-                 AND NOT EXISTS (
-                   SELECT 1 FROM bank_transactions bt2
-                   WHERE bt2.matched_type = 'payment_voucher' AND bt2.matched_id = payment_vouchers.id AND bt2.reconcile_status = 'matched'
-                 )
-               ORDER BY ABS(julianday(pv_date) - julianday(?)) ASC LIMIT 1`
-            )
-            .get(wAmt, wAmt, tx.tx_date, tx.tx_date);
-          if (pvCand) {
-            upd.run('payment_voucher', pvCand.id, `จ่าย ${pvCand.pv_number} (${pvCand.vendor_name})`, req.user.id, tx.id);
-            matched += 1;
-            continue;
-          }
-
-          // 2) Fallback: purchase_documents (EXP / AP)
-          const cand = db
-            .prepare(
-              `SELECT id, doc_number, vendor_name
-               FROM purchase_documents
-               WHERE doc_type IN ('EXP', 'AP') AND ABS(paid_amount - ?) <= 0.01
-                 AND payment_date != ''
-                 AND ABS(julianday(payment_date) - julianday(?)) <= 30
-                 AND NOT EXISTS (
-                   SELECT 1 FROM bank_transactions bt2
-                   WHERE bt2.matched_type = 'purchase_document' AND bt2.matched_id = purchase_documents.id AND bt2.reconcile_status = 'matched'
-                 )
-               ORDER BY ABS(julianday(payment_date) - julianday(?)) ASC LIMIT 1`
-            )
-            .get(wAmt, tx.tx_date, tx.tx_date);
-          if (cand) {
-            upd.run('purchase_document', cand.id, `จ่าย ${cand.doc_number} (${cand.vendor_name})`, req.user.id, tx.id);
-            matched += 1;
-          }
-        }
+      for (const tx of db.prepare("SELECT * FROM bank_transactions WHERE reconcile_status='unmatched'").all()) {
+        const rows = candidates(tx);
+        if (rows.length !== 1) continue;
+        match(tx, rows[0], req.user);
+        matched++;
       }
     });
-
     res.json({ ok: true, matched });
   });
 
   app.post('/api/finance/bank-transactions/:id/match', ...requireWrite, (req, res) => {
-    const id = parseInt(req.params.id, 10);
     const b = req.body || {};
-    const status = b.reconcile_status === 'ignored' ? 'ignored' : 'matched';
-    db.prepare(
-      `UPDATE bank_transactions
-       SET reconcile_status = ?, matched_type = ?, matched_id = ?, matched_label = ?, matched_by = ?
-       WHERE id = ?`
-    ).run(
-      status,
-      String(b.matched_type || '').trim(),
-      b.matched_id ? parseInt(b.matched_id, 10) : null,
-      String(b.matched_label || (status === 'ignored' ? 'ไม่จับคู่/ค่าธรรมเนียม' : '')).trim(),
-      req.user.id,
-      id
-    );
-    res.json({ ok: true });
+    try {
+      withImmediateTx(() => {
+        const tx = db.prepare('SELECT * FROM bank_transactions WHERE id=?').get(Number(req.params.id));
+        if (!tx) throw Object.assign(new Error('ไม่พบรายการธนาคาร'), {statusCode:404});
+        if (tx.reconcile_status !== 'unmatched') conflict('กรุณายกเลิกการจับคู่เดิมก่อน');
+        const ignored = b.reconcile_status === 'ignored';
+        const target = !ignored && candidates(tx, true).find(r => r.kind === b.matched_type && r.id === Number(b.matched_id));
+        if (!ignored && !target) conflict('ไม่พบรายการที่ยังไม่ถูกจับคู่และมียอดตรงกัน');
+        match(tx, target, req.user);
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(err.statusCode || 500).json({error:err.message});
+    }
   });
 
   app.post('/api/finance/bank-transactions/:id/unmatch', ...requireWrite, (req, res) => {

@@ -1,3 +1,4 @@
+const { displayedDocuments, receivableFilter } = require('../ppit-sale/server/receivables');
 const { db, getSetting, setSetting, logActivity } = require('./db');
 const {
   sendTelegramApprovalRequest,
@@ -125,16 +126,8 @@ function buildArOverdueMessage() {
   const rows = db
     .prepare(
       `SELECT doc_type, doc_number, due_date, customer_name, balance_due
-       FROM sale_documents s
-       WHERE s.doc_type IN ('BL', 'IV', 'TX')
-         AND s.status NOT IN ('ร่าง', 'ยกเลิก', 'รับชำระครบแล้ว')
-         AND s.balance_due > 0.009
-         AND s.due_date != ''
-         AND NOT (
-           s.doc_type = 'BL' AND EXISTS (
-             SELECT 1 FROM sale_documents ch WHERE ch.source_doc_id = s.id AND ch.doc_type IN ('IV','TX') AND ch.status != 'ยกเลิก'
-           )
-         )
+       FROM ${displayedDocuments(db)} s
+       WHERE ${receivableFilter('s')} AND s.balance_due > 0.009 AND s.due_date != ''
        ORDER BY s.due_date ASC`
     )
     .all();

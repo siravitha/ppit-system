@@ -33,6 +33,11 @@ function calcWhtAmount(docItem, rate) {
   return round2((base * Number(rate)) / 100);
 }
 
+function customerKey(r) {
+  const identity = r.sale_partner_id ? ['sale', r.sale_partner_id] : r.partner_id ? ['doc', r.partner_id] : ['name', r.customer_name];
+  return JSON.stringify([...identity, r.customer_tax_id || '', r.customer_branch || '']);
+}
+
 export default function SalePaymentModal({
   doc,
   initialMultiDocs = null,
@@ -132,11 +137,11 @@ export default function SalePaymentModal({
     try {
       const res = await apiRequest('/api/sale/documents?doc_type=TX&unpaid_only=1&limit=300');
       const rows = (res.data || []).filter(
-        (r) => r.doc_type === 'TX' && Number(r.balance_due) > 0.009
+        (r) => r.doc_type === 'TX' && !['ร่าง','ยกเลิก','รออนุมัติ','ส่งกลับแก้ไข'].includes(r.status) && Number(r.balance_due) > 0.009
       );
       setAllUnpaidBills(rows);
       if (rows.length > 0 && !selectedCustomerKey) {
-        const firstKey = rows[0].partner_id ? `p:${rows[0].partner_id}` : `n:${rows[0].customer_name}`;
+        const firstKey = customerKey(rows[0]);
         setSelectedCustomerKey(firstKey);
       }
     } catch (err) {
@@ -159,14 +164,16 @@ export default function SalePaymentModal({
         unpaid_only: '1',
         limit: '100'
       });
-      if (src.partner_id) {
+      if (src.sale_partner_id) {
+        params.set('sale_partner_id', String(src.sale_partner_id));
+      } else if (src.partner_id) {
         params.set('partner_id', String(src.partner_id));
       } else if (src.customer_name) {
         params.set('customer_name', src.customer_name);
       }
       const res = await apiRequest(`/api/sale/documents?${params.toString()}`);
       const rows = (res.data || []).filter(
-        (r) => r.doc_type === 'TX' && Number(r.balance_due) > 0.009
+        (r) => r.doc_type === 'TX' && !['ร่าง','ยกเลิก','รออนุมัติ','ส่งกลับแก้ไข'].includes(r.status) && Number(r.balance_due) > 0.009
       );
       setOpenBills(rows);
       setAllocMap((prev) => {
@@ -204,7 +211,7 @@ export default function SalePaymentModal({
     if (!isStandalone) return [];
     const map = new Map();
     for (const r of allUnpaidBills) {
-      const key = r.partner_id ? `p:${r.partner_id}` : `n:${r.customer_name}`;
+      const key = customerKey(r);
       if (!map.has(key)) {
         map.set(key, { key, name: r.customer_name || 'ไม่ระบุชื่อ', count: 0, total: 0 });
       }
@@ -218,7 +225,7 @@ export default function SalePaymentModal({
   useEffect(() => {
     if (!isStandalone || !selectedCustomerKey) return;
     const filtered = allUnpaidBills.filter((r) => {
-      const key = r.partner_id ? `p:${r.partner_id}` : `n:${r.customer_name}`;
+      const key = customerKey(r);
       return key === selectedCustomerKey;
     });
     setOpenBills(filtered);
@@ -897,9 +904,10 @@ export default function SalePaymentModal({
                             <td className="py-2 px-3 text-right">
                               <button
                                 type="button"
+                                disabled={!!p.receipt_doc_id || !!detail.is_cash_sale || !!detail.collection_tx_id}
                                 onClick={() => handleDeletePayment(p.id)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                title="ลบรายการรับชำระ"
+                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                                title={p.receipt_doc_id || detail.is_cash_sale ? 'กรุณายกเลิกผ่านเอกสารรับเงิน' : detail.collection_tx_id ? 'ดูรายการที่ TX' : 'ลบรายการรับชำระ'}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>

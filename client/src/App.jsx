@@ -2070,7 +2070,7 @@ export default function App() {
               <SaleOrdersPage currentUser={user} notify={notify} onNavigate={setPage} />
             )}
             {page === 'sale_deliveries' && hasPerm(user, 'page_sale_billing') && (
-              <InventoryPage currentUser={user} notify={notify} />
+              <InventoryPage defaultTab="deliveries" currentUser={user} notify={notify} />
             )}
             {page === 'sale_iv' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
@@ -2185,7 +2185,7 @@ export default function App() {
               <TaxReportsPage defaultTab="pp30" currentUser={user} notify={notify} />
             )}
             {page === 'sale_tax_rd' && hasPerm(user, 'page_accounting') && (
-              <TaxReportsPage defaultTab="wht" currentUser={user} notify={notify} />
+              <TaxReportsPage defaultTab="wht" rdPrep currentUser={user} notify={notify} />
             )}
             {page === 'sale_coa' && hasPerm(user, 'page_accounting') && (
               <AccountingPage defaultTab="coa" currentUser={user} notify={notify} />

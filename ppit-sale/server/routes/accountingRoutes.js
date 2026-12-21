@@ -12,6 +12,8 @@ const {
 } = require('../../../server/accountingEngine');
 const { authenticate, authenticateDownload, requireAdmin, requirePermission } = require('../../../server/auth');
 
+const { displayedDocuments, receivableFilter } = require('../receivables');
+
 function registerAccountingRoutes(app) {
   require('./accountingPrintRoutes')(app, { buildArApAgingData, buildProjectCostingData });
   const requireRead = [authenticate, requirePermission('page_sale')];
@@ -925,6 +927,9 @@ function registerAccountingRoutes(app) {
       const ex = db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(id);
       if (!ex) return res.status(404).json({ error: 'ไม่พบใบสำคัญลงบัญชี' });
       if (ex.status === 'void') return res.status(409).json({ error: 'สมุดรายวันนี้ถูกยกเลิกแล้ว' });
+      if (!['manual', 'opening_balance'].includes(ex.source_type)) {
+        return res.status(409).json({ error: 'กรุณายกเลิกผ่านเอกสารต้นทางเพื่อให้ยอดบัญชีตรงกัน' });
+      }
       assertPeriodOpen(ex.entry_date);
       db.prepare(`UPDATE journal_entries SET status = 'void' WHERE id = ?`).run(id);
       logActivity(req.user, 'VOID', 'journal_entries', id, `ยกเลิกสมุดรายวัน ${ex.entry_no}`, req);
@@ -939,7 +944,9 @@ function registerAccountingRoutes(app) {
     let posted = 0;
     let skipped = 0;
     const saleDocs = db
-      .prepare(`SELECT id FROM sale_documents WHERE doc_type IN ('IV','TX','CN','DN') AND status NOT IN ('ร่าง','ยกเลิก')`)
+      .prepare(`SELECT id FROM sale_documents WHERE (doc_type IN ('IV','TX','CN','DN') OR (doc_type='RC' AND is_cash_sale=1))
+        AND status NOT IN ('ร่าง','ยกเลิก','ประวัติจาก FlowAccount','ส่งกลับแก้ไข','รออนุมัติ')
+        AND COALESCE(notes,'') NOT LIKE '%FlowAccount (ไม่ลง GL ซ้ำ)%'`)
       .all();
     for (const s of saleDocs) {
       const has = db
@@ -968,7 +975,8 @@ function registerAccountingRoutes(app) {
     }
 
     const purDocs = db
-      .prepare(`SELECT id, paid_amount, payment_date, payment_method FROM purchase_documents WHERE doc_type IN ('EXP','AP') AND status NOT IN ('ร่าง','ยกเลิก')`)
+      .prepare(`SELECT id, paid_amount, payment_date, payment_method FROM purchase_documents WHERE doc_type IN ('EXP','AP') AND status NOT IN ('ร่าง','ยกเลิก','ประวัติจาก FlowAccount')
+        AND COALESCE(notes,'') NOT LIKE '%FlowAccount (ไม่ลง GL ซ้ำ)%'`)
       .all();
     for (const pd of purDocs) {
       const has = db
@@ -980,6 +988,12 @@ function registerAccountingRoutes(app) {
         } catch {}
       }
       if (Number(pd.paid_amount) > 0 && pd.payment_date) {
+        const alreadySettled = db.prepare(`SELECT 1 FROM payment_voucher_allocations a
+          JOIN payment_vouchers v ON v.id=a.pv_id WHERE a.purchase_doc_id=? AND v.status!='ยกเลิก'
+          UNION ALL SELECT 1 FROM journal_entries j JOIN journal_lines l ON l.entry_id=j.id
+          WHERE j.source_type='purchase_document' AND j.source_id=? AND j.status='posted'
+          AND l.account_code IN ('11101','11120') AND l.credit > 0 LIMIT 1`).get(pd.id, pd.id);
+        if (alreadySettled) { skipped++; continue; }
         const hasPay = db
           .prepare(`SELECT id FROM journal_entries WHERE source_type = 'purchase_payment' AND source_id = ? AND status = 'posted'`)
           .get(pd.id);
@@ -1349,15 +1363,10 @@ function registerAccountingRoutes(app) {
       .prepare(
         `SELECT d.id, d.doc_type, d.doc_number, d.doc_date, d.due_date, d.customer_name, d.net_receivable, d.paid_amount, d.balance_due,
                 d.retention_amount, c.contract_no, pr.project_code
-         FROM sale_documents d
+         FROM ${displayedDocuments(db)} d
          LEFT JOIN contracts c ON d.contract_id = c.id
          LEFT JOIN projects pr ON d.project_id = pr.id
-         WHERE d.doc_type IN ('IV', 'BL', 'TX')
-           AND d.status NOT IN ('ร่าง', 'ยกเลิก', 'ชำระแล้ว')
-           AND NOT (d.doc_type = 'BL' AND d.status = 'ออกใบแจ้งหนี้แล้ว')
-           AND NOT (d.doc_type = 'BL' AND COALESCE(d.internal_notes, '') = '[CONSOLIDATED_BL]')
-           AND NOT (d.doc_type = 'TX' AND d.source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'))
-           AND d.balance_due > 0.01
+         WHERE ${receivableFilter('d')} AND d.balance_due > 0.009
          ORDER BY COALESCE(NULLIF(d.due_date,''), d.doc_date) ASC`
       )
       .all()

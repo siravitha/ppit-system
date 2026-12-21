@@ -1,3 +1,4 @@
+const { displayedDocuments, receivableFilter } = require('../receivables');
 const ExcelJS = require('exceljs');
 const { db, logActivity, withImmediateTx } = require('../../../server/db');
 const { authenticate, requirePermission } = require('../../../server/auth');
@@ -34,30 +35,44 @@ function computePrevAsOf(asOf, periodType) {
 }
 
 function computePositionSnapshot(asOf) {
-  const arRow = db
-    .prepare(
-      `SELECT COALESCE(SUM(balance_due), 0) AS total
-       FROM sale_documents
-       WHERE doc_type IN ('BL', 'IV', 'TX')
-         AND status != 'ยกเลิก'
-         AND doc_date <= ?
-         AND NOT (doc_type = 'BL' AND status = 'ออกใบแจ้งหนี้แล้ว')
-         AND NOT (doc_type = 'TX' AND source_doc_id IN (SELECT id FROM sale_documents WHERE doc_type = 'IV' AND status != 'ยกเลิก'))
-         AND balance_due > 0.009`
+  // Rebuild the position before later settlements. An IV linked to TX shares its payments.
+  // Imported starting balances with no local payments retain their original open amount.
+  const arRow = db.prepare(`
+    WITH paid AS (
+      SELECT doc_id, SUM(amount) amount, SUM(wht_deducted) wht, SUM(retention_deducted) retention,
+        SUM(penalty_deducted) penalty FROM sale_payments WHERE payment_date<=? GROUP BY doc_id
+    ), all_paid AS (
+      SELECT doc_id, SUM(amount) amount FROM sale_payments GROUP BY doc_id
     )
-    .get(asOf);
-  const arBalance = round2(arRow?.total || 0);
+    SELECT COALESCE(SUM(CASE
+      WHEN s.status='ปิดยอดด้วยใบลดหนี้' AND EXISTS (SELECT 1 FROM sale_documents cn
+        WHERE cn.source_doc_id=COALESCE(s.collection_tx_id,s.id) AND cn.doc_type='CN'
+        AND cn.doc_date<=? AND cn.status NOT IN ('ร่าง','ยกเลิก')) THEN 0
+      WHEN a.doc_id IS NULL AND s.status!='ปิดยอดด้วยใบลดหนี้' THEN s.balance_due
+      ELSE MAX(0, s.net_receivable - MAX(0,s.paid_amount-COALESCE(a.amount,0)) - COALESCE(p.amount,0)
+        - MAX(0,COALESCE(p.wht,0)-s.wht_amount)
+        - MAX(0,COALESCE(p.retention,0)-s.retention_amount)
+        - MAX(0,COALESCE(p.penalty,0)-s.penalty_amount)) END),0) AS total
+    FROM ${displayedDocuments(db)} s
+    LEFT JOIN all_paid a ON a.doc_id=COALESCE(s.collection_tx_id,s.id)
+    LEFT JOIN paid p ON p.doc_id=a.doc_id
+    WHERE ${receivableFilter('s')} AND s.doc_date<=?
+  `).get(asOf,asOf,asOf);
+  const arBalance = round2(arRow.total);
 
-  const apRow = db
-    .prepare(
-      `SELECT COALESCE(SUM(balance_due), 0) AS total
-       FROM purchase_documents
-       WHERE doc_type IN ('EXP', 'AP')
-         AND status != 'ยกเลิก'
-         AND doc_date <= ?
-         AND balance_due > 0.009`
+  const apRow = db.prepare(`
+    WITH later AS (
+      SELECT source_id id, total_debit amount FROM journal_entries
+      WHERE source_type='purchase_payment' AND status='posted' AND entry_date>?
+      UNION ALL
+      SELECT a.purchase_doc_id, a.allocated_amount FROM payment_voucher_allocations a
+      JOIN payment_vouchers pv ON pv.id=a.pv_id WHERE pv.status!='ยกเลิก' AND pv.pv_date>?
     )
-    .get(asOf);
+    SELECT COALESCE(SUM(d.balance_due + MIN(d.paid_amount, COALESCE(later.amount,0))),0) total
+    FROM purchase_documents d
+    LEFT JOIN (SELECT id,SUM(amount) amount FROM later GROUP BY id) later ON later.id=d.id
+    WHERE d.doc_type IN ('EXP','AP') AND d.status NOT IN ('ร่าง','ยกเลิก') AND d.doc_date<=?
+  `).get(asOf,asOf,asOf);
   const apBalance = round2(apRow?.total || 0);
 
   const bankAccounts = db.prepare(`SELECT * FROM bank_accounts ORDER BY id ASC`).all();
@@ -96,32 +111,15 @@ function computePositionSnapshot(asOf) {
     cashAdvanceTotal = round2(caRow?.total || 0);
   } catch {}
 
-  let retentionAr = 0;
-  try {
-    const retRow = db
-      .prepare(
-        `SELECT COALESCE(SUM(
-           CASE WHEN transaction_type IN ('withheld', 'deducted', 'hold') THEN amount_satang / 100.0 ELSE -(amount_satang / 100.0) END
-         ), 0) AS net
-         FROM project_retention_transactions
-         WHERE transaction_date <= ?`
-      )
-      .get(asOf);
-    retentionAr = round2(Math.max(0, retRow?.net || 0));
-  } catch {}
-  if (retentionAr === 0) {
-    const docRet = db
-      .prepare(
-        `SELECT COALESCE(SUM(retention_amount), 0) AS total
-         FROM sale_documents
-         WHERE doc_type IN ('BL', 'IV', 'TX')
-           AND status != 'ยกเลิก'
-           AND NOT (doc_type = 'BL' AND status = 'ออกใบแจ้งหนี้แล้ว')
-           AND doc_date <= ?`
-      )
-      .get(asOf);
-    retentionAr = round2(docRet?.total || 0);
-  }
+  // Releases already have a negative sign. Only include document-only balances without a project entry.
+  const retentionAr = round2(db.prepare(`
+    SELECT COALESCE((SELECT SUM(amount_satang)/100.0 FROM project_retention_transactions
+      WHERE transaction_date<=?),0) + COALESCE(SUM(s.retention_amount),0) total
+    FROM ${displayedDocuments(db)} s
+    WHERE ${receivableFilter('s')} AND s.doc_date<=?
+      AND NOT EXISTS (SELECT 1 FROM project_retention_transactions r
+        WHERE r.sale_doc_id IN (s.id,s.collection_tx_id,s.source_doc_id) AND r.transaction_type='withheld')
+  `).get(asOf, asOf).total);
 
   let retentionAp = 0;
   try {
@@ -231,7 +229,7 @@ function computeRentalSummary(asOf) {
                 bd.grand_total AS billed_grand_total,
                 bd.balance_due AS billed_balance_due
          FROM sale_document_schedules sc
-         LEFT JOIN sale_documents bd ON sc.billed_doc_id = bd.id AND bd.status != 'ยกเลิก'
+         LEFT JOIN ${displayedDocuments(db)} bd ON sc.billed_doc_id = bd.id AND bd.status != 'ยกเลิก'
          WHERE sc.doc_id = ?
          ORDER BY sc.seq_no ASC, sc.id ASC`
       )

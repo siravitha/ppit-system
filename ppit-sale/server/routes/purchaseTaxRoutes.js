@@ -1,3 +1,5 @@
+const { adjustWarehouse } = require('../stock');
+const { assertUnmatched, conflict } = require('../receivables');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -419,7 +421,7 @@ function registerPurchaseTaxRoutes(app) {
         const proj = db.prepare(`SELECT registry_contract_id FROM projects WHERE id = ?`).get(projectId);
         if (proj?.registry_contract_id) contractId = proj.registry_contract_id;
       }
-      const sourcePoId = b.source_po_id ? parseInt(b.source_po_id, 10) || null : null;
+      let sourcePoId = b.source_po_id ? parseInt(b.source_po_id, 10) || null : null;
       const sourceGrId = b.source_gr_id ? parseInt(b.source_gr_id, 10) || null : null;
       const grVarianceReason = String(b.gr_variance_reason || '').trim();
       const markPaid = b.mark_paid === true || b.mark_paid === 'true' || b.status === 'ชำระแล้ว';
@@ -465,6 +467,13 @@ function registerPurchaseTaxRoutes(app) {
           throw err;
         }
 
+        if (['EXP','AP'].includes(docType) && sourcePoId && !sourceGrId) {
+          const po = db.prepare("SELECT * FROM purchase_documents WHERE id=? AND doc_type IN ('PO','WO')").get(sourcePoId);
+          if (!po || po.status === 'ยกเลิก' || !isPurchaseOrderApproved(po)) conflict('กรุณาตรวจใบสั่งซื้อที่อนุมัติแล้ว');
+          if (db.prepare("SELECT 1 FROM goods_receipts WHERE purchase_doc_id=? AND status!='ยกเลิก'").get(sourcePoId)) conflict('กรุณาตั้งหนี้ผ่านใบรับสินค้า');
+          if (db.prepare("SELECT 1 FROM purchase_documents WHERE source_po_id=? AND doc_type IN ('EXP','AP') AND status!='ยกเลิก'").get(sourcePoId)) conflict('ใบสั่งซื้อนี้ตั้งหนี้แล้ว');
+        }
+        if (docType === 'AP' && sourceGrId) conflict('กรุณาตั้งหนี้จาก GR ผ่าน EXP');
         if (docType === 'EXP' && sourceGrId) {
           const gr = db.prepare(`SELECT * FROM goods_receipts WHERE id = ?`).get(sourceGrId);
           if (!gr) {
@@ -477,6 +486,10 @@ function registerPurchaseTaxRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+          if (receiveStock) conflict('ใบรับสินค้านี้ลงสต็อกแล้ว');
+          if (sourcePoId && sourcePoId !== gr.purchase_doc_id) conflict('ใบรับสินค้าไม่ตรงกับใบสั่งซื้อ');
+          sourcePoId = gr.purchase_doc_id;
+          if (gr.billing_status === 'ตั้งหนี้ครบแล้ว') conflict('ใบรับสินค้านี้ตั้งหนี้ครบแล้ว');
           const remainingGr = round2(Math.max(0, round2(gr.total_cost || 0) - round2(gr.billed_amount || 0)));
           if (totals.price_before_vat > remainingGr + 0.01 && !grVarianceReason) {
             const err = new Error(`ยอดตั้งหนี้ (${totals.price_before_vat.toLocaleString()}) เกินยอดคงเหลือใน GR ${gr.gr_number} (${remainingGr.toLocaleString()}) กรุณาระบุเหตุผลส่วนต่าง`);
@@ -701,13 +714,14 @@ function registerPurchaseTaxRoutes(app) {
             if (receiveStock && it.qty > 0) {
               const p = db.prepare(`SELECT stock_qty, track_stock FROM products WHERE id = ?`).get(it.product_id);
               if (p) {
+                const wh = adjustWarehouse(db, it.product_id, b.warehouse_id, it.qty);
                 const nextQty = round2((p.stock_qty || 0) + it.qty);
                 db.prepare(`UPDATE products SET track_stock = 1, stock_qty = ? WHERE id = ?`).run(nextQty, it.product_id);
                 db.prepare(
                   `INSERT INTO product_stock_movements (
                     product_id, movement_type, qty_change, balance_after, unit_cost,
-                    ref_doc_type, ref_doc_no, contract_id, notes, created_by
-                  ) VALUES (?, 'IN', ?, ?, ?, ?, ?, ?, ?, ?)`
+                    ref_doc_type, ref_doc_no, contract_id, notes, created_by, warehouse_id
+                  ) VALUES (?, 'IN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
                 ).run(
                   it.product_id,
                   it.qty,
@@ -717,7 +731,7 @@ function registerPurchaseTaxRoutes(app) {
                   docNumber,
                   contractId,
                   `รับเข้าจาก ${docNumber}`,
-                  req.user.id
+                  req.user.id, wh
                 );
               }
             }
@@ -975,6 +989,9 @@ function registerPurchaseTaxRoutes(app) {
             throw err;
           }
           targetType = b.target_type === 'AP' ? 'AP' : 'EXP';
+          if (db.prepare("SELECT 1 FROM goods_receipts WHERE purchase_doc_id=? AND status!='ยกเลิก'").get(id)) {
+            conflict('ใบสั่งซื้อนี้รับสินค้าแล้ว กรุณาตั้งหนี้จากใบรับสินค้า');
+          }
           const existingExp = db
             .prepare(`SELECT doc_number FROM purchase_documents WHERE source_po_id = ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
             .get(id);
@@ -992,6 +1009,9 @@ function registerPurchaseTaxRoutes(app) {
             const err = new Error('บิลค่าใช้จ่าย (EXP/AP) สามารถแปลงเป็นใบลดหนี้ซื้อ (EXP_CN) ได้เท่านั้น');
             err.statusCode = 400;
             throw err;
+          }
+          if (db.prepare("SELECT 1 FROM purchase_documents WHERE source_po_id=? AND doc_type='EXP_CN' AND status!='ยกเลิก'").get(id)) {
+            conflict('บิลนี้มีใบลดหนี้แล้ว');
           }
           targetType = 'EXP_CN';
         }
@@ -1062,6 +1082,8 @@ function registerPurchaseTaxRoutes(app) {
           );
 
         const createdId = Number(ins.lastInsertRowid);
+        const salePartnerId = b.sale_partner_id === undefined ? src.sale_partner_id : Number(b.sale_partner_id) || null;
+        if (salePartnerId) db.prepare('UPDATE purchase_documents SET sale_partner_id=? WHERE id=?').run(salePartnerId,createdId);
         const insItem = db.prepare(
           `INSERT INTO purchase_document_items (
             doc_id, line_no, product_id, sku, item_name, description, qty, unit, unit_price, discount_amount, line_total, is_vat_exempt
@@ -1253,7 +1275,20 @@ function registerPurchaseTaxRoutes(app) {
           err.statusCode = 409;
           throw err;
         }
+        if (db.prepare("SELECT 1 FROM purchase_documents WHERE source_po_id=? AND status!='ยกเลิก'").get(id)
+          || db.prepare("SELECT 1 FROM goods_receipts WHERE purchase_doc_id=? AND status!='ยกเลิก'").get(id)) {
+          conflict('กรุณายกเลิกเอกสารปลายทางก่อน');
+        }
+        if (fresh.doc_type === 'EXP_CN' && fresh.source_po_id) {
+          const parent = db.prepare("SELECT * FROM purchase_documents WHERE id=? AND doc_type IN ('EXP','AP') AND status!='ยกเลิก'").get(fresh.source_po_id);
+          if (parent) {
+            const balance = round2(Math.max(0, parent.net_payable - parent.paid_amount));
+            db.prepare('UPDATE purchase_documents SET balance_due=?,status=? WHERE id=?')
+              .run(balance, !balance ? 'ชำระแล้ว' : parent.paid_amount ? 'ชำระบางส่วน' : 'รอชำระ', parent.id);
+          }
+        }
         if (['EXP', 'AP'].includes(fresh.doc_type)) {
+          assertUnmatched(db, 'purchase_document', id);
           const activePv = db
             .prepare(
               `SELECT pv.pv_number FROM payment_voucher_allocations a
@@ -1268,19 +1303,20 @@ function registerPurchaseTaxRoutes(app) {
           }
           const stockInMoves = db
             .prepare(
-              `SELECT product_id, qty_change FROM product_stock_movements
+              `SELECT product_id, qty_change, warehouse_id FROM product_stock_movements
                WHERE ref_doc_type IN ('EXP', 'AP') AND ref_doc_no = ? AND movement_type = 'IN'`
             )
             .all(fresh.doc_number);
           for (const mv of stockInMoves) {
             const p = db.prepare(`SELECT stock_qty FROM products WHERE id = ?`).get(mv.product_id);
             if (p) {
-              const nextQty = round2(Math.max(0, Number(p.stock_qty || 0) - Number(mv.qty_change || 0)));
+              const wh = adjustWarehouse(db, mv.product_id, mv.warehouse_id, -mv.qty_change);
+              const nextQty = round2(p.stock_qty - mv.qty_change);
               db.prepare(`UPDATE products SET stock_qty = ?, updated_at = datetime('now', 'localtime') WHERE id = ?`).run(nextQty, mv.product_id);
               db.prepare(
-                `INSERT INTO product_stock_movements (product_id, movement_type, qty_change, balance_after, unit_cost, ref_doc_type, ref_doc_no, notes, created_by)
-                 VALUES (?, 'OUT', ?, ?, 0, 'EXP_VOID', ?, ?, ?)`
-              ).run(mv.product_id, -round2(mv.qty_change || 0), nextQty, fresh.doc_number, `ยกเลิก ${fresh.doc_number}: ${reason}`, req.user.id);
+                `INSERT INTO product_stock_movements (product_id, movement_type, qty_change, balance_after, unit_cost, ref_doc_type, ref_doc_no, notes, created_by, warehouse_id)
+                 VALUES (?, 'OUT', ?, ?, 0, 'EXP_VOID', ?, ?, ?, ?)`
+              ).run(mv.product_id, -round2(mv.qty_change || 0), nextQty, fresh.doc_number, `ยกเลิก ${fresh.doc_number}: ${reason}`, req.user.id, wh);
             }
           }
           if (fresh.source_po_id) {
@@ -1290,7 +1326,8 @@ function registerPurchaseTaxRoutes(app) {
                 .prepare(`SELECT 1 FROM purchase_documents WHERE source_po_id = ? AND id != ? AND doc_type IN ('EXP', 'AP') AND status != 'ยกเลิก' LIMIT 1`)
                 .get(parentPo.id, id);
               if (!otherExp) {
-                db.prepare(`UPDATE purchase_documents SET status = 'อนุมัติสั่งซื้อ', updated_at = datetime('now', 'localtime') WHERE id = ?`).run(parentPo.id);
+                db.prepare("UPDATE purchase_documents SET status=?, updated_at=datetime('now','localtime') WHERE id=?")
+                  .run(fresh.source_gr_id ? 'รับครบแล้ว' : 'อนุมัติสั่งซื้อ', parentPo.id);
               }
             }
           }
@@ -1493,8 +1530,10 @@ function registerPurchaseTaxRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
+          if (['ร่าง','รออนุมัติ','ส่งกลับแก้ไข','ปิดยอดด้วยใบลดหนี้'].includes(bill.status)) conflict('บิลยังไม่พร้อมชำระ');
+          assertUnmatched(db, 'purchase_document', bill.id);
           const curBal = round2(bill.balance_due || 0);
-          if (a.allocated_amount > curBal + 0.01) {
+          if (a.allocated_amount > curBal) {
             const err = new Error(`ยอดตัดชำระบิล ${bill.doc_number} (${a.allocated_amount}) เกินยอดค้าง (${curBal})`);
             err.statusCode = 400;
             throw err;
@@ -1598,6 +1637,7 @@ function registerPurchaseTaxRoutes(app) {
 
       assertPeriodOpen(pv.pv_date);
       withImmediateTx(() => {
+        assertUnmatched(db, 'payment_voucher', id);
         const allocs = db.prepare(`SELECT * FROM payment_voucher_allocations WHERE pv_id = ?`).all(id);
         for (const a of allocs) {
           const bill = db.prepare(`SELECT * FROM purchase_documents WHERE id = ?`).get(a.purchase_doc_id);

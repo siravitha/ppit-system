@@ -8,7 +8,6 @@ const {
   db,
   logActivity,
   withImmediateTx,
-  generateNextPartnerCode,
   generateNextSalePartnerCode
 } = require('../../../server/db');
 const backup = require('../../../server/backup');
@@ -726,19 +725,11 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
           `INSERT INTO sale_partners (partner_code, sector, partner_role, name, branch_code, created_by)
            VALUES (?, 'private', ?, ?, 'สำนักงานใหญ่', ?)`
         );
-        const existingCodes = new Set(
-          db.prepare(`SELECT partner_code FROM sale_partners WHERE partner_code LIKE 'PRV-%'`).all().map((r) => r.partner_code)
-        );
-        let maxPrv = 0;
-        for (const c of existingCodes) {
-          const m = String(c || '').match(/^PRV-(\d+)$/);
-          if (m) maxPrv = Math.max(maxPrv, parseInt(m[1], 10));
-        }
         for (const p of analysis.newPartners) {
           const key = p.name.trim().toLowerCase();
           if (partnerIdByName.has(key)) continue;
 
-          const info = insertPartner.run(pCode, p.role || 'both', p.name.trim(), req.user?.id || null);
+          const info = insertPartner.run(generateNextSalePartnerCode(), p.role || 'both', p.name.trim(), req.user?.id || null);
           partnerIdByName.set(key, info.lastInsertRowid);
           imported.partners_created++;
         }
@@ -988,7 +979,7 @@ function registerFlowAccountImportRoutes(app, { adminOnly }) {
 
       res.json({
         ok: true,
-        safety_backup: safety?.filename || null,
+        safety_backup: safety?.name || null,
         imported,
         skipped
       });

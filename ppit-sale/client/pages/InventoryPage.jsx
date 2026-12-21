@@ -479,7 +479,7 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
                       setBulkBusy(true);
                       const endpointBase = tab === 'receipts' ? '/api/inventory/goods-receipts' : '/api/inventory/deliveries';
                       const { okCount, failCount, firstError } = await runBulkActions(targets, (r) =>
-                        apiRequest(`${endpointBase}/${r.id}/void`, { method: 'POST', body: { reason: 'ยกเลิกหลายรายการ' } })
+                        apiRequest(`${endpointBase}/${r.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
                       );
                       setBulkBusy(false);
                       if (okCount > 0) {

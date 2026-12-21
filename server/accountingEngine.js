@@ -138,8 +138,17 @@ function autoPostSaleDocument(docId, user = null) {
 
   // Only IV, TX, CN, DN (plus Cash-Sale RC) affect General Ledger revenue / VAT / AR (QT, SO & BL are pre-invoice)
   const isCashReceipt = doc.doc_type === 'RC' && Number(doc.is_cash_sale) === 1;
-  if ((!['IV', 'TX', 'CN', 'DN'].includes(doc.doc_type) && !isCashReceipt) || doc.status === 'ร่าง' || doc.status === 'ยกเลิก') {
+  if ((!['IV', 'TX', 'CN', 'DN'].includes(doc.doc_type) && !isCashReceipt) || ['ร่าง','ยกเลิก','รออนุมัติ','ส่งกลับแก้ไข'].includes(doc.status)) {
     return null;
+  }
+  const costLines = [];
+  if (doc.doc_type === 'TX' || isCashReceipt) {
+    const { cogs } = db.prepare(`SELECT ROUND(-SUM(qty_change * unit_cost),2) cogs FROM product_stock_movements
+      WHERE ref_doc_type=? AND ref_doc_no=?`).get(doc.doc_type, doc.doc_number);
+    if (cogs > 0) costLines.push(
+      { account_code: '51111', description: 'ต้นทุนขาย ' + doc.doc_number, debit: cogs, credit: 0 },
+      { account_code: '11501', description: 'ตัดสินค้าคงเหลือ ' + doc.doc_number, debit: 0, credit: cogs }
+    );
   }
   // Prevent double-posting AR & Revenue when TX is converted directly from an active IV that already posted AR/Revenue.
   // Instead, reclassify Deferred Output VAT (27103) -> Output VAT (27101) when TX is issued.
@@ -147,7 +156,7 @@ function autoPostSaleDocument(docId, user = null) {
     const srcDoc = db.prepare(`SELECT doc_type, status FROM sale_documents WHERE id = ?`).get(doc.source_doc_id);
     if (srcDoc && srcDoc.doc_type === 'IV' && srcDoc.status !== 'ยกเลิก' && srcDoc.status !== 'ร่าง') {
       const vatAmt = round2(doc.vat_amount);
-      if (vatAmt <= 0) return null;
+      if (vatAmt <= 0 && !costLines.length) return null;
       return postJournalEntry({
         entryDate: doc.doc_date,
         journalType: 'SJ',
@@ -155,7 +164,8 @@ function autoPostSaleDocument(docId, user = null) {
         sourceType: 'sale_document',
         sourceId: doc.id,
         contractId: doc.contract_id,
-        lines: [
+        lines: vatAmt <= 0 ? costLines : [
+          ...costLines,
           {
             account_code: '27103',
             description: `ล้างภาษีขายยังไม่ถึงกำหนด ${doc.doc_number}`,
@@ -254,7 +264,7 @@ function autoPostSaleDocument(docId, user = null) {
     const cashIn = round2(Math.max(0, grandTotal - whtAmt - retAmt - penAmt));
     if (cashIn > 0) {
       lines.unshift({
-        account_code: '11120',
+        account_code: db.prepare("SELECT 1 FROM sale_payments WHERE doc_id=? AND payment_method LIKE '%เงินสด%'").get(doc.id) ? '11101' : '11120',
         description: `รับเงินขายสด ${doc.doc_number} - ${doc.customer_name}`,
         debit: cashIn,
         credit: 0,
@@ -282,6 +292,7 @@ function autoPostSaleDocument(docId, user = null) {
     });
   }
 
+  lines.push(...costLines);
   return postJournalEntry({
     entryDate: doc.doc_date,
     journalType: isCashReceipt ? 'RV' : 'SJ',
@@ -301,6 +312,7 @@ function autoPostSalePayment(paymentId, user = null) {
   if (!doc) return null;
 
   voidSourceJournals('sale_payment', pay.id);
+  if (doc.doc_type === 'RC' && doc.is_cash_sale) return null;
 
   // If payment settled a Billing Note (BL) that wasn't posted to AR, still post Cash vs 4101 or AR if IV/TX
   const cashAmt = round2(pay.amount);
