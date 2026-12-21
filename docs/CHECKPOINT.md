@@ -1,5 +1,12 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-21 16:41 เวลาไทย · ปรับช่องโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown (`select`) เลือกจากระบบ (`20261221-r3`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เปลี่ยนช่อง `PPIT Sale AI (แชท — พิมพ์ถาม-ตอบ)` และ `PPIT Sale AI (เสียงพูด — MSI DGX)` จาก text input เป็น `<select>` dropdown ให้เลือกจากรายการโมเดลในระบบ (`aiCfg.models`) เหมือนหัวข้ออื่น พร้อม fallback ค่าปัจจุบันและ `openthai/openthai2.0-qwen3.8-27b`
+  - `npm.cmd --prefix client run build` (`5.04s`), `next build` และรัน `install-release.cjs --test` (`20261221-r3`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10091`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r3`
+
 ## 2026-12-21 15:23 เวลาไทย · แยกโมเดล PPIT Sale AI Assistant ระหว่างโหมดแชทกับโหมดเสียงพูด (`20261221-r2`)
 
 - **งานที่เสร็จ**:

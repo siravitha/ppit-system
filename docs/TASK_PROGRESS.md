@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-21 16:38 เวลาไทย · ปรับช่องเลือกโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown (`20261221-r3`)
+
+- [x] เปลี่ยนช่อง `PPIT Sale AI (แชท)` และ `PPIT Sale AI (เสียงพูด)` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เป็น `<select>` เลือกจากระบบ
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r3`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r3`
+
 ## 2026-12-21 15:23 เวลาไทย · แยกโมเดลแชทกับโมเดลเสียงพูดใน PPIT Sale AI Assistant (`20261221-r2`)
 
 - [x] แยก `ai_sale_chat_provider` / `ai_sale_chat_model` และ `ai_sale_voice_model` (`mode: 'chat' | 'voice'`) ใน [aiClient.js](../server/aiClient.js) และ [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)

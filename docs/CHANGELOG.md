@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-21 (20261221-r3) · ปรับช่องเลือกโมเดล PPIT Sale AI (แชท / เสียงพูด) เป็น Dropdown จากระบบ
+
+- **Dropdown Model Pickers**: ปรับช่อง `PPIT Sale AI (แชท — พิมพ์ถาม-ตอบ)` และ `PPIT Sale AI (เสียงพูด — MSI DGX)` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) เป็น `<select>` dropdown เลือกจากรายการโมเดลในระบบ (`aiCfg.models`) เหมือนช่องอื่น
+- **Build**: `vite build` (`5.04s`) และแพ็กเกจ `C:\PPIT-Deploy-20261221-r3\ppit-release.tar.gz` เสร็จแล้ว (รอต่อ VPN เพื่อรัน `install-release.cjs --test` บน VM `10.188.120.149`)
+
 ## 2026-12-21 (20261221-r2) · แยกโมเดลแชทกับโมเดลเสียงพูดใน PPIT Sale AI Assistant
 
 - **Split Chat vs Voice Model**: แยก `ai_sale_chat_provider` + `ai_sale_chat_model` (สำหรับโหมดพิมพ์แชท) ออกจาก `ai_sale_voice_model` (`openthai/openthai2.0-qwen3.8-27b` บน MSI DGX สำหรับโหมดพูดผ่านไมโครโฟน) ใน [aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js), [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)

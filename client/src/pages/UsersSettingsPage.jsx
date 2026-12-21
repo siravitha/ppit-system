@@ -2438,34 +2438,47 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           <option value="global">ตามหลัก ({aiCfg.ai_provider === 'gemini' ? 'Gemini' : 'DGX'})</option>
                           <option value="ollama">MSI DGX</option>
                         </select>
-                        <input
-                          type="text"
-                          list="sale-ai-model-presets"
-                          value={aiCfg.ai_sale_chat_model || 'gemma3:latest'}
+                        <select
+                          value={aiCfg.ai_sale_chat_model || aiCfg.ai_fast_model || aiCfg.ai_text_model || 'gemma3:latest'}
                           onChange={(e) => setAiCfg({ ...aiCfg, ai_sale_chat_model: e.target.value })}
                           disabled={aiCfg.ai_sale_chat_provider !== 'ollama' && aiCfg.ai_provider === 'gemini'}
-                          placeholder="gemma3:latest"
-                          className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono disabled:bg-slate-100 disabled:text-slate-400"
-                        />
+                          className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                        >
+                          {!aiCfg.models?.some((m) => m.name === (aiCfg.ai_sale_chat_model || aiCfg.ai_fast_model || aiCfg.ai_text_model || 'gemma3:latest')) && (
+                            <option value={aiCfg.ai_sale_chat_model || aiCfg.ai_fast_model || aiCfg.ai_text_model || 'gemma3:latest'}>
+                              {aiCfg.ai_sale_chat_model || aiCfg.ai_fast_model || aiCfg.ai_text_model || 'gemma3:latest'}
+                            </option>
+                          )}
+                          {(aiCfg.models || []).map((m) => (
+                            <option key={m.name} value={m.name}>
+                              {m.name} {m.parameter_size ? `(${m.parameter_size})` : ''}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">PPIT Sale AI (เสียงพูด — MSI DGX)</label>
-                      <input
-                        type="text"
-                        list="sale-ai-model-presets"
+                      <select
                         value={aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b'}
                         onChange={(e) => setAiCfg({ ...aiCfg, ai_sale_voice_model: e.target.value, ai_sale_model: e.target.value })}
-                        placeholder="openthai/openthai2.0-qwen3.8-27b"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono"
-                      />
-                      <datalist id="sale-ai-model-presets">
-                        <option value="openthai/openthai2.0-qwen3.8-27b" />
-                        <option value="gemma3:latest" />
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      >
+                        {!aiCfg.models?.some((m) => m.name === (aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b')) && (
+                          <option value={aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b'}>
+                            {aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b'}
+                          </option>
+                        )}
+                        {!aiCfg.models?.some((m) => m.name === 'openthai/openthai2.0-qwen3.8-27b') &&
+                          (aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model) !== 'openthai/openthai2.0-qwen3.8-27b' && (
+                            <option value="openthai/openthai2.0-qwen3.8-27b">openthai/openthai2.0-qwen3.8-27b</option>
+                          )}
                         {(aiCfg.models || []).map((m) => (
-                          <option key={m.name} value={m.name} />
+                          <option key={m.name} value={m.name}>
+                            {m.name} {m.parameter_size ? `(${m.parameter_size})` : ''}
+                          </option>
                         ))}
-                      </datalist>
+                      </select>
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลงานเร็ว (Chat / POS / e-GP)</label>
