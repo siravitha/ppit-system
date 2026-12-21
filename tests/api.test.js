@@ -2335,6 +2335,48 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     const vatXl = await fetch(`${BASE}/api/tax/vat-export?period=2026-12`, { headers: h });
     assert.equal(vatXl.status, 200);
 
+    // 5. Auto-create central products/services & BOQ bundle from EXP bill items
+    const autoExpRes = await fetch(`${BASE}/api/purchase/documents`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({
+        doc_type: 'EXP',
+        doc_date: '2026-12-06',
+        vendor_name: 'ร้านค้า OCR ทดสอบ',
+        tax_invoice_no: 'OCR-TAX-001',
+        vat_mode: 'exclusive',
+        auto_create_products: true,
+        auto_create_boq_bundle: true,
+        boq_bundle_name: 'ชุดกล้องวงจรปิด OCR ทดสอบ',
+        items: [
+          { item_name: 'กล้อง IP Camera OCR', qty: 2, unit: 'ตัว', unit_price: 2500, item_type: 'product' },
+          { item_name: 'ค่าติดตั้งเดินสาย OCR', qty: 1, unit: 'งาน', unit_price: 1500, item_type: 'service' }
+        ]
+      })
+    });
+    assert.equal(autoExpRes.status, 201);
+    const autoExpJson = await autoExpRes.json();
+    assert.equal(autoExpJson.created_products.length, 2);
+    assert.equal(autoExpJson.created_products[0].item_type, 'product');
+    assert.equal(autoExpJson.created_products[1].item_type, 'service');
+    assert.ok(autoExpJson.created_bundle?.id);
+    assert.equal(autoExpJson.created_bundle.item_type, 'bundle');
+    assert.equal(autoExpJson.created_bundle.items_count, 2);
+    const bundleChildren = db
+      .prepare(`SELECT * FROM product_bundle_items WHERE bundle_product_id = ?`)
+      .all(autoExpJson.created_bundle.id);
+    assert.equal(bundleChildren.length, 2);
+
+    db.prepare(`DELETE FROM journal_entries WHERE source_type = 'purchase_document' AND source_id = ?`).run(autoExpJson.data.id);
+    db.prepare(`DELETE FROM purchase_document_items WHERE doc_id = ?`).run(autoExpJson.data.id);
+    db.prepare(`DELETE FROM purchase_documents WHERE id = ?`).run(autoExpJson.data.id);
+    db.prepare(`DELETE FROM product_bundle_items WHERE bundle_product_id = ?`).run(autoExpJson.created_bundle.id);
+    db.prepare(`DELETE FROM products WHERE id IN (?, ?, ?)`).run(
+      autoExpJson.created_products[0].id,
+      autoExpJson.created_products[1].id,
+      autoExpJson.created_bundle.id
+    );
+
     db.prepare(`DELETE FROM journal_entries WHERE contract_id = ?`).run(ctId);
     db.prepare(`DELETE FROM journal_entries WHERE source_type IN ('purchase_document','purchase_payment') AND source_id IN (?, ?)`).run(po.id, exp.id);
     db.prepare(`DELETE FROM purchase_documents WHERE id IN (?, ?)`).run(exp.id, po.id);

@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-21 (r15) · AI OCR จับคู่และสร้างทะเบียนสินค้า/บริการ และชุด BOQ อัตโนมัติ
+
+- **AI OCR Auto-Match**: `POST /api/purchase/ai-ocr` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) จับคู่รายการกับ `products` อัตโนมัติ (ตาม SKU/รหัส/ชื่อ) พร้อมระบุ `is_new_product`
+- **Auto-Create Products & BOQ Bundle**: `POST /api/purchase/documents` รองรับ `auto_create_products` และ `auto_create_boq_bundle` + `boq_bundle_name` เพื่อสร้างรายการลง `products` และ `product_bundle_items` ใน Transaction เดียวกันตอนบันทึกเอกสาร
+- **UI**: ปรับ [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) แสดงสถานะ `ผูกคลังกลางแล้ว` / `รายการใหม่`, เลือก `สินค้า` / `บริการ` รายแถว และตัวเลือกสร้างเข้าทะเบียนกลาง / ชุด BOQ อัตโนมัติ
+- **Build & Test**: เพิ่ม test ใน [api.test.js](../tests/api.test.js), `node --check` + `vite build` (`5.28s`) ผ่านแล้ว (รอต่อ VPN เพื่อรัน `install-release.cjs --test` บน VM `10.188.120.149`)
+
 ## 2026-12-17 (r14) · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV`
 
 - **IV-Only Billing Note Consolidation**: ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) (`openConsolidateBlPicker`, `openConsolidateBlFromSelected`, ปุ่ม `วางบิลรวม`) และ `POST /api/sale/billing-notes/consolidate` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้เลือกและรวมวางบิลได้เฉพาะใบแจ้งหนี้ (`IV`) เท่านั้น

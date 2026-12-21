@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-21 10:37 เวลาไทย · AI OCR สร้างทะเบียนสินค้า/บริการ และชุด BOQ อัตโนมัติ (`20261217-r15`)
+
+- [x] เพิ่ม Auto-Match ใน `POST /api/purchase/ai-ocr` และ `auto_create_products` / `auto_create_boq_bundle` ใน `POST /api/purchase/documents` ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js))
+- [x] เพิ่ม UI สถานะ `ผูกคลังกลางแล้ว` / `รายการใหม่`, เลือก `สินค้า`/`บริการ` และตัวเลือกสร้างทะเบียนกลาง + ชุด BOQ ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx)
+- [x] เพิ่ม test ใน [api.test.js](../tests/api.test.js), รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261217-r15`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261217-r15`
+
 ## 2026-12-17 17:10 เวลาไทย · จำกัดใบวางบิล (บิลเดียว / หลายบิล) ให้อ้างอิงเฉพาะ `IV` (`20261217-r14`)
 
 - [x] ปรับ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้การวางบิลเดียว / วางบิลหลายบิลอ้างอิงเฉพาะบิล `IV`

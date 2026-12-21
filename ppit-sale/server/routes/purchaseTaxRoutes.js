@@ -9,6 +9,7 @@ const {
   generateNextPurchaseNumber,
   generateNextDocSequence,
   generateNextWhtCertNo,
+  generateNextProductCode,
   resolveValidPartnerId
 } = require('../../../server/db');
 const {
@@ -101,7 +102,9 @@ function computePurchaseTotals(header = {}, rawItems = []) {
       unit_price: round2(unitPrice),
       discount_amount: disc,
       line_total: lineTotal,
-      is_vat_exempt: it.is_vat_exempt ? 1 : 0
+      is_vat_exempt: it.is_vat_exempt ? 1 : 0,
+      item_type: ['product', 'service'].includes(it.item_type) ? it.item_type : 'product',
+      auto_create_product: it.auto_create_product !== false
     };
   });
 
@@ -239,6 +242,41 @@ function registerPurchaseTaxRoutes(app) {
       if (!req.file) return res.status(400).json({ error: 'กรุณาอัปโหลดไฟล์บิลหรือใบกำกับภาษี (PDF/JPG/PNG)' });
       const origName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
       const extracted = await extractPurchaseBillWithAi(req.file.path, origName);
+      if (Array.isArray(extracted.items) && extracted.items.length > 0) {
+        const centralProducts = db
+          .prepare(
+            `SELECT id, product_code, sku, name, item_type, unit, cost_price, vat_mode
+             FROM products WHERE is_active = 1`
+          )
+          .all();
+        const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        extracted.items = extracted.items.map((it) => {
+          const itSku = norm(it.sku);
+          const itName = norm(it.item_name);
+          let match = null;
+          if (itSku) {
+            match = centralProducts.find(
+              (p) => norm(p.sku) === itSku || norm(p.product_code) === itSku
+            );
+          }
+          if (!match && itName) {
+            match = centralProducts.find((p) => norm(p.name) === itName);
+          }
+          if (!match && itName.length >= 4) {
+            const partial = centralProducts.filter(
+              (p) => norm(p.name).includes(itName) || (norm(p.name).length >= 4 && itName.includes(norm(p.name)))
+            );
+            if (partial.length === 1) match = partial[0];
+          }
+          return {
+            ...it,
+            matched_product_id: match ? match.id : null,
+            matched_sku: match ? (match.sku || match.product_code || '') : '',
+            matched_item_type: match ? match.item_type : 'product',
+            is_new_product: !match
+          };
+        });
+      }
       const threeWayWarnings = [];
       const sourcePoId = req.body?.source_po_id ? parseInt(req.body.source_po_id, 10) : null;
       if (sourcePoId) {
@@ -412,6 +450,11 @@ function registerPurchaseTaxRoutes(app) {
         : String(b.attachment_name || '').trim();
 
       const receiveStock = b.receive_stock === true || b.receive_stock === 'true';
+      const autoCreateProducts = b.auto_create_products === true || b.auto_create_products === 'true' || b.auto_create_products === '1';
+      const autoCreateBoqBundle = b.auto_create_boq_bundle === true || b.auto_create_boq_bundle === 'true' || b.auto_create_boq_bundle === '1';
+      const boqBundleNameInput = String(b.boq_bundle_name || '').trim();
+      const createdProducts = [];
+      let createdBundle = null;
 
       const createdId = withImmediateTx(() => {
         const docNumber = String(b.doc_number || '').trim() || generateNextDocSequence(docType, docDate);
@@ -525,6 +568,107 @@ function registerPurchaseTaxRoutes(app) {
           );
 
         const newId = Number(ins.lastInsertRowid);
+        const accountCodeForNew = String(b.account_code || '51111').trim() || '51111';
+        if (autoCreateProducts) {
+          for (const it of totals.items) {
+            if (it.product_id || !it.item_name || it.auto_create_product === false) continue;
+            const cleanSku = String(it.sku || '').trim().toUpperCase();
+            let existingProd = null;
+            if (cleanSku) {
+              existingProd = db
+                .prepare(`SELECT id, product_code, sku FROM products WHERE UPPER(sku) = UPPER(?) OR UPPER(product_code) = UPPER(?) LIMIT 1`)
+                .get(cleanSku, cleanSku);
+            }
+            if (!existingProd) {
+              existingProd = db
+                .prepare(`SELECT id, product_code, sku FROM products WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1`)
+                .get(it.item_name);
+            }
+            if (existingProd) {
+              it.product_id = existingProd.id;
+              if (!it.sku) it.sku = existingProd.sku || existingProd.product_code || '';
+              continue;
+            }
+            const itemType = ['product', 'service'].includes(it.item_type) ? it.item_type : 'product';
+            const productCode = generateNextProductCode(itemType);
+            const vatModeProd = it.is_vat_exempt || totals.vat_mode === 'none' ? 'exempt' : 'vat7';
+            const unitCost = round2(Math.max(0, Number(it.unit_price) || 0));
+            const prodRes = db
+              .prepare(
+                `INSERT INTO products (
+                  product_code, sku, item_type, name, description, unit,
+                  cost_price, last_cost_price, vat_mode, track_stock,
+                  expense_account_code, is_active, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+              )
+              .run(
+                productCode,
+                cleanSku,
+                itemType,
+                it.item_name,
+                it.description || '',
+                it.unit || 'หน่วย',
+                unitCost,
+                unitCost,
+                vatModeProd,
+                itemType === 'product' ? 1 : 0,
+                accountCodeForNew,
+                req.user.id
+              );
+            const newProdId = Number(prodRes.lastInsertRowid);
+            it.product_id = newProdId;
+            if (!it.sku) it.sku = cleanSku || productCode;
+            createdProducts.push({ id: newProdId, product_code: productCode, sku: it.sku, name: it.item_name, item_type: itemType });
+          }
+        }
+
+        if (autoCreateBoqBundle) {
+          const bundleItems = totals.items.filter((it) => it.product_id && it.qty > 0);
+          if (bundleItems.length > 0) {
+            const bundleName = boqBundleNameInput || String(b.subject || '').trim() || `ชุด BOQ จาก ${docNumber}`;
+            const existingBundle = db
+              .prepare(`SELECT id, product_code, name FROM products WHERE item_type = 'bundle' AND LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1`)
+              .get(bundleName);
+            if (existingBundle) {
+              createdBundle = existingBundle;
+            } else {
+              const bundleCode = generateNextProductCode('bundle');
+              const bundleCost = round2(bundleItems.reduce((s, it) => s + round2((Number(it.qty) || 0) * (Number(it.unit_price) || 0)), 0));
+              const bundleVat = totals.vat_mode === 'none' ? 'exempt' : 'vat7';
+              const bRes = db
+                .prepare(
+                  `INSERT INTO products (
+                    product_code, sku, item_type, name, description, unit,
+                    cost_price, last_cost_price, vat_mode, track_stock,
+                    expense_account_code, is_active, created_by
+                  ) VALUES (?, '', 'bundle', ?, ?, 'ชุด', ?, ?, ?, 0, ?, 1, ?)`
+                )
+                .run(
+                  bundleCode,
+                  bundleName,
+                  `สร้างอัตโนมัติจากเอกสาร ${docNumber}`,
+                  bundleCost,
+                  bundleCost,
+                  bundleVat,
+                  accountCodeForNew,
+                  req.user.id
+                );
+              const bundleId = Number(bRes.lastInsertRowid);
+              const qtyByChild = new Map();
+              for (const it of bundleItems) {
+                qtyByChild.set(it.product_id, round2((qtyByChild.get(it.product_id) || 0) + (Number(it.qty) || 1)));
+              }
+              const insBundleItem = db.prepare(
+                `INSERT INTO product_bundle_items (bundle_product_id, child_product_id, qty, notes) VALUES (?, ?, ?, ?)`
+              );
+              for (const [childId, qtySum] of qtyByChild.entries()) {
+                insBundleItem.run(bundleId, childId, qtySum, `จาก ${docNumber}`);
+              }
+              createdBundle = { id: bundleId, product_code: bundleCode, name: bundleName, item_type: 'bundle', items_count: qtyByChild.size };
+            }
+          }
+        }
+
         const insItem = db.prepare(
           `INSERT INTO purchase_document_items (
             doc_id, line_no, product_id, sku, item_name, description, qty, unit, unit_price, discount_amount, line_total, is_vat_exempt
@@ -611,7 +755,11 @@ function registerPurchaseTaxRoutes(app) {
           baseUrl: `${req.protocol}://${req.get('host')}`
         });
       }
-      res.status(201).json({ data: created });
+      res.status(201).json({
+        data: created,
+        created_products: createdProducts,
+        created_bundle: createdBundle
+      });
     } catch (err) {
       res.status(err.statusCode || 500).json({ error: err.message });
     }

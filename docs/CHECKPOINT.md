@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-21 10:40 เวลาไทย · AI OCR สร้างสินค้า/บริการ และชุด BOQ เข้าทะเบียนกลางอัตโนมัติ (`20261217-r15`)
+
+- **งานที่เสร็จ**:
+  - **Backend ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js))**:
+    - `POST /api/purchase/ai-ocr`: จับคู่รายการที่ AI อ่านได้กับ `products` อัตโนมัติ (ตาม SKU/รหัส/ชื่อ) ส่ง `matched_product_id`, `matched_sku`, `matched_item_type`, `is_new_product`
+    - `POST /api/purchase/documents`: รองรับ `auto_create_products` (สร้างสินค้า/บริการใหม่ลง `products` อัตโนมัติพร้อมกันซ้ำ และผูก `product_id` กับรายการซื้อ + `receive_stock`) และ `auto_create_boq_bundle` + `boq_bundle_name` (สร้างชุด BOQ `item_type='bundle'` ใน `products` และ `product_bundle_items`)
+  - **Frontend ([PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx))**: แสดงป้าย `ผูกคลังกลางแล้ว` / `รายการใหม่`, ตัวเลือก `สินค้า` / `บริการ` และ `เพิ่มเข้าคลัง` รายแถว, ช่องติ๊ก `สร้างรายการใหม่เข้าทะเบียนสินค้า / บริการ (ข้อมูลกลาง) อัตโนมัติเมื่อบันทึก` และ `รวมรายการในบิลเป็น "ชุด BOQ" ใหม่`
+  - **Test & Build**: เพิ่ม test ใน [api.test.js](../tests/api.test.js), `node --check`, `vite build`, `next build` และรัน `install-release.cjs --test` (`20261217-r15`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 7971`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261217-r15`
+
 ## 2026-12-17 17:10 เวลาไทย · จำกัดบิลในการวางบิลเดียว / วางบิลหลายบิล (BL) ให้อ้างอิงเฉพาะบิล `IV` (`20261217-r14`)
 
 - **งานที่เสร็จ**:

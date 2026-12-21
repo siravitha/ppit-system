@@ -14,7 +14,19 @@ function round2(n) {
 }
 
 function makeEmptyItem() {
-  return { product_id: null, sku: '', item_name: '', description: '', qty: '1', unit: 'หน่วย', unit_price: '0', discount_amount: '0', is_vat_exempt: false };
+  return {
+    product_id: null,
+    sku: '',
+    item_name: '',
+    description: '',
+    qty: '1',
+    unit: 'หน่วย',
+    unit_price: '0',
+    discount_amount: '0',
+    is_vat_exempt: false,
+    item_type: 'product',
+    auto_create_product: true
+  };
 }
 
 export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', onClose, onSaved, notify }) {
@@ -74,7 +86,10 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
       ai_extracted_json: s.ai_extracted_json || '',
       notes: s.notes || '',
       mark_paid: false,
-      receive_stock: false
+      receive_stock: false,
+      auto_create_products: false,
+      auto_create_boq_bundle: false,
+      boq_bundle_name: ''
     };
   });
 
@@ -223,6 +238,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
       if (form.source_po_id) fd.append('source_po_id', form.source_po_id);
       const res = await apiRequest('/api/purchase/ai-ocr', { method: 'POST', body: fd });
       const ex = res.extracted || {};
+      const hasNewOcrItems = Array.isArray(ex.items) && ex.items.some((it) => !it.matched_product_id);
       setForm((prev) => ({
         ...prev,
         vendor_name: ex.vendor_name || prev.vendor_name,
@@ -240,16 +256,21 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
         vat_mode: Number(ex.vat_amount) > 0 ? 'exclusive' : prev.vat_mode,
         attachment_path: res.attachment_path || '',
         attachment_name: res.attachment_name || file.name,
-        ai_extracted_json: JSON.stringify(ex)
+        ai_extracted_json: JSON.stringify(ex),
+        auto_create_products: hasNewOcrItems ? true : prev.auto_create_products
       }));
       if (Array.isArray(ex.items) && ex.items.length > 0) {
         setItems(
           ex.items.map((it) => ({
             ...makeEmptyItem(),
+            product_id: it.matched_product_id || null,
+            sku: it.matched_sku || it.sku || '',
             item_name: it.item_name || 'รายการจากบิล',
             qty: String(it.qty || 1),
             unit: it.unit || 'รายการ',
-            unit_price: String(it.unit_price || 0)
+            unit_price: String(it.unit_price || 0),
+            item_type: it.matched_item_type || 'product',
+            auto_create_product: !it.matched_product_id
           }))
         );
       } else if (Number(ex.subtotal) > 0 || Number(ex.grand_total) > 0) {
@@ -409,7 +430,20 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     setSaving(true);
     try {
       const res = await sendForm();
-      notify?.(`บันทึก ${res.data.doc_number} เรียบร้อยแล้ว`);
+      const extraParts = [];
+      if (Array.isArray(res.created_products) && res.created_products.length > 0) {
+        extraParts.push(`สร้างสินค้า/บริการใหม่ ${res.created_products.length} รายการ`);
+        notifyCentralUpdate('PRODUCTS');
+      }
+      if (res.created_bundle) {
+        extraParts.push(`สร้างชุด BOQ "${res.created_bundle.name}"`);
+        notifyCentralUpdate('PRODUCTS');
+      }
+      notify?.(
+        extraParts.length > 0
+          ? `บันทึก ${res.data.doc_number} (${extraParts.join(' + ')}) เรียบร้อยแล้ว`
+          : `บันทึก ${res.data.doc_number} เรียบร้อยแล้ว`
+      );
       notifyCentralUpdate('SALE_DOCS');
       onSaved?.(res.data);
     } catch (err) {
@@ -839,13 +873,55 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                               </select>
                             )}
                           </div>
-                          <input
-                            type="text"
-                            value={it.description}
-                            onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))}
-                            placeholder="รายละเอียดสินค้า / สเปก (ไม่บังคับ)"
-                            className="w-full px-2.5 py-1 text-[11px] text-slate-600 rounded-lg border border-slate-200 bg-slate-50/40"
-                          />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={it.description}
+                              onChange={(e) => setItems((p) => p.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))}
+                              placeholder="รายละเอียดสินค้า / สเปก (ไม่บังคับ)"
+                              className="flex-1 min-w-[160px] px-2.5 py-1 text-[11px] text-slate-600 rounded-lg border border-slate-200 bg-slate-50/40"
+                            />
+                            {it.product_id ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                ผูกคลังกลางแล้ว
+                              </span>
+                            ) : (
+                              !isEdit &&
+                              it.item_name.trim() && (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                    รายการใหม่
+                                  </span>
+                                  {form.auto_create_products && (
+                                    <>
+                                      <select
+                                        value={it.item_type || 'product'}
+                                        onChange={(e) =>
+                                          setItems((p) => p.map((x, i) => (i === idx ? { ...x, item_type: e.target.value } : x)))
+                                        }
+                                        className="px-1.5 py-0.5 text-[10px] rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700"
+                                      >
+                                        <option value="product">สินค้า</option>
+                                        <option value="service">บริการ</option>
+                                      </select>
+                                      <label className="inline-flex items-center gap-1 text-[10px] text-slate-600 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={it.auto_create_product !== false}
+                                          onChange={(e) =>
+                                            setItems((p) =>
+                                              p.map((x, i) => (i === idx ? { ...x, auto_create_product: e.target.checked } : x))
+                                            )
+                                          }
+                                        />
+                                        เพิ่มเข้าคลัง
+                                      </label>
+                                    </>
+                                  )}
+                                </div>
+                              )
+                            )}
+                          </div>
                         </td>
                         <td className="py-1.5 px-2">
                           <input
@@ -890,6 +966,49 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                 </tbody>
               </table>
             </div>
+            {!isEdit && (
+              <div className="px-4 py-2.5 bg-indigo-50/50 border-t border-indigo-100 flex flex-wrap items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.auto_create_products}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        auto_create_products: e.target.checked,
+                        auto_create_boq_bundle: e.target.checked ? prev.auto_create_boq_bundle : false
+                      }))
+                    }
+                  />
+                  สร้างรายการใหม่เข้าทะเบียนสินค้า / บริการ (ข้อมูลกลาง) อัตโนมัติเมื่อบันทึก
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-violet-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.auto_create_boq_bundle}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          auto_create_boq_bundle: e.target.checked,
+                          auto_create_products: e.target.checked ? true : prev.auto_create_products
+                        }))
+                      }
+                    />
+                    รวมรายการในบิลเป็น "ชุด BOQ" ใหม่
+                  </label>
+                  {form.auto_create_boq_bundle && (
+                    <input
+                      type="text"
+                      value={form.boq_bundle_name}
+                      onChange={(e) => setForm((prev) => ({ ...prev, boq_bundle_name: e.target.value }))}
+                      placeholder={form.subject ? `ชื่อชุด BOQ (ค่าเริ่มต้น: ${form.subject})` : 'ระบุชื่อชุด BOQ ใหม่...'}
+                      className="w-60 px-2.5 py-1 text-xs rounded-lg border border-violet-300 bg-white"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Summary & WHT */}
