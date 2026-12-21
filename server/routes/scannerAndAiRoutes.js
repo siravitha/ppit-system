@@ -402,18 +402,37 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
 
   app.get('/api/ai/status', authenticate, async (req, res) => {
     const cfg = aiClient.getAiConfig();
+    const ws = String(req.query?.workspace || '').trim().toLowerCase();
+    const mode = String(req.query?.mode || 'chat').trim().toLowerCase();
+    const isSaleWs = ws === 'sale' || ws === 'central';
+    const isVoice = mode === 'voice';
+    const effectiveProvider =
+      isSaleWs && (isVoice || cfg.ai_sale_chat_provider === 'ollama') ? 'ollama' : cfg.ai_provider;
     const totalContracts = db.prepare(`SELECT COUNT(*) AS c FROM contracts`).get().c;
     const indexedContracts = db.prepare(`SELECT COUNT(DISTINCT contract_id) AS c FROM contract_embeddings`).get().c;
 
-    const activeModel = cfg.ai_provider === 'gemini' ? cfg.ai_gemini_model : cfg.ai_fast_model || cfg.ai_text_model;
+    const saleChatModel =
+      effectiveProvider === 'gemini'
+        ? cfg.ai_gemini_model
+        : cfg.ai_sale_chat_model || cfg.ai_fast_model || cfg.ai_text_model;
+    const saleVoiceModel = cfg.ai_sale_voice_model || cfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b';
+    const activeModel = isSaleWs
+      ? isVoice
+        ? saleVoiceModel
+        : saleChatModel
+      : effectiveProvider === 'gemini'
+        ? cfg.ai_gemini_model
+        : cfg.ai_fast_model || cfg.ai_text_model;
 
     if (process.env.PPIT_TEST_ISOLATED === '1' || !cfg.ai_enabled) {
       return res.json({
         ok: true,
         enabled: cfg.ai_enabled,
-        provider: cfg.ai_provider,
+        provider: effectiveProvider,
         online: false,
         model: activeModel,
+        saleChatModel,
+        saleVoiceModel,
         embedModel: cfg.ai_embed_model,
         indexedContracts,
         totalContracts
@@ -422,21 +441,23 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
 
     const now = Date.now();
     let online = aiStatusCache.online;
-    if (now - aiStatusCache.at > 30000) {
+    if (isSaleWs || now - aiStatusCache.at > 30000) {
       const probe =
-        cfg.ai_provider === 'gemini'
+        effectiveProvider === 'gemini'
           ? await aiClient.listGeminiModels(cfg.ai_gemini_base_url, cfg.ai_gemini_api_key)
           : await aiClient.listOllamaModels(cfg.ai_base_url);
       online = Boolean(probe.online);
-      aiStatusCache = { at: now, online };
+      if (!isSaleWs) aiStatusCache = { at: now, online };
     }
 
     res.json({
       ok: true,
       enabled: cfg.ai_enabled,
-      provider: cfg.ai_provider,
+      provider: effectiveProvider,
       online,
       model: activeModel,
+      saleChatModel,
+      saleVoiceModel,
       embedModel: cfg.ai_embed_model,
       indexedContracts,
       totalContracts
@@ -449,7 +470,8 @@ function registerScannerAndAiRoutes(app, { adminOnly }) {
         message: req.body?.message,
         history: req.body?.history,
         user: req.user,
-        workspace: req.body?.workspace || 'doc'
+        workspace: req.body?.workspace || 'doc',
+        mode: req.body?.mode || 'chat'
       });
       res.json({ ok: true, ...result });
     } catch (err) {

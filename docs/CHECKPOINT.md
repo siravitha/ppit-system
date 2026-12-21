@@ -1,5 +1,29 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-21 15:23 เวลาไทย · แยกโมเดล PPIT Sale AI Assistant ระหว่างโหมดแชทกับโหมดเสียงพูด (`20261221-r2`)
+
+- **งานที่เสร็จ**:
+  - **Backend ([aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js))**:
+    - แยกตั้งค่า `ai_sale_chat_provider` (`global` / `ollama`), `ai_sale_chat_model` (โหมดแชทพิมพ์ถาม-ตอบ) และ `ai_sale_voice_model` (โหมดเสียงพูด ค่าเริ่มต้น `openthai/openthai2.0-qwen3.8-27b` บน MSI DGX)
+    - รองรับพารามิเตอร์ `mode: 'chat' | 'voice'` ใน `POST /api/ai/chat` และ `GET /api/ai/status`
+  - **Frontend ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx), [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx))**:
+    - แยกช่องตั้งค่าในหน้า `UsersSettingsPage` เป็น **`PPIT Sale AI (แชท — พิมพ์ถาม-ตอบ)`** และ **`PPIT Sale AI (เสียงพูด — MSI DGX)`**
+    - เมื่อพิมพ์แชทส่ง `mode: 'chat'` และเมื่อพูดผ่านไมโครโฟนส่ง `mode: 'voice'` พร้อมอัปเดตชื่อผู้ให้บริการและโมเดลบนหัวหน้าต่างตามจริง
+  - **Build & Test (`20261221-r2`)**: `node --check`, `vite build` (`4.46s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8167`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r2`
+
+## 2026-12-21 15:18 เวลาไทย · ตั้งค่า PPIT Sale AI Assistant ใช้ `openthai/openthai2.0-qwen3.8-27b` (MSI DGX) แทน Gemini AI พร้อมโหมดเสียงพูด (`20261221-r1`)
+
+- **งานที่เสร็จ**:
+  - **Backend ([aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js))**:
+    - เพิ่ม `ai_sale_model` (ค่าเริ่มต้น `openthai/openthai2.0-qwen3.8-27b`) ใน `getAiConfig` / `saveAiConfig`
+    - ปรับ `chatAssistantWithAi` และ `GET /api/ai/status?workspace=sale` ให้สำหรับ `PPIT Sale AI Assistant` ใช้ **MSI DGX (Ollama)** กับโมเดล `openthai/openthai2.0-qwen3.8-27b` แทน Gemini AI
+  - **Frontend ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx), [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx))**:
+    - เพิ่มช่องตั้งค่า `โมเดล PPIT Sale AI Assistant (เสียงพูด/แชท)` ในหน้าตั้งค่า Local AI
+    - เปิดโหมดอ่านออกเสียงอัตโนมัติ (`autoSpeak = true` โดยค่าเริ่มต้น) สำหรับ `PPIT Sale AI Assistant` และส่ง `workspace` ไปยัง `/api/ai/status` เพื่อแสดงชื่อโมเดล `openthai/openthai2.0-qwen3.8-27b`
+  - **Build & Test (`20261221-r1`)**: `node --check`, `vite build` (`4.82s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8362`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r1`
+
 ## 2026-12-21 10:40 เวลาไทย · AI OCR สร้างสินค้า/บริการ และชุด BOQ เข้าทะเบียนกลางอัตโนมัติ (`20261217-r15`)
 
 - **งานที่เสร็จ**:

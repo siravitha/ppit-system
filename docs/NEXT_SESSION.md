@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-21 15:23 เวลาไทย · Cutover รุ่น 20261221-r2
+
+- แพ็กเกจ `20261221-r2` (แยกโมเดล PPIT Sale AI Assistant ระหว่างโหมดแชทกับโหมดเสียงพูด `openthai/openthai2.0-qwen3.8-27b`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r2`
+
+## 2026-12-21 15:18 เวลาไทย · Cutover รุ่น 20261221-r1
+
+- แพ็กเกจ `20261221-r1` (PPIT Sale AI Assistant ใช้ `openthai/openthai2.0-qwen3.8-27b` แทน Gemini AI พร้อมโหมดเสียงพูด + รวมงานก่อนหน้าทั้งหมด) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261221-r1` (ตรวจสอบบน MSI DGX Ollama ด้วยว่ามีโมเดล `openthai/openthai2.0-qwen3.8-27b` พร้อมใช้งานแล้ว)
+
 ## 2026-12-21 10:40 เวลาไทย · Cutover รุ่น 20261217-r15
 
 - แพ็กเกจ `20261217-r15` (AI OCR จับคู่และสร้างทะเบียนสินค้า/บริการ + ชุด BOQ อัตโนมัติ + รวมงาน `r9-r14`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

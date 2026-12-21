@@ -1,5 +1,16 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-21 (20261221-r2) · แยกโมเดลแชทกับโมเดลเสียงพูดใน PPIT Sale AI Assistant
+
+- **Split Chat vs Voice Model**: แยก `ai_sale_chat_provider` + `ai_sale_chat_model` (สำหรับโหมดพิมพ์แชท) ออกจาก `ai_sale_voice_model` (`openthai/openthai2.0-qwen3.8-27b` บน MSI DGX สำหรับโหมดพูดผ่านไมโครโฟน) ใน [aiClient.js](../server/aiClient.js), [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js), [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- **Verification (`20261221-r2`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-21 (20261221-r1) · PPIT Sale AI Assistant ใช้ `openthai/openthai2.0-qwen3.8-27b` (MSI DGX) แทน Gemini AI พร้อมเสียงพูด
+
+- **Sale AI Model (`openthai/openthai2.0-qwen3.8-27b`)**: เพิ่ม `ai_sale_model` ใน [aiClient.js](../server/aiClient.js) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) โดยให้ `chatAssistantWithAi` และ `/api/ai/status?workspace=sale` ([scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)) ใช้ Local AI (MSI DGX) โมเดล `openthai/openthai2.0-qwen3.8-27b` แทน Gemini AI สำหรับ PPIT Sale
+- **Voice Mode Default**: เปิด `autoSpeak` อัตโนมัติเป็นค่าเริ่มต้นสำหรับ `PPIT Sale AI Assistant` ใน [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- **Verification (`20261221-r1`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-21 (r15) · AI OCR จับคู่และสร้างทะเบียนสินค้า/บริการ และชุด BOQ อัตโนมัติ
 
 - **AI OCR Auto-Match**: `POST /api/purchase/ai-ocr` ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) จับคู่รายการกับ `products` อัตโนมัติ (ตาม SKU/รหัส/ชื่อ) พร้อมระบุ `is_new_product`

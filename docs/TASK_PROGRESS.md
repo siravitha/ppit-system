@@ -1,5 +1,19 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-21 15:23 เวลาไทย · แยกโมเดลแชทกับโมเดลเสียงพูดใน PPIT Sale AI Assistant (`20261221-r2`)
+
+- [x] แยก `ai_sale_chat_provider` / `ai_sale_chat_model` และ `ai_sale_voice_model` (`mode: 'chat' | 'voice'`) ใน [aiClient.js](../server/aiClient.js) และ [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)
+- [x] แยกช่องตั้งค่าและสลับส่ง `mode` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และ [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r2`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r2`
+
+## 2026-12-21 15:18 เวลาไทย · PPIT Sale AI Assistant ใช้ `openthai/openthai2.0-qwen3.8-27b` แทน Gemini AI พร้อมเสียงพูด (`20261221-r1`)
+
+- [x] เพิ่ม `ai_sale_model` (`openthai/openthai2.0-qwen3.8-27b`) และบังคับ Sale AI Assistant ใช้ MSI DGX แทน Gemini ใน [aiClient.js](../server/aiClient.js) และ [scannerAndAiRoutes.js](../server/routes/scannerAndAiRoutes.js)
+- [x] เพิ่มช่องตั้งค่าโมเดล Sale AI ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และเปิดโหมดเสียงพูดอัตโนมัติใน [AiAssistantWidget.jsx](../client/src/components/AiAssistantWidget.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261221-r1`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261221-r1`
+
 ## 2026-12-21 10:37 เวลาไทย · AI OCR สร้างทะเบียนสินค้า/บริการ และชุด BOQ อัตโนมัติ (`20261217-r15`)
 
 - [x] เพิ่ม Auto-Match ใน `POST /api/purchase/ai-ocr` และ `auto_create_products` / `auto_create_boq_bundle` ใน `POST /api/purchase/documents` ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js))

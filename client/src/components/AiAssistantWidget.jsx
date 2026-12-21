@@ -149,7 +149,7 @@ export default function AiAssistantWidget({
   };
   const isSaleWorkspace = workspaceMode === 'sale' || workspaceMode === 'central';
   const greetingText = isSaleWorkspace
-    ? 'สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ PPIT Sale (MSI DGX) สามารถถามข้อมูลสินค้า ยอดขาย สต็อก จัดซื้อ และคู่ค้า หรือกดไมโครโฟนเพื่อพูดสั่งงานภาษาไทยได้เลยครับ'
+    ? 'สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ PPIT Sale (MSI DGX • openthai/openthai2.0-qwen3.8-27b) พร้อมโหมดเสียงพูดภาษาไทย ถามข้อมูลสินค้า ยอดขาย สต็อก จัดซื้อ และคู่ค้า หรือกดไมโครโฟนเพื่อพูดสั่งงานได้เลยครับ'
     : workspaceMode === 'egp'
     ? 'สวัสดีครับ! ผมคือผู้ช่วย AI ประจำระบบ PPIT e-GP (MSI DGX) สามารถสอบถามประกาศจัดซื้อจัดจ้างตาม Watchlist ได้เลยครับ'
     : 'สวัสดีครับ! ผมคือผู้ช่วย AI (MSI DGX) สามารถพิมพ์หรือกดปุ่มไมโครโฟนเพื่อพูดสั่งงานภาษาไทยได้เลยครับ';
@@ -167,6 +167,7 @@ export default function AiAssistantWidget({
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [activeModel, setActiveModel] = useState('');
+  const [activeProvider, setActiveProvider] = useState('');
   const [aiStatus, setAiStatus] = useState({
     loading: false,
     online: null,
@@ -177,7 +178,7 @@ export default function AiAssistantWidget({
     totalContracts: 0
   });
   const [listening, setListening] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(() => isSaleWorkspace);
   const recognitionRef = useRef(null);
   const abortRef = useRef(null);
   const audioRef = useRef(null);
@@ -215,7 +216,7 @@ export default function AiAssistantWidget({
     if (!open) return;
     let active = true;
     setAiStatus((prev) => ({ ...prev, loading: true }));
-    apiRequest('/api/ai/status')
+    apiRequest(`/api/ai/status?workspace=${encodeURIComponent(workspaceMode || 'doc')}`)
       .then((res) => {
         if (!active) return;
         setAiStatus({
@@ -227,7 +228,8 @@ export default function AiAssistantWidget({
           indexedContracts: Number(res.indexedContracts || 0),
           totalContracts: Number(res.totalContracts || 0)
         });
-        if (res.model && !activeModel) setActiveModel(res.model);
+        if (res.model) setActiveModel(res.model);
+        if (res.provider) setActiveProvider(res.provider);
       })
       .catch(() => {
         if (!active) return;
@@ -236,7 +238,7 @@ export default function AiAssistantWidget({
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, workspaceMode]);
 
   function stopSpeaking() {
     try {
@@ -323,9 +325,10 @@ export default function AiAssistantWidget({
     }
   }
 
-  async function sendMessage(textOverride = null) {
+  async function sendMessage(textOverride = null, modeOverride = 'chat') {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
+    const reqMode = modeOverride === 'voice' ? 'voice' : 'chat';
 
     const nextHistory = [...messages, { role: 'user', content: text }];
     setMessages(nextHistory);
@@ -342,10 +345,12 @@ export default function AiAssistantWidget({
         body: {
           message: text,
           history: nextHistory.slice(1, -1),
-          workspace: workspaceMode
+          workspace: workspaceMode,
+          mode: reqMode
         }
       });
       if (res.model) setActiveModel(res.model);
+      if (res.provider) setActiveProvider(res.provider);
 
       const replyText = res.reply || 'ไม่ได้รับคำตอบจาก AI';
       if (res.action?.type === 'navigate' && res.action.page) {
@@ -429,7 +434,7 @@ export default function AiAssistantWidget({
       rec.onend = () => {
         setListening(false);
         if (finalTranscript.trim()) {
-          sendMessage(finalTranscript.trim());
+          sendMessage(finalTranscript.trim(), 'voice');
         }
       };
 
@@ -443,6 +448,7 @@ export default function AiAssistantWidget({
   }
 
   const displayModel = activeModel || aiStatus.model;
+  const displayProvider = activeProvider || aiStatus.provider;
 
   return (
     <>
@@ -490,7 +496,7 @@ export default function AiAssistantWidget({
                 <div className="text-[10px] text-slate-300 truncate flex items-center gap-1.5 mt-0.5">
                   <Sparkles className="w-2.5 h-2.5 text-amber-300 shrink-0" />
                   <span className="truncate">
-                    {aiStatus.provider === 'gemini' ? 'Gemini AI' : 'MSI DGX'}{' '}
+                    {displayProvider === 'gemini' ? 'Gemini AI' : 'MSI DGX'}{' '}
                     {displayModel ? `• ${displayModel}` : '• Voice & Chat'}
                   </span>
                   {isSaleWorkspace ? (

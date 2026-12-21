@@ -9,6 +9,7 @@ const ROOT_DIR = path.join(__dirname, '..');
 const DEFAULT_AI_URL = 'http://100.125.54.90:11434';
 const DEFAULT_GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_SALE_AI_MODEL = 'openthai/openthai2.0-qwen3.8-27b';
 
 function getAiConfig() {
   const providerRaw = String(getSetting('ai_provider', 'ollama') || 'ollama').trim().toLowerCase();
@@ -18,6 +19,10 @@ function getAiConfig() {
     ai_base_url: (getSetting('ai_base_url', DEFAULT_AI_URL) || DEFAULT_AI_URL).replace(/\/+$/, ''),
     ai_text_model: getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
     ai_fast_model: getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
+    ai_sale_chat_provider: getSetting('ai_sale_chat_provider', 'global') === 'ollama' ? 'ollama' : 'global',
+    ai_sale_chat_model: getSetting('ai_sale_chat_model', '') || getSetting('ai_fast_model', '') || getSetting('ai_text_model', 'gemma3:latest') || 'gemma3:latest',
+    ai_sale_voice_model: getSetting('ai_sale_voice_model', '') || getSetting('ai_sale_model', DEFAULT_SALE_AI_MODEL) || DEFAULT_SALE_AI_MODEL,
+    ai_sale_model: getSetting('ai_sale_voice_model', '') || getSetting('ai_sale_model', DEFAULT_SALE_AI_MODEL) || DEFAULT_SALE_AI_MODEL,
     ai_vision_model: getSetting('ai_vision_model', 'gemma3:latest') || 'gemma3:latest',
     ai_embed_model: getSetting('ai_embed_model', 'bge-m3') || 'bge-m3',
     ai_timeout_sec: Math.min(300, Math.max(10, parseInt(getSetting('ai_timeout_sec', '90'), 10) || 90)),
@@ -48,6 +53,15 @@ function saveAiConfig(body = {}) {
   }
   if (body.ai_text_model !== undefined) setSetting('ai_text_model', String(body.ai_text_model || 'gemma3:latest').trim());
   if (body.ai_fast_model !== undefined) setSetting('ai_fast_model', String(body.ai_fast_model || '').trim());
+  if (body.ai_sale_chat_provider !== undefined) {
+    setSetting('ai_sale_chat_provider', String(body.ai_sale_chat_provider || 'global').trim().toLowerCase() === 'ollama' ? 'ollama' : 'global');
+  }
+  if (body.ai_sale_chat_model !== undefined) setSetting('ai_sale_chat_model', String(body.ai_sale_chat_model || '').trim());
+  if (body.ai_sale_voice_model !== undefined || body.ai_sale_model !== undefined) {
+    const vModel = String(body.ai_sale_voice_model ?? body.ai_sale_model ?? DEFAULT_SALE_AI_MODEL).trim() || DEFAULT_SALE_AI_MODEL;
+    setSetting('ai_sale_voice_model', vModel);
+    setSetting('ai_sale_model', vModel);
+  }
   if (body.ai_vision_model !== undefined) setSetting('ai_vision_model', String(body.ai_vision_model || 'gemma3:latest').trim());
   if (body.ai_embed_model !== undefined) setSetting('ai_embed_model', String(body.ai_embed_model || 'bge-m3').trim());
   if (body.ai_timeout_sec !== undefined) {
@@ -1191,12 +1205,13 @@ async function buildAiContext({ message = '', user = null, workspace = 'doc' } =
  * Data-aware AI Assistant Chatbot powered by MSI DGX.
  * Injects live summary + matching workspace records from SQLite as RBAC-filtered grounding context.
  */
-async function chatAssistantWithAi({ message = '', history = [], user = null, workspace = 'doc' } = {}) {
+async function chatAssistantWithAi({ message = '', history = [], user = null, workspace = 'doc', mode = 'chat' } = {}) {
   const cfg = getAiConfig();
   const userMsg = String(message || '').trim();
   if (!userMsg) throw new Error('กรุณาพิมพ์ข้อความที่ต้องการสอบถาม');
 
   const isSaleWorkspace = workspace === 'sale' || workspace === 'central';
+  const isVoiceMode = String(mode || 'chat').trim().toLowerCase() === 'voice';
   const isEgpWorkspace = workspace === 'egp';
   const action = detectVoiceAction(userMsg, user, workspace);
   const { contextBlock, canViewValues } = await buildAiContext({ message: userMsg, user, workspace });
@@ -1227,9 +1242,12 @@ async function chatAssistantWithAi({ message = '', history = [], user = null, wo
 
   const safeHistory = Array.isArray(history) ? history.slice(-6) : [];
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60000);
+  const timer = setTimeout(() => ctrl.abort(), Math.max(60000, (cfg.ai_timeout_sec || 90) * 1000));
+  const useGemini =
+    cfg.ai_provider === 'gemini' &&
+    (!isSaleWorkspace || (!isVoiceMode && cfg.ai_sale_chat_provider === 'global'));
   try {
-    if (cfg.ai_provider === 'gemini') {
+    if (useGemini) {
       if (!cfg.ai_gemini_api_key) {
         throw new Error('ยังไม่ได้ตั้งค่า Gemini API Key กรุณาไปที่ ตั้งค่าองค์กร → Local AI / Gemini API เพื่อใส่คีย์');
       }
@@ -1273,13 +1291,17 @@ async function chatAssistantWithAi({ message = '', history = [], user = null, wo
     }
     msgs.push({ role: 'user', content: userMsg });
 
-    const fastModel = cfg.ai_fast_model || cfg.ai_text_model;
+    const chatModel = isSaleWorkspace
+      ? isVoiceMode
+        ? (cfg.ai_sale_voice_model || cfg.ai_sale_model || DEFAULT_SALE_AI_MODEL)
+        : (cfg.ai_sale_chat_model || cfg.ai_fast_model || cfg.ai_text_model)
+      : (cfg.ai_fast_model || cfg.ai_text_model);
     const res = await fetch(`${cfg.ai_base_url}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl.signal,
       body: JSON.stringify({
-        model: fastModel,
+        model: chatModel,
         messages: msgs,
         stream: false,
         keep_alive: '60m',
@@ -1291,7 +1313,7 @@ async function chatAssistantWithAi({ message = '', history = [], user = null, wo
       throw new Error(`MSI DGX Ollama HTTP ${res.status}: ${txt.slice(0, 200)}`);
     }
     const data = await res.json();
-    return { reply: (data?.message?.content || '').trim(), model: fastModel, provider: 'ollama', action };
+    return { reply: (data?.message?.content || '').trim(), model: chatModel, provider: 'ollama', action };
   } finally {
     clearTimeout(timer);
   }

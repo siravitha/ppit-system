@@ -148,6 +148,10 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
     ai_base_url: 'http://100.125.54.90:11434',
     ai_text_model: 'gemma3:latest',
     ai_fast_model: 'gemma3:latest',
+    ai_sale_chat_provider: 'global',
+    ai_sale_chat_model: 'gemma3:latest',
+    ai_sale_voice_model: 'openthai/openthai2.0-qwen3.8-27b',
+    ai_sale_model: 'openthai/openthai2.0-qwen3.8-27b',
     ai_vision_model: 'gemma3:latest',
     ai_embed_model: 'bge-m3',
     ai_timeout_sec: 90,
@@ -2284,6 +2288,10 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                           ai_base_url: aiCfg.ai_base_url,
                           ai_text_model: aiCfg.ai_text_model,
                           ai_fast_model: aiCfg.ai_fast_model,
+                          ai_sale_chat_provider: aiCfg.ai_sale_chat_provider,
+                          ai_sale_chat_model: aiCfg.ai_sale_chat_model,
+                          ai_sale_voice_model: aiCfg.ai_sale_voice_model,
+                          ai_sale_model: aiCfg.ai_sale_voice_model,
                           ai_vision_model: aiCfg.ai_vision_model,
                           ai_embed_model: aiCfg.ai_embed_model,
                           ai_timeout_sec: aiCfg.ai_timeout_sec,
@@ -2418,6 +2426,46 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                         onChange={(e) => setAiCfg({ ...aiCfg, ai_timeout_sec: Number(e.target.value) || 90 })}
                         className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">PPIT Sale AI (แชท — พิมพ์ถาม-ตอบ)</label>
+                      <div className="flex gap-1.5">
+                        <select
+                          value={aiCfg.ai_sale_chat_provider || 'global'}
+                          onChange={(e) => setAiCfg({ ...aiCfg, ai_sale_chat_provider: e.target.value })}
+                          className="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                        >
+                          <option value="global">ตามหลัก ({aiCfg.ai_provider === 'gemini' ? 'Gemini' : 'DGX'})</option>
+                          <option value="ollama">MSI DGX</option>
+                        </select>
+                        <input
+                          type="text"
+                          list="sale-ai-model-presets"
+                          value={aiCfg.ai_sale_chat_model || 'gemma3:latest'}
+                          onChange={(e) => setAiCfg({ ...aiCfg, ai_sale_chat_model: e.target.value })}
+                          disabled={aiCfg.ai_sale_chat_provider !== 'ollama' && aiCfg.ai_provider === 'gemini'}
+                          placeholder="gemma3:latest"
+                          className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono disabled:bg-slate-100 disabled:text-slate-400"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-0.5">PPIT Sale AI (เสียงพูด — MSI DGX)</label>
+                      <input
+                        type="text"
+                        list="sale-ai-model-presets"
+                        value={aiCfg.ai_sale_voice_model || aiCfg.ai_sale_model || 'openthai/openthai2.0-qwen3.8-27b'}
+                        onChange={(e) => setAiCfg({ ...aiCfg, ai_sale_voice_model: e.target.value, ai_sale_model: e.target.value })}
+                        placeholder="openthai/openthai2.0-qwen3.8-27b"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-mono"
+                      />
+                      <datalist id="sale-ai-model-presets">
+                        <option value="openthai/openthai2.0-qwen3.8-27b" />
+                        <option value="gemma3:latest" />
+                        {(aiCfg.models || []).map((m) => (
+                          <option key={m.name} value={m.name} />
+                        ))}
+                      </datalist>
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-0.5">โมเดลงานเร็ว (Chat / POS / e-GP)</label>
