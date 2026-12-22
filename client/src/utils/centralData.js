@@ -187,7 +187,7 @@ export const SALE_MENU_CATALOG = [
     key: 'sale_settings',
     label: '10. การตั้งค่าระบบ PPIT Sale',
     items: [
-      { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร' },
+      { id: 'sale_print_center', label: 'ศูนย์เอกสารและรายงาน' },
       { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ' },
       { id: 'sale_settings_templates', label: 'แบบพิมพ์เอกสาร Sale' },
       { id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale' },

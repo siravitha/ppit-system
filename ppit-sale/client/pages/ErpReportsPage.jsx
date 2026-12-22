@@ -160,7 +160,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
 
   async function handleExportExcel() {
     let key = 'sales_conversion';
-    if (mode === 'aging') key = agingSubTab === 'ap' ? 'ap_aging' : 'ar_aging';
+    if (mode === 'aging') key = agingSubTab === 'retention' ? 'retention' : agingSubTab === 'ap' ? 'ap_aging' : 'ar_aging';
     else if (mode === 'costing') key = 'project_costing';
     else if (mode === 'sales') key = 'sales_conversion';
     else if (mode === 'purchasing') key = 'purchasing';
@@ -256,7 +256,10 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
             <BarChart3 className="w-5 h-5 text-emerald-600" />
             ศูนย์รายงานวิเคราะห์ธุรกิจ ERP (PPIT Sale Report Center)
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial={section==='costing' && hasPerm(currentUser,'view_cost_margin')?'PROJ-COST':section==='retention'?'RET':'AR-AGING'} />
+          {(mode !== 'costing' || canViewCost) && <AccountingPrintCenter currentUser={currentUser}
+            initial={mode === 'aging' ? ({ ar:'AR-AGING', ap:'AP-AGING', retention:'RET' })[agingSubTab]
+              : ({ costing:'PROJ-COST', sales:'DASH', purchasing:'RFQ', inventory:'STOCK-BAL', cashflow:'CASH-FC' })[mode]}
+            from={dateFrom} to={mode === 'aging' ? asOf : dateTo} />}
           <p className="text-xs text-slate-500">
             รายงานลูกหนี้-เจ้าหนี้, ต้นทุนโครงการ BOQ+VO, ยอดขาย/ปิดการขาย, จัดซื้อ PO/WO, คลังสินค้า และกระแสเงินสด (พ.ศ.)
           </p>

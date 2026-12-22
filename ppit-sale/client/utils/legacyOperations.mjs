@@ -122,7 +122,7 @@ export async function legacyReport(api,form,q,choices) {
     return make('ประเภท|จำนวนเอกสาร|ยอดก่อนภาษี|รับแล้ว|ยอดค้างปัจจุบัน',[...grouped].map(([k,[n,...amounts]])=>[k,String(n),...amounts.map(v=>v/100)]),[],'แยกตามประเภทเอกสาร');
   }
   if (source==='aging') {
-    const a=await api('/api/accounting/ar-ap-aging');
+    const a=await api('/api/accounting/ar-ap-aging'+(['AR-AGING','AP-AGING'].includes(id) ? '?as_of='+encodeURIComponent(q.to) : ''));
     if (id==='CASH-FC') return make('ครบกำหนด|เลขที่|คู่ค้า|คาดรับ|คาดจ่าย',
       [...a.ar.rows.map(r=>[r.due_date,r.doc_number,r.customer_name,r.balance_due,0]),...a.ap.rows.map(r=>[r.due_date,r.doc_number,r.vendor_name,0,r.balance_due])].filter(r=>range(r[0])).sort((x,y)=>x[0].localeCompare(y[0])),[3,4]);
     const ids=choices.find(r=>String(r.id)===q.item)?.docs;

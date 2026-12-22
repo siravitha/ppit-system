@@ -124,7 +124,7 @@ const EN_DICT = {
   'สินค้า บริการ และชุด BOQ': 'Products, Services & BOQ',
   'พนักงานและผู้มีอำนาจลงนาม': 'Employees & Signatories',
   'สาขา & คลังสินค้า': 'Branches & Warehouses',
-  'ศูนย์แบบพิมพ์และฟอร์มเอกสาร': 'Document Print Center',
+  'ศูนย์เอกสารและรายงาน': 'Document Print Center',
   'ข้อมูลบริษัทที่ใช้งานระบบ': 'Company Profile',
   'แบบพิมพ์เอกสาร Sale': 'Print Templates',
   'เลขรันเอกสาร Sale': 'Document Sequences',

@@ -120,7 +120,7 @@ export async function buildReport(api, form, q, choices = []) {
       const x = b?.debit_sum || 0, y = b?.credit_sum || 0;
       const net = round(dr-cr+x-y);
       return [code,(a || b).name,dr,cr,x,y,Math.max(net,0),Math.max(-net,0)];
-    }),[2,3,4,5,6,7],t === 'TB-ADJ'?'รวมเฉพาะรายการที่ลงบัญชีแล้ว โปรดตรวจสอบการลงรายการปรับปรุงก่อนใช้':'');
+    }),[2,3,4,5,6,7],t === 'TB-ADJ'?'รวมเฉพาะรายการที่ลงบัญชีแล้ว โปรดตรวจสอบการลงรายการปรับปรุงก่อนใช้':'รวมรายการที่ลงบัญชีแล้ว รวมถึงรายการปรับปรุงที่ลงบัญชีในงวด');
   }
   if (t === 'PL-PROJ' && q.scope==='project') {
     const list = (await get('project-costing')).data.filter(r => !item || String(r.project_id) === item);

@@ -2037,7 +2037,15 @@ function registerAccountingRoutes(app) {
       let rows = [];
       let sheetTitle = key;
 
-      if (key === 'ar_aging' || key === 'ap_aging') {
+      if (key === 'retention') {
+        const { ar_receivable, ap_payable } = buildArApAgingData(as_of).retention;
+        sheetTitle = 'Retention';
+        headers = ['ประเภท','โครงการ / เลขที่เอกสาร','คู่ค้า','ยอดหัก','รับคืน','คงเหลือ'];
+        rows = [
+          ...ar_receivable.map(r => ['AR',r.project_code,r.customer_name,r.withheld,r.released,r.balance]),
+          ...ap_payable.map(r => ['AP',r.doc_number,r.vendor_name,r.retention_amount,null,r.retention_amount])
+        ];
+      } else if (key === 'ar_aging' || key === 'ap_aging') {
         const d = buildArApAgingData(as_of);
         const isAr = key === 'ar_aging';
         sheetTitle = isAr ? 'AR Aging' : 'AP Aging';

@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 · ระบบพิมพ์ P2–P3
+
+ปรับ App, UsersSettings, DocumentCenter และป้ายจัดการแม่แบบ แก้ ErpReports และ accountingRoutes ให้ Excel เงินประกันตรงแท็บ ส่งวันที่ให้อายุหนี้ และระบุฐานยอด TB/TB-ADJ ใน accountingReports ทดสอบ isolated 34/34 และ Vite ผ่าน
+
 ## 2026-12-22 · ระบบพิมพ์ P1
 
 JV ที่ posted เปิด AccountingPrintCenter พร้อมรายการเดิม 50 ทวิใช้แม่แบบกลาง ปรับ PrintTemplatesManager และ erpSettingsRoutes ให้ admin หรือ can_write_sale จัดการได้ ป้องกันลบ ปิด หรือย้ายแบบมาตรฐานสุดท้าย เพิ่ม tests/api.test.js ผ่าน isolated รวม 34/34

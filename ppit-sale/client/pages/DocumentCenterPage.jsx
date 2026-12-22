@@ -49,8 +49,8 @@ export default function DocumentCenterPage({currentUser,notify,onNavigate,permis
   const list=catalog.filter(f=>(!filter || f.index===Number(filter)) && (exact?f.id.toLowerCase()===query:f.search.includes(query)));
   return <div className="page-fit-hd">
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-bold flex items-center gap-2"><Files className="text-teal-700"/>ศูนย์แบบพิมพ์และฟอร์มเอกสาร</h1>
-      {can('can_write_sale') && <button className="btn-secondary" onClick={()=>setManage(!manage)}>{manage?'กลับไปเลือกเอกสาร':'จัดการแบบพิมพ์'}</button>}
+      <h1 className="text-xl font-bold flex items-center gap-2"><Files className="text-teal-700"/>ศูนย์เอกสารและรายงาน</h1>
+      {can('can_write_sale') && <button className="btn-secondary" onClick={()=>setManage(!manage)}>{manage?'กลับไปเลือกเอกสาร':'จัดการแม่แบบเอกสาร'}</button>}
     </header>
     {manage ? <PrintTemplatesManager currentUser={currentUser} notify={notify}/> : <>
       <div className="flex flex-wrap items-center gap-2 text-sm">

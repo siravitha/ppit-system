@@ -92,6 +92,12 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
   assert.equal((await view('records',{method:'POST',body:JSON.stringify(copyBody)})).status,403);
   const assets = (await api('/api/finance/assets')).data;
   const q = {from:'2026-01-01',to:'2026-01-31',month:'2026-01',compareFrom:'2025-01-01',compareTo:'2025-01-31',account:'TEST1',input:'TEST2'};
+  const retention = await fetch(process.env.TEST_BASE_URL+'/api/accounting/reports/export/retention',{headers});
+  assert.equal(retention.status,200);
+  const retentionBook = new ExcelJS.Workbook();
+  await retentionBook.xlsx.load(await retention.arrayBuffer());
+  assert.equal(retentionBook.worksheets[0].name,'Retention');
+  let trial;
   for (const form of forms) {
     const type=form.id;
     assert.equal(data.filter(r=>r.doc_type===type && r.is_default).length,1,type);
@@ -106,6 +112,11 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
     if (type==='PL-PROJ') {
       const project = await buildReport(api,form,{...q,type,scope:'project'},[]);
       assert.equal(project.headers.length,10);
+    }
+    if (type==='TB') trial=report.rows;
+    if (type==='TB-ADJ') {
+      assert.deepEqual(report.rows,trial);
+      assert.match(report.note,/ปรับปรุง/);
     }
     if (type==='TB') assert.equal(report.rows.find(row=>row[0]==='TEST1')[6],52);
     if (type==='CF') assert.equal(report.rows.at(-1)[3],52);

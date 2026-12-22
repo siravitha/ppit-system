@@ -163,7 +163,7 @@ const PAGE_META = {
   sale_tax_rd: { title: 'ภาษีหัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', subtitle: 'รายงานหัก ณ ที่จ่าย (ภ.ง.ด.3 / 53) และส่งออกไฟล์ RD Prep (.txt)' },
   sale_tb: { title: 'งบทดลอง (Trial Balance)', subtitle: 'งบทดลองเปรียบเทียบยอดเดบิต-เครดิตตามผังบัญชี 5 หลัก' },
   sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
-  sale_print_center: { title: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
+  sale_print_center: { title: 'ศูนย์เอกสารและรายงาน', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
   sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' },
   sale_settings_company: { title: 'ข้อมูลบริษัทที่ใช้งานระบบ', subtitle: 'ตั้งค่าชื่อบริษัท เลขประจำตัวผู้เสียภาษี ที่อยู่ เบอร์โทร และโลโก้สำหรับเอกสาร Sale' },
   sale_settings_templates: { title: 'แบบพิมพ์เอกสาร Sale', subtitle: 'จัดการและออกแบบผังหน้าพิมพ์ A4/A5 สำหรับเอกสาร PPIT Sale' },
@@ -1054,7 +1054,7 @@ export default function App() {
       label: '10. การตั้งค่าระบบ PPIT Sale',
       icon: Settings,
       items: [
-        { id: 'sale_print_center', label: 'ศูนย์แบบพิมพ์และฟอร์มเอกสาร', icon: ClipboardList },
+        { id: 'sale_print_center', label: 'ศูนย์เอกสารและรายงาน', icon: ClipboardList },
         { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Building2 },
         { id: 'sale_settings_templates', label: 'แบบพิมพ์เอกสาร Sale', icon: Printer },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale', icon: Hash }] : []),

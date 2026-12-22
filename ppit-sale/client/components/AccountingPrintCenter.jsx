@@ -20,7 +20,7 @@ export default function AccountingPrintCenter(props) {
   if (operation && (!hasPerm(props.currentUser,operation.permission) || (operation.cost && !hasPerm(props.currentUser,'view_cost_margin')))) return null;
   return <>
     <button type="button" className={props.className || "btn-secondary print:hidden"} onClick={() => setOpen(true)}>
-      <Printer className="w-4 h-4 text-teal-700" /> {props.label || (operation ? "แบบพิมพ์เพิ่มเติม" : "แบบพิมพ์บัญชีและภาษี")}
+      <Printer className="w-4 h-4 text-teal-700" /> {props.label || (operation ? "แบบพิมพ์เพิ่มเติม" : "พิมพ์รายงานบัญชีและภาษี")}
     </button>
     {open && createPortal(<Dialog {...props} close={() => setOpen(false)} />,document.body)}
   </>;
@@ -59,6 +59,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
   const byAccount = ['GL','GL-REC','VAT-REC'].includes(type);
   const project = type === 'PL-PROJ';
   const op = !!form?.source;
+  const aging = ['AR-AGING','AP-AGING'].includes(type);
   const dates = ['dashboard','approval','bank','cash','petty','card'].includes(form?.source) || type==='CASH-FC' || !byMonth && !project && (['journals','statements'].includes(form?.group) || type==='OB');
   const permission = key => currentUser?.role === 'admin' || hasPerm(currentUser,key);
   const reset = () => { setSnapshot(null); setId(''); setError(''); };
@@ -134,17 +135,18 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
   }
   function caption() {
     let text = byMonth ? (type==='FA-DEP-Y'?q.month.slice(0,4):q.month) :
-      type==='OB' ? 'ต้นงวด '+q.from : type.startsWith('BS') ? 'ณ '+q.to :
+      aging ? 'ณ '+q.to : type==='OB' ? 'ต้นงวด '+q.from : type.startsWith('BS') ? 'ณ '+q.to :
       dates ? q.from+' ถึง '+q.to : 'วันที่จัดทำ '+now;
     if (comparison) text += '  เทียบกับ '+(type==='PL-COMP' ? q.compareFrom+' ถึง ' : '')+q.compareTo;
     if (tax && type!=='WHT50') text += '  •  เอกสารประกอบการตรวจสอบภายใน ไม่ใช้ยื่นแทนแบบทางการ';
     return text;
   }
   async function preview() {
+    if (aging && !q.to) throw Error("กรุณาเลือกวันที่");
     if (dates && ((!type.startsWith('BS') && !q.from) || (type!=='OB' && !q.to) || (type!=='OB' && !type.startsWith('BS') && q.from>q.to))) throw Error('ตรวจสอบช่วงวันที่');
     if (comparison && (!q.compareTo || (type==='PL-COMP' && (!q.compareFrom || q.compareFrom>q.compareTo)))) throw Error('ตรวจสอบงวดเปรียบเทียบ');
     if (byMonth && !q.month) throw Error('กรุณาเลือกเดือน');
-    const source = op && mode==='legacy' ? legacyReport(apiRequest,form,q,choices) : op ? apiRequest(root+'/operations?'+new URLSearchParams({type,item:q.item,from:dates?q.from:now,to:dates?q.to:now})) : buildReport(apiRequest,form,q,choices);
+    const source = op && mode==='legacy' ? legacyReport(apiRequest,form,q,choices) : op ? apiRequest(root+'/operations?'+new URLSearchParams({type,item:q.item,from:aging?q.to:dates?q.from:now,to:dates || aging?q.to:now})) : buildReport(apiRequest,form,q,choices);
     const [report,settings] = await Promise.all([source,fetchSaleSettings()]);
     const company = Object.fromEntries(Object.entries(settings || {}).filter(([key]) =>
       ['company_name','company_logo','company_tax_id','company_address'].includes(key) ||
@@ -197,6 +199,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
               {options.map(t=><option key={t.id} value={t.id}>{t.template_name}</option>)}
             </select></label>
             {form && !selected && <p>ไม่มีแบบพิมพ์ที่เปิดใช้งาน</p>}
+            {aging && date('to','ณ วันที่')}
             {byMonth && date('month',type==='FA-DEP-Y'?'เลือกเดือนในปีที่ต้องการ':'เดือน','month')}
             {dates && !type.startsWith('BS') && date('from',type==='OB'?'วันต้นงวด':'ตั้งแต่')}
             {dates && type!=='OB' && date('to',type.startsWith('BS')?'ณ วันที่':'ถึง')}

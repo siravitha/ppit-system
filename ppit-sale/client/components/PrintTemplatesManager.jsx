@@ -175,7 +175,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="font-bold text-slate-900 flex items-center gap-1.5">
             <Printer className="w-4 h-4 text-indigo-600" />
-            จัดการแบบพิมพ์ & ฟอร์มเอกสาร PPIT Sale ({visible.length} แบบพิมพ์)
+            จัดการแม่แบบเอกสาร PPIT Sale ({visible.length} แบบพิมพ์)
           </div>
           <input aria-label="ค้นหาแบบพิมพ์" placeholder="ค้นหาชื่อหรือรหัส" className="border border-slate-200 rounded-xl px-2 py-1" value={search} onChange={e=>setSearch(e.target.value)} />
           <select aria-label="หมวดงาน"  className="border border-slate-200 rounded-xl px-2 py-1 text-xs" value={group}
@@ -285,7 +285,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
       </div>
 
       {modal && (
-        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="จัดการแบบพิมพ์ / ฟอร์ม">
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="จัดการแม่แบบเอกสาร">
           <div className={`bg-white rounded-3xl shadow-2xl border border-slate-200 ${showLayout && layoutSupported ? 'modal-panel-hd-xl' : 'modal-panel-hd-lg'} animate-modal-in`}>
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80 shrink-0">
               <h3 className="text-sm font-bold text-slate-900">
