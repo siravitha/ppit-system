@@ -1,5 +1,21 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 10:55 เวลาไทย · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ (`EXP/PO/PR/WO`) และเอกสารขายเข้าฐานข้อมูลคู่ค้า Sale (`ppit-sale.db`) (`20261222-r2`)
+
+- **งานที่เสร็จ**:
+  - แก้ไข [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ส่ง `apiBase="/api/sale/partners"` และ `selectedPartnerId={form.sale_partner_id || ''}` ไปยัง `PartnerPicker` เพื่อดึงรายชื่อคู่ค้า/ผู้ขาย/ลูกค้าจาก `ppit-sale.db` (`/api/sale/partners`) แทน `ppit-doc.db`
+  - `vite build` (`4.57s`), `next build` และรัน `install-release.cjs --test` (`20261222-r2`) บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8116`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r2`
+
+## 2026-12-22 10:43 เวลาไทย · ปรับเลขคุมสมุดรายวันและแบบพิมพ์ A4 สมุดรายวัน 5 เล่มตามเอกสารนำเข้า (`20261222-r1`)
+
+- **งานที่เสร็จ**:
+  - **เลขคุมเอกสาร ([db.js](../server/db.js))**: ปรับ `generateNextJournalNumber` ให้รันเลขแบบเดียวกับเอกสารที่นำเข้า (`JVYYYYMM0001`, `UVYYYYMM0001` สำหรับ `PJ`, `SVYYYYMM0001` สำหรับ `SJ`, `PVYYYYMM0001`, `RVYYYYMM0001`) ต่อเนื่องจากเลขนำเข้าเดิมอัตโนมัติ
+  - **ข้อมูลผู้ติดต่อ & อ้างอิง ([accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js))**: ปรับ `GET /api/accounting/journals/:id` ให้ดึง `reference_no`, `contact_name`, `contact_branch`, `contact_tax_id` จากเอกสารต้นทางหรือคู่ค้ามาแสดงในแบบพิมพ์
+  - **แบบพิมพ์ A4 สมุดรายวัน 5 เล่ม ([PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: ปรับ layout สำหรับ `mode="JV"` ให้แสดงหัวเอกสารตามสมุดรายวัน 5 เล่ม (`สมุดรายวันทั่วไป / Journal voucher`, `สมุดรายวันซื้อ / Purchase voucher`, `สมุดรายวันขาย / Sales voucher`, `สมุดรายวันจ่าย / Payment voucher`, `สมุดรายวันรับ / Receipt voucher`), ข้อมูลบริษัท + Tax ID, ผู้ติดต่อ, เลขอ้างอิง, ตาราง 4 คอลัมน์เต็มหน้า A4 พร้อมแถว `รวมทั้งสิ้น/Grand total`, ช่อง `หมายเหตุ/Remark`, และกรอบลงนาม 3 ช่อง (`ผู้จัดทำ/Prepared by`, `ผู้สอบทาน/Reviewed by`, `ผู้อนุมัติ/Approved by`)
+  - **Build & Test (`20261222-r1`)**: `node --check`, `vite build` (`5.38s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8157`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r1`
+
 ## 2026-12-21 17:25 เวลาไทย · ปลดล็อก `LIMIT 200` ใน `/api/accounting/journals` ให้แสดงสมุดรายวันครบทุกรายการ (`20261221-r6`)
 
 - **งานที่เสร็จ**:

@@ -577,7 +577,8 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
               <PartnerPicker
-
+                apiBase="/api/sale/partners"
+                selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.vendor_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, vendor_name: v }))}
                 onSelectPartner={handleSelectPartner}

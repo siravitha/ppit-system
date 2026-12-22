@@ -1,5 +1,18 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 10:55 เวลาไทย · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ/ขายเข้า `ppit-sale.db` (`20261222-r2`)
+
+- [x] เพิ่ม `apiBase="/api/sale/partners"` และ `selectedPartnerId` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r2`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r2`
+
+## 2026-12-22 10:43 เวลาไทย · ปรับเลขคุมและแบบพิมพ์ A4 สมุดรายวัน 5 เล่ม (`20261222-r1`)
+
+- [x] ปรับ `generateNextJournalNumber` ใน [db.js](../server/db.js) เป็น `JV/UV/SV/PV/RV + YYYYMM + 0001`
+- [x] เพิ่มข้อมูลผู้ติดต่อ/อ้างอิงใน [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js) และปรับแบบพิมพ์ A4 สมุดรายวัน 5 เล่มใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r1`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r1`
+
 ## 2026-12-21 17:25 เวลาไทย · ปลดล็อก `LIMIT 200` ของสมุดรายวัน (`20261221-r6`)
 
 - [x] นำ `LIMIT 200` แบบตายตัวออกจาก `GET /api/accounting/journals` ใน [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)

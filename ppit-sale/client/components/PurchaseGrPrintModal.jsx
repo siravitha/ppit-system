@@ -57,7 +57,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       mode === 'PV'
         ? Array.isArray(doc.allocations)
         : mode === 'JV'
-        ? Array.isArray(doc.lines)
+        ? Array.isArray(doc.lines) && doc.reference_no !== undefined
         : Array.isArray(doc.items);
     if (hasChildRows) {
       setDetail(doc);
@@ -379,6 +379,151 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
             .join('')}
         </div>`
       : '';
+
+    if (isJv) {
+      const jt = String(detail?.journal_type || 'JV').toUpperCase();
+      const JV_TITLES = {
+        JV: { th: 'สมุดรายวันทั่วไป', en: 'Journal voucher' },
+        PJ: { th: 'สมุดรายวันซื้อ', en: 'Purchase voucher' },
+        SJ: { th: 'สมุดรายวันขาย', en: 'Sales voucher' },
+        PV: { th: 'สมุดรายวันจ่าย', en: 'Payment voucher' },
+        RV: { th: 'สมุดรายวันรับ', en: 'Receipt voucher' }
+      };
+      const jTitle = JV_TITLES[jt] || JV_TITLES.JV;
+      const dParts = String(docDate || '').split('-');
+      const ceDateStr = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : formatThaiDate(docDate);
+      const jvRowsHtml = items
+        .map(
+          (it) => `
+          <tr>
+            <td style="font-family:ui-monospace,monospace;">${esc(it.account_code)}</td>
+            <td>
+              <div>${esc(it.account_name || it.account_code)}</div>
+              ${it.description ? `<div style="font-size:10.5px;color:#475569;">${esc(it.description)}</div>` : ''}
+            </td>
+            <td class="tr num">${Number(it.debit) > 0 ? formatCurrency(it.debit) : ''}</td>
+            <td class="tr num">${Number(it.credit) > 0 ? formatCurrency(it.credit) : ''}</td>
+          </tr>`
+        )
+        .join('');
+      const companyTaxId = settings.company_tax_id || '';
+      const contactName = detail?.contact_name || '';
+      const contactBranch = detail?.contact_branch || '';
+      const contactTaxId = detail?.contact_tax_id || '';
+      const refNo = detail?.reference_no || detail?.contract_no || '';
+
+      return `<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(jTitle.th)} - ${esc(docNo)}</title>
+  <style>
+    @page { size: ${paper} portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+    .page-wrap { min-height: 266mm; display: flex; flex-direction: column; }
+    .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.15; }
+    .jv-title-en { font-size: 13px; color: #0284c7; margin-bottom: 8px; }
+    .top-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+    .meta-tbl { border-collapse: collapse; font-size: 11.5px; min-width: 240px; }
+    .meta-tbl td { border: none; padding: 2px 4px; }
+    .meta-lbl { color: #0284c7; width: 115px; }
+    .contact-box { margin-bottom: 12px; font-size: 11.5px; line-height: 1.45; }
+    .desc-line { margin-bottom: 6px; font-size: 11.5px; }
+    .jv-table-wrap { flex: 1; display: flex; flex-direction: column; border: 1px solid #334155; }
+    .jv-table { width: 100%; border-collapse: collapse; flex: 1; }
+    .jv-table thead th { background: #0ea5e9; color: #ffffff; border: 1px solid #0284c7; padding: 6px 8px; font-size: 11.5px; font-weight: 700; text-align: left; }
+    .jv-table thead th.tr { text-align: right; }
+    .jv-table tbody td { border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; border-top: none; border-bottom: none; padding: 4px 8px; vertical-align: top; font-size: 11.5px; }
+    .jv-table tbody tr.filler td { height: 100%; }
+    .jv-table tfoot td { border-top: 1px solid #334155; border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; padding: 6px 8px; font-weight: 700; font-size: 11.5px; background: #ffffff; }
+    .tr { text-align: right; }
+    .num { font-family: ui-monospace, monospace; }
+    .remark-box { border: 1px solid #334155; border-top: none; padding: 6px 8px; min-height: 44px; font-size: 11.5px; }
+    .sig-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #334155; border-top: none; }
+    .sig-cell { padding: 8px 12px 10px; text-align: center; font-size: 11px; border-right: 1px solid #334155; }
+    .sig-cell:last-child { border-right: none; }
+    .sig-line { margin-top: 38px; border-bottom: 1px solid #475569; width: 85%; margin-left: auto; margin-right: auto; position: relative; }
+    .sig-parens { display: flex; justify-content: space-between; margin-top: 28px; color: #334155; font-size: 12px; padding: 0 12px; }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="jv-title-th">${esc(jTitle.th)}</div>
+    <div class="jv-title-en">${esc(jTitle.en)}</div>
+    <div class="top-grid">
+      <div style="font-size:11.5px;line-height:1.45;max-width:360px;">
+        <div style="font-weight:700;">${esc(companyName)}</div>
+        ${companyAddress ? `<div>${esc(companyAddress)}</div>` : ''}
+        ${companyTaxId ? `<div>เลขประจำตัวผู้เสียภาษี/Tax ID: ${esc(companyTaxId)}</div>` : ''}
+      </div>
+      <table class="meta-tbl">
+        <tr><td class="meta-lbl">เลขที่/Voucher:</td><td>${esc(docNo)}</td></tr>
+        <tr><td class="meta-lbl">วันที่/Date:</td><td>${esc(ceDateStr)}</td></tr>
+        <tr><td class="meta-lbl">อ้างอิง/Reference:</td><td>${esc(refNo)}</td></tr>
+        <tr><td class="meta-lbl">ผู้จัดทำ/Preparer:</td><td>${esc(detail?.created_by_name || 'ผู้ดูแลระบบ')}</td></tr>
+      </table>
+    </div>
+
+    <div class="contact-box">
+      <div style="color:#0284c7;">ผู้ติดต่อ/Contact:</div>
+      <div>${esc(contactName || '-')}</div>
+      ${contactBranch ? `<div>${esc(contactBranch)}</div>` : ''}
+      <div>เลขประจำตัวผู้เสียภาษี/Tax ID: ${esc(contactTaxId || '-')}</div>
+    </div>
+
+    <div class="desc-line">คำอธิบาย/Description: ${esc(detail?.description || '-')}</div>
+
+    <div class="jv-table-wrap">
+      <table class="jv-table">
+        <thead>
+          <tr>
+            <th style="width:95px;">รหัสบัญชี<br/><span style="font-weight:400;font-size:10.5px;">Code</span></th>
+            <th>ชื่อบัญชี<br/><span style="font-weight:400;font-size:10.5px;">Account name</span></th>
+            <th class="tr" style="width:115px;">เดบิต<br/><span style="font-weight:400;font-size:10.5px;">Debit</span></th>
+            <th class="tr" style="width:115px;">เครดิต<br/><span style="font-weight:400;font-size:10.5px;">Credit</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${jvRowsHtml}
+          <tr class="filler"><td></td><td></td><td></td><td></td></tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td style="border-right:none;"></td>
+            <td class="tr" style="border-left:none;">รวมทั้งสิ้น/Grand total</td>
+            <td class="tr num">${formatCurrency(detail?.total_debit || 0)}</td>
+            <td class="tr num">${formatCurrency(detail?.total_credit || 0)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="remark-box">หมายเหตุ/Remark: ${esc(detail?.notes || '')}</div>
+    <div class="sig-grid">
+      <div class="sig-cell">
+        <div>ผู้จัดทำ/Prepared by</div>
+        <div class="sig-parens"><span>(</span><span>)</span></div>
+        <div style="border-bottom:1px solid #334155;margin:-2px 14px 4px;"></div>
+        <div style="text-align:left;padding-left:10px;">วันที่/Date:</div>
+      </div>
+      <div class="sig-cell">
+        <div>ผู้สอบทาน/Reviewed by</div>
+        <div class="sig-parens"><span>(</span><span>)</span></div>
+        <div style="border-bottom:1px solid #334155;margin:-2px 14px 4px;"></div>
+        <div style="text-align:left;padding-left:10px;">วันที่/Date:</div>
+      </div>
+      <div class="sig-cell">
+        <div>ผู้อนุมัติ/Approved by</div>
+        <div class="sig-parens"><span>(</span><span>)</span></div>
+        <div style="border-bottom:1px solid #334155;margin:-2px 14px 4px;"></div>
+        <div style="text-align:left;padding-left:10px;">วันที่/Date:</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+    }
 
     const tableHeadHtml = isPv
       ? `<tr>

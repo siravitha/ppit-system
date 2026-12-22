@@ -673,7 +673,8 @@ export default function SaleDocFormModal({
             {/* Customer Block */}
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
               <PartnerPicker
-
+                apiBase="/api/sale/partners"
+                selectedPartnerId={form.sale_partner_id || ''}
                 textValue={form.customer_name}
                 onTextChange={(v) => setForm((p) => ({ ...p, customer_name: v }))}
                 onSelectPartner={(p) => {

@@ -891,7 +891,71 @@ function registerAccountingRoutes(app) {
          ORDER BY jl.line_no ASC`
       )
       .all(id);
-    res.json({ data: { ...entry, lines } });
+
+    let referenceNo = '';
+    let contactName = '';
+    let contactBranch = '';
+    let contactTaxId = '';
+
+    if (entry.source_type === 'purchase_document' && entry.source_id) {
+      const pd = db
+        .prepare(`SELECT doc_number, vendor_name, vendor_branch, vendor_tax_id FROM purchase_documents WHERE id = ?`)
+        .get(entry.source_id);
+      if (pd) {
+        referenceNo = pd.doc_number || '';
+        contactName = pd.vendor_name || '';
+        contactBranch = pd.vendor_branch || '';
+        contactTaxId = pd.vendor_tax_id || '';
+      }
+    } else if (entry.source_type === 'sale_document' && entry.source_id) {
+      const sd = db
+        .prepare(`SELECT doc_number, customer_name, customer_branch, customer_tax_id FROM sale_documents WHERE id = ?`)
+        .get(entry.source_id);
+      if (sd) {
+        referenceNo = sd.doc_number || '';
+        contactName = sd.customer_name || '';
+        contactBranch = sd.customer_branch || '';
+        contactTaxId = sd.customer_tax_id || '';
+      }
+    } else if (entry.source_type === 'payment_voucher' && entry.source_id) {
+      const pv = db
+        .prepare(`SELECT pv_number, payee_name, payee_tax_id FROM payment_vouchers WHERE id = ?`)
+        .get(entry.source_id);
+      if (pv) {
+        referenceNo = pv.pv_number || '';
+        contactName = pv.payee_name || '';
+        contactTaxId = pv.payee_tax_id || '';
+      }
+    }
+
+    if (!contactName) {
+      const partnerLine = lines.find((l) => l.partner_id);
+      if (partnerLine?.partner_id) {
+        const pt = db
+          .prepare(`SELECT name, branch_code, tax_id FROM partners WHERE id = ?`)
+          .get(partnerLine.partner_id);
+        if (pt) {
+          contactName = pt.name || '';
+          contactBranch = pt.branch_code || '';
+          contactTaxId = pt.tax_id || '';
+        }
+      }
+    }
+    if (!referenceNo && entry.description) {
+      const refM = String(entry.description).match(/#([A-Za-z0-9-]+)/);
+      if (refM) referenceNo = refM[1];
+    }
+
+    res.json({
+      data: {
+        ...entry,
+        reference_no: referenceNo,
+        contact_name: contactName,
+        contact_branch: contactBranch,
+        contact_tax_id: contactTaxId,
+        lines
+      }
+    });
   });
 
   app.post('/api/accounting/journals', ...requireWrite, (req, res) => {

@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 10:55 เวลาไทย · Cutover รุ่น 20261222-r2
+
+- แพ็กเกจ `20261222-r2` (เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ `EXP/PO/PR/WO` และเอกสารขายเข้า `/api/sale/partners` + รวมงาน `20261222-r1`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r2` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 10:43 เวลาไทย · Cutover รุ่น 20261222-r1
+
+- แพ็กเกจ `20261222-r1` (เลขคุมสมุดรายวัน `JV/UV/SV/PV/RV + YYYYMM + 0001` และแบบพิมพ์ A4 สมุดรายวัน 5 เล่มตามเอกสารนำเข้า) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r1` (หลัง cutover กด `Ctrl+Shift+R` ก่อนทดสอบพิมพ์ A4)
+
 ## 2026-12-21 17:25 เวลาไทย · Cutover รุ่น 20261221-r6
 
 - แพ็กเกจ `20261221-r6` (ปลดล็อก `LIMIT 200` ใน `/api/accounting/journals` ให้แสดงสมุดรายวันครบทุกรายการ + รวมงาน `r1-r5`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

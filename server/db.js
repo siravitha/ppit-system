@@ -3359,13 +3359,23 @@ function generateNextDoNumber(doDate = '') {
   });
 }
 
+const JOURNAL_VOUCHER_PREFIX = {
+  JV: 'JV',
+  PJ: 'UV',
+  SJ: 'SV',
+  PV: 'PV',
+  RV: 'RV'
+};
+
 function generateNextJournalNumber(journalType = 'JV', entryDate = '') {
   return withImmediateTx(() => {
     const type = String(journalType || 'JV').toUpperCase();
-    const m = String(entryDate || '').match(/^(\d{4})-/);
-    const ceYear = m ? parseInt(m[1], 10) : new Date().getFullYear();
-    const beYear2 = String((ceYear + 543) % 100).padStart(2, '0');
-    const basePrefix = `${type}-${beYear2}`;
+    const prefixCode = JOURNAL_VOUCHER_PREFIX[type] || type;
+    const m = String(entryDate || '').match(/^(\d{4})-(\d{2})/);
+    const now = new Date();
+    const ceYear = m ? m[1] : String(now.getFullYear());
+    const ceMonth = m ? m[2] : String(now.getMonth() + 1).padStart(2, '0');
+    const basePrefix = `${prefixCode}${ceYear}${ceMonth}`;
     const rows = db.prepare(`SELECT entry_no FROM journal_entries WHERE entry_no LIKE ?`).all(`${basePrefix}%`);
     let maxSeq = 0;
     for (const r of rows) {

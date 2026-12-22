@@ -1,5 +1,16 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r2) · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ (EXP/PO/PR/WO) และเอกสารขายเข้า `ppit-sale.db`
+
+- **Sale Partners Picker Fix**: เพิ่ม `apiBase="/api/sale/partners"` และ `selectedPartnerId={form.sale_partner_id || ''}` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ค้นหาและเลือกคู่ค้าจากฐานข้อมูล `ppit-sale.db` ได้ถูกต้อง
+- **Verification (`20261222-r2`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r1) · ปรับเลขคุมสมุดรายวันและแบบพิมพ์ A4 สมุดรายวัน 5 เล่มตามเอกสารนำเข้า
+
+- **Voucher Numbering**: ปรับ `generateNextJournalNumber` ใน [db.js](../server/db.js) เป็นรูปแบบ `PREFIX + YYYYMM + 0001` (`JV`, `UV`, `SV`, `PV`, `RV`) ต่อเนื่องจากเอกสารนำเข้าเดิม
+- **A4 Voucher Layout**: ปรับ `GET /api/accounting/journals/:id` ([accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)) และ `mode="JV"` ใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) ให้แสดงหัวเอกสารตามสมุดรายวัน 5 เล่ม, ผู้ติดต่อ/Tax ID, อ้างอิง, ตารางเต็มหน้า A4, หมายเหตุ และช่องลงนาม 3 ช่อง
+- **Verification (`20261222-r1`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-21 (20261221-r6) · ปลดล็อก `LIMIT 200` ของสมุดรายวันให้แสดงครบทุกรายการ
 
 - **Full Journal Listing**: นำ `LIMIT 200` แบบตายตัวออกจาก `GET /api/accounting/journals` ใน [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js) (รองรับ `?limit=` เป็นทางเลือก) เพื่อให้แสดงรายการสมุดรายวันครบทุกเล่มและทุกงวด
