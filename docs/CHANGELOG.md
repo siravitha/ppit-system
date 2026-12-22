@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r14) · เปลี่ยนป้ายสมุดรายวันซื้อ/ขายเป็น `UV` และ `SV`
+
+- **Journal Book Labels**: ปรับป้ายปุ่มแยกสมุดรายวันใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) เป็น `สมุดรายวันซื้อ (UV)` และ `สมุดรายวันขาย (SV)`
+- **Verification (`20261222-r14`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r13) · แยก Topbar `sale_settings` และตัดการเขียน `partners` จาก `ensureProjectForSalesOrder`
 
 - **Sale Topbar Settings**: ปรับ `refreshSettings` ใน [App.jsx](../client/src/App.jsx) ให้ใช้ `fetchSaleSettings` ในโหมด `sale`

@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 14:26 เวลาไทย · เปลี่ยนป้ายสมุดรายวันซื้อ/ขายเป็น `UV` และ `SV` (`20261222-r14`)
+
+- [x] เปลี่ยนป้ายปุ่มใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) เป็น `สมุดรายวันซื้อ (UV)` และ `สมุดรายวันขาย (SV)`
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r14`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r14`
+
 ## 2026-12-22 14:17 เวลาไทย · แยก Topbar `sale_settings` และตัดการเขียน `partners` จาก SO Project (`20261222-r13`)
 
 - [x] ปรับ `refreshSettings` ใน [App.jsx](../client/src/App.jsx) ให้ใช้ `fetchSaleSettings` ในโหมด `sale`

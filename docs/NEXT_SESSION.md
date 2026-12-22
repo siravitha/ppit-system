@@ -1,5 +1,10 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 14:26 เวลาไทย · Cutover รุ่น 20261222-r14
+
+- แพ็กเกจ `20261222-r14` (เปลี่ยนป้าย `สมุดรายวันซื้อ (PJ)` -> `(UV)` และ `สมุดรายวันขาย (SJ)` -> `(SV)` + รวมงาน `r13`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r14` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-22 14:17 เวลาไทย · Cutover รุ่น 20261222-r13
 
 - แพ็กเกจ `20261222-r13` (แยก Topbar `sale_settings` ในโหมด Sale และตัดการเขียนลง `partners` จาก `ensureProjectForSalesOrder`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

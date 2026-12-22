@@ -799,8 +799,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                 {[
                   { id: 'ALL', label: 'ทุกเล่ม' },
                   { id: 'JV', label: 'สมุดรายวันทั่วไป (JV)' },
-                  { id: 'PJ', label: 'สมุดรายวันซื้อ (PJ)' },
-                  { id: 'SJ', label: 'สมุดรายวันขาย (SJ)' },
+                  { id: 'PJ', label: 'สมุดรายวันซื้อ (UV)' },
+                  { id: 'SJ', label: 'สมุดรายวันขาย (SV)' },
                   { id: 'PV', label: 'สมุดรายวันจ่าย (PV)' },
                   { id: 'RV', label: 'สมุดรายวันรับ (RV)' }
                 ].map((b) => (
