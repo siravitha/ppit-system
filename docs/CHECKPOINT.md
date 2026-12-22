@@ -1,5 +1,39 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 16:05 เวลาไทย · ออกแบบ Design System (`MASTER.md`) และยกระดับ UI/UX ศูนย์เอกสาร, แม่แบบ 118 แบบพิมพ์, และ `AccountingPrintCenter` (`20261222-r19`)
+
+- **งานที่เสร็จ**:
+  - **Design System ([MASTER.md](../design-system/ppit-system/MASTER.md))**: จัดทำระบบออกแบบกลางของ PPIT System ด้วย `ui-ux-pro-max` + `ppit-ui-design`
+  - **ศูนย์เอกสารและรายงาน ([DocumentCenterPage.jsx](../ppit-sale/client/pages/DocumentCenterPage.jsx))**: ยกระดับ UI/UX เป็นการ์ดแยกแถบสี 5 หมวด, Category Pills พร้อมตัวนับ, ค้นหาทันทีพร้อมปุ่มล้าง, Skeleton loading, และป้ายแยก `เอกสารหลัก` / `ภายใน` / จำนวนแม่แบบ
+  - **จัดการแม่แบบเอกสาร ([PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx))**: เพิ่ม `PaginationBar` (20 รายการ/หน้า), `sticky` thead, ช่องค้นหาและตัวกรองที่อ่านง่าย
+  - **หน้าต่างพิมพ์รายงานบัญชี ([AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx))**: แก้ให้ประกอบที่อยู่บริษัทจากฟิลด์ `company_address_*` ด้วย `buildPartnerFullAddress` และปรับหน้าว่าง Preview ให้ชัดเจน
+  - **Build & Test (`20261222-r19`)**: `vite build` (`4.77s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9614`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r19`
+
+## 2026-12-22 15:32 เวลาไทย · เปิดใบสำคัญ A4 (5 เล่ม) ทันทีเมื่อกดพิมพ์รายแถว และเลือกเล่ม/สร้างตัวอย่างอัตโนมัติ (`20261222-r18`)
+
+- **งานที่เสร็จ**:
+  - **Direct A4 Voucher Print & Auto-Book ([AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx))**: ปรับปุ่มพิมพ์ A4 บนตารางสมุดรายวันให้เปิด `PurchaseGrPrintModal mode="JV"` โดยตรง (ไม่บังคับผู้ใช้ไปเลือกใหม่ใน `PrintDialog`), และปรับปุ่ม `พิมพ์รายงานบัญชีและภาษี` ให้เลือกเล่มตรงตาม `journalTypeFilter` (`JV->GJ`, `PJ->PJ`, `SJ->SJ`, `PV->CPJ`, `RV->CRJ`) อัตโนมัติ
+  - **Auto-Preview on `initialItem` ([AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx))**: เมื่อเปิด `AccountingPrintCenter` พร้อม `initialItem` ระบบสร้างตัวอย่างให้อัตโนมัติทันทีที่โหลดแม่แบบเสร็จ
+  - **Build & Test (`20261222-r18`)**: `vite build` (`4.84s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9946`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r18`
+
+## 2026-12-22 15:25 เวลาไทย · เพิ่มค้นหาใบสำคัญ, ปุ่มพิมพ์ใบสำคัญ A4 (5 เล่ม), และรหัส `UV/SV` ใน `AccountingPrintCenter` (`20261222-r17`)
+
+- **งานที่เสร็จ**:
+  - **Voucher Search & A4 Print ([AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx))**: เพิ่มช่องค้นหาใน `รายการอ้างอิง` (ค้นหา `UV2026120029` หรือคำอธิบายได้ทันที), เพิ่มปุ่ม **`พิมพ์ใบสำคัญ A4 (สมุดรายวัน 5 เล่ม)`** เปิด `PurchaseGrPrintModal mode="JV"`, และแสดงรหัส `UV ·` / `SV ·` ในตัวเลือกเอกสาร
+  - **Fallback & Labels ([accountingReports.mjs](../ppit-sale/client/utils/accountingReports.mjs), [accountingForms.js](../ppit-sale/server/accountingForms.js))**: ใช้ `l.account_name || l.account_code` ป้องกันชื่อบัญชีว่างและปรับชื่อ `PJ`/`SJ` เป็น `สมุดรายวันซื้อ/ขาย (รายงานสรุป)`
+  - **Build & Test (`20261222-r17`)**: `node --check`, `vite build` (`4.47s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9912`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r17`
+
+## 2026-12-22 15:18 เวลาไทย · ลดความซ้ำซ้อนทางเข้าจัดการแม่แบบเอกสารและปรับชื่อแบบพิมพ์ให้ชัดเจน (`20261222-r16`)
+
+- **งานที่เสร็จ**:
+  - **Single Entry Point ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx))**: นำแท็บ `จัดการแม่แบบเอกสาร` ที่ซ้ำซ้อนออกจากหน้าตั้งค่าระบบ ให้ใช้งานผ่านจุดเดียวใน **ศูนย์เอกสารและรายงาน** (`DocumentCenterPage`)
+  - **Form Label Clarity ([operationForms.js](../ppit-sale/server/operationForms.js), [accountingForms.js](../ppit-sale/server/accountingForms.js))**: ปรับชื่อ `RV` เป็น `ใบสำคัญรับเงิน (รายรับอื่นๆ)` และปรับชื่อ `GJ / SJ / PJ / CRJ / CPJ` เป็นรายงานสรุปสมุดรายวัน 5 เล่ม (`JV / SV / UV / RV / PV - รายงานสรุป`) เพื่อไม่ให้สับสนกับการพิมพ์ใบสำคัญรายใบ
+  - **Build & Test (`20261222-r16`)**: `node --check`, `vite build` (`4.63s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9671`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r16`
+
 ## 2026-12-22 · ระบบพิมพ์ Production ใช้ 20261222-r15 แล้ว
 
 แพ็กเกจ 20261222-r15 จาก 7e86bcd ติดตั้งที่ /opt/ppit/releases/20261222-r15/ppit-release บน VM ตรวจ SHA-256 ผ่าน Vite และ Next build ผ่าน install-release.cjs --test 36/36 ตรวจ bash -n cutover.sh ผ่าน สลับ r14 เป็น r15 แล้ว บริการ active ทั้งสองตัว ยืนยัน current และโปรเซสทั้งสองใช้ r15 จาก 7e86bcd แล้ว ห้ามสลับซ้ำหรือเอา r14 ออกเพราะ r15 เชื่อม uploads ไป r14 ตรวจ HTTP ภายในและ HTTPS ภายนอก 4 พอร์ตได้ 200 เมื่อข้ามการตรวจ CA เครื่อง Windows ไม่เชื่อถือ root แต่ลายนิ้วมือใบรับรองตรงกับ VM ทุกพอร์ต ไฟล์ JS หลักและตัวจัดการแม่แบบตรงกับรุ่นใหม่ ยังไม่ทดสอบล็อกอินจริง ควรจัดการใบรับรองและย้าย uploads ไปพื้นที่ถาวรก่อนเก็บกวาดรุ่นเก่า

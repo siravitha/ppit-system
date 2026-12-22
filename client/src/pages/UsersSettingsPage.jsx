@@ -56,7 +56,6 @@ import ThaiAddressFields from '../components/ThaiAddressFields';
 import { formatThaiAddress, parseStreetLine, parseThaiAddress } from '../utils/address';
 import { checkCardAgentStatus, readThaiIdFromAgent } from '../utils/authCards';
 import PaginationBar, { useAutoFitPageSize } from '../components/PaginationBar';
-import PrintTemplatesManager from '../../../ppit-sale/client/components/PrintTemplatesManager';
 import { notifyCentralUpdate, SALE_MENU_CATALOG, parseSaleMenuVisibility, parseCompanyBankAccounts } from '../utils/centralData';
 import { setAppLang } from '../utils/i18n';
 import ThaiDateInput from '../components/ThaiDateInput';
@@ -1137,7 +1136,6 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     { id: 'company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Settings },
                     { id: 'sale_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
                     ...(isAdmin ? [{ id: 'sequences', label: `เลขรันเอกสาร Sale (${docSequences.length})`, icon: Hash }] : []),
-                    { id: 'templates', label: 'จัดการแม่แบบเอกสาร Sale', icon: Printer },
                     ...(isAdmin ? [{ id: 'ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
                     ...(isAdmin ? [{ id: 'menus', label: 'เปิด-ปิดหัวข้อเมนู', icon: SlidersHorizontal }] : []),
                     ...(isAdmin ? [{ id: 'data_reset', label: 'ล้างข้อมูล', icon: Trash2 }] : [])
@@ -1146,7 +1144,6 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     { id: 'company', label: 'ข้อมูลองค์กร & ที่อยู่', icon: Settings },
                     { id: 'sale_bank', label: 'บัญชีรับเงิน & PPIT Sale', icon: Landmark },
                     ...(isAdmin ? [{ id: 'sequences', label: `เลขรันเอกสาร ERP (${docSequences.length})`, icon: Hash }] : []),
-                    { id: 'templates', label: 'จัดการแม่แบบเอกสาร', icon: Printer },
                     { id: 'categories', label: `หมวดหมู่หนังสือ (${categories.length})`, icon: Hash },
                     ...(isAdmin ? [{ id: 'notify', label: 'แจ้งเตือน LINE / Telegram', icon: BellRing }] : []),
                     ...(isAdmin ? [{ id: 'ai', label: 'Local AI (DGX)', icon: Cpu }] : [])
@@ -1744,10 +1741,6 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 </div>
               )}
             </form>
-          )}
-
-          {orgSubTab === 'templates' && (
-            <PrintTemplatesManager currentUser={currentUser} notify={notify} />
           )}
 
           {orgSubTab === 'menus' && isAdmin && (() => {

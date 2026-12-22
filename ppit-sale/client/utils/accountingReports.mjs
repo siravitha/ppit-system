@@ -97,7 +97,7 @@ export async function buildReport(api, form, q, choices = []) {
     if (!item) throw Error('กรุณาเลือกใบสำคัญที่บันทึกแล้ว');
     const { data:d } = await get('journals/' + item);
     if (d.status !== 'posted') throw Error('รายการไม่ได้ลงบัญชี');
-    return table('บัญชี|ชื่อบัญชี|รายละเอียด|เดบิต|เครดิต',d.lines.map(l => [l.account_code,l.account_name,l.description,l.debit,l.credit]),[3,4],
+    return table('บัญชี|ชื่อบัญชี|รายละเอียด|เดบิต|เครดิต',d.lines.map(l => [l.account_code,l.account_name || l.account_code,l.description,l.debit,l.credit]),[3,4],
       [d.entry_date,d.entry_no,d.description,d.contract_no].filter(Boolean).join(' • '));
   }
   if (t === 'CLOSE') {

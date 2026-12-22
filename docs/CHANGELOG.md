@@ -1,5 +1,30 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r19) · ยกระดับ UI/UX ศูนย์เอกสารและรายงาน, จัดการแม่แบบ 118 แบบพิมพ์ และ `AccountingPrintCenter`
+
+- **PPIT Design System**: เพิ่ม [MASTER.md](../design-system/ppit-system/MASTER.md) ด้วย `ui-ux-pro-max` + `ppit-ui-design`
+- **Document Center & Print Templates**: ปรับปรุง [DocumentCenterPage.jsx](../ppit-sale/client/pages/DocumentCenterPage.jsx) (Category Pills, Skeleton, Badges, Card accents) และ [PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx) (PaginationBar, Sticky thead, Search)
+- **Company Address & Preview**: ปรับ [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx) ให้ประกอบที่อยู่บริษัทจาก `company_address_*` และปรับ Empty State
+- **Verification (`20261222-r19`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r18) · เปิดใบสำคัญ A4 (5 เล่ม) ทันทีเมื่อกดพิมพ์รายแถว และเลือกเล่ม/สร้างตัวอย่างอัตโนมัติ
+
+- **Direct Voucher Print & Auto Book**: ปรับ [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx) ให้คลิกพิมพ์แถวสมุดรายวันเปิด `PurchaseGrPrintModal mode="JV"` ทันที และส่งเล่มตาม `journalTypeFilter` ไปยัง `AccountingPrintCenter` อัตโนมัติ
+- **Auto-Preview**: ปรับ [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx) ให้สร้างตัวอย่างอัตโนมัติเมื่อเปิดพร้อม `initialItem`
+- **Verification (`20261222-r18`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r17) · เพิ่มค้นหาใบสำคัญ, ปุ่มพิมพ์ใบสำคัญ A4 (5 เล่ม) และรหัส `UV/SV` ใน `AccountingPrintCenter`
+
+- **AccountingPrintCenter UX**: เพิ่มช่องค้นหาใน `รายการอ้างอิง`, เพิ่มปุ่ม `พิมพ์ใบสำคัญ A4 (สมุดรายวัน 5 เล่ม)` (`PurchaseGrPrintModal mode="JV"`), และแสดง `UV ·` / `SV ·` ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx)
+- **Fallback & Labels**: ปรับ `l.account_name || l.account_code` ใน [accountingReports.mjs](../ppit-sale/client/utils/accountingReports.mjs) และชื่อรายงานสรุปใน [accountingForms.js](../ppit-sale/server/accountingForms.js)
+- **Verification (`20261222-r17`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r16) · ลดความซ้ำซ้อนทางเข้าจัดการแม่แบบเอกสารและปรับชื่อแบบพิมพ์
+
+- **Consolidated Print Templates Entry**: ลบแท็บ `จัดการแม่แบบเอกสาร` ที่ซ้ำซ้อนใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) ให้จัดการได้จาก **ศูนย์เอกสารและรายงาน** เพียงจุดเดียว
+- **Clarified Form Titles**: ปรับชื่อ `RV` ใน [operationForms.js](../ppit-sale/server/operationForms.js) และ `GJ/SJ/PJ/CRJ/CPJ` ใน [accountingForms.js](../ppit-sale/server/accountingForms.js) ให้ชัดเจนไม่ชนกับหน้าพิมพ์ใบสำคัญรายใบ
+- **Verification (`20261222-r16`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 · ระบบพิมพ์ Production ใช้ 20261222-r15 แล้ว
 
 แพ็กเกจ 20261222-r15 จาก 7e86bcd ติดตั้งที่ /opt/ppit/releases/20261222-r15/ppit-release บน VM ตรวจ SHA-256 ผ่าน Vite และ Next build ผ่าน install-release.cjs --test 36/36 ตรวจ bash -n cutover.sh ผ่าน สลับ r14 เป็น r15 แล้ว บริการ active ทั้งสองตัว

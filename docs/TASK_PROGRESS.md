@@ -1,5 +1,34 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 16:05 เวลาไทย · ออกแบบ Design System และยกระดับ UI/UX ศูนย์เอกสาร, แม่แบบ 118 แบบพิมพ์ (`20261222-r19`)
+
+- [x] จัดทำ [MASTER.md](../design-system/ppit-system/MASTER.md) ด้วย `ui-ux-pro-max` + `ppit-ui-design`
+- [x] ปรับปรุง UI/UX [DocumentCenterPage.jsx](../ppit-sale/client/pages/DocumentCenterPage.jsx) และ [PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx)
+- [x] ปรับ `company_address_*` fallback และ Empty State ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r19`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r19`
+
+## 2026-12-22 15:32 เวลาไทย · เปิดใบสำคัญ A4 (5 เล่ม) ทันทีและเลือกเล่ม/สร้างตัวอย่างอัตโนมัติ (`20261222-r18`)
+
+- [x] เปิด `PurchaseGrPrintModal mode="JV"` ทันทีเมื่อคลิกพิมพ์แถวสมุดรายวัน และ map `journalTypeFilter` ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- [x] เพิ่ม auto-preview เมื่อเปิดพร้อม `initialItem` ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r18`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r18`
+
+## 2026-12-22 15:25 เวลาไทย · เพิ่มค้นหาใบสำคัญ, ปุ่มพิมพ์ใบสำคัญ A4 (5 เล่ม) และรหัส `UV/SV` (`20261222-r17`)
+
+- [x] เพิ่มช่องค้นหา `รายการอ้างอิง`, ปุ่ม `พิมพ์ใบสำคัญ A4 (สมุดรายวัน 5 เล่ม)` และแสดง `UV/SV` ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx)
+- [x] ปรับ `account_name || account_code` ใน [accountingReports.mjs](../ppit-sale/client/utils/accountingReports.mjs) และชื่อรายงานสรุปใน [accountingForms.js](../ppit-sale/server/accountingForms.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r17`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r17`
+
+## 2026-12-22 15:18 เวลาไทย · ลดความซ้ำซ้อนทางเข้าจัดการแม่แบบเอกสารและปรับชื่อแบบพิมพ์ (`20261222-r16`)
+
+- [x] ลบแท็บ `จัดการแม่แบบเอกสาร` ที่ซ้ำซ้อนออกจาก [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- [x] ปรับชื่อ `RV` และ `GJ/SJ/PJ/CRJ/CPJ` ใน [operationForms.js](../ppit-sale/server/operationForms.js) และ [accountingForms.js](../ppit-sale/server/accountingForms.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r16`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r16`
+
 ## 2026-12-22 · ระบบพิมพ์ Production ใช้ 20261222-r15 แล้ว
 
 แพ็กเกจ 20261222-r15 จาก 7e86bcd ติดตั้งที่ /opt/ppit/releases/20261222-r15/ppit-release บน VM ตรวจ SHA-256 ผ่าน Vite และ Next build ผ่าน install-release.cjs --test 36/36 ตรวจ bash -n cutover.sh ผ่าน สลับ r14 เป็น r15 แล้ว บริการ active ทั้งสองตัว ยืนยัน current และโปรเซสทั้งสองใช้ r15 จาก 7e86bcd แล้ว ห้ามสลับซ้ำหรือเอา r14 ออกเพราะ r15 เชื่อม uploads ไป r14 ตรวจ HTTP ภายในและ HTTPS ภายนอก 4 พอร์ตได้ 200 เมื่อข้ามการตรวจ CA เครื่อง Windows ไม่เชื่อถือ root แต่ลายนิ้วมือใบรับรองตรงกับ VM ทุกพอร์ต ไฟล์ JS หลักและตัวจัดการแม่แบบตรงกับรุ่นใหม่ ยังไม่ทดสอบล็อกอินจริง ควรจัดการใบรับรองและย้าย uploads ไปพื้นที่ถาวรก่อนเก็บกวาดรุ่นเก่า

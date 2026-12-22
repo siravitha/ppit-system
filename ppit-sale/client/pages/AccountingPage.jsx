@@ -730,7 +730,12 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <AccountingPrintCenter initial={({coa:'COA',journals:'GJ',gl:'GL',tb:'TB',statements:'PL',contract_pnl:'PL-PROJ',periods:'CLOSE'})[tab] || 'COA'}
+          <AccountingPrintCenter
+            initial={
+              tab === 'journals'
+                ? ({ ALL: 'GJ', JV: 'GJ', PJ: 'PJ', SJ: 'SJ', PV: 'CPJ', RV: 'CRJ' }[journalTypeFilter] || 'GJ')
+                : ({ coa: 'COA', gl: 'GL', tb: 'TB', statements: 'PL', contract_pnl: 'PL-PROJ', periods: 'CLOSE' }[tab] || 'COA')
+            }
             from={dateFrom} to={dateTo} currentUser={currentUser} />
           {tab !== 'coa' && (
             <>
@@ -2397,12 +2402,9 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         </div>
       )}
 
-      {/* Journal Voucher A4 Print Modal */}
-      {printJvDoc?.status === 'posted' ? printPortal(
-        <PrintDialog initial="JV" initialItem={String(printJvDoc.id)} from={printJvDoc.entry_date} to={printJvDoc.entry_date}
-          currentUser={currentUser} close={() => setPrintJvDoc(null)} />, document.body
-      ) : printJvDoc && (
-        <PurchaseGrPrintModal mode="JV" doc={printJvDoc} onClose={() => setPrintJvDoc(null)} notify={notify} />
+      {/* Journal Voucher A4 Print Modal (Direct 5-book A4 Voucher) */}
+      {printJvDoc && (
+        <PurchaseGrPrintModal mode="JV" doc={printJvDoc} docId={printJvDoc.id} onClose={() => setPrintJvDoc(null)} notify={notify} />
       )}
     </div>
   );

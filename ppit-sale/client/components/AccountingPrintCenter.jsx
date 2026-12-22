@@ -6,9 +6,11 @@ import QRCode from 'qrcode';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
+import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import { excelRows, buildReport, singleAssets, vouchers, monthly, sourcePath } from '../utils/accountingReports.mjs';
 import { reportLandscape } from './ReportLayoutEditor';
 import AccountingPaper from './AccountingPaper';
+import PurchaseGrPrintModal from './PurchaseGrPrintModal';
 import Wht50TawiPrintModal from './Wht50TawiPrintModal';
 
 const root = '/api/accounting/print';
@@ -47,6 +49,9 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
   const [certificate,setCertificate] = useState(false);
+  const [choiceSearch,setChoiceSearch] = useState('');
+  const [voucherPrintId,setVoucherPrintId] = useState(null);
+  const autoPreviewedRef = useRef(false);
   const frame = useRef(null);
   const type = q.type;
   const form = catalog.find(f => f.id === type);
@@ -66,7 +71,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
   const reset = () => { setSnapshot(null); setId(''); setError(''); };
   function change(key,value) {
     reset();
-    if (key === 'type') { setTpl(''); setRecords([]); setChoices([]); }
+    if (key === 'type') { setTpl(''); setRecords([]); setChoices([]); setChoiceSearch(''); }
     setQ(old => ({ ...old,...(key==='type'?{account:'',input:''}:{}),
       ...(['type','from','to','month','scope'].includes(key)?{item:''}:{}),[key]:value }));
   }
@@ -149,15 +154,45 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
     if (byMonth && !q.month) throw Error('กรุณาเลือกเดือน');
     const source = op && mode==='legacy' ? legacyReport(apiRequest,form,q,choices) : op ? apiRequest(root+'/operations?'+new URLSearchParams({type,item:q.item,from:aging?q.to:dates?q.from:now,to:dates || aging?q.to:now})) : buildReport(apiRequest,form,q,choices);
     const [report,settings] = await Promise.all([source,fetchSaleSettings()]);
-    const company = Object.fromEntries(Object.entries(settings || {}).filter(([key]) =>
-      ['company_name','company_logo','company_tax_id','company_address'].includes(key) ||
-      (type==='WHT50' && (key.startsWith('company_address_') || ['company_province','company_postal_code','company_stamp'].includes(key)))));
+    const fullCompanyAddress =
+      settings?.company_address ||
+      buildPartnerFullAddress(
+        {
+          address_no: settings?.company_address_no,
+          address_building: settings?.company_address_building,
+          address_moo: settings?.company_address_moo,
+          address_soi: settings?.company_address_soi,
+          address_road: settings?.company_address_road,
+          address_line: settings?.company_address_line,
+          address_subdistrict: settings?.company_address_subdistrict,
+          address_district: settings?.company_address_district,
+          province: settings?.company_address_province || settings?.company_province,
+          postal_code: settings?.company_address_postal_code || settings?.company_postal_code
+        },
+        false
+      );
+    const company = {
+      ...Object.fromEntries(
+        Object.entries(settings || {}).filter(
+          ([key]) =>
+            ['company_name', 'company_logo', 'company_tax_id', 'company_address'].includes(key) ||
+            (type === 'WHT50' && (key.startsWith('company_address_') || ['company_province', 'company_postal_code', 'company_stamp'].includes(key)))
+        )
+      ),
+      company_address: fullCompanyAddress
+    };
     const fields = [...form.fields.map(k => [k,'']),...(selected.custom_fields || []).map(f => [f.label,f.default_value || ''])];
     const qr = type==='FA-LBL' ? await QRCode.toDataURL(report.code,{margin:1}) : '';
     setId('');
     setSnapshot({type,report,template:selected,company,
       fields,caption:caption(),landscape:reportLandscape(selected, report.headers.length),qr});
   }
+  useEffect(() => {
+    if (!initialItem || autoPreviewedRef.current || mode !== 'ready' || !selected || !form || snapshot || busy) return;
+    if (String(q.item) !== String(initialItem)) return;
+    autoPreviewedRef.current = true;
+    run(preview);
+  }, [initialItem, mode, selected, form, snapshot, busy, q.item]);
   async function excel() {
     const rows = excelRows(snapshot);
     const blob = await apiRequest(root+'/excel',{method:'POST',body:{type,rows},asBlob:true});
@@ -191,7 +226,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
             {(mode==='failed' || mode==='legacy' || historyWarning) && <button className="btn-secondary" onClick={()=>setRetry(n=>n+1)}>โหลดรายการอีกครั้ง</button>}
             <label>เอกสาร<select className={box} value={type} onChange={e=>change('type',e.target.value)}>
               {[...new Set(catalog.map(f=>f.category))].map(group=><optgroup key={group} label={group}>
-                {catalog.filter(f=>f.category===group).map(f=><option key={f.id} value={f.id}>{f.id} · {f.title}</option>)}
+                {catalog.filter(f=>f.category===group).map(f=><option key={f.id} value={f.id}>{{PJ:'UV',SJ:'SV'}[f.id]||f.id} · {f.title}</option>)}
               </optgroup>)}
             </select></label>
             <label>แบบพิมพ์<select className={box} value={selected?.id || ''} onChange={e=>{reset();setTpl(e.target.value);}}>
@@ -213,11 +248,37 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
             {project && <label>แหล่งข้อมูล<select className={box} value={q.scope} onChange={e=>change('scope',e.target.value)}>
               <option value="project">ต้นทุนรายโครงการ</option><option value="contract">กำไรขาดทุนรายสัญญา</option>
             </select></label>}
-            {(asset || voucher || project || type==='WHT50') && <label>{project?(q.scope==='project'?'โครงการ':'สัญญา'):asset?'สินทรัพย์':'รายการอ้างอิง'}
-              <select className={box} value={q.item} onChange={e=>change('item',e.target.value)}>
-                <option value="">{project?'ทุกรายการ':'เลือกรายการ'}</option>
-                {choices.map(r=><option key={r.id ?? r.project_id} value={r.id ?? r.project_id}>{r.project_code || r.asset_code || r.entry_no || r.contract_no || r.wht_cert_no || r.doc_number} · {r.project_name || r.name || r.description || r.title || r.vendor_name}</option>)}
-              </select></label>}
+            {(asset || voucher || project || type==='WHT50') && (() => {
+              const sq = choiceSearch.trim().toLowerCase();
+              const filteredChoices = sq
+                ? choices.filter((r) =>
+                    [r.project_code, r.project_name, r.asset_code, r.name, r.entry_no, r.description, r.contract_no, r.title, r.wht_cert_no, r.doc_number, r.vendor_name]
+                      .filter(Boolean)
+                      .some((v) => String(v).toLowerCase().includes(sq))
+                  )
+                : choices;
+              return (
+                <div className="grid gap-1.5">
+                  <span className="font-medium text-slate-700">{project?(q.scope==='project'?'โครงการ':'สัญญา'):asset?'สินทรัพย์':'รายการอ้างอิง'}</span>
+                  <input
+                    type="search"
+                    className={box}
+                    placeholder="พิมพ์ค้นหาเลขที่ / ชื่อรายการ เช่น UV2026120029"
+                    value={choiceSearch}
+                    onChange={(e) => setChoiceSearch(e.target.value)}
+                  />
+                  <select className={box} value={q.item} onChange={e=>change('item',e.target.value)}>
+                    <option value="">{project?'ทุกรายการ':`เลือกรายการ (${filteredChoices.length})`}</option>
+                    {filteredChoices.map(r=><option key={r.id ?? r.project_id} value={r.id ?? r.project_id}>{r.project_code || r.asset_code || r.entry_no || r.contract_no || r.wht_cert_no || r.doc_number} · {r.project_name || r.name || r.description || r.title || r.vendor_name}</option>)}
+                  </select>
+                </div>
+              );
+            })()}
+            {voucher && q.item && (
+              <button type="button" className="btn-secondary" onClick={() => setVoucherPrintId(Number(q.item))}>
+                <Printer className="w-3.5 h-3.5 text-indigo-600" /> พิมพ์ใบสำคัญ A4 (สมุดรายวัน 5 เล่ม)
+              </button>
+            )}
             {mode==='legacy' && (voucher || monthly.includes(type) || type==='WHT-IN') && <p>เอกสารนี้ต้องใช้เซิร์ฟเวอร์รุ่นล่าสุด</p>}
             {op && mode==='legacy' && !supportsLegacy(form) && <p>แบบพิมพ์เพิ่มเติมต้องใช้เซิร์ฟเวอร์รุ่นล่าสุด</p>}
             <button disabled={(op && (!opSelector || (opSelector.select && !opSelector.optional && !q.item))) || !selected || !form || mode==='loading' || mode==='failed' || (mode==='legacy' && (voucher || monthly.includes(type) || type==='WHT-IN'))} className="btn-primary" onClick={()=>run(preview)}>สร้างตัวอย่างจากข้อมูลปัจจุบัน</button>
@@ -262,10 +323,14 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
             </>}
           </fieldset>
         </aside>
-        <main className="flex-1 bg-slate-100 min-h-0 min-w-0">
+        <main className="flex-1 bg-slate-100/90 min-h-0 min-w-0">
           {snapshot ? <AccountingPaper frame={frame} snapshot={snapshot} id={id} /> :
-            <div className="h-full flex items-center justify-center text-center text-slate-500 text-sm p-5">
-              {busy?'กำลังจัดทำเอกสาร…':'เลือกเอกสารและสร้างตัวอย่างเพื่อตรวจสอบก่อนพิมพ์'}
+            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 text-sm p-6 gap-2">
+              <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center">
+                <Printer className="w-6 h-6 text-teal-600" aria-hidden="true" />
+              </div>
+              <div className="font-semibold text-slate-700">{busy ? 'กำลังจัดทำตัวอย่างเอกสาร…' : 'พร้อมสร้างตัวอย่างเอกสาร A4'}</div>
+              <div className="text-xs text-slate-500 max-w-sm">เลือกช่วงวันที่หรือรายการอ้างอิงทางซ้าย แล้วกดปุ่ม “สร้างตัวอย่างจากข้อมูลปัจจุบัน” เพื่อตรวจสอบก่อนพิมพ์หรือส่งออก Excel</div>
             </div>}
         </main>
       </div>
@@ -282,6 +347,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
       </div>
     </div>
     {certificate && <Wht50TawiPrintModal doc={snapshot.report.doc} template={snapshot.template} savedCompany={snapshot.company} onClose={()=>setCertificate(false)} notify={setError}/>}
+    {voucherPrintId && <PurchaseGrPrintModal mode="JV" docId={voucherPrintId} onClose={() => setVoucherPrintId(null)} />}
   </div>;
 }
 

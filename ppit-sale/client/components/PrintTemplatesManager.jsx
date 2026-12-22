@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Printer, CheckCircle2, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, Printer, CheckCircle2, X, Search } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
+import PaginationBar from '../../../client/src/components/PaginationBar';
 import { pagePrintTypes } from '../utils/pagePrint';
 import ReportLayoutEditor from './ReportLayoutEditor';
 import SalePrintLayoutEditor from './SalePrintLayoutEditor';
@@ -66,6 +67,8 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   const [search,setSearch] = useState('');
   const [templates, setTemplates] = useState([]);
   const [filterType, setFilterType] = useState('');
+  const [tplPage, setTplPage] = useState(1);
+  const TPL_PAGE_SIZE = 20;
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null); // null | { id?, ...form }
   const pageOnly = Boolean(pagePrintTypes[modal?.doc_type]);
@@ -93,6 +96,9 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   }, [loadTemplates]);
 
   const visible = templates.filter(t => inGroup(t.doc_type) && [t.doc_type,t.template_code,t.template_name,t.header_title_th,t.header_title_en].join(' ').toLowerCase().includes(search.trim().toLowerCase()) && (!filterType || t.doc_type === filterType));
+  const totalTplPages = Math.max(1, Math.ceil(visible.length / TPL_PAGE_SIZE));
+  const safeTplPage = Math.min(tplPage, totalTplPages);
+  const pagedVisible = visible.slice((safeTplPage - 1) * TPL_PAGE_SIZE, safeTplPage * TPL_PAGE_SIZE);
 
   function getSuggestedTemplateCode(docType) {
     const codeMap = { EXP_CN: 'ECN' };
@@ -175,16 +181,20 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   }
 
   return (
-    <div className="p-4 space-y-3 text-xs flex-1 overflow-y-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="font-bold text-slate-900 flex items-center gap-1.5">
+    <div className="p-4 space-y-3 text-xs flex-1 flex flex-col min-h-0">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5 mr-1">
             <Printer className="w-4 h-4 text-indigo-600" />
-            จัดการแม่แบบเอกสาร PPIT Sale ({visible.length} แบบพิมพ์)
+            จัดการแม่แบบเอกสาร PPIT Sale
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-indigo-50 text-indigo-700 border border-indigo-200">{visible.length}</span>
           </div>
-          <input aria-label="ค้นหาแบบพิมพ์" placeholder="ค้นหาชื่อหรือรหัส" className="border border-slate-200 rounded-xl px-2 py-1" value={search} onChange={e=>setSearch(e.target.value)} />
-          <select aria-label="หมวดงาน"  className="border border-slate-200 rounded-xl px-2 py-1 text-xs" value={group}
-            onChange={e => { setGroup(e.target.value); setFilterType(''); }}>
+          <label className="flex items-center gap-1.5 border border-slate-200 rounded-xl px-2.5 py-1.5 bg-slate-50/70 focus-within:bg-white focus-within:border-indigo-500 min-w-[180px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <input aria-label="ค้นหาแบบพิมพ์" placeholder="ค้นหาชื่อหรือรหัส..." className="bg-transparent outline-none text-xs w-full" value={search} onChange={e=>{setSearch(e.target.value);setTplPage(1);}} />
+          </label>
+          <select aria-label="หมวดงาน" className="border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-xs" value={group}
+            onChange={e => { setGroup(e.target.value); setFilterType(''); setTplPage(1); }}>
             <option value="">ทุกหมวดงาน</option>
             <option value="custom">หน้าพิมพ์เฉพาะและแบบกำหนดเอง</option>
             {[...new Map(forms.map(f => [f.group, f.category]))].map(([key, label]) =>
@@ -192,8 +202,8 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
           </select>
           <select
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs"
+            onChange={(e) => { setFilterType(e.target.value); setTplPage(1); }}
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs max-w-[220px]"
           >
             <option value="">ทุกประเภทเอกสาร</option>
             {DOC_TYPES.filter(d => inGroup(d.id)).map((d) => (
@@ -202,15 +212,15 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
           </select>
         </div>
         {canManage && (
-          <button type="button" onClick={openCreate} className="btn-primary bg-indigo-600 hover:bg-indigo-700">
+          <button type="button" onClick={openCreate} className="btn-primary bg-indigo-600 hover:bg-indigo-700 shrink-0">
             <Plus className="w-3.5 h-3.5" /> สร้างแบบพิมพ์ / ฟอร์มใหม่
           </button>
         )}
       </div>
 
-      <div className="border border-slate-200 rounded-2xl overflow-x-auto bg-white">
+      <div className="border border-slate-200 rounded-2xl flex-1 min-h-0 overflow-auto bg-white">
         <table className="w-full text-left border-collapse text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+          <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs border-b border-slate-200 text-[11px] font-semibold text-slate-500">
             <tr>
               <th className="py-2 px-3">รหัส / ประเภท</th>
               <th className="py-2 px-3">ชื่อแบบพิมพ์ & หัวเอกสาร</th>
@@ -226,7 +236,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
             ) : visible.length === 0 ? (
               <tr><td colSpan={6} className="py-8 text-center text-slate-400">ยังไม่มีแบบพิมพ์ในหมวดนี้</td></tr>
             ) : (
-              visible.map((t) => (
+              pagedVisible.map((t) => (
                 <tr key={t.id} className="hover:bg-slate-50">
                   <td className="py-2 px-3 whitespace-nowrap">
                     <div className="font-mono font-bold text-slate-900">{t.template_code}</div>
@@ -288,6 +298,15 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="shrink-0">
+        <PaginationBar
+          page={safeTplPage}
+          totalPages={totalTplPages}
+          totalItems={visible.length}
+          pageSize={TPL_PAGE_SIZE}
+          onPageChange={setTplPage}
+        />
       </div>
 
       {modal && (
