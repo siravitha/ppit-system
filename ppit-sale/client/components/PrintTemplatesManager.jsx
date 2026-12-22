@@ -3,8 +3,9 @@ import { Plus, Pencil, Trash2, Printer, CheckCircle2, X } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { pagePrintTypes } from '../utils/pagePrint';
+import ReportLayoutEditor from './ReportLayoutEditor';
 import SalePrintLayoutEditor from './SalePrintLayoutEditor';
-import { printLayoutSchema } from '../utils/printLayout';
+import { defaultPrintLayout, printLayoutSchema } from '../utils/printLayout';
 
 const BASE_TYPES = [
   { id: 'QT', label: 'QT — ใบเสนอราคา' },
@@ -70,8 +71,9 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   const pageOnly = Boolean(pagePrintTypes[modal?.doc_type]);
   const [saving, setSaving] = useState(false);
   const [showLayout, setShowLayout] = useState(false);
+  const reportLayout = printLayoutSchema.reportTypes.includes(modal?.doc_type);
   const layoutSupported = ['A4', 'A5'].includes(modal?.paper_size) &&
-    (printLayoutSchema.saleTypes.includes(modal?.doc_type) || printLayoutSchema.purchaseTypes.includes(modal?.doc_type));
+    (reportLayout || printLayoutSchema.saleTypes.includes(modal?.doc_type) || printLayoutSchema.purchaseTypes.includes(modal?.doc_type));
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -353,9 +355,17 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                     {showLayout ? 'ซ่อนตัวจัดผังหน้าพิมพ์' : 'ปรับผังหน้าพิมพ์'}
                   </button>
                   {showLayout && (
+                    reportLayout ? <ReportLayoutEditor key={modal.doc_type} template={modal}
+                      onChange={layout => setModal(current => ({ ...current, layout }))} /> :
                     <SalePrintLayoutEditor key={modal.doc_type} template={modal} notify={notify}
                       onChange={(layout) => setModal((current) => ({ ...current, layout }))} />
                   )}
+                  {showLayout && modal.doc_type === 'JV' && <details>
+                    <summary className="cursor-pointer py-2">ผังใบสำคัญที่ยังไม่ลงบัญชี</summary>
+                    <SalePrintLayoutEditor template={modal} notify={notify}
+                      onChange={layout => setModal(current => ({ ...current, layout:layout ||
+                        (current.layout?.report ? { ...defaultPrintLayout('JV'), report:current.layout.report } : null) }))} />
+                  </details>}
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">

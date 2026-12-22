@@ -21,7 +21,12 @@ export default function AccountingPaper({ frame, snapshot, id }) {
   const size = a5 ? 'A5' : 'A4';
   const width = (landscape ? (a5 ? 210 : 297) : (a5 ? 148 : 210)) - 20;
   const label = type === 'FA-LBL';
-  const capacity = (landscape ? 14 : 23) - (a5 ? 7 : 0);
+  const layout = t.layout?.report;
+  const left = layout?.titleSide === 'left';
+  const top = layout?.fieldsAt === 'top';
+  const padding = layout?.density === 'compact' ? 2 : layout?.density === 'roomy' ? 6 : 4;
+  const fieldRows = fields.map(([k,v],j) => <div key={j} className="field"><strong>{k}</strong>　{v}</div>);
+  const capacity = Math.max(2, Math.floor(((landscape ? 14 : 23) - (a5 ? 7 : 0)) * 26 / (18 + padding * 2)));
   const pages = [];
   let start = 0, used = 0;
   r.rows.forEach((row,i) => {
@@ -43,7 +48,7 @@ export default function AccountingPaper({ frame, snapshot, id }) {
         header{align-items:center;border-bottom:2px solid ${color};padding-bottom:10px}header img{max-width:80px;max-height:54px}
         h2{margin:0;color:${color};font-size:18px} small{color:#536679} p{white-space:pre-wrap;margin:8px 0}
         table{border-collapse:collapse;width:100%;font-size:${r.headers.length>6?10.5:12}px}
-        td,th{border:1px solid #cbd5e1;padding:4px 5px;text-align:left}th,.total{font-weight:bold;background:#f1f5f9;color:${color}}
+        td,th{border:1px solid #cbd5e1;padding:${padding}px 5px;text-align:left}th,.total{font-weight:bold;background:#f1f5f9;color:${color}}
         .number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
         tr,.sign,.field,.tag,footer{break-inside:avoid} .field{border-bottom:1px dotted #a2adbc;padding:5px 0;white-space:pre-wrap}
         .sign{padding-top:54px;text-align:center}.sign div{width:30%;border-top:1px solid #667788;padding:4px}
@@ -60,12 +65,13 @@ export default function AccountingPaper({ frame, snapshot, id }) {
           {!!Number(t.show_logo) && c.company_logo && <img src={c.company_logo} alt="" />}
           <div style={{flex:1}}><strong>{c.company_name || 'PPIT Sale'}</strong><br/>{c.company_address}
             {!!Number(t.show_tax_id) && c.company_tax_id && <div>เลขผู้เสียภาษี {c.company_tax_id}</div>}</div>
-          <div style={{textAlign:'right'}}><h2>{t.header_title_th || t.template_name}</h2>
+          <div style={{textAlign:left?'left':'right',order:left?-1:1}}><h2>{t.header_title_th || t.template_name}</h2>
             <small>{t.header_title_en}</small><div>{type} {id ? '#' + id : ''}</div></div>
         </header>
         <p>{caption}</p>
         {r.note && <p>{r.note}</p>}
         {photo && i === 0 && <img alt="สินทรัพย์" src={photo} style={{maxWidth:150,maxHeight:90}} />}
+        {top && i===0 && fieldRows}
         {!!r.headers.length && <table><thead><tr>{r.headers.map((h,j) => <th key={j}>{h}</th>)}</tr></thead>
           <tbody>
             {!!first && !!r.totals.length && <tr className="total"><Cells row={totalsRow(r,first,'ยกมา')} /></tr>}
@@ -74,7 +80,7 @@ export default function AccountingPaper({ frame, snapshot, id }) {
             {!!r.totals.length && <tr className="total"><Cells row={totalsRow(r,end,end===r.rows.length?'รวม':'ยกไป')} /></tr>}
           </tbody></table>}
         {i===pages.length-1 && <>
-          {fields.map(([k,v],j) => <div key={j} className="field"><strong>{k}</strong>　{v}</div>)}
+          {!top && fieldRows}
           {!!snapshot.photos?.length && <div style={{display:'flex',gap:8,marginTop:10,breakInside:'avoid'}}>
             {snapshot.photos.map((src,n)=><img key={n} src={src} alt={'ภาพประกอบ '+(n+1)}
               style={{width:'31%',height:'34mm',objectFit:'contain'}}/>)}

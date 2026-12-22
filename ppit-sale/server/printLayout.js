@@ -25,7 +25,10 @@ const columnsByType = {
   JV: ['ลำดับ', 'รหัสบัญชี', 'ชื่อบัญชี / รายละเอียด', 'เดบิต', 'เครดิต']
 };
 
+const reportTypes = [...require('./accountingForms'), ...require('./operationForms')]
+  .map(f => f.id).filter(id => !['FA-LBL','WHT50'].includes(id));
 const schema = {
+  reportTypes,
   saleTypes, purchaseTypes, slots, tableAlignments, blocks, saleColumns, purchaseColumns, columnsByType,
   saleWidths: [6, 34, 9, 8, 14, 13, 16],
   minTableWidth: 55,
@@ -36,6 +39,17 @@ function normalizePrintLayout(value, docType, paperSize) {
   if (value == null) return null;
   if (!['A4', 'A5'].includes(paperSize)) {
     throw new Error('การปรับผังหน้าพิมพ์รองรับกระดาษ A4 และ A5');
+  }
+  let report;
+  if (reportTypes.includes(docType) && (docType !== 'JV' || value.report)) {
+    const { orientation, titleSide, fieldsAt, density } = value.report || {};
+    if (!['auto','portrait','landscape'].includes(orientation) ||
+        !['left','right'].includes(titleSide) || !['top','bottom'].includes(fieldsAt) ||
+        !['compact','normal','roomy'].includes(density) || value.version !== (docType === 'JV' ? 1 : 2)) {
+      throw new Error('ข้อมูลผังรายงานไม่ถูกต้อง');
+    }
+    report = { orientation, titleSide, fieldsAt, density };
+    if (docType !== 'JV') return { version:2, report };
   }
   if (!saleTypes.includes(docType) && !purchaseTypes.includes(docType)) {
     throw new Error('ประเภทเอกสารนี้ยังไม่รองรับการปรับผังหน้าพิมพ์');
@@ -58,6 +72,7 @@ function normalizePrintLayout(value, docType, paperSize) {
       columns.reduce((sum, width) => sum + width, 0) !== 100) throw invalid();
   return {
     version: 1,
+    ...(report ? { report } : {}),
     blocks: value.blocks.map(({ id, slot }) => ({ id, slot })),
     tableWidth: value.tableWidth,
     tableAlign: value.tableAlign,

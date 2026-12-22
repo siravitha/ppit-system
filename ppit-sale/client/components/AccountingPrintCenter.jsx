@@ -7,6 +7,7 @@ import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { buildReport, singleAssets, vouchers, monthly, sourcePath } from '../utils/accountingReports.mjs';
+import { reportLandscape } from './ReportLayoutEditor';
 import AccountingPaper, { totalsRow } from './AccountingPaper';
 import Wht50TawiPrintModal from './Wht50TawiPrintModal';
 
@@ -155,7 +156,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
     const qr = type==='FA-LBL' ? await QRCode.toDataURL(report.code,{margin:1}) : '';
     setId('');
     setSnapshot({type,report,template:selected,company,
-      fields,caption:caption(),landscape:report.headers.length>=7,qr});
+      fields,caption:caption(),landscape:reportLandscape(selected, report.headers.length),qr});
   }
   async function excel() {
     const { template,company,report,fields,caption } = snapshot;

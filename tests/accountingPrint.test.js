@@ -33,6 +33,24 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
   assert.equal(new Set(forms.map(f=>f.id)).size,50);
   const liveCatalog = await api('/api/erp/print-templates');
   assert.equal(liveCatalog.forms.length,50);
+  const { schema } = require('../ppit-sale/server/printLayout');
+  assert.equal(schema.reportTypes.length,97);
+  const reportLayout = { orientation:'portrait', titleSide:'left', fieldsAt:'top', density:'compact' };
+  for (const type of schema.reportTypes) {
+    const tpl = data.find(t => t.doc_type===type && t.is_default);
+    const save = layout => fetch(process.env.TEST_BASE_URL+'/api/erp/print-templates/'+tpl.id,{
+      method:'PUT', headers, body:JSON.stringify({ layout })
+    });
+    const layout = type==='JV'
+      ? { version:1, blocks:schema.blocks.map(({id,slot})=>({id,slot})), tableWidth:100,
+          tableAlign:'center', columns:[7,42,17,17,17], report:reportLayout }
+      : { version:2, report:reportLayout };
+    const saved = await save(layout);
+    assert.equal(saved.status,200,type);
+    assert.deepEqual((await saved.json()).data.layout,layout,type);
+    if (type==='TB') assert.equal((await save({...layout,report:{...reportLayout,density:'invalid'}})).status,400);
+    assert.equal((await save(null)).status,200,type);
+  }
   assert.ok(liveCatalog.data.some(t => t.doc_type==='PL' && t.is_active));
   assert.deepEqual((await api('/api/accounting/print/records?type=PL')).data,[]);
   db.exec(`
