@@ -138,7 +138,7 @@ export default function PartnerPicker({
   const queryText = (hideTextInput ? search : textValue).trim().toLowerCase();
 
   const filteredPartners = useMemo(() => {
-    if (!queryText) return partners.slice(0, 30);
+    if (!queryText) return partners.slice(0, 80);
     // Strip common salutation prefixes when matching against partner names
     const cleaned = queryText
       .replace(/^(ผู้อำนวยการ\s*\/\s*หัวหน้าหน่วยงาน|ผู้อำนวยการ|หัวหน้าหน่วยงาน|ผู้จัดการ)\s*/i, '')

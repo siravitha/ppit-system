@@ -2755,6 +2755,16 @@ function ensureSalePartnersSchema(schema = 'main') {
         db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL`);
       }
     }
+
+    // Deactivate junk sale_partners rows whose name is a voucher/document number (e.g. JV2026040008 from FlowAccount PDF import)
+    const docPartnerRe = /^(JV|UV|SV|PV|RV|IV|TX|RC|RE|QT|PO|GR|DO|CN|DN|EXP|BL|PR|WO)[-\s]?\d{4,}(?:-[A-Z0-9]+)?$/i;
+    const activeSalePartners = db.prepare(`SELECT id, name FROM ${schema}.sale_partners WHERE is_active = 1`).all();
+    const deactivateJunkPartner = db.prepare(`UPDATE ${schema}.sale_partners SET is_active = 0 WHERE id = ?`);
+    for (const row of activeSalePartners) {
+      if (docPartnerRe.test(String(row.name || '').trim())) {
+        deactivateJunkPartner.run(row.id);
+      }
+    }
   });
 }
 

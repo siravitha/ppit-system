@@ -1,5 +1,17 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r4) · ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount และปรับป้ายกำกับฐานข้อมูล Sale
+
+- **Cleanup & Import Guard**: ปรับ [db.js](../server/db.js) ตั้ง `is_active = 0` ให้ `sale_partners` ที่ชื่อเป็นเลขเอกสาร/ใบสำคัญ (`JV...`) และปรับ [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js) ไม่ให้สร้างเลขเอกสารเป็นคู่ค้าอีก
+- **PartnerPicker & Labels**: ขยายรายการแสดงผลเริ่มต้นใน [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx) เป็น 80 รายการ และปรับป้ายกำกับใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) กับ [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) จาก `ระบบกลาง` เป็น `ฐานข้อมูลคู่ค้า Sale`
+- **Verification (`20261222-r4`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r3) · ตรวจสอบและเชื่อมทั้งโครงการ PPIT Sale เข้า `ppit-sale.db` (`sale_partners`)
+
+- **Frontend Partner Integration**: ปรับ `handlePick` ใน [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx) ให้รองรับ `{ partner, contacts }` จาก `GET /api/sale/partners/:id`, ปรับการโหลดคู่ค้าใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) และเปลี่ยน [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) จาก `fetchCentralPartners` เป็น `fetchSalePartners`
+- **Backend `sale_partners` Joins**: เพิ่ม `LEFT JOIN sale_partners` + `COALESCE` จาก `sale_partner_id` (fallback `partners`) ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)
+- **Verification (`20261222-r3`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r2) · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ (EXP/PO/PR/WO) และเอกสารขายเข้า `ppit-sale.db`
 
 - **Sale Partners Picker Fix**: เพิ่ม `apiBase="/api/sale/partners"` และ `selectedPartnerId={form.sale_partner_id || ''}` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ค้นหาและเลือกคู่ค้าจากฐานข้อมูล `ppit-sale.db` ได้ถูกต้อง

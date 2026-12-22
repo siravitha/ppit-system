@@ -84,7 +84,12 @@ function parseFlowAccountPdfFilename(entryName, zipFilename = '') {
     const m = base.match(/([A-Z]{2,5}\d{4,})/i);
     docNumber = m ? m[1].toUpperCase() : base.slice(0, 40);
   }
-  const customerName = docIdx >= 0 && parts[docIdx + 1] ? parts[docIdx + 1] : (parts[1] || 'ลูกค้าจาก FlowAccount');
+  const docPartnerRe = /^(JV|UV|SV|PV|RV|IV|TX|RC|RE|QT|PO|GR|DO|CN|DN|EXP|BL|PR|WO)[-\s]?\d{4,}(?:-[A-Z0-9]+)?$/i;
+  const rawCustomer = docIdx >= 0 && parts[docIdx + 1] ? parts[docIdx + 1] : (parts[1] || '');
+  const customerName =
+    rawCustomer && !docPartnerRe.test(rawCustomer)
+      ? rawCustomer
+      : parts.find((p, idx) => idx !== docIdx && !docPartnerRe.test(p)) || 'ลูกค้าจาก FlowAccount';
   const subject = docIdx >= 0 && parts.length > docIdx + 2 ? parts.slice(docIdx + 2).join(' ') : '';
 
   let docType = 'TX';
@@ -518,10 +523,12 @@ function analyzeParsedData(parsedFiles) {
         newCoaMap.set(code, name);
       }
     }
+    const docPartnerRe = /^(JV|UV|SV|PV|RV|IV|TX|RC|RE|QT|PO|GR|DO|CN|DN|EXP|BL|PR|WO)[-\s]?\d{4,}(?:-[A-Z0-9]+)?$/i;
     for (const p of pf.partners || []) {
-      const key = String(p.name || '').trim().toLowerCase();
-      if (key && !existingPartners.has(key) && !newPartnerMap.has(key)) {
-        newPartnerMap.set(key, { name: p.name.trim(), role: p.role || 'both' });
+      const trimmedName = String(p.name || '').trim();
+      const key = trimmedName.toLowerCase();
+      if (key && !docPartnerRe.test(trimmedName) && !existingPartners.has(key) && !newPartnerMap.has(key)) {
+        newPartnerMap.set(key, { name: trimmedName, role: p.role || 'both' });
       }
     }
 

@@ -1911,7 +1911,7 @@ export default function ProductsPage({ currentUser, notify }) {
                             }
                             className="col-span-5 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
                           >
-                            <option value="">— เลือกซัพพลายเออร์จากระบบกลาง —</option>
+                            <option value="">— เลือกซัพพลายเออร์ (ฐานข้อมูลคู่ค้า Sale) —</option>
                             {partners.map((pt) => (
                               <option key={pt.id} value={pt.id}>
                                 {pt.name} ({pt.partner_code})

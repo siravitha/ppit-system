@@ -1,5 +1,19 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 11:20 เวลาไทย · ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount และปรับป้ายกำกับ Sale (`20261222-r4`)
+
+- [x] ตั้ง `is_active = 0` ให้แถว `sale_partners` ที่เป็นเลขเอกสาร (`JV...`) ใน [db.js](../server/db.js) และกันการนำเข้าซ้ำใน [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js)
+- [x] ขยายรายการเริ่มต้นใน [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx) เป็น 80 รายการ และแก้ป้ายกำกับใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) กับ [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r4`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r4`
+
+## 2026-12-22 11:10 เวลาไทย · ตรวจสอบและเชื่อมทั้งโครงการ PPIT Sale เข้า `ppit-sale.db` (`sale_partners`) (`20261222-r3`)
+
+- [x] ปรับ [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) และ [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) ให้ดึง/โหลดคู่ค้าจาก `/api/sale/partners` (`ppit-sale.db`)
+- [x] ปรับ SQL Join `sale_partners` (`sale_partner_id`) ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r3`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r3`
+
 ## 2026-12-22 10:55 เวลาไทย · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ/ขายเข้า `ppit-sale.db` (`20261222-r2`)
 
 - [x] เพิ่ม `apiBase="/api/sale/partners"` และ `selectedPartnerId` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx) และ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)

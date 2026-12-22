@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 11:20 เวลาไทย · Cutover รุ่น 20261222-r4
+
+- แพ็กเกจ `20261222-r4` (ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount ใน `sale_partners`, ขยาย `PartnerPicker` เป็น 80 รายการ และแก้ป้ายกำกับ `ระบบกลาง` -> `ฐานข้อมูลคู่ค้า Sale`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r4` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 11:10 เวลาไทย · Cutover รุ่น 20261222-r3
+
+- แพ็กเกจ `20261222-r3` (เชื่อม Frontend & Backend ของ PPIT Sale ทั้งโครงการเข้า `ppit-sale.db` (`sale_partners`)) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r3` (หลัง cutover กด `Ctrl+Shift+R`; หากตาราง `sale_partners` ใน `ppit-sale.db` ยังไม่มีข้อมูล สามารถกดปุ่ม **"ดึงจาก PPIT Doc"** ในหน้า `ฐานข้อมูลคู่ค้าและลูกค้า` เพื่อคัดลอกคู่ค้าเข้า `ppit-sale.db` ได้)
+
 ## 2026-12-22 10:55 เวลาไทย · Cutover รุ่น 20261222-r2
 
 - แพ็กเกจ `20261222-r2` (เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ `EXP/PO/PR/WO` และเอกสารขายเข้า `/api/sale/partners` + รวมงาน `20261222-r1`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

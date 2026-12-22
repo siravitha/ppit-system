@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 11:20 เวลาไทย · ปิดรายการคู่ค้าขยะ `JV...` จากการนำเข้า FlowAccount และปรับป้ายกำกับฐานข้อมูล Sale (`20261222-r4`)
+
+- **งานที่เสร็จ**:
+  - **ล้างรายการขยะอัตโนมัติ ([db.js](../server/db.js))**: เพิ่มการตั้ง `is_active = 0` ให้แถว `sale_partners` ที่มี `name` เป็นเลขที่เอกสาร/ใบสำคัญ (เช่น `JV2026040008`, `JV2026100002-R`) เพื่อไม่ให้มาบังรายชื่อลูกค้า/ผู้ขายจริงใน dropdown (โดยยังรักษา Foreign Key ของเอกสารเดิมไว้)
+  - **ป้องกันการนำเข้าซ้ำ ([flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js))**: ปรับ `parseFlowAccountPdfFilename` และ `analyzeParsedFiles` ไม่ให้นำเลขเอกสาร (`JV/UV/SV/PV/RV/IV/TX/...`) มาสร้างเป็นคู่ค้าใน `sale_partners` อีก
+  - **UI & Labels ([PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx), [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx))**: ขยายจำนวนแสดงผลเริ่มต้นเมื่อยังไม่พิมพ์ค้นหาจาก `30` เป็น `80` รายการ และแก้ป้ายกำกับจาก `ระบบกลาง` เป็น `ฐานข้อมูลคู่ค้า Sale`
+  - **Build & Test (`20261222-r4`)**: `node --check`, `vite build` (`4.51s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8119`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r4`
+
+## 2026-12-22 11:10 เวลาไทย · ตรวจสอบและเชื่อมทั้งโครงการ PPIT Sale (Frontend & Backend) เข้า `ppit-sale.db` (`sale_partners`) (`20261222-r3`)
+
+- **งานที่เสร็จ**:
+  - **Frontend**:
+    - แก้ไข [PartnerPicker.jsx](../client/src/components/PartnerPicker.jsx) (`handlePick`) ให้รองรับรูปแบบ `{ partner, contacts }` ที่ส่งกลับจาก `GET /api/sale/partners/:id` (เดิมอ่านเฉพาะ `res.data`)
+    - แก้ไข [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ดึงข้อมูลร่างคู่ค้าจาก `/api/sale/partners/${form.sale_partner_id}` และส่ง `apiBase="/api/sale/partners"` + `selectedPartnerId={form.sale_partner_id || ''}`
+    - แก้ไข [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) เปลี่ยนมาใช้ `fetchSalePartners` จาก `/api/sale/partners` แทน `fetchCentralPartners`
+  - **Backend**:
+    - แก้ไข SQL Join ใน [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js), [inventoryRoutes.js](../ppit-sale/server/routes/inventoryRoutes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [accountingRoutes.js](../ppit-sale/server/routes/accountingRoutes.js) ให้ Join ตาราง `sale_partners` (`sale_partner_id`) ของ `ppit-sale.db` ก่อนและ fallback ไป `partners` (`partner_id`)
+  - **Build & Test (`20261222-r3`)**: `node --check`, `vite build` (`5.53s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8143`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r3`
+
 ## 2026-12-22 10:55 เวลาไทย · เชื่อม `PartnerPicker` ในฟอร์มจัดซื้อ (`EXP/PO/PR/WO`) และเอกสารขายเข้าฐานข้อมูลคู่ค้า Sale (`ppit-sale.db`) (`20261222-r2`)
 
 - **งานที่เสร็จ**:

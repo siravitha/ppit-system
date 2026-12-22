@@ -692,7 +692,7 @@ export default function SaleDocFormModal({
                     customer_phone: ct.phone || p.customer_phone
                   }))
                 }
-                label="ลูกค้า / หน่วยงานคู่สัญญา (ดึงอัตโนมัติจากระบบกลาง)"
+                label="ลูกค้า / หน่วยงานคู่สัญญา (ฐานข้อมูลคู่ค้า Sale)"
                 required
                 compact
               />
