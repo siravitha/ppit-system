@@ -195,10 +195,13 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
   <meta charset="utf-8" />
   <title>${title} — PPIT Sale</title>
   <style>
-    @page { size: A4 landscape; margin: 12mm; }
+    @page { size: A4 landscape; margin: 9mm 10mm; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 11px; margin: 0; }
     .print-hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 8px; margin-bottom: 12px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    thead { display: table-header-group; }
+    tfoot { display: table-row-group; }
+    tr, .sigs { break-inside: avoid; page-break-inside: avoid; }
     th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
     th { background: #f1f5f9; font-weight: 700; }
     .text-right { text-align: right; }

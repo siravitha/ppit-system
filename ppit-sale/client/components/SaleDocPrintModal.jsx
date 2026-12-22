@@ -158,24 +158,6 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     const taxId = settings.company_tax_id || '-';
     const branch = settings.company_branch || 'สำนักงานใหญ่';
 
-    const rowsHtml = items
-      .map(
-        (it, i) => `
-      <tr>
-        <td class="tc">${i + 1}</td>
-        <td>
-          <div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>
-          ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
-        </td>
-        <td class="tr num">${Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
-        <td class="tc">${esc(it.unit || 'หน่วย')}</td>
-        <td class="tr num">${formatCurrency(it.unit_price)}</td>
-        <td class="tr num">${Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-'}</td>
-        <td class="tr num fw">${formatCurrency(it.line_total)}</td>
-      </tr>`
-      )
-      .join('');
-
     const bankHtml =
       showBank && activeBanks.length > 0
         ? `<div class="bank-box">
@@ -201,7 +183,53 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
            </div>`
         : '';
 
-    return `
+    // Paginate items by estimated millimeter height so every page keeps Header + Table Frame + Signatures
+    const baseMaxMm = landscape ? (paper === 'A5' ? 52 : 82) : (paper === 'A5' ? 74 : 132);
+    const hasExtraBottom = Boolean(terms || d.notes || bankHtml || qrHtml || extras.length || (d.billing_mode && d.billing_mode !== 'standard'));
+    const MAX_TBODY_MM = Math.max(48, baseMaxMm - (hasExtraBottom ? 12 : 0));
+    const itemPages = [];
+    let curItems = [];
+    let curMm = 0;
+    items.forEach((it, idx) => {
+      const nameLen = String((it.sku ? `[${it.sku}] ` : '') + (it.item_name || '')).trim().length;
+      const descLen = String(it.description || '').trim().length;
+      const nameLines = Math.max(1, Math.ceil(nameLen / (landscape ? 68 : 42)));
+      const descLines = descLen > 0 ? Math.max(1, Math.ceil(descLen / (landscape ? 76 : 48))) : 0;
+      const itemMm = 2.6 + nameLines * 4.4 + descLines * 3.8;
+      if (curItems.length > 0 && curMm + itemMm > MAX_TBODY_MM) {
+        itemPages.push(curItems);
+        curItems = [];
+        curMm = 0;
+      }
+      curItems.push({ it, idx: idx + 1 });
+      curMm += itemMm;
+    });
+    if (curItems.length > 0 || itemPages.length === 0) itemPages.push(curItems);
+    const totalPages = itemPages.length;
+
+    return itemPages
+      .map((pageItems, pIdx) => {
+        const pageNo = pIdx + 1;
+        const isLastPage = pageNo === totalPages;
+        const pageRowsHtml = pageItems
+          .map(
+            ({ it, idx }) => `
+      <tr>
+        <td class="tc">${idx}</td>
+        <td>
+          <div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>
+          ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
+        </td>
+        <td class="tr num">${Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
+        <td class="tc">${esc(it.unit || 'หน่วย')}</td>
+        <td class="tr num">${formatCurrency(it.unit_price)}</td>
+        <td class="tr num">${Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-'}</td>
+        <td class="tr num fw">${formatCurrency(it.line_total)}</td>
+      </tr>`
+          )
+          .join('');
+
+        return `
     <div class="sheet" data-print-layout>
       ${d.status === 'ยกเลิก' ? '<div class="void-watermark">ยกเลิก / VOID</div>' : ''}
       <div class="top-band">
@@ -218,7 +246,10 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           </div>
         </div>
         <div class="doc-title-block" data-print-block="title">
-          <div class="copy-pill">${esc(badgeLabel)}</div>
+          <div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-bottom:3px;">
+            <div class="copy-pill" style="margin-bottom:0;">${esc(badgeLabel)}</div>
+            ${totalPages > 1 ? `<div class="copy-pill" style="margin-bottom:0;border-color:#0284c7;color:#0284c7;">หน้า ${pageNo}/${totalPages}</div>` : ''}
+          </div>
           <div class="doc-th">${esc(headerTitle.th)}</div>
           <div class="doc-en">${esc(headerTitle.en)}</div>
         </div>
@@ -248,23 +279,28 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
 
       ${d.subject ? `<div class="subject-bar" data-print-block="subject"><strong>เรื่อง / โครงการ:</strong> ${esc(d.subject)}</div>` : ''}
 
-      <table class="items-table" data-print-block="items">
-        <thead>
-          <tr>
-            <th style="width:36px" class="tc">ลำดับ</th>
-            <th>${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
-            <th style="width:62px" class="tr">จำนวน</th>
-            <th style="width:64px" class="tc">หน่วย</th>
-            <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
-            <th style="width:74px" class="tr">ส่วนลด</th>
-            <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>
+      <div class="items-wrap">
+        <table class="items-table" data-print-block="items">
+          <thead>
+            <tr>
+              <th style="width:36px" class="tc">ลำดับ</th>
+              <th>${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
+              <th style="width:62px" class="tr">จำนวน</th>
+              <th style="width:64px" class="tc">หน่วย</th>
+              <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
+              <th style="width:74px" class="tr">ส่วนลด</th>
+              <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pageRowsHtml}
+            <tr class="filler-row"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          </tbody>
+          ${!isLastPage ? `<tfoot><tr><td colspan="7" class="tr" style="background:#f8fafc;color:#475569;font-weight:600;padding:4px 8px;">มีต่อหน้าถัดไป / Continued on next page (หน้า ${pageNo}/${totalPages})</td></tr></tfoot>` : ''}
+        </table>
+      </div>
 
+      ${isLastPage ? `
       <div class="bottom-grid">
         <div class="left-notes" data-print-block="notes">
           <div class="baht-text">ตัวอักษร: <strong>(${esc(numberToThaiBahtText(isConsolidatedBl ? d.net_receivable : d.grand_total))})</strong></div>
@@ -320,6 +356,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           ` : ''}
         </div>
       ` : ''}
+      ` : ''}
       <div class="sign-grid" data-print-block="signatures">
         <div class="sign-col">
           <div class="sign-space"></div>
@@ -341,8 +378,10 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div class="sign-date">${esc(d.approver_position || orgName)}</div>
         </div>
       </div>
-      ${activeTpl?.footer_note ? `<div data-print-block="footer" style="white-space:pre-wrap;margin-top:12px">${esc(activeTpl.footer_note)}</div>` : ''}
+      ${activeTpl?.footer_note ? `<div data-print-block="footer" style="white-space:pre-wrap;margin-top:8px;font-size:11px;color:#475569;flex-shrink:0">${esc(activeTpl.footer_note)}</div>` : ''}
     </div>`;
+      })
+      .join('');
   }
 
   function buildPrintHtml(autoPrint = false) {
@@ -350,6 +389,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       copyMode === 'both'
         ? [buildCopyHtml('ต้นฉบับ / ORIGINAL'), buildCopyHtml('สำเนา / COPY')]
         : [buildCopyHtml(copyMode === 'copy' ? 'สำเนา / COPY' : 'ต้นฉบับ / ORIGINAL')];
+    const sheetH = landscape ? (paper === 'A5' ? 130 : 190) : (paper === 'A5' ? 190 : 274);
 
     const html = `<!DOCTYPE html>
 <html lang="th">
@@ -358,11 +398,14 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   <title>${esc(detail?.doc_number || 'PPIT Sale')}</title>
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
-    @page { size: ${paper} ${landscape?'landscape':'portrait'}; margin: 10mm; }
+    @page { size: ${paper} ${landscape?'landscape':'portrait'}; margin: 9mm 10mm; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13px; line-height: 1.4; background: #fff; }
-    .sheet { position: relative; page-break-after: always; padding-bottom: 4mm; }
+    .sheet { position: relative; height: ${sheetH}mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
     .sheet:last-child { page-break-after: auto; }
+    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
+    .items-table { width: 100%; border-collapse: collapse; flex: 1; }
+    .items-table tbody tr.filler-row td { height: 100%; border-top: none; border-bottom: 1px solid #cbd5e1; }
     .void-watermark { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 64px; font-weight: 800; color: rgba(225, 29, 72, 0.16); border: 6px solid rgba(225, 29, 72, 0.18); padding: 8px 28px; pointer-events: none; z-index: 10; }
     .top-band { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
     .company-block { display: flex; align-items: flex-start; gap: 10px; flex: 1; }

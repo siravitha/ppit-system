@@ -129,13 +129,16 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
   <meta charset="utf-8" />
   <title>รายงานประจำ (${periodLabel}) ณ วันที่ ${formatThaiDate(asOf)} — PPIT Sale</title>
   <style>
-    @page { size: A4 landscape; margin: 11mm; }
+    @page { size: A4 landscape; margin: 9mm 10mm; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 11px; margin: 0; }
     .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #065f46; padding-bottom: 8px; margin-bottom: 10px; }
     .hdr-title { font-size: 15px; font-weight: 700; }
     .hdr-sub { font-size: 12px; font-weight: 700; color: #065f46; margin-top: 2px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    thead { display: table-header-group; }
+    tfoot { display: table-row-group; }
+    tr, .sigs { break-inside: avoid; page-break-inside: avoid; }
     th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
     th { background: #f1f5f9; font-weight: 700; }
     .sec-title { font-size: 12px; font-weight: 700; background: #e2e8f0; padding: 5px 8px; border: 1px solid #cbd5e1; border-bottom: none; }

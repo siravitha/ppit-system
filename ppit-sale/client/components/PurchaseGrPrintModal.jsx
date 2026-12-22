@@ -239,52 +239,37 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       ? `<div data-print-block="logo"><img src="${esc(settings.company_logo)}" alt="logo" style="max-height:52px;max-width:130px;object-fit:contain;" /></div>`
       : '';
 
-    const rowsHtml = isPv
-      ? items
-          .map(
-            (a, idx) => `
+    const itemRows = isPv
+      ? items.map((a, idx) => {
+          const subText = `${a.tax_invoice_no ? `ใบกำกับภาษี: ${esc(a.tax_invoice_no)} • ` : ''}วันที่บิล: ${esc(formatThaiDate(a.doc_date))}`;
+          const trHtml = `
           <tr>
             <td class="tc">${idx + 1}</td>
             <td>
               <div class="name">${esc(a.doc_number)}</div>
-              <div class="sub">${a.tax_invoice_no ? `ใบกำกับภาษี: ${esc(a.tax_invoice_no)} • ` : ''}วันที่บิล: ${esc(formatThaiDate(a.doc_date))}</div>
+              <div class="sub">${subText}</div>
             </td>
             <td class="tr num">฿${formatCurrency(a.grand_total)}</td>
             <td class="tr num">฿${formatCurrency(a.allocated_amount)}</td>
             <td class="tr num">฿${formatCurrency(a.wht_deducted || 0)}</td>
-          </tr>
-        `
-          )
-          .join('')
-      : isJv
-      ? items
-          .map(
-            (l, idx) => `
-          <tr>
-            <td class="tc">${idx + 1}</td>
-            <td class="tc num" style="font-weight:700;">${esc(l.account_code)}</td>
-            <td>
-              <div class="name">${esc(l.account_name || l.account_code)}</div>
-              ${l.description ? `<div class="sub">${esc(l.description)}</div>` : ''}
-            </td>
-            <td class="tr num">${Number(l.debit) > 0 ? `฿${formatCurrency(l.debit)}` : '—'}</td>
-            <td class="tr num">${Number(l.credit) > 0 ? `฿${formatCurrency(l.credit)}` : '—'}</td>
-          </tr>
-        `
-          )
-          .join('')
-      : items
-          .map((it, idx) => {
-            const qtyCol = isGr ? Number(it.qty_received || 0) : isDo ? Number(it.qty_delivered || 0) : Number(it.qty || 0);
-            const priceCol = isGr || isIss ? Number(it.unit_cost || 0) : Number(it.unit_price || 0);
-            const totalCol = isGr || isIss ? Number(it.line_cost || 0) : Number(it.line_total || 0);
-            const snLine =
-              (isGr || isDo || isIss) && it.serial_numbers
-                ? `<div class="sub">S/N: ${esc(String(it.serial_numbers).replace(/\n/g, ', '))}</div>`
-                : !isGr && !isDo && !isIss && it.description
-                ? `<div class="sub">${esc(it.description)}</div>`
-                : '';
-            return `
+          </tr>`;
+          return { trHtml, mm: 11.0 };
+        })
+      : items.map((it, idx) => {
+          const qtyCol = isGr ? Number(it.qty_received || 0) : isDo ? Number(it.qty_delivered || 0) : Number(it.qty || 0);
+          const priceCol = isGr || isIss ? Number(it.unit_cost || 0) : Number(it.unit_price || 0);
+          const totalCol = isGr || isIss ? Number(it.line_cost || 0) : Number(it.line_total || 0);
+          const rawSub =
+            (isGr || isDo || isIss) && it.serial_numbers
+              ? `S/N: ${String(it.serial_numbers).replace(/\n/g, ', ')}`
+              : !isGr && !isDo && !isIss && it.description
+              ? String(it.description)
+              : '';
+          const snLine = rawSub ? `<div class="sub">${esc(rawSub)}</div>` : '';
+          const nameText = `${it.sku ? `[${it.sku}] ` : ''}${it.item_name || ''}`;
+          const nameLines = Math.max(1, Math.ceil(nameText.length / 42));
+          const subLines = rawSub ? Math.max(1, Math.ceil(rawSub.length / 52)) : 0;
+          const trHtml = `
           <tr>
             <td class="tc">${idx + 1}</td>
             <td>
@@ -295,10 +280,9 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
             <td class="tr num">${formatCurrency(qtyCol)}</td>
             <td class="tc">${esc(it.unit || 'หน่วย')}</td>
             ${!isDo ? `<td class="tr num">${formatCurrency(priceCol)}</td><td class="tr num">${formatCurrency(totalCol)}</td>` : ''}
-          </tr>
-        `;
-          })
-          .join('');
+          </tr>`;
+          return { trHtml, mm: 3.0 + nameLines * 4.4 + subLines * 3.8 };
+        });
 
     const partyBlock = isDo
       ? `<div><b>ลูกค้า / ผู้รับสินค้า:</b> ${esc(detail?.customer_name || '-')}</div>
@@ -398,24 +382,26 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       const contactTaxId = detail?.contact_tax_id || '';
       const refNo = detail?.reference_no || detail?.contract_no || '';
 
-      // Paginate JV items so each A4 page keeps Header + Full Table Frame + Remark + Signatures
-      const MAX_UNITS_PER_PAGE = 22;
+      // Paginate JV items by estimated millimeter height so Page 1 fills cleanly without leaving empty space
+      const extraDescLines = Math.max(0, Math.ceil(String(detail?.description || '').trim().length / 78) - 1);
+      const extraAddrLines = Math.max(0, Math.ceil(String(companyAddress || '').trim().length / 55) - 1);
+      const MAX_TBODY_MM = Math.max(120, 158 - extraDescLines * 4 - extraAddrLines * 4);
       const pages = [];
       let curPage = [];
-      let curUnits = 0;
+      let curMm = 0;
       for (const it of items) {
         const descLen = String(it.description || '').trim().length;
         const nameLen = String(it.account_name || it.account_code || '').trim().length;
-        const itemUnits =
-          Math.max(1, Math.ceil(nameLen / 48)) +
-          (descLen > 0 ? Math.max(1, Math.ceil(descLen / 55)) : 0);
-        if (curPage.length > 0 && curUnits + itemUnits > MAX_UNITS_PER_PAGE) {
+        const nameLines = Math.max(1, Math.ceil(nameLen / 52));
+        const descLines = descLen > 0 ? Math.max(1, Math.ceil(descLen / 62)) : 0;
+        const itemMm = 2.0 + nameLines * 4.2 + descLines * 3.6;
+        if (curPage.length > 0 && curMm + itemMm > MAX_TBODY_MM) {
           pages.push(curPage);
           curPage = [];
-          curUnits = 0;
+          curMm = 0;
         }
         curPage.push(it);
-        curUnits += itemUnits;
+        curMm += itemMm;
       }
       if (curPage.length > 0 || pages.length === 0) {
         pages.push(curPage);
@@ -655,72 +641,26 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         ? 'สมุห์บัญชี / ผู้อนุมัติ'
         : 'ผู้อนุมัติสั่งซื้อ');
 
-    const html = `<!doctype html>
-<html lang="th">
-<head>
-  <meta charset="utf-8" />
-  <title>${esc(titleTh)} - ${esc(docNo)}</title>
-  <style>
-    @page { size: ${paper} portrait; margin: 12mm; }
-    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
-    .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${accentColor}; padding-bottom: 10px; margin-bottom: 12px; }
-    .hdr-title { text-align: right; }
-    .hdr-title h1 { margin: 0; font-size: 17px; color: ${accentColor}; }
-    .hdr-title .no { font-family: monospace; font-size: 14px; font-weight: 700; margin-top: 2px; }
-    .box-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; margin-bottom: 12px; }
-    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-size: 11.5px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-    table.items-table { height: 92mm; table-layout: fixed; }
-    table.items-table tbody td { height: auto; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; vertical-align: top; }
-    th { background: #f1f5f9; font-weight: 700; font-size: 11px; text-align: center; }
-    .tc { text-align: center; }
-    .tr { text-align: right; }
-    .num { font-family: ui-monospace, monospace; }
-    .name { font-weight: 600; }
-    .sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
-    .sum-wrap { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-    .baht-text { flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; font-size: 11.5px; }
-    .sum-tbl { width: 260px; border-collapse: collapse; }
-    .sum-tbl td { border: 1px solid #cbd5e1; padding: 5px 8px; }
-    .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
-    .sig-box { text-align: center; font-size: 11px; }
-    .sig-line { border-bottom: 1px dotted #475569; height: 42px; margin-bottom: 6px; }
-  </style>
-</head>
-<body>
-  <div data-print-layout>
-  <div class="hdr">
-    <div style="display:flex;gap:10px;align-items:center;">
-      ${logoTag}
-      <div data-print-block="company">
-        <div style="font-size:15px;font-weight:700;">${esc(companyName)}</div>
-        <div style="font-size:11px;color:#475569;max-width:340px;">${esc(companyAddress)}</div>
-      </div>
-    </div>
-    <div class="hdr-title" data-print-block="title">
-      <h1>${esc(titleTh)}</h1>
-      ${activeTpl?.layout ? '' : `<div class="no">${esc(docNo)}</div>
-      <div style="font-size:11px;color:#475569;">วันที่: ${esc(formatThaiDate(docDate))}</div>`}
-    </div>
-  </div>
+    const pageH = paper === 'A5' ? 190 : 274;
+    const MAX_TBODY_MM = paper === 'A5' ? 84 : 138;
+    const docPages = [];
+    let curRows = [];
+    let curMm = 0;
+    for (const r of itemRows) {
+      if (curRows.length > 0 && curMm + r.mm > MAX_TBODY_MM) {
+        docPages.push(curRows);
+        curRows = [];
+        curMm = 0;
+      }
+      curRows.push(r);
+      curMm += r.mm;
+    }
+    if (curRows.length > 0 || docPages.length === 0) docPages.push(curRows);
+    const totalDocPages = docPages.length;
+    const colCount = isPv || isJv ? 5 : isGr ? 7 : isDo ? 5 : 6;
+    const fillerCells = Array.from({ length: colCount }, () => '<td></td>').join('');
 
-  <div class="box-grid">
-    <div class="box" data-print-block="customer">${partyBlock}</div>
-    <div class="box" data-print-block="document">
-      ${activeTpl?.layout ? `<div><b>เลขที่เอกสาร:</b> ${esc(docNo)}</div><div><b>วันที่:</b> ${esc(formatThaiDate(docDate))}</div>` : ''}
-      ${rightBox}
-    </div>
-  </div>
-
-  ${activeTpl?.layout && detail?.subject ? `<div data-print-block="subject"><b>เรื่อง:</b> ${esc(detail.subject)}</div>` : ''}
-  ${customFieldsHtml}
-
-  <table class="items-table" data-print-block="items">
-    <thead>${tableHeadHtml}</thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-
+    const sumBlockHtml = `
   <div class="sum-wrap">
     <div class="baht-text" data-print-block="notes">
       ${!isDo ? `<div><b>จำนวนเงิน (ตัวอักษร):</b> ${esc(numberToThaiBahtText(totalVal))}</div>` : activeTpl?.layout ? '' : `<div><b>รวมจำนวนสินค้าที่ส่งมอบทั้งสิ้น:</b> ${formatCurrency(detail?.total_qty || 0)} หน่วย</div>`}
@@ -735,9 +675,6 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
                 ? `<tr><td>ยอดตัดเจ้าหนี้รวม</td><td class="tr num">฿${formatCurrency(detail?.gross_amount || 0)}</td></tr>
                    ${Number(detail?.wht_amount || 0) > 0 ? `<tr><td>หัก ณ ที่จ่ายรวม</td><td class="tr num">-฿${formatCurrency(detail.wht_amount)}</td></tr>` : ''}
                    <tr style="font-weight:700;background:#f1f5f9;"><td>จ่ายสุทธิ</td><td class="tr num">฿${formatCurrency(totalVal)}</td></tr>`
-                : isJv
-                ? `<tr><td>รวมเดบิต (Dr)</td><td class="tr num">฿${formatCurrency(detail?.total_debit || 0)}</td></tr>
-                   <tr style="font-weight:700;background:#f1f5f9;"><td>รวมเครดิต (Cr)</td><td class="tr num">฿${formatCurrency(detail?.total_credit || 0)}</td></tr>`
                 : isPcv
                 ? `<tr><td>มูลค่าก่อนภาษี</td><td class="tr num">฿${formatCurrency(Math.max(0, Number(detail?.amount || 0) - Number(detail?.vat_amount || 0)))}</td></tr>
                    ${Number(detail?.vat_amount || 0) > 0 ? `<tr><td>ภาษีซื้อ (VAT)</td><td class="tr num">฿${formatCurrency(detail.vat_amount)}</td></tr>` : ''}
@@ -757,24 +694,108 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
           </table>`
         : activeTpl?.layout ? `<div class="baht-text" data-print-block="totals"><b>รวมจำนวนสินค้าที่ส่งมอบ:</b> ${formatCurrency(detail?.total_qty || 0)} หน่วย</div>` : ''
     }
-  </div>
+  </div>`;
 
-  ${
-    showSig
+    const sigBlockHtml = showSig
       ? `<div class="sigs" data-print-block="signatures">
           <div class="sig-box"><div class="sig-line"></div><div>(${esc(sig1)})</div><div>วันที่ ......../......../........</div></div>
           <div class="sig-box"><div class="sig-line"></div><div>(${esc(sig2)})</div><div>วันที่ ......../......../........</div></div>
           <div class="sig-box"><div class="sig-line"></div><div>(${esc(sig3)})</div><div>วันที่ ......../......../........</div></div>
         </div>`
-      : ''
-  }
-  ${activeTpl?.footer_note ? `<div data-print-block="footer" style="margin-top:16px;text-align:center;font-size:10px;color:#64748b;">${esc(activeTpl.footer_note)}</div>` : ''}
+      : '';
+
+    const pagesHtml = docPages
+      .map((pageRows, pIdx) => {
+        const pageNo = pIdx + 1;
+        const isLast = pageNo === totalDocPages;
+        const pageRowsHtml = pageRows.map((r) => r.trHtml).join('');
+        return `
+  <div class="page-wrap" data-print-layout>
+  <div class="hdr">
+    <div style="display:flex;gap:10px;align-items:center;">
+      ${logoTag}
+      <div data-print-block="company">
+        <div style="font-size:15px;font-weight:700;">${esc(companyName)}</div>
+        <div style="font-size:11px;color:#475569;max-width:340px;">${esc(companyAddress)}</div>
+      </div>
+    </div>
+    <div class="hdr-title" data-print-block="title">
+      <h1>${esc(titleTh)}</h1>
+      ${activeTpl?.layout ? '' : `<div class="no">${esc(docNo)}</div>
+      <div style="font-size:11px;color:#475569;">วันที่: ${esc(formatThaiDate(docDate))}${totalDocPages > 1 ? ` • หน้า ${pageNo}/${totalDocPages}` : ''}</div>`}
+    </div>
   </div>
+
+  <div class="box-grid">
+    <div class="box" data-print-block="customer">${partyBlock}</div>
+    <div class="box" data-print-block="document">
+      ${activeTpl?.layout ? `<div><b>เลขที่เอกสาร:</b> ${esc(docNo)}${totalDocPages > 1 ? ` (หน้า ${pageNo}/${totalDocPages})` : ''}</div><div><b>วันที่:</b> ${esc(formatThaiDate(docDate))}</div>` : ''}
+      ${rightBox}
+    </div>
+  </div>
+
+  ${activeTpl?.layout && detail?.subject ? `<div data-print-block="subject"><b>เรื่อง:</b> ${esc(detail.subject)}</div>` : ''}
+  ${customFieldsHtml}
+
+  <div class="items-wrap">
+    <table class="items-table" data-print-block="items">
+      <thead>${tableHeadHtml}</thead>
+      <tbody>${pageRowsHtml}<tr class="filler-row">${fillerCells}</tr></tbody>
+      ${!isLast ? `<tfoot><tr><td colspan="${colCount}" class="tr" style="background:#f8fafc;color:#475569;font-weight:600;">มีต่อหน้าถัดไป / Continued on next page (หน้า ${pageNo}/${totalDocPages})</td></tr></tfoot>` : ''}
+    </table>
+  </div>
+
+  ${isLast ? sumBlockHtml : ''}
+  ${sigBlockHtml}
+  ${activeTpl?.footer_note ? `<div data-print-block="footer" style="margin-top:8px;text-align:center;font-size:10px;color:#64748b;flex-shrink:0;">${esc(activeTpl.footer_note)}</div>` : ''}
+  </div>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(titleTh)} - ${esc(docNo)}</title>
+  <style>
+    @page { size: ${paper} portrait; margin: 9mm 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+    .page-wrap { height: ${pageH}mm; display: flex; flex-direction: column; overflow: hidden; }
+    .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; flex-shrink: 0; }
+    .hdr-title { text-align: right; }
+    .hdr-title h1 { margin: 0; font-size: 17px; color: ${accentColor}; }
+    .hdr-title .no { font-family: monospace; font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .box-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; margin-bottom: 10px; flex-shrink: 0; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
+    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    table.items-table { flex: 1; table-layout: fixed; }
+    table.items-table tbody tr.filler-row td { height: 100%; border-top: none; border-bottom: 1px solid #cbd5e1; }
+    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
+    th { background: #f1f5f9; font-weight: 700; font-size: 11px; text-align: center; }
+    .tc { text-align: center; }
+    .tr { text-align: right; }
+    .num { font-family: ui-monospace, monospace; }
+    .name { font-weight: 600; }
+    .sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
+    .sum-wrap { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-shrink: 0; margin-bottom: 6px; }
+    .baht-text { flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
+    .sum-tbl { width: 260px; border-collapse: collapse; }
+    .sum-tbl td { border: 1px solid #cbd5e1; padding: 4px 8px; }
+    .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 14px; flex-shrink: 0; }
+    .sig-box { text-align: center; font-size: 11px; }
+    .sig-line { border-bottom: 1px dotted #475569; height: 34px; margin-bottom: 5px; }
+  </style>
+</head>
+<body>
+  ${pagesHtml}
   ${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},180);};</script>' : ''}
 </body>
 </html>`;
 
-    return applyPrintLayout(html, activeTpl?.layout, { preview: !autoPrint, margin: 12 });
+    return applyPrintLayout(html, activeTpl?.layout, { preview: !autoPrint, margin: 9 });
   }
 
   function handlePrint() {

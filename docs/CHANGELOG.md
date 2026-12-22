@@ -1,5 +1,17 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r24) · ขยายแนวคิดแบ่งหน้าพิมพ์ครบหัว-โครงตาราง-ท้ายทุกหน้า ไปยังทุกแบบพิมพ์และรายงาน
+
+- **Accounting Forms (118 Forms)**: ปรับ [AccountingPaper.jsx](../ppit-sale/client/components/AccountingPaper.jsx) ให้ใช้ `@page margin: 9mm 10mm`, ล็อกความสูงหน้า `.paged`, และแสดงลายเซ็น+ท้ายหน้าทุกหน้า
+- **Sale & Purchase/Inventory Documents**: เพิ่มการแบ่งหน้าตามมิลลิเมตรครบหัว-โครงตารางเต็มกรอบ-ท้ายทุกหน้าใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) (non-JV)
+- **JE & ERP/Periodic Reports**: เพิ่มแบ่งหน้าใน [DoubleEntryPrintModal.jsx](../ppit-sale/client/components/DoubleEntryPrintModal.jsx) และปรับ `thead` repeat + `break-inside: avoid` ใน [ErpReportsPage.jsx](../ppit-sale/client/pages/ErpReportsPage.jsx), [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx)
+- **Verification (`20261222-r24`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r23) · ปรับเกณฑ์แบ่งหน้าใบสำคัญ A4 เป็นระดับมิลลิเมตร (`158mm`)
+
+- **Millimeter-based JV Pagination**: ปรับสูตรแบ่งหน้าใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) ให้คำนวณความสูงจริงเป็นมิลลิเมตร (`MAX_TBODY_MM = 158mm`) เพื่อใช้พื้นที่ตารางหน้าแรกให้เต็ม ก่อนตัดขึ้นหน้า 2
+- **Verification (`20261222-r23`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r22) · แบ่งหน้าพิมพ์ใบสำคัญสมุดรายวัน 5 เล่ม A4 ให้ครบหัว-โครงตาราง-ท้ายทุกหน้า
 
 - **Multi-page JV Voucher Print**: ปรับ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) ให้แบ่งหน้าใบสำคัญ (`JV/PJ/SJ/PV/RV`) เมื่อรายการล้น โดยคง **หัวเอกสาร + เลขหน้า `X/Y`**, **โครงตารางเต็มกรอบ**, **ท้าย (`หมายเหตุ + ลายเซ็น 3 ช่อง`)** ครบทุกหน้า และกันกล่องลายเซ็นล้นเดี่ยวไปหน้า 2

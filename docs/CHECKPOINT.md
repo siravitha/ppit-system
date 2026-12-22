@@ -1,5 +1,22 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 17:15 เวลาไทย · ขยายแนวคิดแบ่งหน้าพิมพ์ A4/A5 ครบหัว-โครงตาราง-ท้ายทุกหน้า ไปยังทุกแบบพิมพ์และรายงาน (`20261222-r24`)
+
+- **งานที่เสร็จ**:
+  - **118 แบบพิมพ์บัญชีและภาษี ([AccountingPaper.jsx](../ppit-sale/client/components/AccountingPaper.jsx))**: ปรับ `@page { margin: 9mm 10mm }`, ล็อกความสูงหน้า `.paged` (`274mm` / `190mm`), ห่อตารางด้วย `.tbl-wrap` (`flex: 1`) และแสดง `.sign` (กล่องลายเซ็น 3 ช่อง) พร้อม `footer` (`หน้า X / Y`) ครบทุกหน้า
+  - **เอกสารขาย `QT/SO/DO/IV/BL/TX/RC/CN/DN/BOQ` ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx))**: เพิ่มการแบ่งหน้าตามความสูงมิลลิเมตร โดยทุกหน้ามี `top-band` + ป้าย `หน้า X/Y`, `meta-grid`, `items-wrap` โครงตารางเต็มกรอบ (`มีต่อหน้าถัดไป` ในหน้าก่อนสุดท้าย / `bottom-grid` ยอดรวมในหน้าสุดท้าย) และ `sign-grid` + `footer_note` ทุกหน้า
+  - **เอกสารจัดซื้อ/คลัง/การเงิน `PR/PO/WO/GR/DO/ISS/EXP/EXP_CN/PV/PCV/ADV` ([PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: ใช้การแบ่งหน้าตามมิลลิเมตร (`MAX_TBODY_MM`) ให้ครบหัว-โครงตารางเต็มกรอบ-ท้ายทุกหน้าเช่นเดียวกับ JV
+  - **สมุดรายวันบัญชีคู่ & รายงาน ERP/ประจำงวด ([DoubleEntryPrintModal.jsx](../ppit-sale/client/components/DoubleEntryPrintModal.jsx), [ErpReportsPage.jsx](../ppit-sale/client/pages/ErpReportsPage.jsx), [PeriodicReportPage.jsx](../ppit-sale/client/pages/PeriodicReportPage.jsx))**: เพิ่มการแบ่งหน้าครบหัว-โครงตาราง-ท้ายในใบสำคัญ JE และปรับ `@page margin: 9mm 10mm`, `thead` repeat, `break-inside: avoid` ในรายงานตารางแนวนอน
+  - **Build & Test (`20261222-r24`)**: `vite build` (`5.06s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9809.90ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r24`
+
+## 2026-12-22 17:04 เวลาไทย · ปรับเกณฑ์แบ่งหน้าใบสำคัญ A4 เป็นระดับมิลลิเมตร (`158mm`) ให้หน้าแรกจุรายการเต็มพื้นที่ (`20261222-r23`)
+
+- **งานที่เสร็จ**:
+  - **Millimeter-based JV Pagination ([PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: ปรับการแบ่งหน้าใบสำคัญสมุดรายวัน (`JV/PJ/SJ/PV/RV`) จากการนับหน่วยแบบคงที่ (`22` หน่วย) เป็นการคำนวณความสูงจริงระดับมิลลิเมตร (`MAX_TBODY_MM = 158mm`, หักบรรทัดที่อยู่/คำอธิบายหัวบิลที่ห่อบรรทัด) ทำให้หน้าแรกจุรายการได้เต็มพื้นที่ ~16 แถว (2 บรรทัด) หรือ ~25 แถว (1 บรรทัด) ก่อนขึ้นหน้า 2 พร้อมหัว-โครงตาราง-ท้ายครบทุกหน้า
+  - **Build & Test (`20261222-r23`)**: `vite build` (`4.54s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9526.42ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r23`
+
 ## 2026-12-22 16:58 เวลาไทย · แบ่งหน้าพิมพ์ใบสำคัญ A4 (`JV/PJ/SJ/PV/RV`) ให้ครบหัว-โครงตาราง-ท้ายทุกหน้า (`20261222-r22`)
 
 - **งานที่เสร็จ**:
