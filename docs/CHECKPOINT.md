@@ -1,5 +1,42 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 14:17 เวลาไทย · แยก Topbar `sale_settings` และตัดการเขียนลง `partners` จาก `ensureProjectForSalesOrder` (`20261222-r13`)
+
+- **งานที่เสร็จ**:
+  - **Topbar Settings ([App.jsx](../client/src/App.jsx))**: ปรับ `refreshSettings` ให้ดึงจาก `fetchSaleSettings` (`/api/sale/settings`) เมื่ออยู่ในโหมด `sale` พร้อมรับ event `SALE_SETTINGS`
+  - **Project Partner Isolation ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [db.js](../server/db.js))**: ปรับ `ensureProjectForSalesOrder` ให้สร้าง/ผูก `sale_partners` (`projects.sale_partner_id`) แทนการสร้างแถวใหม่ใน `partners` ของ `ppit-doc.db` และปรับ `projects.customer_partner_id` เป็น `NULL` ได้ (โดยคง `contracts` sync ไว้ตามชุดทดสอบ #12)
+  - **Build & Test (`20261222-r13`)**: `node --check`, `vite build` (`4.84s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8216`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r13`
+
+## 2026-12-22 14:11 เวลาไทย · แก้ไข `Cannot access 'he' before initialization` (TDZ ของ `workspaceMode` ใน `App.jsx`) (`20261222-r12`)
+
+- **งานที่เสร็จ**:
+  - **แก้ไข TDZ ([App.jsx](../client/src/App.jsx))**: เปลี่ยนการอ้างอิง `workspaceMode` ใน `useEffect` (`refreshCentralCounts` และ dependency array) มาใช้ `activeWorkspace` ซึ่งประกาศไว้ก่อนหน้า เพื่อแก้ปัญหา `Cannot access 'he' before initialization` หลัง build
+  - **Build & Test (`20261222-r12`)**: `vite build` (`4.53s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8164`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r12`
+
+## 2026-12-22 14:08 เวลาไทย · ปรับตัวเลขพนักงานบนเมนูซ้ายและป้ายกำกับหน้าพนักงานในโหมด PPIT Sale (`20261222-r11`)
+
+- **งานที่เสร็จ**:
+  - **Sidebar Count ([App.jsx](../client/src/App.jsx))**: ปรับ `refreshCentralCounts` ให้ใช้ `fetchSaleEmployees` เมื่ออยู่ในโหมด `sale` พร้อมฟัง event `SALE_EMPLOYEES` และ `workspaceMode` เพื่อแสดงจำนวนพนักงานจาก `ppit-sale.db` ตรงกับหน้าตาราง
+  - **EmployeesPage Sale Mode ([EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx))**: ปรับป้ายกำกับเป็น `ฐานข้อมูลแยกเฉพาะ PPIT Sale (ppit-sale.db)` กับคำอธิบายสำหรับเอกสาร PPIT Sale และแก้ bulk delete ให้เรียก `${apiBase}/${e.id}` + `notifyCentralUpdate(empEvent)`
+  - **Build & Test (`20261222-r11`)**: `vite build` (`5.00s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8288`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r11`
+
+## 2026-12-22 13:05 เวลาไทย · รองรับการเลือกนำเข้าหลายสาขาพร้อมกันในหน้าต่างค้นหาสาขา DBD (`20261222-r10`)
+
+- **งานที่เสร็จ**:
+  - **Multi-Branch Selection & Import ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: เพิ่มช่อง Checkbox เลือกหลายสาขาพร้อมกัน, ปุ่ม `เลือกทั้งหมดที่แสดง` / `ล้างที่เลือก` และปุ่ม `นำเข้าสาขาที่เลือก (X สาขา)` ในหน้าต่างเลือกสาขาของนิติบุคคล (DBD) พร้อมฟังก์ชัน `importMultipleBranchesForDbdItem` (ยังคงปุ่ม `เลือกสาขานี้` สำหรับการเลือกทีละสาขาไว้ด้วย)
+  - **Build & Test (`20261222-r10`)**: `vite build` (`5.29s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8265`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r10`
+
+## 2026-12-22 12:56 เวลาไทย · เพิ่มเพดานการค้นหาเลขผู้เสียภาษี DBD แบบหลายรายการจาก 50 เป็น 300 เลข/ครั้ง (`20261222-r9`)
+
+- **งานที่เสร็จ**:
+  - **Bulk DBD Lookup Limit ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [index.js](../server/index.js))**: เพิ่มเพดานการค้นหาเลขผู้เสียภาษี 13 หลักแบบหลายรายการพร้อมกันจาก `50` เป็น `300` เลข/ครั้ง ทั้งฝั่ง Frontend และ Backend (รองรับทั้ง PPIT Sale และ PPIT Doc)
+  - **Build & Test (`20261222-r9`)**: `node --check`, `vite build` (`4.39s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8135`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r9`
+
 ## 2026-12-22 11:57 เวลาไทย · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` แยกขาดจาก PPIT Doc (`20261222-r8`)
 
 - **งานที่เสร็จ**:

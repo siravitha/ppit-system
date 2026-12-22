@@ -62,8 +62,10 @@ import {
   fetchCentralPartners,
   fetchSalePartners,
   fetchCentralEmployees,
+  fetchSaleEmployees,
   fetchCentralProducts,
-  fetchCentralSettings
+  fetchCentralSettings,
+  fetchSaleSettings
 } from './utils/centralData';
 import { useAppLang, setAppLang, syncServerAppLang, tr, getTodayLabel } from './utils/i18n';
 import LoginPage from './pages/LoginPage';
@@ -547,7 +549,8 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const refreshSettings = (force = false) => {
-      fetchCentralSettings({ force })
+      const settingsFetcher = activeWorkspace === 'sale' ? fetchSaleSettings : fetchCentralSettings;
+      settingsFetcher({ force })
         .then((s) => {
           if (s) {
             setCompanyInfo((prev) => ({ ...prev, ...s }));
@@ -558,10 +561,10 @@ export default function App() {
     };
     const refreshCentralCounts = (force = false) => {
       if (typeof document !== 'undefined') {
-        document.body.dataset.ppitWorkspace = workspaceMode || '';
+        document.body.dataset.ppitWorkspace = activeWorkspace || '';
       }
       if (hasPerm(user, 'page_partners')) {
-        const partnerFetcher = workspaceMode === 'sale' ? fetchSalePartners : fetchCentralPartners;
+        const partnerFetcher = activeWorkspace === 'sale' ? fetchSalePartners : fetchCentralPartners;
         partnerFetcher({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, partners: list.length })))
           .catch(() => {});
@@ -570,7 +573,8 @@ export default function App() {
           .catch(() => {});
       }
       if (hasPerm(user, 'page_employees')) {
-        fetchCentralEmployees({ activeOnly: true, force })
+        const empFetcher = activeWorkspace === 'sale' ? fetchSaleEmployees : fetchCentralEmployees;
+        empFetcher({ activeOnly: true, force })
           .then((list) => setCentralCounts((prev) => ({ ...prev, employees: list.length })))
           .catch(() => {});
       }
@@ -591,15 +595,15 @@ export default function App() {
     refreshApprovalsCount();
     refreshSettings(false);
     refreshCentralCounts(false);
-    const unsubSettings = subscribeCentralUpdate('SETTINGS', () => refreshSettings(true));
-    const unsubMaster = subscribeCentralUpdate(['PARTNERS', 'SALE_PARTNERS', 'EMPLOYEES', 'PRODUCTS'], () => refreshCentralCounts(true));
+    const unsubSettings = subscribeCentralUpdate(['SETTINGS', 'SALE_SETTINGS'], () => refreshSettings(true));
+    const unsubMaster = subscribeCentralUpdate(['PARTNERS', 'SALE_PARTNERS', 'EMPLOYEES', 'SALE_EMPLOYEES', 'PRODUCTS'], () => refreshCentralCounts(true));
     const unsubSaleDocs = subscribeCentralUpdate('SALE_DOCS', refreshApprovalsCount);
     return () => {
       unsubSettings();
       unsubMaster();
       unsubSaleDocs();
     };
-  }, [user, page]);
+  }, [user, page, activeWorkspace]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;

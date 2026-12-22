@@ -626,7 +626,8 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
       filterText: '',
       searchBranchNo: '',
       mode: 'bulk',
-      bulkItem: item
+      bulkItem: item,
+      selectedBranchNos: []
     });
     try {
       const res = await apiRequest(`${apiBase}/lookup-branches/${item.tax_id}?start=0&limit=15`);
@@ -780,10 +781,10 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
       notify('กรุณาวางเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ', 'error');
       return;
     }
-    if (!isRetry && rawIds.length > 50) {
-      notify('ค้นหาได้สูงสุดครั้งละ 50 เลข (ระบบจะค้นหา 50 เลขแรกให้)', 'error');
+    if (!isRetry && rawIds.length > 300) {
+      notify('ค้นหาได้สูงสุดครั้งละ 300 เลข (ระบบจะค้นหา 300 เลขแรกให้)', 'error');
     }
-    const targetIds = rawIds.slice(0, 50);
+    const targetIds = rawIds.slice(0, 300);
     const delayMs = Math.max(500, Number(taxBatchDelayMs) || 1500);
 
     taxBatchAbortRef.current = false;
@@ -843,6 +844,47 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     } finally {
       setTaxBatchBusy(false);
       setTaxBatchProgress(null);
+    }
+  }
+
+  async function importMultipleBranchesForDbdItem(item, branches = []) {
+    if (!item?.tax_id || !item?.found || !item?.data || branches.length === 0) return;
+    setTaxBatchImportingId(item.tax_id);
+    let createdCount = 0;
+    let failedCount = 0;
+    const importedLabels = [];
+    let lastErr = '';
+    try {
+      for (const br of branches) {
+        try {
+          const payload = buildPartnerPayloadFromDbd(item, taxBatchRole, br);
+          await apiRequest(apiBase, { method: 'POST', body: payload });
+          createdCount++;
+          importedLabels.push(payload.branch_code);
+        } catch (err) {
+          failedCount++;
+          lastErr = err.message || 'นำเข้าไม่สำเร็จ';
+        }
+      }
+      if (createdCount > 0) {
+        setTaxBatchImportedMap((prev) => ({
+          ...prev,
+          [item.tax_id]: {
+            partner_code: '',
+            name: item.data.name,
+            branch_code: importedLabels.slice(0, 3).join(', ') + (importedLabels.length > 3 ? ` (+${importedLabels.length - 3})` : '')
+          }
+        }));
+        notify(
+          `นำเข้า "${item.data.name}" สำเร็จ ${createdCount} สาขา${failedCount > 0 ? ` (ข้าม/ไม่สำเร็จ ${failedCount} สาขา)` : ''}`
+        );
+        notifyCentralUpdate(centralEvent);
+        loadData();
+      } else if (lastErr) {
+        notify(lastErr, 'error');
+      }
+    } finally {
+      setTaxBatchImportingId('');
     }
   }
 
@@ -2588,7 +2630,7 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                   นำเข้าคู่ค้า / ลูกค้าด้วยเลขผู้เสียภาษีหลายรายการ (DBD)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  วางเลขประจำตัวผู้เสียภาษี 13 หลักหลายๆ เลขเพื่อค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้า (DBD) พร้อมกัน (สูงสุด 50 เลข/ครั้ง)
+                  วางเลขประจำตัวผู้เสียภาษี 13 หลักหลายๆ เลขเพื่อค้นหาข้อมูลจากกรมพัฒนาธุรกิจการค้า (DBD) พร้อมกัน (สูงสุด 300 เลข/ครั้ง)
                 </p>
               </div>
               <button
@@ -2976,50 +3018,120 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                     .filter(Boolean)
                     .some((v) => String(v).toLowerCase().includes(q));
                 });
+                const isBulkMode = branchPicker.mode === 'bulk' && branchPicker.bulkItem;
+                const selectedSet = new Set(branchPicker.selectedBranchNos || []);
+                const toggleBranchNo = (branchNo) => {
+                  setBranchPicker((prev) => {
+                    if (!prev) return prev;
+                    const cur = new Set(prev.selectedBranchNos || []);
+                    if (cur.has(branchNo)) cur.delete(branchNo);
+                    else cur.add(branchNo);
+                    return { ...prev, selectedBranchNos: Array.from(cur) };
+                  });
+                };
                 return (
-                  <div className="max-h-[360px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
-                    {branchPicker.loadingMore && branchPicker.branches.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-500">กำลังดึงข้อมูลสาขาจากกรมสรรพากร...</div>
-                    ) : filteredBranches.length === 0 ? (
-                      <div className="p-8 text-center text-xs text-slate-500">ไม่พบรายการสาขาที่ตรงกับคำค้น</div>
-                    ) : (
-                      filteredBranches.map((b) => (
-                        <div
-                          key={b.branch_no}
-                          className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-indigo-50/40"
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
-                                {b.branch_no}
-                              </span>
-                              <span className="font-semibold text-indigo-700">{b.branch_code}</span>
-                              <span className="font-medium text-slate-900">{b.branch_label}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {b.address || [b.address_no, b.address_district, b.province, b.postal_code].filter(Boolean).join(' ') || '-'}
-                            </div>
-                          </div>
+                  <div className="space-y-2">
+                    {isBulkMode && filteredBranches.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+                        <span className="text-slate-600">
+                          ติ๊กเลือกได้หลายสาขาพร้อมกัน (เลือกแล้ว{' '}
+                          <strong className="text-indigo-700 font-mono">{selectedSet.size}</strong> สาขา)
+                        </span>
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              const picked = b;
-                              const mode = branchPicker.mode;
-                              const bulkItem = branchPicker.bulkItem;
-                              setBranchPicker(null);
-                              if (mode === 'bulk' && bulkItem) {
-                                importSingleDbdItem(bulkItem, picked);
-                              } else {
-                                applyBranchToForm(picked);
-                              }
-                            }}
-                            className="btn-primary py-1! px-3! min-h-7! shrink-0"
+                            onClick={() =>
+                              setBranchPicker((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      selectedBranchNos: Array.from(
+                                        new Set([
+                                          ...(prev.selectedBranchNos || []),
+                                          ...filteredBranches.map((b) => b.branch_no)
+                                        ])
+                                      )
+                                    }
+                                  : prev
+                              )
+                            }
+                            className="text-indigo-700 hover:underline font-medium cursor-pointer"
                           >
-                            เลือกสาขานี้
+                            เลือกทั้งหมดที่แสดง ({filteredBranches.length})
                           </button>
+                          {selectedSet.size > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBranchPicker((prev) => (prev ? { ...prev, selectedBranchNos: [] } : prev))
+                              }
+                              className="text-slate-500 hover:underline cursor-pointer"
+                            >
+                              ล้างที่เลือก
+                            </button>
+                          )}
                         </div>
-                      ))
+                      </div>
                     )}
+                    <div className="max-h-[340px] overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                      {branchPicker.loadingMore && branchPicker.branches.length === 0 ? (
+                        <div className="p-8 text-center text-xs text-slate-500">กำลังดึงข้อมูลสาขาจากกรมสรรพากร...</div>
+                      ) : filteredBranches.length === 0 ? (
+                        <div className="p-8 text-center text-xs text-slate-500">ไม่พบรายการสาขาที่ตรงกับคำค้น</div>
+                      ) : (
+                        filteredBranches.map((b) => (
+                          <div
+                            key={b.branch_no}
+                            onClick={() => isBulkMode && toggleBranchNo(b.branch_no)}
+                            className={`px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-indigo-50/40 ${
+                              isBulkMode ? 'cursor-pointer' : ''
+                            } ${isBulkMode && selectedSet.has(b.branch_no) ? 'bg-indigo-50/60' : ''}`}
+                          >
+                            <div className="min-w-0 flex items-start gap-2.5">
+                              {isBulkMode && (
+                                <input
+                                  type="checkbox"
+                                  checked={selectedSet.has(b.branch_no)}
+                                  onChange={() => toggleBranchNo(b.branch_no)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                                    {b.branch_no}
+                                  </span>
+                                  <span className="font-semibold text-indigo-700">{b.branch_code}</span>
+                                  <span className="font-medium text-slate-900">{b.branch_label}</span>
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {b.address || [b.address_no, b.address_district, b.province, b.postal_code].filter(Boolean).join(' ') || '-'}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const picked = b;
+                                const mode = branchPicker.mode;
+                                const bulkItem = branchPicker.bulkItem;
+                                setBranchPicker(null);
+                                if (mode === 'bulk' && bulkItem) {
+                                  importSingleDbdItem(bulkItem, picked);
+                                } else {
+                                  applyBranchToForm(picked);
+                                }
+                              }}
+                              className="btn-primary py-1! px-3! min-h-7! shrink-0"
+                            >
+                              เลือกสาขานี้
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
                 );
               })()}
@@ -3038,13 +3150,30 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setBranchPicker(null)}
-                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                ปิด
-              </button>
+              <div className="flex items-center gap-2">
+                {branchPicker.mode === 'bulk' && branchPicker.bulkItem && (branchPicker.selectedBranchNos || []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosenSet = new Set(branchPicker.selectedBranchNos || []);
+                      const chosen = branchPicker.branches.filter((b) => chosenSet.has(b.branch_no));
+                      const bulkItem = branchPicker.bulkItem;
+                      setBranchPicker(null);
+                      importMultipleBranchesForDbdItem(bulkItem, chosen);
+                    }}
+                    className="btn-primary py-1.5! px-4! min-h-8!"
+                  >
+                    นำเข้าสาขาที่เลือก ({(branchPicker.selectedBranchNos || []).length} สาขา)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBranchPicker(null)}
+                  className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  ปิด
+                </button>
+              </div>
             </div>
           </div>
         </div>

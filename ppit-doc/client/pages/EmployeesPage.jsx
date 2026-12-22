@@ -140,11 +140,13 @@ export default function EmployeesPage({ currentUser, notify, apiBase = '/api/emp
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">ทะเบียนพนักงาน & ผู้มีอำนาจลงนาม</h1>
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
-              ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล
+              {isSaleEmployees ? 'ฐานข้อมูลแยกเฉพาะ PPIT Sale (ppit-sale.db)' : 'ข้อมูลส่วนกลาง • เชื่อมต่อทุกโมดูล'}
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block truncate">
-            จัดการรายชื่อผู้จัดทำเอกสาร ผู้อนุมัติ และลายเซ็นดิจิทัลสำหรับลงนามในหนังสือออก ({employees.length} คน)
+            {isSaleEmployees
+              ? `จัดการรายชื่อผู้จัดทำเอกสาร ผู้อนุมัติ และลายเซ็นดิจิทัลสำหรับเอกสารใน PPIT Sale (${employees.length} คน)`
+              : `จัดการรายชื่อผู้จัดทำเอกสาร ผู้อนุมัติ และลายเซ็นดิจิทัลสำหรับลงนามในหนังสือออก (${employees.length} คน)`}
           </p>
         </div>
         {isAdmin && (
@@ -176,12 +178,12 @@ export default function EmployeesPage({ currentUser, notify, apiBase = '/api/emp
                   if (!window.confirm(`ยืนยันลบพนักงานที่เลือก ${targets.length} คน ?`)) return;
                   setBulkBusy(true);
                   const { okCount, failCount, firstError } = await runBulkActions(targets, (e) =>
-                    apiRequest(`/api/employees/${e.id}`, { method: 'DELETE' })
+                    apiRequest(`${apiBase}/${e.id}`, { method: 'DELETE' })
                   );
                   setBulkBusy(false);
                   if (okCount > 0) {
                     notify(`ลบพนักงานแล้ว ${okCount} คน`);
-                    notifyCentralUpdate('EMPLOYEES');
+                    notifyCentralUpdate(empEvent);
                     bulk.clear();
                     loadEmployees();
                   }

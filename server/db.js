@@ -1767,7 +1767,7 @@ function initProjectsAndDocumentTables() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       project_code TEXT NOT NULL UNIQUE,
       project_name TEXT NOT NULL,
-      customer_partner_id INTEGER NOT NULL,
+      customer_partner_id INTEGER NULL,
       registry_contract_id INTEGER NULL,
       project_manager_user_id INTEGER NULL,
       status TEXT NOT NULL DEFAULT 'planning'

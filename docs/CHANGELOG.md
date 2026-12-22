@@ -1,5 +1,31 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r13) · แยก Topbar `sale_settings` และตัดการเขียน `partners` จาก `ensureProjectForSalesOrder`
+
+- **Sale Topbar Settings**: ปรับ `refreshSettings` ใน [App.jsx](../client/src/App.jsx) ให้ใช้ `fetchSaleSettings` ในโหมด `sale`
+- **SO Project Partner Isolation**: ปรับ `ensureProjectForSalesOrder` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้สร้าง/ผูก `sale_partners` (`projects.sale_partner_id`) แทน `partners` และปรับ `projects.customer_partner_id` ใน [db.js](../server/db.js) เป็น `NULL` ได้
+- **Verification (`20261222-r13`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r12) · แก้ไข TDZ `Cannot access 'he' before initialization` ใน `App.jsx`
+
+- **TDZ Fix**: เปลี่ยน `workspaceMode` เป็น `activeWorkspace` ใน `useEffect` (`refreshCentralCounts`) ของ [App.jsx](../client/src/App.jsx)
+- **Verification (`20261222-r12`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r11) · ปรับตัวเลขพนักงานบนเมนูซ้ายและป้ายกำกับหน้าพนักงานโหมด PPIT Sale
+
+- **Sale Employee Sidebar & UI**: ปรับ [App.jsx](../client/src/App.jsx) ให้ดึงจำนวนพนักงานจาก `fetchSaleEmployees` ในโหมด Sale และปรับป้ายกำกับ/คำอธิบาย/bulk delete ใน [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx) ให้แยกขาดจาก PPIT Doc
+- **Verification (`20261222-r11`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r10) · รองรับการเลือกและนำเข้าหลายสาขาพร้อมกันจากหน้าต่างสาขา DBD
+
+- **Multi-Branch DBD Import**: เพิ่ม Checkbox, `เลือกทั้งหมดที่แสดง`, `ล้างที่เลือก` และปุ่ม `นำเข้าสาขาที่เลือก (X สาขา)` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) เพื่อนำเข้าหลายสาขาของนิติบุคคลเดียวกันได้ในการค้นหาครั้งเดียว
+- **Verification (`20261222-r10`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r9) · เพิ่มเพดานการค้นหาเลขผู้เสียภาษี DBD แบบหลายรายการจาก 50 เป็น 300 เลข/ครั้ง
+
+- **Bulk DBD Limit 50 → 300**: ปรับเพดานใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [index.js](../server/index.js) จาก `50` เป็น `300` เลข/ครั้ง
+- **Verification (`20261222-r9`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r8) · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db`
 
 - **Sale DB Isolation**: เพิ่มตาราง `sale_settings` และ `sale_employees` ใน [workspaceDatabases.js](../server/workspaceDatabases.js) และ [db.js](../server/db.js) พร้อม API `/api/sale/settings` และ `/api/sale/employees` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)

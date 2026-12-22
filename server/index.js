@@ -2199,7 +2199,7 @@ app.post('/api/partners/bulk-lookup-tax-id', authenticate, async (req, res) => {
           .map((v) => normalizeTaxIdDigits(v))
           .filter((d) => /^\d{13}$/.test(d))
       )
-    ).slice(0, 50);
+    ).slice(0, 300);
 
     if (taxIds.length === 0) {
       return res.status(400).json({ error: 'กรุณาระบุเลขผู้เสียภาษี 13 หลัก อย่างน้อย 1 รายการ' });

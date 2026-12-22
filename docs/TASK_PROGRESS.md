@@ -1,5 +1,37 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 14:17 เวลาไทย · แยก Topbar `sale_settings` และตัดการเขียน `partners` จาก SO Project (`20261222-r13`)
+
+- [x] ปรับ `refreshSettings` ใน [App.jsx](../client/src/App.jsx) ให้ใช้ `fetchSaleSettings` ในโหมด `sale`
+- [x] ปรับ `ensureProjectForSalesOrder` ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js)) ให้ใช้ `sale_partners` และปรับ `projects.customer_partner_id` ([db.js](../server/db.js)) ให้รองรับ `NULL`
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r13`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r13`
+
+## 2026-12-22 14:11 เวลาไทย · แก้ไข TDZ `workspaceMode` ใน `App.jsx` (`20261222-r12`)
+
+- [x] เปลี่ยน `workspaceMode` เป็น `activeWorkspace` ใน `useEffect` ของ [App.jsx](../client/src/App.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r12`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r12`
+
+## 2026-12-22 14:08 เวลาไทย · ปรับตัวเลขพนักงานบนเมนูซ้ายและป้ายกำกับหน้าพนักงานโหมด Sale (`20261222-r11`)
+
+- [x] ปรับ `refreshCentralCounts` ใน [App.jsx](../client/src/App.jsx) ให้ใช้ `fetchSaleEmployees` ในโหมด Sale
+- [x] ปรับป้ายกำกับและ bulk delete ใน [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx) สำหรับโหมด Sale
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r11`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r11`
+
+## 2026-12-22 13:05 เวลาไทย · รองรับการเลือกนำเข้าหลายสาขาพร้อมกันจาก DBD (`20261222-r10`)
+
+- [x] เพิ่ม Checkbox เลือกหลายสาขา + `เลือกทั้งหมดที่แสดง` + `นำเข้าสาขาที่เลือก (X สาขา)` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r10`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r10`
+
+## 2026-12-22 12:56 เวลาไทย · เพิ่มเพดานการค้นหาเลขผู้เสียภาษี DBD จาก 50 เป็น 300 เลข/ครั้ง (`20261222-r9`)
+
+- [x] เพิ่มเพดานจาก `50` เป็น `300` เลข/ครั้ง ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx), [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [index.js](../server/index.js)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r9`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r9`
+
 ## 2026-12-22 11:57 เวลาไทย · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` (`20261222-r8`)
 
 - [x] เพิ่ม `sale_settings`, `sale_employees` และ `projects.sale_partner_id` ใน [workspaceDatabases.js](../server/workspaceDatabases.js) และ [db.js](../server/db.js)

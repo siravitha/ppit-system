@@ -1,5 +1,30 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 14:17 เวลาไทย · Cutover รุ่น 20261222-r13
+
+- แพ็กเกจ `20261222-r13` (แยก Topbar `sale_settings` ในโหมด Sale และตัดการเขียนลง `partners` จาก `ensureProjectForSalesOrder`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r13` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 14:11 เวลาไทย · Cutover รุ่น 20261222-r12
+
+- แพ็กเกจ `20261222-r12` (แก้ไข TDZ `Cannot access 'he' before initialization` ใน `App.jsx` + รวมงาน `r11`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r12` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 14:08 เวลาไทย · Cutover รุ่น 20261222-r11
+
+- แพ็กเกจ `20261222-r11` (ปรับตัวเลขพนักงานบนเมนูซ้าย, ป้ายกำกับ, และ bulk delete ของหน้าพนักงานในโหมด PPIT Sale ให้ใช้ `ppit-sale.db` 100%) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r11` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 13:05 เวลาไทย · Cutover รุ่น 20261222-r10
+
+- แพ็กเกจ `20261222-r10` (รองรับการเลือกนำเข้าหลายสาขาพร้อมกันในหน้าต่างค้นหาสาขา DBD + รวมเพดานค้นหา 300 เลข/ครั้งจาก `r9`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r10` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 12:56 เวลาไทย · Cutover รุ่น 20261222-r9
+
+- แพ็กเกจ `20261222-r9` (เพิ่มเพดานการค้นหาเลขผู้เสียภาษี DBD แบบหลายรายการจาก 50 เป็น 300 เลข/ครั้ง) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r9` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-22 11:57 เวลาไทย · Cutover รุ่น 20261222-r8
 
 - แพ็กเกจ `20261222-r8` (แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` + ปรับหน้าตั้งค่า, ทะเบียนพนักงาน, แบบพิมพ์, ธนาคาร, e-Tax และชุดทดสอบ) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

@@ -3324,6 +3324,23 @@ function registerSaleRoutes(app) {
       const existing = db.prepare(`SELECT * FROM projects WHERE id = ?`).get(so.project_id);
       if (existing) return existing;
     }
+    let salePartnerId = so.sale_partner_id || null;
+    if (!salePartnerId && so.customer_name) {
+      const bySaleName = db.prepare(`SELECT id FROM sale_partners WHERE name = ? LIMIT 1`).get(so.customer_name);
+      if (bySaleName) salePartnerId = bySaleName.id;
+    }
+    if (!salePartnerId) {
+      const custName = String(so.customer_name || 'ลูกค้าทั่วไป').trim();
+      const autoCode = `SCUS-SO-${so.id}-${Date.now().toString().slice(-4)}`;
+      const insSp = db
+        .prepare(
+          `INSERT INTO sale_partners (partner_code, sector, partner_role, name, tax_id, address, created_by)
+           VALUES (?, 'private', 'customer', ?, ?, ?, ?)`
+        )
+        .run(autoCode, custName, String(so.customer_tax_id || ''), String(so.customer_address || ''), user.id);
+      salePartnerId = Number(insSp.lastInsertRowid);
+    }
+
     let partnerId = so.partner_id;
     if (!partnerId && so.customer_name) {
       const byName = db.prepare(`SELECT id FROM partners WHERE name = ? LIMIT 1`).get(so.customer_name);
@@ -3333,17 +3350,6 @@ function registerSaleRoutes(app) {
       const firstP = db.prepare(`SELECT id FROM partners ORDER BY id ASC LIMIT 1`).get();
       if (firstP) partnerId = firstP.id;
     }
-    if (!partnerId) {
-      const custName = String(so.customer_name || 'ลูกค้าทั่วไป').trim();
-      const autoCode = `CUST-SO-${so.id}-${Date.now().toString().slice(-4)}`;
-      const insP = db
-        .prepare(
-          `INSERT INTO partners (partner_code, sector, partner_role, name, tax_id, address, created_by)
-           VALUES (?, 'private', 'customer', ?, ?, ?, ?)`
-        )
-        .run(autoCode, custName, String(so.customer_tax_id || ''), String(so.customer_address || ''), user.id);
-      partnerId = Number(insP.lastInsertRowid);
-    }
 
     const projCode = `PRJ-${so.doc_number}`;
     const existingByCode = db.prepare(`SELECT * FROM projects WHERE project_code = ?`).get(projCode);
@@ -3352,13 +3358,14 @@ function registerSaleRoutes(app) {
       const satang = Math.max(0, Math.round((Number(so.grand_total) || 0) * 100));
       const pIns = db
         .prepare(
-          `INSERT INTO projects (project_code, project_name, customer_partner_id, registry_contract_id, project_manager_user_id, status, start_date, contract_value_satang, created_by)
-           VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+          `INSERT INTO projects (project_code, project_name, customer_partner_id, sale_partner_id, registry_contract_id, project_manager_user_id, status, start_date, contract_value_satang, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
         )
         .run(
           projCode,
           so.subject || `โครงการตาม ${so.doc_number}`,
-          partnerId,
+          partnerId || null,
+          salePartnerId,
           so.contract_id || null,
           user.id,
           so.doc_date || todayYmd(),
