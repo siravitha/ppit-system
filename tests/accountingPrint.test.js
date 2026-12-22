@@ -6,7 +6,7 @@ if (process.env.PPIT_TEST_ISOLATED !== '1') throw Error('Run via tests/run-isola
 const { db } = require('../server/db');
 
 test('Accounting print catalog, all report builders, copies and XLSX', async () => {
-  const { buildReport, singleAssets } = await import('../ppit-sale/client/utils/accountingReports.mjs');
+  const { buildReport, singleAssets, excelRows } = await import('../ppit-sale/client/utils/accountingReports.mjs');
   const username = 'print_suite';
   const password = require('node:crypto').randomUUID();
   db.prepare(`INSERT INTO users(username,password_hash,full_name,role,department,is_active,must_change_password)
@@ -71,6 +71,21 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
       VALUES ('PR','P1','2026-01-01','Test',0,'อนุมัติ'),('WO','W1','2026-01-01','Test',0,'อนุมัติ'),('EXP','E1','2026-01-01','Test',20,'อนุมัติ');
   `);
   const legacy=await import('../ppit-sale/client/utils/legacyOperations.mjs');
+  const previews = [];
+  async function verifyOutput(form,report) {
+    const type=form.id;
+    const template=data.find(t=>t.doc_type===type && t.is_default);
+    const fields=form.fields.map(label=>[label,'']);
+    const preview={type,template,report,fields,caption:'ทดสอบ',company:{company_name:'บริษัทตัวอย่าง'},landscape:report.headers.length>=7};
+    const rows=excelRows(preview);
+    const book=new ExcelJS.Workbook();
+    await book.xlsx.load(await api('/api/accounting/print/excel',{type,rows}));
+    const sheet=book.worksheets[0];
+    assert.equal(sheet.name,type);
+    assert.equal(sheet.getCell('A1').value,template.header_title_th,type);
+    rows.forEach((row,i)=>row.forEach((value,j)=>assert.equal(sheet.getRow(i+1).getCell(j+1).value,value,type)));
+    previews.push(preview);
+  }
   const operations=liveCatalog.operations;
   assert.equal(new Set(operations.map(f=>f.id)).size,49);
   for (const f of operations) {
@@ -78,6 +93,7 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
     const path='/api/accounting/print/operations?type='+f.id;
     const options=await api(path+'&choices=1');
     const report=await api(path+'&from=2026-01-01&to=2026-01-31&item='+(options.data[0]?.id||''));
+    await verifyOutput(f,report);
     assert.ok(report.headers.length,f.id);
     for (const row of report.rows) assert.equal(row.length,report.headers.length,f.id);
     if(legacy.supportsLegacy(f)) {
@@ -104,6 +120,22 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
   assert.equal((await view('excel',{method:'POST',body:JSON.stringify({type:'BOQ',rows:[['Test']]})})).status,403);
   const boq=await api('/api/accounting/print/operations?type=BOQ&from=2026-01-01&to=2026-01-31&item='+
     (await api('/api/accounting/print/operations?type=BOQ&choices=1')).data[0].id);
+  const templateUrl=process.env.TEST_BASE_URL+'/api/erp/print-templates';
+  const postTemplate=(method,body,id='',token=headers.Authorization)=>fetch(templateUrl+id,{
+    method,headers:{...headers,Authorization:token},body:JSON.stringify(body)
+  });
+  assert.equal((await postTemplate('POST',{template_name:'Denied'},'','Bearer '+viewer)).status,403);
+  for(const type of ['ERP-PAGE','PERIOD-PAGE','FS-PAGE','ENTRY-PAGE','CHEQUE-PAGE','WHT50']){
+    const created=await postTemplate('POST',{doc_type:type,template_name:type,template_code:'CHECK-'+type,is_default:true});
+    assert.equal(created.status,201);
+    const tpl=(await created.json()).data;
+    const active=async()=> (await api('/api/erp/print-templates?active_only=1&doc_type='+type)).data.filter(t=>t.doc_type===type);
+    assert.equal((await active())[0].id,tpl.id);
+    assert.equal((await postTemplate('PUT',{is_active:false},'/'+tpl.id)).status,200);
+    const remaining=await active();
+    assert.equal(remaining.filter(t=>t.is_default).length,type==='WHT50'?1:0);
+    assert.equal((await postTemplate('DELETE',undefined,'/'+tpl.id)).status,200);
+  }
   const copyBody={type:'BOQ',report:boq,template:data.find(t=>t.doc_type==='BOQ'),company:{},fields:[]};
   const saved=await api('/api/accounting/print/records',copyBody);
   assert.equal((await view('records/'+saved.id)).status,404);
@@ -127,6 +159,7 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
       assert.equal(row.length,report.headers.length,type);
       assert.ok(row.every(v=>typeof v==='string'||Number.isFinite(v)),type);
     }
+    await verifyOutput(form,report);
     if (type==='PL-PROJ') {
       const project = await buildReport(api,form,{...q,type,scope:'project'},[]);
       assert.equal(project.headers.length,10);
@@ -150,4 +183,6 @@ test('Accounting print catalog, all report builders, copies and XLSX', async () 
       assert.equal(book.worksheets[0].rowCount,report.rows.length+1);
     }
   }
+  assert.equal(previews.length,99);
+  if (process.env.PPIT_PRINT_BROWSER) await require('./printBrowser')(previews,data);
 });

@@ -61,6 +61,10 @@ async function waitForServer(base, timeoutMs = 120000) {
     TEST_BASE_URL: base,
     NODE_ENV: 'test'
   };
+  // The print catalog exercises 97 layout round trips and 99 workbooks in one minute.
+  if (args.some(arg => arg.endsWith('accountingPrint.test.js'))) {
+    env.PPIT_API_RATE_LIMIT ??= '1800';
+  }
   delete env.PPIT_WORKSPACE_DB_DIR;
   delete env.PPIT_WORKSPACE_PORTS;
 

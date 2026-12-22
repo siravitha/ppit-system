@@ -6,9 +6,9 @@ import QRCode from 'qrcode';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
-import { buildReport, singleAssets, vouchers, monthly, sourcePath } from '../utils/accountingReports.mjs';
+import { excelRows, buildReport, singleAssets, vouchers, monthly, sourcePath } from '../utils/accountingReports.mjs';
 import { reportLandscape } from './ReportLayoutEditor';
-import AccountingPaper, { totalsRow } from './AccountingPaper';
+import AccountingPaper from './AccountingPaper';
 import Wht50TawiPrintModal from './Wht50TawiPrintModal';
 
 const root = '/api/accounting/print';
@@ -159,9 +159,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
       fields,caption:caption(),landscape:reportLandscape(selected, report.headers.length),qr});
   }
   async function excel() {
-    const { template,company,report,fields,caption } = snapshot;
-    const rows = [[template.header_title_th || template.template_name],[company.company_name || 'PPIT Sale'],[caption],
-      [report.note],report.headers,...report.rows,...(report.totals.length?[totalsRow(report,report.rows.length,'รวม')]:[]),...fields];
+    const rows = excelRows(snapshot);
     const blob = await apiRequest(root+'/excel',{method:'POST',body:{type,rows},asBlob:true});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download=type+'-'+now+'.xlsx'; a.click();

@@ -23,7 +23,7 @@ const sampleItem = {
   unit: 'ชุด', unit_price: 1500, unit_cost: 1500, line_total: 3000
 };
 
-function makeSample(docType) {
+export function makeSample(docType) {
   const number = `${docType}-SAMPLE-001`;
   const date = '2026-12-14';
   return {

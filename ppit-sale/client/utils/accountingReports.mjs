@@ -5,6 +5,17 @@ export const vouchers = ['JV','AJV','RJV','CJV'];
 export const singleAssets = ['FA','FA-CARD','FA-TRF','FA-BOR','FA-REP','FA-DIS','FA-LBL'];
 export const monthly = ['FA-DEP','FA-DEP-Y','CLOSE'];
 export const sourcePath = q => '/api/accounting/print/source?' + new URLSearchParams(q);
+export function totalsRow(report, end, label) {
+  return report.headers.map((_,i) => i === 0 ? label : report.totals.includes(i)
+    ? report.rows.slice(0,end).reduce((sum,r) => sum + Math.round(Number(r[i])*100),0)/100 : '');
+}
+
+export function excelRows({ template, company, report, fields, caption }) {
+  return [[template.header_title_th || template.template_name], [company.company_name || 'PPIT Sale'],
+    [caption], [report.note || ''], report.headers, ...report.rows,
+    ...(report.totals.length ? [totalsRow(report,report.rows.length,'รวม')] : []), ...fields];
+}
+
 export function table(headers, rows, totals = [], note = '') {
   return { headers: headers ? headers.split('|') : [], rows: rows.map(row => row.map(v => v ?? '')), totals, note };
 }

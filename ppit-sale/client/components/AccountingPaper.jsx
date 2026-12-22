@@ -1,12 +1,9 @@
+import { totalsRow } from '../utils/accountingReports.mjs';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { generateCode128Svg } from '../utils/barcodeSvg';
 
 const fmt = new Intl.NumberFormat('th-TH',{ minimumFractionDigits:2, maximumFractionDigits:2 });
-export function totalsRow(report, end, label) {
-  return report.headers.map((_,i) => i === 0 ? label : report.totals.includes(i)
-    ? report.rows.slice(0,end).reduce((sum,r) => sum + Math.round(Number(r[i])*100),0)/100 : '');
-}
 function Cells({ row }) {
   return row.map((cell,i) => <td key={i} className={typeof cell === 'number' ? 'number' : ''}>
     {typeof cell === 'number' ? fmt.format(cell) : cell}

@@ -1,5 +1,9 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 · ระบบพิมพ์ P6
+
+ปรับ accountingReports ให้ใช้ excelRows ร่วมกับ tests/accountingPrint.test.js เพิ่ม printBrowser.js และ printPreview.jsx ตรวจ PDF 118 รหัสและ XLSX 99 แบบ ปรับ tests/run-isolated.js เฉพาะการทดสอบพิมพ์หลังพบ 429 ทดสอบซ้ำฐานรวม 35/35 ฐานแยก 36/36 พร้อม Chrome และ Vite build ผ่าน ดู SALE_PRINT_AUDIT.md P1–P6 เสร็จในโค้ด ยังไม่ deploy หรือสลับรุ่น ควรตรวจภาพเอกสารจริงและระยะขอบเครื่องพิมพ์ก่อนใช้งานจริง ห้ามถือว่า r14 รวมการแก้รอบนี้
+
 ## 2026-12-22 · ระบบพิมพ์ P5
 
 ReportLayoutEditor, AccountingPaper และ printLayout รองรับผังรายงาน 97 แบบ รวม JV แยกผังร่างจากผัง posted ทดสอบ PUT และคืนค่าครบ 97 รหัส ผ่าน isolated 34/34 และ Vite แก้ escape ซ้ำใน 50 ทวิ 50 ทวิและฉลากสินทรัพย์มีผังเฉพาะ ต่อ P6 ตรวจการพิมพ์ในเบราว์เซอร์และส่งออก
