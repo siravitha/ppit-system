@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 22:25 เวลาไทย · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย (`20261215-r31`)
+
+- [x] เพิ่มการแบ่งบรรทัด `description` ของรายการเดียวข้ามหน้า (`cont-row` + `(ต่อจากรายการที่ X)`) และคำนวณ `MAX_LAST_PAGE_MM` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)
+- [x] เพิ่ม `overflow: hidden` ให้ `.items-wrap` และ `flex-shrink: 0` ให้ `.bottom-grid` / `.sign-grid`
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r31\ppit-release.tar.gz`
+
 ## 2026-12-22 22:02 เวลาไทย · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า (`20261215-r30`)
 
 - [x] ปรับ `.table-fit-hd` (`overflow-y: auto` + sticky `thead`) ใน [index.css](../client/src/index.css)

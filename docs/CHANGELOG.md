@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261215-r31) · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย
+
+- **Print Pagination**: ปรับ [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ให้ตัดแบ่ง `description` ที่ยาวหลายสิบบรรทัดข้ามหน้าได้พร้อมแถวต่อเนื่อง `(ต่อจากรายการที่ X)` และสำรองความสูงหน้าสุดท้ายตาม `terms`, `notes`, `bankHtml`, `qrHtml` และตารางยอดรวม ป้องกันตารางทับท้ายเอกสาร
+- **CSS Guard**: เพิ่ม `overflow: hidden` ให้ `.items-wrap` และ `flex-shrink: 0` ให้ `.bottom-grid` และ `.sign-grid`
+- **Verification**: `git diff --check -- ppit-sale/client/components/SaleDocPrintModal.jsx` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r31\ppit-release.tar.gz`
+
 ## 2026-12-22 (20261215-r30) · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า
 
 - **UI/Layout**: ปรับ `.table-fit-hd` (`client/src/index.css`) เป็น `overflow-y: auto` + sticky `thead`, ปรับ `rowHeight` สมุดรายวันใน `AccountingPage.jsx`, และเปลี่ยน `md:overflow-hidden` เป็น `md:overflow-y-auto` ใน `AlertsPage`, `ApprovalsPage`, `DashboardPage`, `EmployeesPage`, `UsersSettingsPage`

@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 22:25 เวลาไทย · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย (`20261215-r31`)
+
+- **งานที่เสร็จ**:
+  - **Line-level Description Splitting ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx))**: แก้ลอจิกแบ่งหน้าจากเดิมที่ตัดเฉพาะเมื่อมีมากกว่า 1 รายการ (`curItems.length > 0`) ให้สามารถตัดแบ่งบรรทัดของ `description` ภายในรายการเดียวข้ามหน้าได้ (แสดง `(ต่อจากรายการที่ X)` โดยไม่ซ้ำลำดับ/จำนวน/ราคา) และคำนวณงบความสูงหน้าสุดท้าย (`MAX_LAST_PAGE_MM`) ตามจำนวนบรรทัดจริงของ `terms`, `notes`, `bankHtml`, `qrHtml` และตารางยอดรวม เพื่อไม่ให้ข้อความสเปคทับ `ตัวอักษร`, `เงื่อนไข`, QR PromptPay และลายเซ็น
+  - **Overflow & Flex Guard ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx))**: เพิ่ม `overflow: hidden` ให้ `.items-wrap` และ `flex-shrink: 0` ให้ `.bottom-grid` / `.sign-grid`
+- **การตรวจสอบ**:
+  - `git diff --check -- ppit-sale/client/components/SaleDocPrintModal.jsx` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r31\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r31` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-22 22:02 เวลาไทย · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า (`20261215-r30`)
 
 - **งานที่เสร็จ**:
