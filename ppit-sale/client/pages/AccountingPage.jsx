@@ -1,4 +1,5 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import { createPortal as printPortal } from 'react-dom';
+import AccountingPrintCenter, { Dialog as PrintDialog } from '../components/AccountingPrintCenter';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 import {
@@ -2390,7 +2391,10 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       )}
 
       {/* Journal Voucher A4 Print Modal */}
-      {printJvDoc && (
+      {printJvDoc?.status === 'posted' ? printPortal(
+        <PrintDialog initial="JV" initialItem={String(printJvDoc.id)} from={printJvDoc.entry_date} to={printJvDoc.entry_date}
+          currentUser={currentUser} close={() => setPrintJvDoc(null)} />, document.body
+      ) : printJvDoc && (
         <PurchaseGrPrintModal mode="JV" doc={printJvDoc} onClose={() => setPrintJvDoc(null)} notify={notify} />
       )}
     </div>

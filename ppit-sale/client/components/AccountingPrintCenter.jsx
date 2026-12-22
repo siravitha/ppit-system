@@ -26,11 +26,11 @@ export default function AccountingPrintCenter(props) {
   </>;
 }
 
-function Dialog({ initial, templateId, period, from, to, currentUser, close }) {
+export function Dialog({ initial, initialItem, templateId, period, from, to, currentUser, close }) {
   const now = today();
   const [q,setQ] = useState({ type:initial==='PL-PROJ' && currentUser?.role!=='admin' && !hasPerm(currentUser,'view_cost_margin') ? 'PL' : initial, month:period || now.slice(0,7), from:from || now.slice(0,7)+'-01',
     to:to || now, compareFrom:(+now.slice(0,4)-1)+'-01-01', compareTo:(+now.slice(0,4)-1)+'-12-31',
-    account:'',input:'',item:'',scope:'project' });
+    account:'',input:'',item:initialItem || '',scope:'project' });
   const [catalog,setCatalog] = useState([]);
   const [mode,setMode] = useState('loading');
   const [retry,setRetry] = useState(0);

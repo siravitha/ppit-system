@@ -1,3 +1,5 @@
+import { apiRequest } from '../../../client/src/api';
+import { escapePrintHtml } from '../utils/printLayout';
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, Printer, FileCheck2 } from 'lucide-react';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
@@ -5,7 +7,19 @@ import { numberToThaiBahtText } from '../utils/saleCalc';
 import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 
-export default function Wht50TawiPrintModal({ doc, onClose, notify, template, savedCompany }) {
+export default function Wht50TawiPrintModal({ doc, onClose, notify, template: supplied, savedCompany }) {
+  const [template, setTemplate] = useState(supplied);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (supplied) { setTemplate(supplied); return; }
+    let live = true;
+    apiRequest('/api/erp/print-templates?doc_type=WHT50&active_only=1').then(({data}) => {
+      const current = data.find(t => t.doc_type === 'WHT50');
+      if (!current) throw Error('ไม่มีแม่แบบ 50 ทวิที่เปิดใช้');
+      if (live) setTemplate(current);
+    }).catch(e => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [supplied]);
   const [settings, setSettings] = useState(savedCompany || {});
 
   useEffect(() => {
@@ -66,7 +80,7 @@ export default function Wht50TawiPrintModal({ doc, onClose, notify, template, sa
 </head>
 <body>
   <div class="head">
-    <h1>${template?.header_title_th || 'หนังสือรับรองการหักภาษี ณ ที่จ่าย (ตามมาตรา 50 ทวิ)'}</h1>
+    <h1>${escapePrintHtml(template?.header_title_th || '') || 'หนังสือรับรองการหักภาษี ณ ที่จ่าย (ตามมาตรา 50 ทวิ)'}</h1>
     <div class="sub">เลขที่หนังสือรับรอง: <strong>${doc.wht_cert_no || doc.doc_number}</strong> • แบบยื่น: <strong>${doc.wht_form_type === 'PND3' ? 'ภ.ง.ด. 3' : 'ภ.ง.ด. 53'}</strong></div>
   </div>
 
@@ -127,7 +141,7 @@ export default function Wht50TawiPrintModal({ doc, onClose, notify, template, sa
       <div style="font-size:12px; color:#475569;">วันที่ ${formatThaiDate(payDate)}</div>
     </div>
   </div>
-  <div>${template?.footer_note || ''}</div>
+  <div>${escapePrintHtml(template?.footer_note || '')}</div>
   <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };</script>
 </body>
 </html>`;
@@ -159,7 +173,8 @@ export default function Wht50TawiPrintModal({ doc, onClose, notify, template, sa
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={handlePrint} className="btn-primary bg-amber-600 hover:bg-amber-700">
+            {!template && <span role="status">{error || 'กำลังโหลดแม่แบบ…'}</span>}
+            <button type="button" disabled={!template} onClick={handlePrint} className="btn-primary bg-amber-600 hover:bg-amber-700">
               <Printer className="w-4 h-4" /> พิมพ์ 50 ทวิ (A4)
             </button>
             <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">

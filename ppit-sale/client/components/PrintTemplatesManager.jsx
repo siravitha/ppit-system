@@ -249,7 +249,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                       .join(' • ') || '—'}
                   </td>
                   <td className="py-2 px-3 text-center">
-                    {t.is_default ? (
+                    {!t.is_active ? <span className="text-slate-500">ปิดใช้</span> : t.is_default ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">
                         <CheckCircle2 className="w-3 h-3" /> ค่าเริ่มต้น
                       </span>
@@ -416,7 +416,11 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                   แสดงช่องลายเซ็น
                 </label>
                 <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 cursor-pointer">
-                  <input type="checkbox" checked={modal.is_default} onChange={(e) => setModal({ ...modal, is_default: e.target.checked })} />
+                  <input type="checkbox" checked={modal.is_active} onChange={e => setModal({ ...modal, is_active:e.target.checked, is_default:e.target.checked && modal.is_default })} />
+                  เปิดใช้งาน
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 cursor-pointer">
+                  <input type="checkbox" disabled={!modal.is_active} checked={modal.is_default} onChange={(e) => setModal({ ...modal, is_default: e.target.checked })} />
                   ตั้งเป็นค่าเริ่มต้นของประเภทนี้
                 </label>
               </div>

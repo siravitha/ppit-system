@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 · ระบบพิมพ์ P1
+
+JV ที่ posted เปิด AccountingPrintCenter พร้อมรายการเดิม 50 ทวิใช้แม่แบบกลาง ปรับ PrintTemplatesManager และ erpSettingsRoutes ให้ admin หรือ can_write_sale จัดการได้ ป้องกันลบ ปิด หรือย้ายแบบมาตรฐานสุดท้าย เพิ่ม tests/api.test.js ผ่าน isolated รวม 34/34
+
 ## 2026-12-22 · [ตรวจแบบพิมพ์ PPIT Sale](SALE_PRINT_AUDIT.md)
 
 เพิ่มตารางตรวจ 118 รหัส พร้อมจุดพิมพ์เฉพาะหน้า ผลทดสอบและข้อจำกัด ไม่มีการเปลี่ยนพฤติกรรมระบบ

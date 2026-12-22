@@ -117,7 +117,17 @@ function registerErpSettingsRoutes(app) {
   });
 
   function canManageTemplates(user) {
-    return user?.role === 'admin' || Boolean(user?.permissions?.can_write_sale) || Boolean(user?.permissions?.manage_users);
+    return user?.role === 'admin' || Boolean(user?.permissions?.can_write_sale);
+  }
+
+  function ensureDefault(type) {
+    const first = db.prepare('SELECT id FROM print_templates WHERE doc_type=? AND is_active=1 ORDER BY is_default DESC,id LIMIT 1').get(type);
+    if (first) db.prepare('UPDATE print_templates SET is_default=(id=?) WHERE doc_type=?').run(first.id,type);
+  }
+
+  function lastActive(row) {
+    return row.is_active && row.doc_type !== 'CUSTOM' &&
+      !db.prepare('SELECT 1 FROM print_templates WHERE doc_type=? AND is_active=1 AND id<>?').get(row.doc_type,row.id);
   }
 
   app.post('/api/erp/print-templates', authenticate, (req, res) => {
@@ -130,7 +140,7 @@ function registerErpSettingsRoutes(app) {
       if (!templateName) return res.status(400).json({ error: 'กรุณาระบุชื่อแบบพิมพ์ / ฟอร์ม' });
       const docType = String(b.doc_type || 'CUSTOM').trim().toUpperCase();
       const templateCode = String(b.template_code || `TPL-${docType}-${Date.now().toString().slice(-5)}`).trim().toUpperCase();
-      const isDefault = b.is_default ? 1 : 0;
+      const isDefault = b.is_default && b.is_active !== false && b.is_active !== 0 ? 1 : 0;
       const customFieldsJson = JSON.stringify(Array.isArray(b.custom_fields) ? b.custom_fields : []);
       const paperSize = ['A4', 'A5', '80mm'].includes(b.paper_size) ? b.paper_size : 'A4';
       const layout = normalizePrintLayout(b.layout, docType, paperSize);
@@ -172,6 +182,7 @@ function registerErpSettingsRoutes(app) {
             b.is_active === false || b.is_active === 0 ? 0 : 1,
             req.user.id
           );
+        ensureDefault(docType);
         return db.prepare(`SELECT * FROM print_templates WHERE id = ?`).get(Number(ins.lastInsertRowid));
       });
       logActivity(req.user, 'CREATE', 'print_templates', created.id, `สร้างแบบพิมพ์ ${created.template_name} (${created.doc_type})`, req);
@@ -194,7 +205,11 @@ function registerErpSettingsRoutes(app) {
       const docType = String(b.doc_type ?? ex.doc_type).trim().toUpperCase();
       const templateName = String(b.template_name ?? ex.template_name).trim();
       if (!templateName) return res.status(400).json({ error: 'กรุณาระบุชื่อแบบพิมพ์' });
-      const isDefault = b.is_default !== undefined ? (b.is_default ? 1 : 0) : ex.is_default;
+      const active = b.is_active === undefined ? ex.is_active : Number(Boolean(b.is_active));
+      if ((!active || docType !== ex.doc_type) && lastActive(ex)) {
+        return res.status(409).json({ error: 'ต้องมีแม่แบบที่เปิดใช้อย่างน้อยหนึ่งแบบต่อประเภท' });
+      }
+      const isDefault = active && (b.is_default ?? ex.is_default) ? 1 : 0;
       const customFieldsJson =
         b.custom_fields !== undefined ? JSON.stringify(Array.isArray(b.custom_fields) ? b.custom_fields : []) : ex.custom_fields_json;
       const paperSize = ['A4', 'A5', '80mm'].includes(b.paper_size) ? b.paper_size : ex.paper_size;
@@ -236,6 +251,8 @@ function registerErpSettingsRoutes(app) {
           id
         );
 
+        ensureDefault(ex.doc_type);
+        if (docType !== ex.doc_type) ensureDefault(docType);
         return db.prepare(`SELECT * FROM print_templates WHERE id = ?`).get(id);
       });
       logActivity(req.user, 'UPDATE', 'print_templates', id, `แก้ไขแบบพิมพ์ ${updated.template_name}`, req);
@@ -252,7 +269,11 @@ function registerErpSettingsRoutes(app) {
     const id = parseInt(req.params.id, 10);
     const ex = db.prepare(`SELECT * FROM print_templates WHERE id = ?`).get(id);
     if (!ex) return res.status(404).json({ error: 'ไม่พบแบบพิมพ์ที่ต้องการลบ' });
-    db.prepare(`DELETE FROM print_templates WHERE id = ?`).run(id);
+    if (lastActive(ex)) return res.status(409).json({ error: 'กรุณาเปิดใช้แม่แบบอื่นในประเภทเดียวกันก่อนลบ' });
+    withImmediateTx(() => {
+      db.prepare('DELETE FROM print_templates WHERE id = ?').run(id);
+      ensureDefault(ex.doc_type);
+    });
     logActivity(req.user, 'DELETE', 'print_templates', id, `ลบแบบพิมพ์ ${ex.template_name}`, req);
     res.json({ ok: true });
   });

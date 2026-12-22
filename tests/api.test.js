@@ -3704,6 +3704,12 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
       assert.equal(defaults.length, 1, type);
       assert.equal(defaults[0].paper_size, 'A4');
       assert.equal(defaults[0].layout, null);
+      if (type === 'JV') {
+        for (const [method, body] of [['DELETE'], ['PUT',{is_active:false}], ['PUT',{doc_type:'QT'}]]) {
+          const guard = await fetch(`${BASE}/api/erp/print-templates/${defaults[0].id}`, {method, headers:h, body:JSON.stringify(body)});
+          assert.equal(guard.status,409);
+        }
+      }
     }
 
     const layout = {

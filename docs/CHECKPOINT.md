@@ -1,5 +1,9 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 · ระบบพิมพ์ P1
+
+JV ที่ posted เปิด AccountingPrintCenter พร้อมรายการเดิม 50 ทวิใช้แม่แบบกลาง ปรับ PrintTemplatesManager และ erpSettingsRoutes ให้ admin หรือ can_write_sale จัดการได้ ป้องกันลบ ปิด หรือย้ายแบบมาตรฐานสุดท้าย เพิ่ม tests/api.test.js ผ่าน isolated รวม 34/34 รอตรวจ build และผล PDF ต่อ P2–P6 ข้อสังเกตใน SALE_PRINT_AUDIT เป็นสถานะก่อนแก้
+
 ## 2026-12-22 · [ตรวจแบบพิมพ์ PPIT Sale](SALE_PRINT_AUDIT.md)
 
 ตรวจ 118 รหัสและจุดพิมพ์แยกใน 17 หน้า ผ่าน tests/run-isolated.js กับ api.test.js และ accountingPrint.test.js 34/34 ทั้งฐานรวมและ --split-workspaces ใช้ Node 24 ชั่วคราวหลังเครื่องขาด bcryptjs ไม่มีการแก้ระบบหรือสลับรุ่น ค้างตรวจ PDF และแบบที่ผู้ใช้สร้างจริง
