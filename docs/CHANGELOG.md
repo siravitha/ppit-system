@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r20) · จัดเรียงปุ่มกด, กลุ่มตัวกรองวันที่ และความเรียบร้อยของปุ่มในหน้าบัญชีและระบบพิมพ์
+
+- **Button Grouping & Ordering**: จัดลำดับกลุ่มตัวกรองวันที่และปุ่ม Secondary → Primary ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- **Button Consistency**: เพิ่ม `type="button"`, `cursor-pointer`, `justify-end` และ hover states ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx) และ [PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx)
+- **Verification (`20261222-r20`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r19) · ยกระดับ UI/UX ศูนย์เอกสารและรายงาน, จัดการแม่แบบ 118 แบบพิมพ์ และ `AccountingPrintCenter`
 
 - **PPIT Design System**: เพิ่ม [MASTER.md](../design-system/ppit-system/MASTER.md) ด้วย `ui-ux-pro-max` + `ppit-ui-design`

@@ -215,7 +215,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
     <div className="bg-white w-full flex flex-col rounded-2xl overflow-hidden text-slate-800">
       <div className="flex items-center justify-between gap-3 p-3 border-b border-slate-200">
         <div className="font-bold text-sm">{operationMode ? "แบบพิมพ์ PPIT Sale" : "บัญชีและภาษี"} <span className="text-teal-700"> / {form?.title}</span></div>
-        <button aria-label="ปิด" onClick={close} className="p-1 rounded-lg hover:bg-slate-100"><X size={20}/></button>
+        <button type="button" aria-label="ปิด" onClick={close} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition"><X size={20}/></button>
       </div>
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
         <aside className="w-full md:w-80 shrink-0 overflow-auto max-h-[45vh] md:max-h-full p-4 text-xs">
@@ -223,7 +223,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
             {mode==='loading' && <p>กำลังโหลดรายการแบบพิมพ์…</p>}
             {mode==='legacy' && <p className="text-amber-800">เซิร์ฟเวอร์ยังเป็นรุ่นเดิม ใช้แบบมาตรฐานได้บางรายการ กรุณาเปิดเซิร์ฟเวอร์รุ่นล่าสุดเพื่อใช้ครบทุกฟังก์ชัน</p>}
             {historyWarning && <p className="text-amber-800">{historyWarning}</p>}
-            {(mode==='failed' || mode==='legacy' || historyWarning) && <button className="btn-secondary" onClick={()=>setRetry(n=>n+1)}>โหลดรายการอีกครั้ง</button>}
+            {(mode==='failed' || mode==='legacy' || historyWarning) && <button type="button" className="btn-secondary" onClick={()=>setRetry(n=>n+1)}>โหลดรายการอีกครั้ง</button>}
             <label>เอกสาร<select className={box} value={type} onChange={e=>change('type',e.target.value)}>
               {[...new Set(catalog.map(f=>f.category))].map(group=><optgroup key={group} label={group}>
                 {catalog.filter(f=>f.category===group).map(f=><option key={f.id} value={f.id}>{{PJ:'UV',SJ:'SV'}[f.id]||f.id} · {f.title}</option>)}
@@ -281,7 +281,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
             )}
             {mode==='legacy' && (voucher || monthly.includes(type) || type==='WHT-IN') && <p>เอกสารนี้ต้องใช้เซิร์ฟเวอร์รุ่นล่าสุด</p>}
             {op && mode==='legacy' && !supportsLegacy(form) && <p>แบบพิมพ์เพิ่มเติมต้องใช้เซิร์ฟเวอร์รุ่นล่าสุด</p>}
-            <button disabled={(op && (!opSelector || (opSelector.select && !opSelector.optional && !q.item))) || !selected || !form || mode==='loading' || mode==='failed' || (mode==='legacy' && (voucher || monthly.includes(type) || type==='WHT-IN'))} className="btn-primary" onClick={()=>run(preview)}>สร้างตัวอย่างจากข้อมูลปัจจุบัน</button>
+            <button type="button" disabled={(op && (!opSelector || (opSelector.select && !opSelector.optional && !q.item))) || !selected || !form || mode==='loading' || mode==='failed' || (mode==='legacy' && (voucher || monthly.includes(type) || type==='WHT-IN'))} className="btn-primary w-full justify-center" onClick={()=>run(preview)}>สร้างตัวอย่างจากข้อมูลปัจจุบัน</button>
             {!!records.length && <label>เอกสารที่ฉันบันทึก<select className={box} value={id} onChange={e=>{
               const value=e.target.value;
               if (!value) return reset();
@@ -313,7 +313,7 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
                     update({photos});
                   });
                 }}/>
-                {!!snapshot.photos?.length && <button className="mt-2 text-rose-700" onClick={()=>update({photos:[]})}>นำภาพออก</button>}
+                {!!snapshot.photos?.length && <button type="button" className="mt-2 text-rose-700 hover:underline cursor-pointer" onClick={()=>update({photos:[]})}>นำภาพออก</button>}
               </label>}
               {!!form?.columns?.length && <RowEditor columns={form.columns} report={snapshot.report} update={update}/>}
               {snapshot.fields.map(([label,value],i)=><label key={i}>{label}
@@ -336,12 +336,12 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
       </div>
       <div className="flex flex-wrap items-center gap-2 p-3 border-t border-slate-200 text-xs">
         <span role="status" className={error?'text-rose-700':'text-teal-700'}>{error || (busy?'กำลังดำเนินการ…':id?'บันทึกแล้ว #'+id:'')}</span>
-        {snapshot && <fieldset disabled={busy} className="ml-auto flex flex-wrap gap-2">
-          {mode==='ready' && permission('can_write_sale') && <button className="btn-secondary" disabled={!!id} onClick={()=>run(async()=>{
+        {snapshot && <fieldset disabled={busy} className="ml-auto flex flex-wrap justify-end gap-2">
+          {mode==='ready' && permission('can_write_sale') && <button type="button" className="btn-secondary" disabled={!!id} onClick={()=>run(async()=>{
             const r=await apiRequest(root+'/records',{method:'POST',body:snapshot});setId(String(r.id));
           })}>บันทึกสำเนา</button>}
-          {mode==='ready' && permission('can_export') && <button className="btn-secondary" onClick={()=>run(excel)}>Excel</button>}
-          <button className="btn-primary" onClick={()=>type==='WHT50'?setCertificate(true):frame.current.contentWindow.print()}>
+          {mode==='ready' && permission('can_export') && <button type="button" className="btn-secondary" onClick={()=>run(excel)}>Excel</button>}
+          <button type="button" className="btn-primary" onClick={()=>type==='WHT50'?setCertificate(true):frame.current.contentWindow.print()}>
             <Printer size={16}/>{type==='WHT50'?'เปิดหนังสือรับรอง 50 ทวิ':'พิมพ์ / PDF'}</button>
         </fieldset>}
       </div>
@@ -369,8 +369,8 @@ function RowEditor({ columns, report, update }) {
         <input className={box} value={row[j]} type={j===amount?'number':'text'} step={j===amount?'0.01':undefined}
           onChange={e=>change(i,j,e.target.value)} />
       </label>)}
-      <button className="text-rose-700 mt-2" onClick={()=>replace(report.rows.filter((_,k)=>k!==i))}>นำแถวนี้ออก</button>
+      <button type="button" className="text-rose-700 hover:underline mt-2 cursor-pointer" onClick={()=>replace(report.rows.filter((_,k)=>k!==i))}>นำแถวนี้ออก</button>
     </details>)}
-    <button className="btn-secondary" onClick={()=>replace([...report.rows,columns.map(()=>'')])}>+ เพิ่มรายการ</button>
+    <button type="button" className="btn-secondary" onClick={()=>replace([...report.rows,columns.map(()=>'')])}>+ เพิ่มรายการ</button>
   </section>;
 }

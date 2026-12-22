@@ -730,6 +730,13 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {tab !== 'coa' && (
+            <div className="flex items-center gap-1.5">
+              <ThaiDateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
+              <span className="text-xs text-slate-400">ถึง</span>
+              <ThaiDateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
+            </div>
+          )}
           <AccountingPrintCenter
             initial={
               tab === 'journals'
@@ -737,22 +744,15 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                 : ({ coa: 'COA', gl: 'GL', tb: 'TB', statements: 'PL', contract_pnl: 'PL-PROJ', periods: 'CLOSE' }[tab] || 'COA')
             }
             from={dateFrom} to={dateTo} currentUser={currentUser} />
-          {tab !== 'coa' && (
-            <>
-              <ThaiDateInput value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
-              <span className="text-xs text-slate-400">ถึง</span>
-              <ThaiDateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
-              {isAdmin && (
-                <button type="button" onClick={handleBackfill} className="btn-secondary">
-                  <RefreshCw className="w-3.5 h-3.5 text-indigo-600" /> ลงบัญชีย้อนหลัง
-                </button>
-              )}
-              {canWrite && (
-                <button type="button" onClick={() => setJvModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                  <Plus className="w-3.5 h-3.5" /> ลงรายวันทั่วไป (JV)
-                </button>
-              )}
-            </>
+          {tab !== 'coa' && isAdmin && (
+            <button type="button" onClick={handleBackfill} className="btn-secondary">
+              <RefreshCw className="w-3.5 h-3.5 text-indigo-600" /> ลงบัญชีย้อนหลัง
+            </button>
+          )}
+          {tab !== 'coa' && canWrite && (
+            <button type="button" onClick={() => setJvModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+              <Plus className="w-3.5 h-3.5" /> ลงรายวันทั่วไป (JV)
+            </button>
           )}
         </div>
       </div>

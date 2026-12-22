@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 16:15 เวลาไทย · จัดเรียงปุ่มกด, กลุ่มตัวกรองวันที่, และ `type="button"` / `cursor-pointer` ในหน้าบัญชีและระบบพิมพ์ (`20261222-r20`)
+
+- **งานที่เสร็จ**:
+  - **Toolbar Button Grouping ([AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx))**: จัดกลุ่ม `[ช่วงวันที่] → [พิมพ์รายงานบัญชีและภาษี] → [ลงบัญชีย้อนหลัง] → [ลงรายวันทั่วไป (JV)]` ให้ปุ่มเรียงตามลำดับ Secondary → Primary
+  - **Button Accessibility & Alignment ([AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx), [PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx))**: เพิ่ม `type="button"`, `cursor-pointer`, `hover` state, `w-full justify-center` สำหรับปุ่มสร้างตัวอย่าง, และ `justify-end` สำหรับแถบปุ่มพิมพ์/ส่งออกด้านล่าง
+  - **Build & Test (`20261222-r20`)**: `vite build` (`4.55s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9765`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r20`
+
 ## 2026-12-22 16:05 เวลาไทย · ออกแบบ Design System (`MASTER.md`) และยกระดับ UI/UX ศูนย์เอกสาร, แม่แบบ 118 แบบพิมพ์, และ `AccountingPrintCenter` (`20261222-r19`)
 
 - **งานที่เสร็จ**:

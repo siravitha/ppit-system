@@ -1,5 +1,10 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 16:15 เวลาไทย · Cutover รุ่น 20261222-r20
+
+- แพ็กเกจ `20261222-r20` (จัดเรียงปุ่มและกลุ่มตัวกรองวันที่ในหน้าบัญชี + ปรับ `type="button"`/`cursor-pointer`/`justify-end` ในระบบพิมพ์ + รวมงาน `r19`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r20` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-22 16:05 เวลาไทย · Cutover รุ่น 20261222-r19
 
 - แพ็กเกจ `20261222-r19` (Design System `MASTER.md` + ยกระดับ UI/UX ศูนย์เอกสารและรายงาน, จัดการแม่แบบ 118 แบบพิมพ์, และแก้ `company_address_*` ใน `AccountingPrintCenter`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 16:15 เวลาไทย · จัดเรียงปุ่มกดและตำแหน่งการจัดวางในหน้าบัญชีและระบบพิมพ์ (`20261222-r20`)
+
+- [x] จัดลำดับ `[ช่วงวันที่] → [ปุ่ม Secondary] → [ปุ่ม Primary]` ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- [x] ปรับ `type="button"`, `cursor-pointer` และ `justify-end` ใน [AccountingPrintCenter.jsx](../ppit-sale/client/components/AccountingPrintCenter.jsx) กับ [PrintTemplatesManager.jsx](../ppit-sale/client/components/PrintTemplatesManager.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r20`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r20`
+
 ## 2026-12-22 16:05 เวลาไทย · ออกแบบ Design System และยกระดับ UI/UX ศูนย์เอกสาร, แม่แบบ 118 แบบพิมพ์ (`20261222-r19`)
 
 - [x] จัดทำ [MASTER.md](../design-system/ppit-system/MASTER.md) ด้วย `ui-ux-pro-max` + `ppit-ui-design`

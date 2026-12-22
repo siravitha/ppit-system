@@ -316,7 +316,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
               <h3 className="text-sm font-bold text-slate-900">
                 {modal.id ? `แก้ไขแบบพิมพ์ (${modal.template_code})` : 'สร้างแบบพิมพ์ / ฟอร์มเอกสารใหม่'}
               </h3>
-              <button type="button" onClick={() => setModal(null)} className="p-1 text-slate-400 cursor-pointer">
+              <button type="button" onClick={() => setModal(null)} aria-label="ปิดหน้าต่าง" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer transition">
                 <X className="w-4 h-4" />
               </button>
             </div>
