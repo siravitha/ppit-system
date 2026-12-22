@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r8) · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db`
+
+- **Sale DB Isolation**: เพิ่มตาราง `sale_settings` และ `sale_employees` ใน [workspaceDatabases.js](../server/workspaceDatabases.js) และ [db.js](../server/db.js) พร้อม API `/api/sale/settings` และ `/api/sale/employees` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- **Sale Backend & Reset**: ย้ายการอ่าน/เขียนตั้งค่าธนาคาร, e-Tax XML, ลายเซ็นพนักงาน และ `sale_factory_reset` ใน [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) และ [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js) มาที่ `sale_settings` / `sale_employees`
+- **Sale Frontend**: เพิ่ม `fetchSaleSettings()` / `fetchSaleEmployees()` ใน [centralData.js](../client/src/utils/centralData.js), ส่ง `apiBase` ให้ [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx) จาก [App.jsx](../client/src/App.jsx), ปรับ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) โหมด Sale และทุกหน้าใน `ppit-sale/client/`
+- **Verification (`20261222-r8`)**: เพิ่ม test ใน [api.test.js](../tests/api.test.js), `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r7) · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx`
 
 - **PartnersPage Fix**: ประกาศ `const centralEvent = isSalePartners ? 'SALE_PARTNERS' : 'PARTNERS';` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) เพื่อแก้ `centralEvent is not defined` เมื่อบันทึก/ลบ/ซิงก์คู่ค้า

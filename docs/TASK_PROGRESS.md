@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 11:57 เวลาไทย · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` (`20261222-r8`)
+
+- [x] เพิ่ม `sale_settings`, `sale_employees` และ `projects.sale_partner_id` ใน [workspaceDatabases.js](../server/workspaceDatabases.js) และ [db.js](../server/db.js)
+- [x] เพิ่ม `/api/sale/settings`, `/api/sale/employees` และปรับ `financeAdvancedRoutes.js`, `phase5Routes.js`, `saleRoutes.js`, `adminOpsRoutes.js`
+- [x] ปรับ Frontend (`centralData.js`, `App.jsx`, `EmployeesPage.jsx`, `UsersSettingsPage.jsx` และทุกหน้าใน `ppit-sale/client/`) ให้ใช้ `sale_settings` และ `sale_employees`
+- [x] เพิ่ม test ใน [api.test.js](../tests/api.test.js), รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r8`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r8`
+
 ## 2026-12-22 11:39 เวลาไทย · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` (`20261222-r7`)
 
 - [x] ประกาศ `centralEvent` (`SALE_PARTNERS` / `PARTNERS`) ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)

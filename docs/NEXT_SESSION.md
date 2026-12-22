@@ -1,5 +1,10 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 11:57 เวลาไทย · Cutover รุ่น 20261222-r8
+
+- แพ็กเกจ `20261222-r8` (แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` + ปรับหน้าตั้งค่า, ทะเบียนพนักงาน, แบบพิมพ์, ธนาคาร, e-Tax และชุดทดสอบ) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r8` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-22 11:39 เวลาไทย · Cutover รุ่น 20261222-r7
 
 - แพ็กเกจ `20261222-r7` (แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` + รวมการแยกฐานข้อมูลคู่ค้า PPIT Sale `20261222-r6`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

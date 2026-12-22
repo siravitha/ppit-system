@@ -1,5 +1,14 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 11:57 เวลาไทย · แยก `sale_settings` และ `sale_employees` เข้า `ppit-sale.db` แยกขาดจาก PPIT Doc (`20261222-r8`)
+
+- **งานที่เสร็จ**:
+  - **Schema & Routing ([workspaceDatabases.js](../server/workspaceDatabases.js), [db.js](../server/db.js))**: เพิ่มตาราง `sale_settings` และ `sale_employees` ใน `ppit-sale.db` และเพิ่มคอลัมน์ `projects.sale_partner_id`
+  - **Sale APIs ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [financeAdvancedRoutes.js](../ppit-sale/server/routes/financeAdvancedRoutes.js), [phase5Routes.js](../ppit-sale/server/routes/phase5Routes.js), [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js), [adminOpsRoutes.js](../server/routes/adminOpsRoutes.js))**: เพิ่ม `/api/sale/settings` และ `/api/sale/employees` (CRUD), ย้ายการซิงก์บัญชีธนาคารกับ e-Tax XML ไปอ่าน/เขียน `sale_settings`, ย้ายลายเซ็นผู้อนุมัติไปอ่าน `sale_employees`, และอัปเดต `sale_factory_reset` ให้ล้าง `sale_settings` กับ `sale_employees`
+  - **Sale Frontend ([centralData.js](../client/src/utils/centralData.js), [App.jsx](../client/src/App.jsx), [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx), [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx), และทุกหน้าพิมพ์/รับชำระใน `ppit-sale/client/`)**: เปลี่ยนมาใช้ `fetchSaleSettings()` (`/api/sale/settings`) และ `fetchSaleEmployees()` (`/api/sale/employees`) แยกขาดจาก `PPIT Doc`
+  - **Build & Test (`20261222-r8`)**: เพิ่ม assertion ใน [api.test.js](../tests/api.test.js), `node --check`, `vite build` (`4.46s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8366`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r8`
+
 ## 2026-12-22 11:39 เวลาไทย · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` (`20261222-r7`)
 
 - **งานที่เสร็จ**:
