@@ -314,13 +314,14 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
             <ShieldCheck className="w-5 h-5 text-cyan-700" />
             สัญญาจ้าง / ใบสั่งขาย (Sales Order — SO)
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial="JOB" />
           <p className="text-xs text-slate-500">
             บริหารงวดงาน, หนังสือค้ำประกัน (BG/LG), งานเพิ่ม-ลด (VO) และเงินประกันผลงาน (Retention %)
           </p>
         </div>
-        {canWrite && (
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AccountingPrintCenter currentUser={currentUser} initial="JOB" />
+          {canWrite && (
+            <>
             <button type="button" onClick={() => onNavigate?.('sale_quotations')} className="btn-secondary">
               <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" /> แปลงจาก QT
             </button>
@@ -331,8 +332,9 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
             >
               <Plus className="w-3.5 h-3.5" /> สร้างสัญญาจ้าง / SO
             </button>
-          </div>
+          </>
         )}
+      </div>
       </div>
 
       {/* KPI Strip */}

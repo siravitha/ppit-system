@@ -249,12 +249,12 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
             <Boxes className="w-5 h-5 text-emerald-600" />
             รับเข้าสินค้า & คลังสต๊อค (GR / Stock / Serial)
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial={tab==='deliveries'?'SERIAL':tab==='serials'?'STOCK-SN':tab==='receipts'?'QC':tab==='movements'?'STOCK-CARD':'STOCK-BAL'} />
           <p className="text-xs text-slate-500">
             รับของตามใบสั่งซื้อ (GR), ตรวจสอบสต๊อคคงเหลือ, จุดสั่งซื้อ, บัตรคุมสต๊อค และทะเบียน Serial Number พร้อมประกัน
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          <AccountingPrintCenter currentUser={currentUser} initial={tab==='deliveries'?'SERIAL':tab==='serials'?'STOCK-SN':tab==='receipts'?'QC':tab==='movements'?'STOCK-CARD':'STOCK-BAL'} />
           {canExport && (
             <button
               type="button"

@@ -10,6 +10,8 @@ import {
   FileStack,
   Menu,
   X,
+  Sun,
+  Moon,
   CheckCircle2,
   AlertCircle,
   PanelLeftClose,
@@ -341,6 +343,26 @@ export default function App() {
     () => typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1100
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ppit_theme');
+      const isDark = saved === 'dark';
+      if (typeof document !== 'undefined') document.documentElement.classList.toggle('dark', isDark);
+      return isDark;
+    } catch {
+      return false;
+    }
+  });
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('ppit_theme', next ? 'dark' : 'light');
+      } catch {}
+      if (typeof document !== 'undefined') document.documentElement.classList.toggle('dark', next);
+      return next;
+    });
+  };
   const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [openGroupKey, setOpenGroupKey] = useState(() =>
     findGroupKeyForPage(getWorkspaceMode(initialPage), initialPage)
@@ -1594,6 +1616,15 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              title={darkMode ? 'สลับเป็นโหมดสว่าง (Light Mode)' : 'สลับเป็นโหมดมืดถนอมสายตา (Dark Mode)'}
+              aria-label={darkMode ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+              className="p-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-indigo-700 hover:bg-white transition cursor-pointer"
+            >
+              {darkMode ? <Sun className="w-4 h-4 text-amber-500" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+            </button>
             <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold" role="group" aria-label="เปลี่ยนภาษา / Language">
               <button
                 type="button"

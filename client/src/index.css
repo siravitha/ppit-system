@@ -333,3 +333,59 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Dark Mode (Enterprise Night Mode) — Print remains pure light */
+html.dark body,
+html.dark .app-shell-hd {
+  background-color: #0b1120;
+  color: #e2e8f0;
+}
+html.dark header.sticky {
+  background-color: rgba(15, 23, 42, 0.9);
+  border-color: #1e293b;
+}
+html.dark .bg-white {
+  background-color: #111827 !important;
+  color: #e2e8f0;
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/95 {
+  background-color: #1e293b !important;
+}
+html.dark .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-100 {
+  border-color: #334155 !important;
+}
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+@media print {
+  html.dark body,
+  html.dark .bg-white {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

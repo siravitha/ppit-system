@@ -1,5 +1,21 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 16:58 เวลาไทย · แบ่งหน้าพิมพ์ใบสำคัญ A4 (`JV/PJ/SJ/PV/RV`) ให้ครบหัว-โครงตาราง-ท้ายทุกหน้า (`20261222-r22`)
+
+- **งานที่เสร็จ**:
+  - **Multi-page JV Voucher Print ([PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: ปรับพิมพ์ใบสำคัญสมุดรายวันทั้ง 5 เล่มให้แบ่งหน้าอัตโนมัติ (~22 หน่วยบรรทัด/หน้า) โดยทุกหน้าแสดง **หัวเอกสาร + เลขหน้า `หน้า / Page X / Y`**, **โครงตารางเต็มหน้า (`jv-table-wrap` + `tr.filler`)**, แถว `มีต่อหน้าถัดไป` (หน้าแรกๆ) / `รวมทั้งสิ้น/Grand total` (หน้าสุดท้าย), และ **หมายเหตุ + กล่องลายเซ็น 3 ช่อง** พร้อมล็อก `.page-wrap { height: 274mm }` + `@page { margin: 9mm 10mm }` ไม่ให้กล่องลายเซ็นล้นเดี่ยวไปหน้าถัดไป
+  - **Build & Test (`20261222-r22`)**: `vite build` (`4.56s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` (หลังเคลียร์พื้นที่ `/` ว่าง `10G`) ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9616.54ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r22`
+
+## 2026-12-22 16:48 เวลาไทย · ยกระดับ UI/UX ทั้งโครงการ: Dark Mode (Print-safe), แก้ตำแหน่งปุ่ม Header และ Workflow Steppers (`20261222-r21`)
+
+- **งานที่เสร็จ**:
+  - **Dark Mode (Print-safe) ([index.css](../client/src/index.css), [App.jsx](../client/src/App.jsx))**: เพิ่ม Theme Tokens สำหรับ `.dark` พร้อม `@media print` บังคับพื้นขาวตัวอักษรดำ และเพิ่มปุ่มสลับธีม `Sun/Moon` (เก็บค่า `ppit_theme` ใน `localStorage`) ข้างปุ่มสลับภาษาใน Topbar
+  - **Header Alignment Fix ([SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [SaleOrdersPage.jsx](../ppit-sale/client/pages/SaleOrdersPage.jsx), [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx), [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx))**: ย้ายปุ่ม `<AccountingPrintCenter />` ออกจากหัวข้อหน้าไปอยู่ในแถบ Action ด้านขวาให้เป็นระเบียบตรงกันทุกหน้า
+  - **Workflow Steppers ([PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))**: เพิ่มแถบ Workflow Stepper แบบคลิกสลับหน้าได้ทันที (`PR → PO → WO → GR → EXP → PV` สำหรับจัดซื้อ และ `QT → SO → DO → IV → BL → TX → RC` สำหรับเอกสารขาย)
+  - **Build & Test (`20261222-r21`)**: `vite build` (`4.91s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9716.55ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r21`
+
 ## 2026-12-22 16:15 เวลาไทย · จัดเรียงปุ่มกด, กลุ่มตัวกรองวันที่, และ `type="button"` / `cursor-pointer` ในหน้าบัญชีและระบบพิมพ์ (`20261222-r20`)
 
 - **งานที่เสร็จ**:

@@ -392,9 +392,43 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       const jTitle = JV_TITLES[jt] || JV_TITLES.JV;
       const dParts = String(docDate || '').split('-');
       const ceDateStr = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : formatThaiDate(docDate);
-      const jvRowsHtml = items
-        .map(
-          (it) => `
+      const companyTaxId = settings.company_tax_id || '';
+      const contactName = detail?.contact_name || '';
+      const contactBranch = detail?.contact_branch || '';
+      const contactTaxId = detail?.contact_tax_id || '';
+      const refNo = detail?.reference_no || detail?.contract_no || '';
+
+      // Paginate JV items so each A4 page keeps Header + Full Table Frame + Remark + Signatures
+      const MAX_UNITS_PER_PAGE = 22;
+      const pages = [];
+      let curPage = [];
+      let curUnits = 0;
+      for (const it of items) {
+        const descLen = String(it.description || '').trim().length;
+        const nameLen = String(it.account_name || it.account_code || '').trim().length;
+        const itemUnits =
+          Math.max(1, Math.ceil(nameLen / 48)) +
+          (descLen > 0 ? Math.max(1, Math.ceil(descLen / 55)) : 0);
+        if (curPage.length > 0 && curUnits + itemUnits > MAX_UNITS_PER_PAGE) {
+          pages.push(curPage);
+          curPage = [];
+          curUnits = 0;
+        }
+        curPage.push(it);
+        curUnits += itemUnits;
+      }
+      if (curPage.length > 0 || pages.length === 0) {
+        pages.push(curPage);
+      }
+      const totalPages = pages.length;
+
+      const pagesHtml = pages
+        .map((pageItems, pIdx) => {
+          const pageNo = pIdx + 1;
+          const isLastPage = pageNo === totalPages;
+          const rowsHtml = pageItems
+            .map(
+              (it) => `
           <tr>
             <td style="font-family:ui-monospace,monospace;">${esc(it.account_code)}</td>
             <td>
@@ -404,55 +438,34 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
             <td class="tr num">${Number(it.debit) > 0 ? formatCurrency(it.debit) : ''}</td>
             <td class="tr num">${Number(it.credit) > 0 ? formatCurrency(it.credit) : ''}</td>
           </tr>`
-        )
-        .join('');
-      const companyTaxId = settings.company_tax_id || '';
-      const contactName = detail?.contact_name || '';
-      const contactBranch = detail?.contact_branch || '';
-      const contactTaxId = detail?.contact_tax_id || '';
-      const refNo = detail?.reference_no || detail?.contract_no || '';
+            )
+            .join('');
 
-      return `<!doctype html>
-<html lang="th">
-<head>
-  <meta charset="utf-8" />
-  <title>${esc(jTitle.th)} - ${esc(docNo)}</title>
-  <style>
-    @page { size: ${paper} portrait; margin: 12mm; }
-    * { box-sizing: border-box; }
-    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
-    .page-wrap { min-height: 266mm; display: flex; flex-direction: column; }
-    .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.15; }
-    .jv-title-en { font-size: 13px; color: #0284c7; margin-bottom: 8px; }
-    .top-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
-    .meta-tbl { border-collapse: collapse; font-size: 11.5px; min-width: 240px; }
-    .meta-tbl td { border: none; padding: 2px 4px; }
-    .meta-lbl { color: #0284c7; width: 115px; }
-    .contact-box { margin-bottom: 12px; font-size: 11.5px; line-height: 1.45; }
-    .desc-line { margin-bottom: 6px; font-size: 11.5px; }
-    .jv-table-wrap { flex: 1; display: flex; flex-direction: column; border: 1px solid #334155; }
-    .jv-table { width: 100%; border-collapse: collapse; flex: 1; }
-    .jv-table thead th { background: #0ea5e9; color: #ffffff; border: 1px solid #0284c7; padding: 6px 8px; font-size: 11.5px; font-weight: 700; text-align: left; }
-    .jv-table thead th.tr { text-align: right; }
-    .jv-table tbody td { border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; border-top: none; border-bottom: none; padding: 4px 8px; vertical-align: top; font-size: 11.5px; }
-    .jv-table tbody tr.filler td { height: 100%; }
-    .jv-table tfoot td { border-top: 1px solid #334155; border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; padding: 6px 8px; font-weight: 700; font-size: 11.5px; background: #ffffff; }
-    .tr { text-align: right; }
-    .num { font-family: ui-monospace, monospace; }
-    .remark-box { border: 1px solid #334155; border-top: none; padding: 6px 8px; min-height: 44px; font-size: 11.5px; }
-    .sig-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #334155; border-top: none; }
-    .sig-cell { padding: 8px 12px 10px; text-align: center; font-size: 11px; border-right: 1px solid #334155; }
-    .sig-cell:last-child { border-right: none; }
-    .sig-line { margin-top: 38px; border-bottom: 1px solid #475569; width: 85%; margin-left: auto; margin-right: auto; position: relative; }
-    .sig-parens { display: flex; justify-content: space-between; margin-top: 28px; color: #334155; font-size: 12px; padding: 0 12px; }
-  </style>
-</head>
-<body>
+          const tfootRow = isLastPage
+            ? `<tr>
+                <td style="border-right:none;"></td>
+                <td class="tr" style="border-left:none;">รวมทั้งสิ้น/Grand total</td>
+                <td class="tr num">${formatCurrency(detail?.total_debit || 0)}</td>
+                <td class="tr num">${formatCurrency(detail?.total_credit || 0)}</td>
+              </tr>`
+            : `<tr>
+                <td style="border-right:none;"></td>
+                <td class="tr" style="border-left:none;color:#475569;">มีต่อหน้าถัดไป / Continued on next page (หน้า ${pageNo}/${totalPages})</td>
+                <td class="tr num" style="color:#64748b;">-</td>
+                <td class="tr num" style="color:#64748b;">-</td>
+              </tr>`;
+
+          return `
   <div class="page-wrap">
-    <div class="jv-title-th">${esc(jTitle.th)}</div>
-    <div class="jv-title-en">${esc(jTitle.en)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <div class="jv-title-th">${esc(jTitle.th)}</div>
+        <div class="jv-title-en">${esc(jTitle.en)}</div>
+      </div>
+      ${totalPages > 1 ? `<div style="font-size:11px;font-weight:700;color:#0284c7;border:1px solid #bae6fd;background:#f0f9ff;padding:2px 8px;border-radius:4px;">หน้า / Page ${pageNo} / ${totalPages}</div>` : ''}
+    </div>
     <div class="top-grid">
-      <div style="font-size:11.5px;line-height:1.45;max-width:360px;">
+      <div style="font-size:11.5px;line-height:1.4;max-width:360px;">
         <div style="font-weight:700;">${esc(companyName)}</div>
         ${companyAddress ? `<div>${esc(companyAddress)}</div>` : ''}
         ${companyTaxId ? `<div>เลขประจำตัวผู้เสียภาษี/Tax ID: ${esc(companyTaxId)}</div>` : ''}
@@ -485,16 +498,11 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
           </tr>
         </thead>
         <tbody>
-          ${jvRowsHtml}
+          ${rowsHtml}
           <tr class="filler"><td></td><td></td><td></td><td></td></tr>
         </tbody>
         <tfoot>
-          <tr>
-            <td style="border-right:none;"></td>
-            <td class="tr" style="border-left:none;">รวมทั้งสิ้น/Grand total</td>
-            <td class="tr num">${formatCurrency(detail?.total_debit || 0)}</td>
-            <td class="tr num">${formatCurrency(detail?.total_credit || 0)}</td>
-          </tr>
+          ${tfootRow}
         </tfoot>
       </table>
     </div>
@@ -520,7 +528,52 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         <div style="text-align:left;padding-left:10px;">วันที่/Date:</div>
       </div>
     </div>
-  </div>
+  </div>`;
+        })
+        .join('');
+
+      return `<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(jTitle.th)} - ${esc(docNo)}</title>
+  <style>
+    @page { size: ${paper} portrait; margin: 9mm 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+    .page-wrap { height: 274mm; display: flex; flex-direction: column; overflow: hidden; }
+    .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
+    @media screen {
+      body { background: #e2e8f0; padding: 12px; }
+      .page-wrap { width: 210mm; margin: 0 auto 14px; background: #ffffff; padding: 9mm 10mm; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
+    }
+    .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.15; }
+    .jv-title-en { font-size: 13px; color: #0284c7; margin-bottom: 6px; }
+    .top-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+    .meta-tbl { border-collapse: collapse; font-size: 11.5px; min-width: 240px; }
+    .meta-tbl td { border: none; padding: 2px 4px; }
+    .meta-lbl { color: #0284c7; width: 115px; }
+    .contact-box { margin-bottom: 8px; font-size: 11.5px; line-height: 1.4; }
+    .desc-line { margin-bottom: 6px; font-size: 11.5px; }
+    .jv-table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #334155; }
+    .jv-table { width: 100%; border-collapse: collapse; flex: 1; }
+    .jv-table thead th { background: #0ea5e9; color: #ffffff; border: 1px solid #0284c7; padding: 5px 8px; font-size: 11.5px; font-weight: 700; text-align: left; }
+    .jv-table thead th.tr { text-align: right; }
+    .jv-table tbody td { border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; border-top: none; border-bottom: none; padding: 3.5px 8px; vertical-align: top; font-size: 11.5px; }
+    .jv-table tbody tr.filler td { height: 100%; }
+    .jv-table tfoot td { border-top: 1px solid #334155; border-left: 1px solid #94a3b8; border-right: 1px solid #94a3b8; padding: 5px 8px; font-weight: 700; font-size: 11.5px; background: #ffffff; }
+    .tr { text-align: right; }
+    .num { font-family: ui-monospace, monospace; }
+    .remark-box { border: 1px solid #334155; border-top: none; padding: 5px 8px; min-height: 36px; font-size: 11.5px; flex-shrink: 0; }
+    .sig-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #334155; border-top: none; flex-shrink: 0; }
+    .sig-cell { padding: 6px 12px 8px; text-align: center; font-size: 11px; border-right: 1px solid #334155; }
+    .sig-cell:last-child { border-right: none; }
+    .sig-parens { display: flex; justify-content: space-between; margin-top: 22px; color: #334155; font-size: 12px; padding: 0 12px; }
+  </style>
+</head>
+<body>
+  ${pagesHtml}
+  ${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print();},180);};</script>' : ''}
 </body>
 </html>`;
     }

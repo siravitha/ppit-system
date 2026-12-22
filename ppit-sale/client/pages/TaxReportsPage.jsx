@@ -79,12 +79,12 @@ export default function TaxReportsPage({ defaultTab = '', rdPrep = false, curren
           <p className="text-xs text-slate-500">{rdPrep ? 'เลือกเดือน ตรวจผู้รับเงินและยอดภาษี แล้วดาวน์โหลดไฟล์ตามแบบที่ต้องยื่น' : 'ตรวจยอดภาษีรายเดือนและพิมพ์รายงาน'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AccountingPrintCenter initial={({pp30:'PP30',sales_vat:'VAT-S',purchase_vat:'VAT-P',wht:'WHT-OUT'})[tab]}
-            period={period} currentUser={currentUser} />
           <ThaiMonthInput
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
           />
+          <AccountingPrintCenter initial={({pp30:'PP30',sales_vat:'VAT-S',purchase_vat:'VAT-P',wht:'WHT-OUT'})[tab]}
+            period={period} currentUser={currentUser} />
           {canExport && (
             <>
               <button

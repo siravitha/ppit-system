@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 16:58 เวลาไทย · Cutover รุ่น 20261222-r22
+
+- แพ็กเกจ `20261222-r22` (รวม `r21` + แก้พิมพ์ใบสำคัญสมุดรายวัน 5 เล่มแบบแบ่งหน้า A4 ครบหัว-โครงตาราง-ท้ายทุกหน้า) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r22` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 16:48 เวลาไทย · Cutover รุ่น 20261222-r21
+
+- แพ็กเกจ `20261222-r21` (Dark Mode Print-safe + แก้ตำแหน่งปุ่ม Header `<AccountingPrintCenter />` + Workflow Steppers ในหน้าขายและจัดซื้อ) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r21` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-22 16:15 เวลาไทย · Cutover รุ่น 20261222-r20
 
 - แพ็กเกจ `20261222-r20` (จัดเรียงปุ่มและกลุ่มตัวกรองวันที่ในหน้าบัญชี + ปรับ `type="button"`/`cursor-pointer`/`justify-end` ในระบบพิมพ์ + รวมงาน `r19`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

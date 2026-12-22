@@ -452,7 +452,6 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               ? 'ใบสำคัญจ่าย & หัก ณ ที่จ่าย (Payment Voucher — PV)'
               : 'บิลซื้อ ค่าใช้จ่าย AI OCR & เจ้าหนี้ (EXP / AP / EXP_CN)'}
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial={['PR','PO','WO'].includes(tab)?'RFQ':'PAY-REQ'} />
           <p className="text-xs text-slate-500">
             {tab === 'PR'
               ? 'สร้างใบขอซื้อ/ขอจ้าง ดึงรายการจาก BOQ โครงการ ขออนุมัติ และแปลงเป็น PO/WO ได้ทันที'
@@ -465,8 +464,10 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               : 'บันทึกบิลค่าใช้จ่าย ใบลดหนี้ฝั่งซื้อ (EXP_CN) อ่านบิลด้วย Local AI (DGX) และลงบัญชีคู่'}
           </p>
         </div>
-        {canWrite && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AccountingPrintCenter currentUser={currentUser} initial={['PR','PO','WO'].includes(tab)?'RFQ':'PAY-REQ'} />
+          {canWrite && (
+            <>
             {tab === 'PR' ? (
               <button type="button" onClick={() => setFormModal({ defaultDocType: 'PR' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
                 <Plus className="w-3.5 h-3.5" /> สร้างใบขอซื้อ / ขอจ้าง (PR)
@@ -502,8 +503,38 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 </button>
               </>
             )}
-          </div>
+          </>
         )}
+      </div>
+      </div>
+
+      {/* Purchase Workflow Stepper */}
+      <div className="shrink-0 flex flex-wrap items-center gap-1.5 bg-white rounded-2xl border border-slate-200 px-3 py-2 text-[11px] shadow-2xs overflow-x-auto">
+        <span className="font-semibold text-slate-500 mr-1">ขั้นตอนจัดซื้อ:</span>
+        {[
+          { code: 'PR', label: 'ขอซื้อ (PR)', page: 'sale_pr', active: tab === 'PR' },
+          { code: 'PO', label: 'สั่งซื้อ (PO)', page: 'sale_po', active: tab === 'PO' },
+          { code: 'WO', label: 'จ้างเหมา (WO)', page: 'sale_wo', active: tab === 'WO' },
+          { code: 'GR', label: 'ตรวจรับ (GR)', page: 'sale_gr', active: false },
+          { code: 'EXP', label: 'ตั้งหนี้ (EXP)', page: 'sale_purchases', active: tab === 'EXP' },
+          { code: 'PV', label: 'จ่ายชำระ (PV)', page: 'sale_pv', active: tab === 'PV' }
+        ].map((step, idx, arr) => (
+          <React.Fragment key={step.code}>
+            <button
+              type="button"
+              onClick={() => onNavigate?.(step.page)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                step.active
+                  ? 'bg-emerald-600 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+              }`}
+            >
+              <span className="font-mono">{step.code}</span>
+              <span className="hidden sm:inline">· {step.label.replace(/\s*\([^)]*\)/, '')}</span>
+            </button>
+            {idx < arr.length - 1 && <span className="text-slate-300 font-bold">→</span>}
+          </React.Fragment>
+        ))}
       </div>
 
       {/* 4 KPI Strip */}

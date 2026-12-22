@@ -1,5 +1,17 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r22) · แบ่งหน้าพิมพ์ใบสำคัญสมุดรายวัน 5 เล่ม A4 ให้ครบหัว-โครงตาราง-ท้ายทุกหน้า
+
+- **Multi-page JV Voucher Print**: ปรับ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) ให้แบ่งหน้าใบสำคัญ (`JV/PJ/SJ/PV/RV`) เมื่อรายการล้น โดยคง **หัวเอกสาร + เลขหน้า `X/Y`**, **โครงตารางเต็มกรอบ**, **ท้าย (`หมายเหตุ + ลายเซ็น 3 ช่อง`)** ครบทุกหน้า และกันกล่องลายเซ็นล้นเดี่ยวไปหน้า 2
+- **Verification (`20261222-r22`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r21) · ยกระดับ UI/UX ทั้งโครงการ: Dark Mode (Print-safe), แก้ตำแหน่งปุ่ม Header และ Workflow Steppers
+
+- **Dark Mode (Print-safe)**: เพิ่ม `.dark` CSS Tokens พร้อม `@media print` reset ใน [index.css](../client/src/index.css) และปุ่มสลับธีม `Sun/Moon` ใน [App.jsx](../client/src/App.jsx)
+- **Header Alignment**: ย้าย `<AccountingPrintCenter />` ไปอยู่แถบ Action ด้านขวาใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [SaleOrdersPage.jsx](../ppit-sale/client/pages/SaleOrdersPage.jsx), [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx) และจัดลำดับใน [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx)
+- **Workflow Steppers**: เพิ่มแถบ Workflow Stepper สำหรับจัดซื้อ (`PR → PO → WO → GR → EXP → PV`) ใน [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx) และเอกสารขาย (`QT → SO → DO → IV → BL → TX → RC`) ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)
+- **Verification (`20261222-r21`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r20) · จัดเรียงปุ่มกด, กลุ่มตัวกรองวันที่ และความเรียบร้อยของปุ่มในหน้าบัญชีและระบบพิมพ์
 
 - **Button Grouping & Ordering**: จัดลำดับกลุ่มตัวกรองวันที่และปุ่ม Secondary → Primary ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)

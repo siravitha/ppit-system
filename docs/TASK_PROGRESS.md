@@ -1,5 +1,19 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 16:58 เวลาไทย · แบ่งหน้าพิมพ์ใบสำคัญ A4 (`JV/PJ/SJ/PV/RV`) ให้ครบหัว-โครงตาราง-ท้ายทุกหน้า (`20261222-r22`)
+
+- [x] เพิ่ม Multi-page pagination พร้อมหัวเอกสาร, เลขหน้า `X/Y`, โครงตารางเต็มหน้า และท้าย (`หมายเหตุ + ลายเซ็น`) ทุกหน้าใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r22`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r22`
+
+## 2026-12-22 16:48 เวลาไทย · ยกระดับ UI/UX ทั้งโครงการ: Dark Mode, Header Alignment และ Workflow Steppers (`20261222-r21`)
+
+- [x] เพิ่ม Dark Mode CSS tokens (`.dark`) + `@media print` reset ใน [index.css](../client/src/index.css) และปุ่ม `Sun/Moon` ใน [App.jsx](../client/src/App.jsx)
+- [x] ย้าย `<AccountingPrintCenter />` ไปอยู่แถบ Action ด้านขวาใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx), [SaleOrdersPage.jsx](../ppit-sale/client/pages/SaleOrdersPage.jsx), [InventoryPage.jsx](../ppit-sale/client/pages/InventoryPage.jsx) และ [TaxReportsPage.jsx](../ppit-sale/client/pages/TaxReportsPage.jsx)
+- [x] เพิ่ม Workflow Stepper (`PR → PO → WO → GR → EXP → PV` และ `QT → SO → DO → IV → BL → TX → RC`) ใน [PurchasePage.jsx](../ppit-sale/client/pages/PurchasePage.jsx) และ [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r21`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r21`
+
 ## 2026-12-22 16:15 เวลาไทย · จัดเรียงปุ่มกดและตำแหน่งการจัดวางในหน้าบัญชีและระบบพิมพ์ (`20261222-r20`)
 
 - [x] จัดลำดับ `[ช่วงวันที่] → [ปุ่ม Secondary] → [ปุ่ม Primary]` ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)

@@ -511,11 +511,11 @@ export default function SaleDocumentsPage({
             <HeaderIcon className="w-5 h-5 text-emerald-600" />
             {cfg.title}
           </h1>
-          <AccountingPrintCenter currentUser={currentUser} initial={section==='quotations'?'BOQ':'COLLECTION'} />
           <p className="text-xs text-slate-500">{cfg.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <AccountingPrintCenter currentUser={currentUser} initial={section==='quotations'?'BOQ':'COLLECTION'} />
           {canExport && (
             <button type="button" onClick={handleExportExcel} className="btn-secondary">
               <Download className="w-3.5 h-3.5 text-emerald-600" />
