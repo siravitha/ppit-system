@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 · ระบบพิมพ์ Production ใช้ 20261222-r15 แล้ว
+
+แพ็กเกจ 20261222-r15 จาก 7e86bcd ติดตั้งที่ /opt/ppit/releases/20261222-r15/ppit-release บน VM ตรวจ SHA-256 ผ่าน Vite และ Next build ผ่าน install-release.cjs --test 36/36 ตรวจ bash -n cutover.sh ผ่าน สลับ r14 เป็น r15 แล้ว บริการ active ทั้งสองตัว
+
 ## 2026-12-22 · ระบบพิมพ์ P6
 
 ปรับ accountingReports ให้ใช้ excelRows ร่วมกับ tests/accountingPrint.test.js เพิ่ม printBrowser.js และ printPreview.jsx ตรวจ PDF 118 รหัสและ XLSX 99 แบบ ปรับ tests/run-isolated.js เฉพาะการทดสอบพิมพ์หลังพบ 429 ทดสอบซ้ำฐานรวม 35/35 ฐานแยก 36/36 พร้อม Chrome และ Vite build ผ่าน ดู SALE_PRINT_AUDIT.md
