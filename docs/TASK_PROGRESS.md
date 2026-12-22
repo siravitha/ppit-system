@@ -1,5 +1,26 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 11:39 เวลาไทย · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` (`20261222-r7`)
+
+- [x] ประกาศ `centralEvent` (`SALE_PARTNERS` / `PARTNERS`) ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r7`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r7`
+
+## 2026-12-22 11:36 เวลาไทย · แยกฐานข้อมูลคู่ค้า PPIT Sale (`ppit-sale.db`) อิสระ ห้ามนำเข้าจาก PPIT Doc / PPIT e-GP (`20261222-r6`)
+
+- [x] ลบปุ่ม `ดึงจาก PPIT Doc` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) และปิด `POST /api/sale/partners/copy-from-doc` ด้วย `403` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- [x] ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้เรียกเฉพาะ `/api/sale/partners/:id`
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r6`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r6`
+
+## 2026-12-22 11:32 เวลาไทย · ทบทวนระบบคู่ค้า PPIT Sale ทั้งโครงการ (`20261222-r5`)
+
+- [x] ส่ง `apiBase` ตาม `workspaceMode` ให้ `PartnersPage` ใน [App.jsx](../client/src/App.jsx)
+- [x] เพิ่มปุ่ม **"ดึงจาก PPIT Doc"** ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) เมื่ออยู่ในโหมด PPIT Sale
+- [x] แก้ไข `LEFT JOIN sale_partners` ใน [productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js) (`product_vendors`) และ [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js) (`payment_vouchers`)
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r5`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r5`
+
 ## 2026-12-22 11:20 เวลาไทย · ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount และปรับป้ายกำกับ Sale (`20261222-r4`)
 
 - [x] ตั้ง `is_active = 0` ให้แถว `sale_partners` ที่เป็นเลขเอกสาร (`JV...`) ใน [db.js](../server/db.js) และกันการนำเข้าซ้ำใน [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js)

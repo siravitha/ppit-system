@@ -1402,8 +1402,9 @@ function registerPurchaseTaxRoutes(app) {
   function buildPaymentVoucherDetail(pvId) {
     const pv = db
       .prepare(
-        `SELECT pv.*, p.partner_code, ba.bank_name, ba.account_no, u.full_name AS created_by_name
+        `SELECT pv.*, COALESCE(sp.partner_code, p.partner_code) AS partner_code, ba.bank_name, ba.account_no, u.full_name AS created_by_name
          FROM payment_vouchers pv
+         LEFT JOIN sale_partners sp ON pv.sale_partner_id = sp.id
          LEFT JOIN partners p ON pv.partner_id = p.id
          LEFT JOIN bank_accounts ba ON pv.bank_account_id = ba.id
          LEFT JOIN users u ON pv.created_by = u.id
@@ -1438,9 +1439,10 @@ function registerPurchaseTaxRoutes(app) {
     }
     const rows = db
       .prepare(
-        `SELECT pv.*, p.partner_code, ba.bank_name, u.full_name AS created_by_name,
+        `SELECT pv.*, COALESCE(sp.partner_code, p.partner_code) AS partner_code, ba.bank_name, u.full_name AS created_by_name,
                 (SELECT COUNT(*) FROM payment_voucher_allocations a WHERE a.pv_id = pv.id) AS bill_count
          FROM payment_vouchers pv
+         LEFT JOIN sale_partners sp ON pv.sale_partner_id = sp.id
          LEFT JOIN partners p ON pv.partner_id = p.id
          LEFT JOIN bank_accounts ba ON pv.bank_account_id = ba.id
          LEFT JOIN users u ON pv.created_by = u.id

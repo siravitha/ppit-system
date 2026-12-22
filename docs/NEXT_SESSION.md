@@ -1,5 +1,20 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-22 11:39 เวลาไทย · Cutover รุ่น 20261222-r7
+
+- แพ็กเกจ `20261222-r7` (แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` + รวมการแยกฐานข้อมูลคู่ค้า PPIT Sale `20261222-r6`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r7` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 11:36 เวลาไทย · Cutover รุ่น 20261222-r6
+
+- แพ็กเกจ `20261222-r6` (ฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale แยกอิสระบน `ppit-sale.db` และปิดการนำเข้าจาก PPIT Doc / PPIT e-GP) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r6` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-22 11:32 เวลาไทย · Cutover รุ่น 20261222-r5
+
+- แพ็กเกจ `20261222-r5` (ทบทวนระบบคู่ค้า PPIT Sale ทั้งโครงการ: `PartnersPage` โหมด Sale ใช้ `/api/sale/partners`, ปุ่ม "ดึงจาก PPIT Doc", และ `sale_partners` joins ใน `product_vendors`/`payment_vouchers`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r5` (หลัง cutover กด `Ctrl+Shift+R`; จากนั้นเข้าเมนู `ฐานข้อมูลคู่ค้า & ลูกค้า` ใน PPIT Sale แล้วกด **"ดึงจาก PPIT Doc"** หากต้องการคัดลอก `GOV-...` จาก PPIT Doc เข้า `ppit-sale.db`)
+
 ## 2026-12-22 11:20 เวลาไทย · Cutover รุ่น 20261222-r4
 
 - แพ็กเกจ `20261222-r4` (ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount ใน `sale_partners`, ขยาย `PartnerPicker` เป็น 80 รายการ และแก้ป้ายกำกับ `ระบบกลาง` -> `ฐานข้อมูลคู่ค้า Sale`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

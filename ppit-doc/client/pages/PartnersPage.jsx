@@ -132,6 +132,7 @@ const EMPTY_FORM = {
 
 export default function PartnersPage({ currentUser, notify, apiBase = '/api/partners' }) {
   const isSalePartners = apiBase === '/api/sale/partners';
+  const centralEvent = isSalePartners ? 'SALE_PARTNERS' : 'PARTNERS';
   const isAdmin = currentUser?.role === 'admin';
   const canWrite = isSalePartners
     ? hasPerm(currentUser, 'can_write_sale') || hasPerm(currentUser, 'can_write_docs')

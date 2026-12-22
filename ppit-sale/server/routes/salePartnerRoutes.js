@@ -479,41 +479,10 @@ function registerSalePartnerRoutes(app) {
     }
   });
 
-  app.post('/api/sale/partners/copy-from-doc', ...requireSalePartnersWrite, (req, res) => {
-    let copied = 0;
-    let skipped = 0;
-    withImmediateTx(() => {
-      const docPartners = db.prepare(`SELECT * FROM partners ORDER BY id ASC`).all();
-      const existingNames = new Set(
-        db.prepare(`SELECT LOWER(TRIM(name)) AS n FROM sale_partners`).all().map((r) => r.n)
-      );
-      const insert = db.prepare(
-        `INSERT INTO sale_partners (
-           partner_code, sector, org_type, partner_role, name, short_name,
-           tax_id, branch_code, dept_code, address, province, phone, email, website,
-           credit_days, notes, is_active, created_by
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      );
-      for (const p of docPartners) {
-        const key = String(p.name || '').trim().toLowerCase();
-        if (!key || existingNames.has(key)) {
-          skipped++;
-          continue;
-        }
-        const code = generateNextSalePartnerCode(p.sector === 'government' ? 'government' : 'private');
-        insert.run(
-          code, p.sector || 'private', p.org_type || '', p.partner_role || 'both',
-          p.name, p.short_name || '', p.tax_id || '', p.branch_code || 'สำนักงานใหญ่',
-          p.dept_code || '', p.address || '', p.province || '', p.phone || '',
-          p.email || '', p.website || '', p.credit_days || 30, p.notes || '',
-          p.is_active ?? 1, req.user?.id || null
-        );
-        existingNames.add(key);
-        copied++;
-      }
+  app.post('/api/sale/partners/copy-from-doc', ...requireSalePartnersWrite, (_req, res) => {
+    res.status(403).json({
+      error: 'ฐานข้อมูลคู่ค้าและลูกค้าใน PPIT Sale เป็นแกนหลักแยกอิสระ (ppit-sale.db) ห้ามนำเข้าจาก PPIT Doc หรือ PPIT e-GP'
     });
-    logActivity(req.user, 'IMPORT', 'sale_partners', null, `คัดลอกคู่ค้าจาก PPIT Doc เข้า PPIT Sale: เพิ่ม ${copied} ราย (ซ้ำข้าม ${skipped} ราย)`, req);
-    res.json({ ok: true, inserted: copied, copied, skipped, message: `คัดลอกคู่ค้าจาก PPIT Doc สำเร็จ ${copied} ราย (ซ้ำข้าม ${skipped} ราย)` });
   });
 
   app.post('/api/sale/partners/bulk-delete', ...requireDelete, (req, res) => {

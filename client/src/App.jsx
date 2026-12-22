@@ -2016,7 +2016,7 @@ export default function App() {
               <PartnersPage
                 currentUser={user}
                 notify={notify}
-
+                apiBase={workspaceMode === 'sale' ? '/api/sale/partners' : '/api/partners'}
                 onOpenContract={handleOpenContractFromAlert}
               />
             )}

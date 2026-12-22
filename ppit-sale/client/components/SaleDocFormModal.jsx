@@ -262,13 +262,12 @@ export default function SaleDocFormModal({
     };
   }, [form.contract_id]);
 
-  // If draft came with sale_partner_id or partner_id but empty address/tax_id, hydrate from partner API
+  // If draft came with sale_partner_id but empty address/tax_id, hydrate from PPIT Sale partner API
   useEffect(() => {
-    const pid = form.sale_partner_id || form.partner_id;
+    const pid = form.sale_partner_id;
     if (isEdit || !pid || (form.customer_address && form.customer_tax_id)) return undefined;
     let active = true;
-    const ep = form.sale_partner_id ? `/api/sale/partners/${form.sale_partner_id}` : `/api/partners/${form.partner_id}`;
-    apiRequest(ep)
+    apiRequest(`/api/sale/partners/${pid}`)
       .then((res) => {
         const p = res?.data || res?.partner;
         if (!active || !p) return;

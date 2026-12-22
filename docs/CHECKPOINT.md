@@ -1,5 +1,30 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 11:39 เวลาไทย · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx` (`20261222-r7`)
+
+- **งานที่เสร็จ**:
+  - **แก้ไข ReferenceError ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: ประกาศ `const centralEvent = isSalePartners ? 'SALE_PARTNERS' : 'PARTNERS';` เพื่อให้การแจ้งอัปเดตข้อมูลกลางหลังบันทึก/ลบ/ซิงก์คู่ค้าทำงานได้ทั้งโหมด `PPIT Doc` และ `PPIT Sale`
+  - **Build & Test (`20261222-r7`)**: `vite build` (`4.92s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8243`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r7`
+
+## 2026-12-22 11:36 เวลาไทย · แยกฐานข้อมูลคู่ค้า & ลูกค้า PPIT Sale (`ppit-sale.db`) เป็นแกนหลักอิสระ ห้ามนำเข้าจาก PPIT Doc / PPIT e-GP (`20261222-r6`)
+
+- **งานที่เสร็จ**:
+  - **นำปุ่มนำเข้าจาก PPIT Doc ออก ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: ลบปุ่ม `ดึงจาก PPIT Doc` ออกจากหน้าทะเบียนคู่ค้าในโหมด PPIT Sale
+  - **ปิด Endpoint `copy-from-doc` ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js))**: ปรับ `POST /api/sale/partners/copy-from-doc` ให้ตอบ `403` ห้ามนำเข้าคู่ค้าจาก `PPIT Doc` หรือ `PPIT e-GP` เข้าสู่ `ppit-sale.db`
+  - **Sale Form Hydration ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**: ปรับการโหลดรายละเอียดคู่ค้าบนฟอร์มเอกสารขายให้เรียกเฉพาะ `/api/sale/partners/${form.sale_partner_id}` (ไม่ตกกลับไปเรียก `/api/partners/`)
+  - **Build & Test (`20261222-r6`)**: `node --check`, `vite build` (`4.49s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8188`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r6`
+
+## 2026-12-22 11:32 เวลาไทย · ทบทวนระบบคู่ค้า PPIT Sale ทั้งโครงการ: เชื่อม `PartnersPage` โหมด Sale เข้า `ppit-sale.db` + ปุ่มดึงจาก PPIT Doc (`20261222-r5`)
+
+- **งานที่เสร็จ**:
+  - **แยกหน้าทะเบียนคู่ค้าในโหมด Sale ([App.jsx](../client/src/App.jsx))**: ส่ง `apiBase={workspaceMode === 'sale' ? '/api/sale/partners' : '/api/partners'}` ให้ `<PartnersPage />` เพื่อให้หน้า `ฐานข้อมูลคู่ค้า & ลูกค้า` ใน PPIT Sale ดึงข้อมูลจาก `ppit-sale.db` (`/api/sale/partners`) ตรงกับฟอร์มเอกสาร `QT / EXP / PO`
+  - **ปุ่มนำเข้าคู่ค้า ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: เพิ่มปุ่ม **"ดึงจาก PPIT Doc"** (`POST /api/sale/partners/copy-from-doc`) ในแถบเครื่องมือเมื่อเปิดในโหมด PPIT Sale เพื่อให้คัดลอกคู่ค้า/ลูกค้าจาก `ppit-doc.db` เข้า `ppit-sale.db` ได้ทันที
+  - **SQL Joins ส่วนที่เหลือ ([productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js), [purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js))**: ปรับ `product_vendors` และ `payment_vouchers` ให้ `LEFT JOIN sale_partners` (`COALESCE` กับ `partners`) เพื่อไม่ให้รายชื่อผู้ขายในสินค้าและใบสำคัญจ่าย (PV) หาย
+  - **Build & Test (`20261222-r5`)**: `node --check`, `vite build` (`4.65s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 8053`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r5`
+
 ## 2026-12-22 11:20 เวลาไทย · ปิดรายการคู่ค้าขยะ `JV...` จากการนำเข้า FlowAccount และปรับป้ายกำกับฐานข้อมูล Sale (`20261222-r4`)
 
 - **งานที่เสร็จ**:

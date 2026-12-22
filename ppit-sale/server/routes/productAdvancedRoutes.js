@@ -515,9 +515,13 @@ function registerProductAdvancedRoutes(app) {
 
     const vendors = db
       .prepare(
-        `SELECT pv.*, p.partner_code, p.name AS vendor_name, p.phone AS vendor_phone
+        `SELECT pv.*,
+                COALESCE(sp.partner_code, p.partner_code) AS partner_code,
+                COALESCE(sp.name, p.name) AS vendor_name,
+                COALESCE(sp.phone, p.phone) AS vendor_phone
          FROM product_vendors pv
-         JOIN partners p ON pv.partner_id = p.id
+         LEFT JOIN sale_partners sp ON pv.partner_id = sp.id
+         LEFT JOIN partners p ON pv.partner_id = p.id
          WHERE pv.product_id = ?
          ORDER BY pv.is_preferred DESC, pv.cost_price ASC, pv.id ASC`
       )

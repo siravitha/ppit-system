@@ -1,5 +1,23 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r7) · แก้ไข `centralEvent is not defined` ใน `PartnersPage.jsx`
+
+- **PartnersPage Fix**: ประกาศ `const centralEvent = isSalePartners ? 'SALE_PARTNERS' : 'PARTNERS';` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) เพื่อแก้ `centralEvent is not defined` เมื่อบันทึก/ลบ/ซิงก์คู่ค้า
+- **Verification (`20261222-r7`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r6) · ยืนยันฐานข้อมูลคู่ค้า PPIT Sale (`ppit-sale.db`) เป็นแกนหลักอิสระ ห้ามนำเข้าจาก PPIT Doc / PPIT e-GP
+
+- **Remove Cross-DB Partner Import**: ลบปุ่ม `ดึงจาก PPIT Doc` ออกจาก [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) และปิด `POST /api/sale/partners/copy-from-doc` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) ด้วย `403`
+- **Strict Sale Hydration**: ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้เรียกเฉพาะ `/api/sale/partners/:id` โดยไม่เรียก `/api/partners/:id`
+- **Verification (`20261222-r6`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-22 (20261222-r5) · ทบทวนระบบคู่ค้า PPIT Sale ทั้งโครงการ: เชื่อม `PartnersPage` โหมด Sale + ปุ่มดึงจาก PPIT Doc
+
+- **Sale Partners Page Routing**: ส่ง `apiBase={workspaceMode === 'sale' ? '/api/sale/partners' : '/api/partners'}` ใน [App.jsx](../client/src/App.jsx) ให้ `PartnersPage` ในโหมด Sale ใช้ `ppit-sale.db` ตรงกับทุกฟอร์ม
+- **Copy From Doc UI**: เพิ่มปุ่ม **"ดึงจาก PPIT Doc"** (`POST /api/sale/partners/copy-from-doc`) ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx) สำหรับโหมด PPIT Sale
+- **Backend Joins**: ปรับ `product_vendors` ([productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js)) และ `payment_vouchers` ([purchaseTaxRoutes.js](../ppit-sale/server/routes/purchaseTaxRoutes.js)) ให้ Join `sale_partners` ร่วมกับ `partners`
+- **Verification (`20261222-r5`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r4) · ปิดรายการคู่ค้าขยะ `JV...` จาก FlowAccount และปรับป้ายกำกับฐานข้อมูล Sale
 
 - **Cleanup & Import Guard**: ปรับ [db.js](../server/db.js) ตั้ง `is_active = 0` ให้ `sale_partners` ที่ชื่อเป็นเลขเอกสาร/ใบสำคัญ (`JV...`) และปรับ [flowaccountImportRoutes.js](../ppit-sale/server/routes/flowaccountImportRoutes.js) ไม่ให้สร้างเลขเอกสารเป็นคู่ค้าอีก
