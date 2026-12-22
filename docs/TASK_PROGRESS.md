@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ + ปุ่มจัดรูปสเปคที่วาง (`20261222-r25`)
+
+- [x] เพิ่ม `white-space: pre-wrap;` และนับบรรทัดจริงจาก `\n` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- [x] เพิ่มปุ่ม `จัดรูปสเปคที่วาง` ใน [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261222-r25`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261222-r25`
+
 ## 2026-12-22 17:15 เวลาไทย · ขยายแนวคิดแบ่งหน้าพิมพ์ A4/A5 ครบหัว-โครงตาราง-ท้ายทุกหน้า ไปยังทุกแบบพิมพ์และรายงาน (`20261222-r24`)
 
 - [x] ปรับ [AccountingPaper.jsx](../ppit-sale/client/components/AccountingPaper.jsx) ให้ครบหัว-โครงตาราง-ลายเซ็น-ท้ายหน้าทุกหน้า (`@page 9mm 10mm`)

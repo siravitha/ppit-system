@@ -546,6 +546,40 @@ export default function ProductsPage({ currentUser, notify }) {
     }
   }
 
+  function handleCleanFormatSpec() {
+    const raw = String(form.description || '').trim();
+    if (!raw) {
+      notify('กรุณาวางข้อความสเปคในช่องรายละเอียดก่อนกดจัดรูป', 'error');
+      return;
+    }
+    // Insert line breaks before common distributor spec labels if pasted as a single paragraph
+    const labels = [
+      'Processor', 'CPU', 'Chipset', 'Graphics', 'Main Memory', 'Memory Slot', 'Memory',
+      'Storage Slot', 'Storage', 'Optical Disk Drive', 'CardReader', 'Card Reader',
+      'Audio Jack', 'Audio', 'Network', 'Wireless', 'Bluetooth', 'Power Supply', 'PSU',
+      'Operating System', 'OS', 'AI Engine', 'Front I/O Ports', 'Rear I/O Ports', 'Ports', 'Port',
+      'Expansion Slots', 'Keyboard', 'Mouse', 'Package Dimension', 'Dimension',
+      'Net Weight', 'Gross Weight', 'Volume', 'Warranty', 'การรับประกัน'
+    ];
+    let normalized = raw.replace(/\r\n/g, '\n');
+    const labelRegex = new RegExp(`(?<!^|\\n)\\s+(?=(?:${labels.map(l => l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:\\s*[:\\-]|\\s+[A-Za-z0-9]))`, 'g');
+    normalized = normalized.replace(labelRegex, '\n');
+
+    const skipNoise = /^(?:Package Dimension|Gross Weight|Net Weight|Volume\s*\(|CardReader\s+None|Optical Disk Drive\s+None|Chipset\s+N\/A)/i;
+    const lines = normalized
+      .split('\n')
+      .map((l) => l.replace(/^[\s•\-*\d.)]+/, '').trim())
+      .filter((l) => l && !skipNoise.test(l) && !/^(?:None|N\/A|-)$/i.test(l));
+
+    if (!lines.length) {
+      notify('ไม่พบข้อความสเปคที่จัดรูปได้', 'error');
+      return;
+    }
+    const formatted = lines.map((l, idx) => `${idx + 1}. ${l}`).join('\n');
+    setForm((prev) => ({ ...prev, description: formatted }));
+    notify(`จัดรูปสเปค ${lines.length} ข้อเรียบร้อยแล้ว`);
+  }
+
   async function handleAiGenSpec() {
     if (!form.sku?.trim() && !form.part_number?.trim() && !(form.brand?.trim() && form.model?.trim()) && !form.model?.trim()) {
       notify('กรุณากรอก ยี่ห้อ (Brand) + รุ่น (Model) หรือ รหัสสินค้า (SKU) ก่อนกด AI Gen', 'error');
@@ -1437,15 +1471,25 @@ export default function ProductsPage({ currentUser, notify }) {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <label className="block text-xs font-semibold text-slate-700">รายละเอียดสเปก (แสดงในใบเสนอราคา)</label>
-                      <button
-                        type="button"
-                        disabled={aiGenBusy}
-                        onClick={handleAiGenSpec}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 cursor-pointer shadow-xs"
-                      >
-                        <Sparkles className={`w-3.5 h-3.5 ${aiGenBusy ? 'animate-spin' : ''}`} />
-                        {aiGenBusy ? 'กำลังค้นหาเว็บผู้ผลิต & สรุปสเปค...' : 'AI Gen สเปค (7-10 ข้อ + ประกัน)'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handleCleanFormatSpec}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          title="แยกบรรทัดและตัดข้อมูลขนส่ง/None ออกจากสเปคที่วาง"
+                        >
+                          จัดรูปสเปคที่วาง
+                        </button>
+                        <button
+                          type="button"
+                          disabled={aiGenBusy}
+                          onClick={handleAiGenSpec}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 text-white hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 cursor-pointer shadow-xs"
+                        >
+                          <Sparkles className={`w-3.5 h-3.5 ${aiGenBusy ? 'animate-spin' : ''}`} />
+                          {aiGenBusy ? 'กำลังค้นหาเว็บผู้ผลิต & สรุปสเปค...' : 'AI Gen สเปค (7-10 ข้อ + ประกัน)'}
+                        </button>
+                      </div>
                     </div>
                     <textarea
                       rows={7}

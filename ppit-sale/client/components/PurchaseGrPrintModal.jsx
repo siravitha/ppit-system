@@ -268,7 +268,9 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
           const snLine = rawSub ? `<div class="sub">${esc(rawSub)}</div>` : '';
           const nameText = `${it.sku ? `[${it.sku}] ` : ''}${it.item_name || ''}`;
           const nameLines = Math.max(1, Math.ceil(nameText.length / 42));
-          const subLines = rawSub ? Math.max(1, Math.ceil(rawSub.length / 52)) : 0;
+          const subLines = rawSub
+            ? rawSub.split(/\r?\n/).reduce((sum, ln) => sum + Math.max(1, Math.ceil(ln.trim().length / 52)), 0)
+            : 0;
           const trHtml = `
           <tr>
             <td class="tc">${idx + 1}</td>
@@ -779,7 +781,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     .tr { text-align: right; }
     .num { font-family: ui-monospace, monospace; }
     .name { font-weight: 600; }
-    .sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
+    .sub { font-size: 10.5px; color: #475569; margin-top: 2px; white-space: pre-wrap; }
     .sum-wrap { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-shrink: 0; margin-bottom: 6px; }
     .baht-text { flex: 1; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
     .sum-tbl { width: 260px; border-collapse: collapse; }

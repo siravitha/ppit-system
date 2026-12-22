@@ -192,9 +192,12 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     let curMm = 0;
     items.forEach((it, idx) => {
       const nameLen = String((it.sku ? `[${it.sku}] ` : '') + (it.item_name || '')).trim().length;
-      const descLen = String(it.description || '').trim().length;
+      const rawDesc = String(it.description || '').trim();
       const nameLines = Math.max(1, Math.ceil(nameLen / (landscape ? 68 : 42)));
-      const descLines = descLen > 0 ? Math.max(1, Math.ceil(descLen / (landscape ? 76 : 48))) : 0;
+      const descWrapW = landscape ? 76 : 48;
+      const descLines = rawDesc
+        ? rawDesc.split(/\r?\n/).reduce((sum, ln) => sum + Math.max(1, Math.ceil(ln.trim().length / descWrapW)), 0)
+        : 0;
       const itemMm = 2.6 + nameLines * 4.4 + descLines * 3.8;
       if (curItems.length > 0 && curMm + itemMm > MAX_TBODY_MM) {
         itemPages.push(curItems);
@@ -429,7 +432,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .items-table th { background: #f1f5f9; border: 1px solid #94a3b8; padding: 5px 6px; font-size: 11.5px; font-weight: 700; }
     .items-table td { border: 1px solid #cbd5e1; padding: 5px 6px; vertical-align: top; font-size: 12px; }
     .item-name { font-weight: 600; }
-    .item-desc { font-size: 11px; color: #475569; margin-top: 1px; }
+    .item-desc { font-size: 11px; color: #475569; margin-top: 1px; white-space: pre-wrap; }
     .tc { text-align: center; } .tr { text-align: right; } .fw { font-weight: 700; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .mono { font-family: ui-monospace, monospace; }

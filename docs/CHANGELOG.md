@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 (20261222-r25) · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ + ปุ่มจัดรูปสเปคที่วาง
+
+- **Multiline Spec Print**: เพิ่ม `white-space: pre-wrap;` และนับบรรทัดจริงจาก `\n` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- **Clean & Format Spec Button**: เพิ่มปุ่ม `จัดรูปสเปคที่วาง` ใน [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) เพื่อแยกหัวข้อและตัดข้อมูลขนส่ง/None ออกจากสเปคดิบ
+- **Verification (`20261222-r25`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-22 (20261222-r24) · ขยายแนวคิดแบ่งหน้าพิมพ์ครบหัว-โครงตาราง-ท้ายทุกหน้า ไปยังทุกแบบพิมพ์และรายงาน
 
 - **Accounting Forms (118 Forms)**: ปรับ [AccountingPaper.jsx](../ppit-sale/client/components/AccountingPaper.jsx) ให้ใช้ `@page margin: 9mm 10mm`, ล็อกความสูงหน้า `.paged`, และแสดงลายเซ็น+ท้ายหน้าทุกหน้า

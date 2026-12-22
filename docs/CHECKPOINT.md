@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ (`pre-wrap`) + ปุ่มจัดรูปสเปคที่วางในหน้าสินค้า (`20261222-r25`)
+
+- **งานที่เสร็จ**:
+  - **Multiline Spec Printing ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx), [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: เพิ่ม `white-space: pre-wrap;` ให้ `.item-desc` และ `.sub` พร้อมคำนวณจำนวนบรรทัดจริงจาก `\n` ในตัวแบ่งหน้ามิลลิเมตร เพื่อไม่ให้สเปคที่เว้นบรรทัดถูกยุบติดกันเป็นพืด
+  - **Format Pasted Spec Button ([ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx))**: เพิ่มปุ่ม **`จัดรูปสเปคที่วาง`** (`handleCleanFormatSpec`) ข้างปุ่ม `AI Gen สเปค` เพื่อแยกบรรทัดตามหัวข้อสเปคฮาร์ดแวร์อัตโนมัติ ตัดข้อมูลขนส่ง/ค่าว่าง (`Package Dimension`, `Gross Weight`, `Volume`, `None`, `N/A`) และจัดเลขข้อ `1. 2. 3.` ทันที
+  - **Build & Test (`20261222-r25`)**: `vite build` (`4.31s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 9735.21ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261222-r25`
+
 ## 2026-12-22 17:15 เวลาไทย · ขยายแนวคิดแบ่งหน้าพิมพ์ A4/A5 ครบหัว-โครงตาราง-ท้ายทุกหน้า ไปยังทุกแบบพิมพ์และรายงาน (`20261222-r24`)
 
 - **งานที่เสร็จ**:
