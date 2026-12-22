@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Printer, CheckCircle2, X } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
+import { pagePrintTypes } from '../utils/pagePrint';
 import SalePrintLayoutEditor from './SalePrintLayoutEditor';
 import { printLayoutSchema } from '../utils/printLayout';
 
@@ -26,6 +27,7 @@ const BASE_TYPES = [
   { id: 'PCV', label: 'PCV — ใบสำคัญเงินสดย่อย' },
   { id: 'ADV', label: 'ADV — ใบเบิก / เคลียร์เงินทดรองหน้างาน' },
   { id: 'JV', label: 'JV — ใบสำคัญการลงบัญชี (สมุดรายวัน)' },
+  ...Object.entries(pagePrintTypes).map(([id,title]) => ({ id, label:id+' — '+title })),
   { id: 'CUSTOM', label: 'CUSTOM — แบบฟอร์มกำหนดเอง' }
 ];
 
@@ -59,12 +61,13 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   const DOC_TYPES = [...BASE_TYPES, ...forms.filter(f => f.id !== 'JV').map(f => ({ id:f.id, label:f.id + ' — ' + f.title }))];
   const baseGroup = id => ['PR','PO','WO','GR','ISS'].includes(id) ? 'stock'
     : ['EXP','EXP_CN','PV','PCV','ADV'].includes(id) ? 'money' : 'sales';
-  const inGroup = id => !group || (forms.find(f=>f.id===id)?.group || (id==='CUSTOM'?'custom':baseGroup(id)))===group;
+  const inGroup = id => !group || (forms.find(f=>f.id===id)?.group || (id==='CUSTOM' || pagePrintTypes[id]?'custom':baseGroup(id)))===group;
   const [search,setSearch] = useState('');
   const [templates, setTemplates] = useState([]);
   const [filterType, setFilterType] = useState('');
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null); // null | { id?, ...form }
+  const pageOnly = Boolean(pagePrintTypes[modal?.doc_type]);
   const [saving, setSaving] = useState(false);
   const [showLayout, setShowLayout] = useState(false);
   const layoutSupported = ['A4', 'A5'].includes(modal?.paper_size) &&
@@ -181,6 +184,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
           <select aria-label="หมวดงาน"  className="border border-slate-200 rounded-xl px-2 py-1 text-xs" value={group}
             onChange={e => { setGroup(e.target.value); setFilterType(''); }}>
             <option value="">ทุกหมวดงาน</option>
+            <option value="custom">หน้าพิมพ์เฉพาะและแบบกำหนดเอง</option>
             {[...new Map(forms.map(f => [f.group, f.category]))].map(([key, label]) =>
               <option key={key} value={key}>{label}</option>)}
           </select>
@@ -341,6 +345,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                 </div>
               </div>
 
+              {pagePrintTypes[modal.doc_type] && <p className="text-indigo-700">หน้าพิมพ์เฉพาะใช้หัวเอกสารภาษาไทยและหมายเหตุท้ายกระดาษจากแม่แบบเริ่มต้น ส่วนตารางและขนาดกระดาษใช้ตามหน้าต้นทาง</p>}
               {layoutSupported && (
                 <div className="space-y-3">
                   <button type="button" className="btn-secondary" aria-expanded={showLayout}
@@ -364,7 +369,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                     className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300"
                   />
                 </div>
-                <div>
+                <div hidden={pageOnly}>
                   <label className="block font-semibold mb-1">หัวข้อ (English)</label>
                   <input
                     type="text"
@@ -374,7 +379,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                     className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className={pageOnly ? "hidden" : "grid grid-cols-2 gap-2"}>
                   <div>
                     <label className="block font-semibold mb-1">ขนาด</label>
                     <select
@@ -399,7 +404,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
               </div>
 
               <div className="flex flex-wrap gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                {!pageOnly && <><label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" checked={modal.show_logo} onChange={(e) => setModal({ ...modal, show_logo: e.target.checked })} />
                   แสดงโลโก้บริษัท
                 </label>
@@ -414,7 +419,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" checked={modal.show_signature} onChange={(e) => setModal({ ...modal, show_signature: e.target.checked })} />
                   แสดงช่องลายเซ็น
-                </label>
+                </label></>}
                 <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 cursor-pointer">
                   <input type="checkbox" checked={modal.is_active} onChange={e => setModal({ ...modal, is_active:e.target.checked, is_default:e.target.checked && modal.is_default })} />
                   เปิดใช้งาน
@@ -425,7 +430,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className={pageOnly ? "hidden" : "grid grid-cols-1 sm:grid-cols-3 gap-2"}>
                 <div>
                   <label className="block font-semibold mb-1">ป้ายลายเซ็นช่อง 1</label>
                   <input
@@ -456,7 +461,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+                <div hidden={pageOnly}>
                   <label className="block font-semibold mb-1">เงื่อนไข / หมายเหตุมาตรฐานท้ายเอกสาร</label>
                   <textarea
                     rows={2}
@@ -476,7 +481,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                 </div>
               </div>
 
-              <div className="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div hidden={pageOnly} className="border border-slate-200 rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-800">ช่องข้อมูลเพิ่มเติมบนฟอร์ม / แบบพิมพ์ (Custom Fields)</span>
                   <button

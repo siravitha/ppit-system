@@ -38,6 +38,8 @@ const PAYMENT_METHODS = [
   { value: 'บัตรเครดิต', label: 'บัตรเครดิต' }
 ];
 
+import { usePagePrint } from '../utils/pagePrint';
+
 export default function PurchasePage({ section = 'EXP', currentUser, notify, onNavigate }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
   const canDelete = hasPerm(currentUser, 'can_delete');
@@ -334,7 +336,9 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
     }
   }
 
+  const pagePrint = usePagePrint('CHEQUE-PAGE');
   function handlePrintCheque({ payee, amount, chequeDate, chequeNo, chequeBank, chequeBranch, acPayee }) {
+    if (!pagePrint.ready()) return;
     const win = window.open('', '_blank', 'width=920,height=740');
     if (!win) {
       notify?.('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up', 'error');
@@ -347,7 +351,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       <div class="field"><div class="label">จำนวนเงิน</div><div class="line amount">${amount > 0 ? `฿${formatCurrency(amount)}` : '฿0.00'} <span style="font-size:12px;font-weight:400">(${numberToThaiBahtText(amount)})</span></div></div>
       <div class="foot"><div class="sign">ผู้มีอำนาจลงนาม</div><div class="sign">ผู้อนุมัติจ่ายเช็ค</div></div></div><script>window.onload=function(){setTimeout(function(){window.print()},180)}</script></body></html>`;
     win.document.open();
-    win.document.write(html);
+    win.document.write(pagePrint.decorate(html));
     win.document.close();
   }
 

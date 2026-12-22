@@ -32,6 +32,8 @@ const REPORT_TABS = [
   { id: 'cashflow', label: '6. กระแสเงินสด & สภาพคล่อง', icon: Landmark }
 ];
 
+import { usePagePrint } from '../utils/pagePrint';
+
 export default function ErpReportsPage({ section = 'aging', currentUser, notify }) {
   const canViewCost = currentUser?.role === 'admin' || hasPerm(currentUser, 'view_cost_margin');
   const canViewContractValues = currentUser?.role === 'admin' || hasPerm(currentUser, 'view_contract_values');
@@ -175,7 +177,9 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
     window.open(url, '_blank');
   }
 
+  const pagePrint = usePagePrint('ERP-PAGE');
   function handlePrintA4() {
+    if (!pagePrint.ready()) return;
     const title = REPORT_TABS.find((t) => t.id === mode)?.label || 'รายงาน ERP';
     const companyName = settings.company_name || 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที';
     const bodyHtml = printAreaRef.current?.innerHTML || '';
@@ -185,7 +189,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
       return;
     }
     win.document.open();
-    win.document.write(`<!doctype html>
+    win.document.write(pagePrint.decorate(`<!doctype html>
 <html lang="th">
 <head>
   <meta charset="utf-8" />
@@ -222,7 +226,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
   </div>
   <script>window.onload=function(){setTimeout(function(){window.print();},180);};</script>
 </body>
-</html>`);
+</html>`));
     win.document.close();
   }
 

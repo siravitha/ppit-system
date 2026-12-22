@@ -126,7 +126,7 @@ function registerErpSettingsRoutes(app) {
   }
 
   function lastActive(row) {
-    return row.is_active && row.doc_type !== 'CUSTOM' &&
+    return row.is_active && row.doc_type !== 'CUSTOM' && !['ERP-PAGE','PERIOD-PAGE','FS-PAGE','ENTRY-PAGE','CHEQUE-PAGE'].includes(row.doc_type) &&
       !db.prepare('SELECT 1 FROM print_templates WHERE doc_type=? AND is_active=1 AND id<>?').get(row.doc_type,row.id);
   }
 

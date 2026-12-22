@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-22 · ระบบพิมพ์ P4
+
+เพิ่ม usePagePrint และตัวเลือกแม่แบบหัวไทย/ท้ายกระดาษให้ ERP รายงานตามงวด งบตามหน้าจอ บัญชีคู่ และเช็ค ค่าเดิมยังใช้ได้เมื่อไม่มีแม่แบบ ตั้งค่าที่ PrintTemplatesManager หมวดหน้าพิมพ์เฉพาะ Vite ผ่าน
+
 ## 2026-12-22 · ระบบพิมพ์ P2–P3
 
 ปรับ App, UsersSettings, DocumentCenter และป้ายจัดการแม่แบบ แก้ ErpReports และ accountingRoutes ให้ Excel เงินประกันตรงแท็บ ส่งวันที่ให้อายุหนี้ และระบุฐานยอด TB/TB-ADJ ใน accountingReports ทดสอบ isolated 34/34 และ Vite ผ่าน

@@ -138,11 +138,14 @@ function suggestNextChildCode(parentAcc, allAccounts) {
 
 const normalizeAccountingTab = (t) => (t === 'coa_periods' ? 'coa' : t || 'journals');
 
+import { usePagePrint } from '../utils/pagePrint';
+
 export default function AccountingPage({ defaultTab = '', currentUser, notify }) {
   const isAdmin = currentUser?.role === 'admin';
   const canWrite = hasPerm(currentUser, 'can_write_sale');
   const canExport = hasPerm(currentUser, 'can_export');
 
+  const pagePrint = usePagePrint('FS-PAGE');
   const [tab, setTab] = useState(() => normalizeAccountingTab(defaultTab)); // 'coa' | 'journals' | 'gl' | 'tb' | 'statements' | 'contract_pnl' | 'periods'
 
   useEffect(() => {
@@ -839,7 +842,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
               </select>
             )}
             {tab === 'statements' && (
-              <button type="button" onClick={() => window.print()} className="btn-secondary py-1! min-h-7!">
+              <button type="button" onClick={() => pagePrint.ready() && window.print()} className="btn-secondary py-1! min-h-7!">
                 <Printer className="w-3.5 h-3.5" /> พิมพ์งบการเงิน
               </button>
             )}
@@ -974,6 +977,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
               </table>
             </div>
           ) : tab === 'statements' ? (
+            <>
+            {pagePrint.header && <h1 className="hidden print:block">{pagePrint.header}</h1>}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs print:grid-cols-1!">
               <div className="bg-slate-50/60 rounded-2xl border border-slate-200 p-4 space-y-2">
                 <h2 className="text-sm font-bold text-slate-900">งบกำไรขาดทุน (Profit & Loss)</h2>
@@ -1036,6 +1041,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                 </div>
               </div>
             </div>
+            {pagePrint.footer && <footer className="hidden print:block">{pagePrint.footer}</footer>}
+            </>
           ) : tab === 'contract_pnl' ? (
             <table className="w-full text-left border-collapse text-xs">
               <thead>

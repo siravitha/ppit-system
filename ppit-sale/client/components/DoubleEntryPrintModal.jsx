@@ -68,10 +68,14 @@ ${doc?.narration ? `<div class="narr"><strong>เรื่อง:</strong> ${esc
 <script>window.onload=function(){setTimeout(function(){window.print()},200)};</script>
 </body></html>`;
 }
+import { usePagePrint } from '../utils/pagePrint';
+
 export default function DoubleEntryPrintModal({ doc, settings, accounts = [], onClose, notify }) {
   const bal = balanceCheck(doc);
 
+  const pagePrint = usePagePrint('ENTRY-PAGE');
   function handlePrint() {
+    if (!pagePrint.ready()) return;
     if (bal.empty) return notify?.('ไม่มีรายการใน Journal Entry — เพิ่ม lines ก่อนพิมพ์', 'error');
     if (!bal.balanced && !window.confirm(
       `Debit ≠ Credit (Diff = ฿${bal.diff})\nต้องการพิมพ์ต่อ? (ไม่แนะนำ — บัญชีคู่ต้อง Balance)`
@@ -85,7 +89,7 @@ export default function DoubleEntryPrintModal({ doc, settings, accounts = [], on
       const accName = accounts.find(a => String(a.code) === String(l.code))?.name || l.name || '';
       return `<tr><td class="tc">${i + 1}</td><td class="mono">${esc(l.code || '')}</td><td>${esc(accName)}${l.description ? ` <span class="muted">— ${esc(l.description)}</span>` : ''}</td><td class="tr mono">${d > 0 ? formatCurrency(d) : '—'}</td><td class="tr mono">${c > 0 ? formatCurrency(c) : '—'}</td></tr>`;
     }).join('');
-    const w = openPrintWindow(htmlForPrint({ doc, settings, accounts, bal, beYear, now, typeLabel, rowsHtml }));
+    const w = openPrintWindow(pagePrint.decorate(htmlForPrint({ doc, settings, accounts, bal, beYear, now, typeLabel, rowsHtml })));
     if (!w) notify?.('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up แล้วลองใหม่', 'error');
   }
 

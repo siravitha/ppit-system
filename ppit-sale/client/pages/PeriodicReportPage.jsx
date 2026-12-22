@@ -22,6 +22,8 @@ const PERIOD_TYPES = [
   { id: 'yearly', label: 'รายปี' }
 ];
 
+import { usePagePrint } from '../utils/pagePrint';
+
 export default function PeriodicReportPage({ defaultPeriodType = 'daily', currentUser, notify }) {
   const canExport = currentUser?.role === 'admin' || hasPerm(currentUser, 'can_export');
 
@@ -73,7 +75,9 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
     }
   }
 
+  const pagePrint = usePagePrint('PERIOD-PAGE');
   function handlePrintReport() {
+    if (!pagePrint.ready()) return;
     const periodLabel = PERIOD_TYPES.find((p) => p.id === periodType)?.label || 'รายวัน';
     const companyName = settings.company_name || 'ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที';
     const win = window.open('', '_blank', 'width=1024,height=760');
@@ -119,7 +123,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
             .join('');
 
     win.document.open();
-    win.document.write(`<!doctype html>
+    win.document.write(pagePrint.decorate(`<!doctype html>
 <html lang="th">
 <head>
   <meta charset="utf-8" />
@@ -230,7 +234,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
   </div>
   <script>window.onload=function(){setTimeout(function(){window.print();},180);};</script>
 </body>
-</html>`);
+</html>`));
     win.document.close();
   }
 
