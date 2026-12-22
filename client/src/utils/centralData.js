@@ -4,9 +4,11 @@ export const CENTRAL_EVENTS = {
   PARTNERS: 'ppit-central-partners-updated',
   SALE_PARTNERS: 'ppit-sale-partners-updated',
   EMPLOYEES: 'ppit-central-employees-updated',
+  SALE_EMPLOYEES: 'ppit-sale-employees-updated',
   PRODUCTS: 'ppit-central-products-updated',
   SALE_DOCS: 'ppit-sale-docs-updated',
   SETTINGS: 'ppit-settings-updated',
+  SALE_SETTINGS: 'ppit-sale-settings-updated',
   CATEGORIES: 'ppit-central-categories-updated',
   ANY: 'ppit-central-updated'
 };
@@ -312,6 +314,11 @@ export function fetchCentralEmployees({ activeOnly = true, force = false } = {})
   return cachedFetch(`EMPLOYEES:${activeOnly ? 'active' : 'all'}`, `/api/employees${qs}`, (r) => r.data || [], force);
 }
 
+export function fetchSaleEmployees({ activeOnly = true, force = false } = {}) {
+  const qs = activeOnly ? '?active=1' : '';
+  return cachedFetch(`SALE_EMPLOYEES:${activeOnly ? 'active' : 'all'}`, `/api/sale/employees${qs}`, (r) => r.data || [], force);
+}
+
 export function fetchCentralCategories({ activeOnly = true, force = false } = {}) {
   const qs = activeOnly ? '?active=1' : '';
   return cachedFetch(
@@ -324,6 +331,10 @@ export function fetchCentralCategories({ activeOnly = true, force = false } = {}
 
 export function fetchCentralSettings({ force = false } = {}) {
   return cachedFetch('SETTINGS:all', '/api/settings', (r) => r.settings || {}, force);
+}
+
+export function fetchSaleSettings({ force = false } = {}) {
+  return cachedFetch('SALE_SETTINGS:all', '/api/sale/settings', (r) => r.settings || {}, force);
 }
 
 export function fetchCentralProducts({ activeOnly = true, force = false } = {}) {

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import DoubleEntryPrintModal from '../components/DoubleEntryPrintModal';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { apiRequest } from '../../../client/src/api';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 
@@ -53,7 +53,7 @@ export default function DoubleEntryPage({ currentUser, notify }) {
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
-    fetchCentralSettings().then(s => active && setSettings(s || {})).catch(() => {});
+    fetchSaleSettings().then(s => active && setSettings(s || {})).catch(() => {});
     apiRequest('/api/erp/accounts?active_only=1')
       .then(res => active && setAccounts(res?.data || res?.accounts || []))
       .catch(() => {});

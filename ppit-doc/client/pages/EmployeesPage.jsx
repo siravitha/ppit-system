@@ -30,7 +30,9 @@ const EMPTY_EMP = {
   signature_data: ''
 };
 
-export default function EmployeesPage({ currentUser, notify }) {
+export default function EmployeesPage({ currentUser, notify, apiBase = '/api/employees' }) {
+  const isSaleEmployees = apiBase === '/api/sale/employees';
+  const empEvent = isSaleEmployees ? 'SALE_EMPLOYEES' : 'EMPLOYEES';
   const isAdmin = currentUser?.role === 'admin';
   const [employees, setEmployees] = useState([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -56,7 +58,7 @@ export default function EmployeesPage({ currentUser, notify }) {
   async function loadEmployees() {
     setLoading(true);
     try {
-      const res = await apiRequest('/api/employees');
+      const res = await apiRequest(apiBase);
       setEmployees(res.data || []);
     } catch (err) {
       notify(err.message, 'error');
@@ -67,7 +69,7 @@ export default function EmployeesPage({ currentUser, notify }) {
 
   useEffect(() => {
     loadEmployees();
-  }, []);
+  }, [apiBase]);
 
   function openCreate() {
     setEditing(null);
@@ -99,14 +101,14 @@ export default function EmployeesPage({ currentUser, notify }) {
     setSaving(true);
     try {
       if (editing) {
-        await apiRequest(`/api/employees/${editing.id}`, { method: 'PUT', body: form });
+        await apiRequest(`${apiBase}/${editing.id}`, { method: 'PUT', body: form });
         notify('อัปเดตทะเบียนพนักงานเรียบร้อยแล้ว');
       } else {
-        await apiRequest('/api/employees', { method: 'POST', body: form });
+        await apiRequest(apiBase, { method: 'POST', body: form });
         notify('เพิ่มพนักงานและลายเซ็นเรียบร้อยแล้ว');
       }
       setModalOpen(false);
-      notifyCentralUpdate('EMPLOYEES');
+      notifyCentralUpdate(empEvent);
       loadEmployees();
     } catch (err) {
       notify(err.message, 'error');
@@ -118,9 +120,9 @@ export default function EmployeesPage({ currentUser, notify }) {
   async function handleDelete(emp) {
     if (!window.confirm(`ยืนยันการลบ "${emp.full_name}" ออกจากทะเบียนพนักงาน ?`)) return;
     try {
-      await apiRequest(`/api/employees/${emp.id}`, { method: 'DELETE' });
+      await apiRequest(`${apiBase}/${emp.id}`, { method: 'DELETE' });
       notify('ลบข้อมูลพนักงานเรียบร้อยแล้ว');
-      notifyCentralUpdate('EMPLOYEES');
+      notifyCentralUpdate(empEvent);
       loadEmployees();
     } catch (err) {
       notify(err.message, 'error');

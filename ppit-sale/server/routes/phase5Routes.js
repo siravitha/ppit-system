@@ -80,7 +80,7 @@ function registerPhase5Routes(app) {
     }
 
     const items = db.prepare(`SELECT * FROM sale_document_items WHERE doc_id = ? ORDER BY line_no ASC, id ASC`).all(id);
-    const settingRows = db.prepare(`SELECT key, value FROM settings`).all();
+    const settingRows = db.prepare(`SELECT key, value FROM sale_settings`).all();
     const settings = {};
     for (const r of settingRows) settings[r.key] = r.value;
 

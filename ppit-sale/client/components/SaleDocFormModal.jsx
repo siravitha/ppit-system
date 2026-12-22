@@ -33,9 +33,9 @@ import {
   numberToThaiBahtText
 } from '../utils/saleCalc';
 import {
-  fetchCentralEmployees,
+  fetchSaleEmployees,
   fetchCentralProducts,
-  fetchCentralSettings,
+  fetchSaleSettings,
   notifyCentralUpdate,
   subscribeCentralUpdate
 } from '../../../client/src/utils/centralData';
@@ -181,8 +181,8 @@ export default function SaleDocFormModal({
     let active = true;
     const loadMaster = (force = false) => {
       fetchCentralProducts({ activeOnly: true, force }).then((list) => active && setProducts(list)).catch(() => {});
-      fetchCentralEmployees({ activeOnly: true, force }).then((list) => active && setEmployees(list)).catch(() => {});
-      fetchCentralSettings({ force })
+      fetchSaleEmployees({ activeOnly: true, force }).then((list) => active && setEmployees(list)).catch(() => {});
+      fetchSaleSettings({ force })
         .then((s) => {
           if (!active || isEdit) return;
           setForm((prev) => {

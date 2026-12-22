@@ -736,6 +736,10 @@ function registerAdminOpsRoutes(app, { adminOnly }) {
         }
 
         if (isSaleFactoryReset) {
+          db.prepare(`INSERT OR REPLACE INTO sale_settings (key, value) VALUES ('company_bank_accounts', '[]')`).run();
+          db.prepare(`DELETE FROM sale_settings WHERE key IN ('sale_menu_visibility', 'product_master_options', 'system_master_options')`).run();
+          db.exec(`DELETE FROM sale_employees`);
+          seqTables.add('sale_employees');
           db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('company_bank_accounts', '[]')`).run();
           db.prepare(`DELETE FROM settings WHERE key IN ('sale_menu_visibility', 'product_master_options', 'system_master_options')`).run();
           cleared.sale_settings = 1;

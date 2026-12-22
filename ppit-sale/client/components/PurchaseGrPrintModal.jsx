@@ -4,7 +4,7 @@ import { apiRequest } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import { numberToThaiBahtText } from '../utils/saleCalc';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { applyPrintLayout, escapePrintHtml as esc } from '../utils/printLayout';
 import PrintPaperPreview from './PrintPaperPreview';
 
@@ -34,7 +34,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
 
   useEffect(() => {
     let active = true;
-    fetchCentralSettings().then((s) => active && setSettings(s || {})).catch(() => {});
+    fetchSaleSettings().then((s) => active && setSettings(s || {})).catch(() => {});
     if (!embedded) apiRequest(`/api/erp/print-templates?doc_type=${encodeURIComponent(mode)}&active_only=1`)
       .then((res) => {
         if (!active) return;

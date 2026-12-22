@@ -5,7 +5,7 @@ import { legacyOptions, legacyReport, supportsLegacy } from '../utils/legacyOper
 import QRCode from 'qrcode';
 import { apiRequest } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { buildReport, singleAssets, vouchers, monthly, sourcePath } from '../utils/accountingReports.mjs';
 import AccountingPaper, { totalsRow } from './AccountingPaper';
 import Wht50TawiPrintModal from './Wht50TawiPrintModal';
@@ -145,7 +145,7 @@ function Dialog({ initial, templateId, period, from, to, currentUser, close }) {
     if (comparison && (!q.compareTo || (type==='PL-COMP' && (!q.compareFrom || q.compareFrom>q.compareTo)))) throw Error('ตรวจสอบงวดเปรียบเทียบ');
     if (byMonth && !q.month) throw Error('กรุณาเลือกเดือน');
     const source = op && mode==='legacy' ? legacyReport(apiRequest,form,q,choices) : op ? apiRequest(root+'/operations?'+new URLSearchParams({type,item:q.item,from:dates?q.from:now,to:dates?q.to:now})) : buildReport(apiRequest,form,q,choices);
-    const [report,settings] = await Promise.all([source,fetchCentralSettings()]);
+    const [report,settings] = await Promise.all([source,fetchSaleSettings()]);
     const company = Object.fromEntries(Object.entries(settings || {}).filter(([key]) =>
       ['company_name','company_logo','company_tax_id','company_address'].includes(key) ||
       (type==='WHT50' && (key.startsWith('company_address_') || ['company_province','company_postal_code','company_stamp'].includes(key)))));

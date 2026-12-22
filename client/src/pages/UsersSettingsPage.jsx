@@ -288,10 +288,11 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
   const [readingNewThaiId, setReadingNewThaiId] = useState(false);
 
   async function loadAll() {
+    const isSaleWs = typeof window !== 'undefined' && (window.location.pathname.startsWith('/sale') || document.body.dataset.ppitWorkspace === 'sale');
     try {
       const [sRes, cRes, seqRes] = await Promise.all([
-        apiRequest('/api/settings'),
-        apiRequest('/api/outgoing-categories'),
+        apiRequest(isSaleWs ? '/api/sale/settings' : '/api/settings'),
+        isSaleWs ? Promise.resolve({ data: [] }) : apiRequest('/api/outgoing-categories'),
         apiRequest('/api/erp/document-sequences').catch(() => ({ data: [] }))
       ]);
       if (Array.isArray(seqRes?.data)) setDocSequences(seqRes.data);
@@ -720,11 +721,12 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
   async function handleSaveSettings(e) {
     e.preventDefault();
+    const isSaleWs = typeof window !== 'undefined' && (window.location.pathname.startsWith('/sale') || document.body.dataset.ppitWorkspace === 'sale');
     try {
-      await apiRequest('/api/settings', { method: 'PUT', body: settings });
+      await apiRequest(isSaleWs ? '/api/sale/settings' : '/api/settings', { method: 'PUT', body: settings });
       if (settings.app_language) setAppLang(settings.app_language);
       notify('บันทึกการตั้งค่าระบบเรียบร้อยแล้ว');
-      notifyCentralUpdate('SETTINGS');
+      notifyCentralUpdate(isSaleWs ? 'SALE_SETTINGS' : 'SETTINGS');
       loadAll();
     } catch (err) {
       notify(err.message, 'error');

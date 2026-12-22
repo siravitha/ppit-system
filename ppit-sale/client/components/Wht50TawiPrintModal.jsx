@@ -3,14 +3,14 @@ import { X, Printer, FileCheck2 } from 'lucide-react';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { numberToThaiBahtText } from '../utils/saleCalc';
 import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 
 export default function Wht50TawiPrintModal({ doc, onClose, notify, template, savedCompany }) {
   const [settings, setSettings] = useState(savedCompany || {});
 
   useEffect(() => {
     if (savedCompany) return;
-    fetchCentralSettings().then((s) => setSettings(s || {})).catch(() => {});
+    fetchSaleSettings().then((s) => setSettings(s || {})).catch(() => {});
   }, [savedCompany]);
 
   const companyAddress = useMemo(

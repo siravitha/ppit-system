@@ -11,7 +11,7 @@ import {
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
-import { fetchCentralSettings } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import PaginationBar, { usePageSize } from '../../../client/src/components/PaginationBar';
 
@@ -40,7 +40,7 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
   }, [defaultPeriodType]);
 
   useEffect(() => {
-    fetchCentralSettings().then((s) => s && setSettings(s)).catch(() => {});
+    fetchSaleSettings().then((s) => s && setSettings(s)).catch(() => {});
   }, []);
 
   const loadReport = useCallback(async () => {

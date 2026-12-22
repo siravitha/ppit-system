@@ -518,6 +518,144 @@ function registerSalePartnerRoutes(app) {
     logActivity(req.user, 'DELETE', 'sale_partners', existing.id, `ลบคู่ค้า Sale: ${existing.partner_code} ${existing.name}`, req);
     res.json({ message: 'ลบข้อมูลคู่ค้า / ลูกค้าเรียบร้อยแล้ว' });
   });
+
+  // ── Sale-isolated Settings (ppit-sale.db: sale_settings) ───────────────────
+  const requireSaleRead = [authenticate, requirePermission('page_sale')];
+  const requireSaleWrite = [authenticate, requirePermission('can_write_sale')];
+
+  app.get('/api/sale/settings', ...requireSaleRead, (_req, res) => {
+    const rows = db.prepare(`SELECT key, value FROM sale_settings`).all();
+    const settings = {};
+    for (const r of rows) settings[r.key] = r.value;
+    res.json({ settings });
+  });
+
+  app.put('/api/sale/settings', ...requireSaleWrite, (req, res) => {
+    const allowed = [
+      'company_name', 'company_branch', 'company_address', 'company_address_line',
+      'company_address_no', 'company_address_building', 'company_address_moo',
+      'company_address_soi', 'company_address_road', 'company_address_subdistrict',
+      'company_address_district', 'company_address_province', 'company_address_postal_code',
+      'company_phone', 'company_email', 'company_tax_id', 'company_logo', 'company_stamp',
+      'company_bank_name', 'company_bank_branch', 'company_bank_account_no',
+      'company_bank_account_name', 'company_promptpay_id', 'company_bank_accounts',
+      'sale_prefix', 'sale_default_qt_terms', 'sale_default_iv_terms', 'sale_menu_visibility'
+    ];
+    const body = req.body || {};
+    const upsert = db.prepare(
+      `INSERT INTO sale_settings (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    );
+    withImmediateTx(() => {
+      for (const k of allowed) {
+        if (body[k] !== undefined) {
+          const val = typeof body[k] === 'object' && body[k] !== null ? JSON.stringify(body[k]) : String(body[k] ?? '');
+          upsert.run(k, val);
+        }
+      }
+    });
+    const rows = db.prepare(`SELECT key, value FROM sale_settings`).all();
+    const settings = {};
+    for (const r of rows) settings[r.key] = r.value;
+    logActivity(req.user, 'UPDATE', 'sale_settings', null, 'อัปเดตตั้งค่าระบบ PPIT Sale', req);
+    res.json({ ok: true, settings });
+  });
+
+  // ── Sale-isolated Employees (ppit-sale.db: sale_employees) ────────────────
+  app.get('/api/sale/employees', ...requireSaleRead, (req, res) => {
+    const { active } = req.query;
+    const rows = db
+      .prepare(
+        active === '1'
+          ? `SELECT * FROM sale_employees WHERE is_active = 1 ORDER BY is_approver DESC, id ASC`
+          : `SELECT * FROM sale_employees ORDER BY is_approver DESC, id ASC`
+      )
+      .all();
+    res.json({ data: rows });
+  });
+
+  app.post('/api/sale/employees', ...requireSaleWrite, (req, res) => {
+    const body = req.body || {};
+    const fullName = String(body.full_name || '').trim();
+    if (!fullName) return res.status(400).json({ error: 'กรุณาระบุชื่อ-นามสกุลพนักงาน' });
+    let empCode = String(body.emp_code || '').trim();
+    if (!empCode) {
+      const cnt = db.prepare(`SELECT COUNT(*) AS cnt FROM sale_employees`).get().cnt;
+      empCode = `SEMP-${String(cnt + 1).padStart(3, '0')}`;
+    }
+    try {
+      const info = db
+        .prepare(
+          `INSERT INTO sale_employees (emp_code, full_name, position, department, phone, email, is_creator, is_approver, signature_data, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        )
+        .run(
+          empCode,
+          fullName,
+          String(body.position || '').trim(),
+          String(body.department || '').trim(),
+          String(body.phone || '').trim(),
+          String(body.email || '').trim(),
+          body.is_creator ? 1 : 0,
+          body.is_approver ? 1 : 0,
+          String(body.signature_data || ''),
+        );
+      const created = db.prepare(`SELECT * FROM sale_employees WHERE id = ?`).get(info.lastInsertRowid);
+      logActivity(req.user, 'CREATE', 'sale_employees', created.id, `เพิ่มพนักงาน Sale: ${created.emp_code} ${created.full_name}`, req);
+      res.status(201).json({ data: created });
+    } catch (err) {
+      if (String(err.message || '').includes('UNIQUE')) {
+        return res.status(409).json({ error: 'รหัสพนักงานซ้ำในระบบ PPIT Sale' });
+      }
+      throw err;
+    }
+  });
+
+  app.put('/api/sale/employees/:id', ...requireSaleWrite, (req, res) => {
+    const existing = db.prepare(`SELECT * FROM sale_employees WHERE id = ?`).get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลพนักงานในระบบ PPIT Sale' });
+    const body = req.body || {};
+    const fullName = String(body.full_name ?? existing.full_name).trim();
+    if (!fullName) return res.status(400).json({ error: 'กรุณาระบุชื่อ-นามสกุลพนักงาน' });
+    const empCode = String(body.emp_code ?? existing.emp_code).trim() || existing.emp_code;
+    try {
+      db.prepare(
+        `UPDATE sale_employees
+         SET emp_code = ?, full_name = ?, position = ?, department = ?, phone = ?, email = ?,
+             is_creator = ?, is_approver = ?, signature_data = ?, is_active = ?,
+             updated_at = datetime('now', 'localtime')
+         WHERE id = ?`
+      ).run(
+        empCode,
+        fullName,
+        String(body.position ?? existing.position).trim(),
+        String(body.department ?? existing.department).trim(),
+        String(body.phone ?? existing.phone).trim(),
+        String(body.email ?? existing.email).trim(),
+        body.is_creator !== undefined ? (body.is_creator ? 1 : 0) : existing.is_creator,
+        body.is_approver !== undefined ? (body.is_approver ? 1 : 0) : existing.is_approver,
+        body.signature_data !== undefined ? String(body.signature_data || '') : existing.signature_data,
+        body.is_active !== undefined ? (body.is_active ? 1 : 0) : existing.is_active,
+        existing.id
+      );
+      const updated = db.prepare(`SELECT * FROM sale_employees WHERE id = ?`).get(existing.id);
+      logActivity(req.user, 'UPDATE', 'sale_employees', existing.id, `แก้ไขพนักงาน Sale: ${updated.emp_code} ${updated.full_name}`, req);
+      res.json({ data: updated });
+    } catch (err) {
+      if (String(err.message || '').includes('UNIQUE')) {
+        return res.status(409).json({ error: 'รหัสพนักงานซ้ำในระบบ PPIT Sale' });
+      }
+      throw err;
+    }
+  });
+
+  app.delete('/api/sale/employees/:id', ...requireDelete, (req, res) => {
+    const existing = db.prepare(`SELECT * FROM sale_employees WHERE id = ?`).get(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'ไม่พบข้อมูลพนักงานในระบบ PPIT Sale' });
+    db.prepare(`DELETE FROM sale_employees WHERE id = ?`).run(existing.id);
+    logActivity(req.user, 'DELETE', 'sale_employees', existing.id, `ลบพนักงาน Sale: ${existing.emp_code} ${existing.full_name}`, req);
+    res.json({ ok: true, message: 'ลบข้อมูลพนักงานเรียบร้อยแล้ว' });
+  });
 }
 
 module.exports = { registerSalePartnerRoutes };

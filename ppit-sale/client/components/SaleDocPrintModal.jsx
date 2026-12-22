@@ -5,7 +5,7 @@ import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import { buildPromptPayPayload, numberToThaiBahtText } from '../utils/saleCalc';
-import { fetchCentralSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
 import { applyPrintLayout, escapePrintHtml as esc } from '../utils/printLayout';
 import PrintPaperPreview from './PrintPaperPreview';
 
@@ -29,7 +29,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
 
   useEffect(() => {
     let active = true;
-    fetchCentralSettings().then((s) => active && setSettings(s || {})).catch(() => {});
+    fetchSaleSettings().then((s) => active && setSettings(s || {})).catch(() => {});
     if (doc?.doc_type && !embedded) {
       apiRequest(`/api/erp/print-templates?doc_type=${encodeURIComponent(doc.doc_type)}&active_only=1`)
         .then((res) => {

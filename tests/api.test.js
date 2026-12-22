@@ -3881,6 +3881,26 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM chart_of_accounts`).get().c > 0);
 
     // 4. PPIT Sale full reset ('all_sale') clears Sale partners, branches, warehouses, cost codes & custom templates without touching chart_of_accounts or Doc partners
+    const copyBlockRes = await fetch(`${BASE}/api/sale/partners/copy-from-doc`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({})
+    });
+    assert.equal(copyBlockRes.status, 403);
+
+    const saleSetPut = await fetch(`${BASE}/api/sale/settings`, {
+      method: 'PUT',
+      headers: h,
+      body: JSON.stringify({ company_name: 'Sale Isolated Co.', sale_prefix: 'SALE' })
+    });
+    assert.equal(saleSetPut.status, 200);
+    const saleEmpRes = await fetch(`${BASE}/api/sale/employees`, {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ full_name: 'Sale Isolated Staff', position: 'Sale' })
+    });
+    assert.equal(saleEmpRes.status, 201);
+
     const spRes = await fetch(`${BASE}/api/sale/partners`, {
       method: 'POST',
       headers: h,
@@ -3918,6 +3938,8 @@ test('PPIT Doc Integration Suite (Phases 1-3)', async (t) => {
       body: JSON.stringify({ targets: ['sale_factory_reset'], confirm: 'RESET SALE' })
     });
     assert.equal(saleFactoryOk.status, 200);
+    assert.equal(db.prepare(`SELECT value FROM sale_settings WHERE key = 'company_bank_accounts'`).get().value, '[]');
+    assert.equal(db.prepare(`SELECT COUNT(*) AS c FROM sale_employees`).get().c, 0);
     assert.equal(db.prepare(`SELECT value FROM settings WHERE key = 'company_bank_accounts'`).get().value, '[]');
     assert.ok(db.prepare(`SELECT COUNT(*) AS c FROM users`).get().c > 0);
   });

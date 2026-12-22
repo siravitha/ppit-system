@@ -2747,9 +2747,40 @@ function ensureSalePartnersSchema(schema = 'main') {
       CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partners_name ON sale_partners(name);
       CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partners_tax ON sale_partners(tax_id);
       CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_partner_aliases_norm ON sale_partner_aliases(normalized_alias);
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS ${schema}.sale_employees (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        emp_code TEXT NOT NULL UNIQUE,
+        full_name TEXT NOT NULL,
+        position TEXT DEFAULT '',
+        department TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        is_creator INTEGER NOT NULL DEFAULT 1,
+        is_approver INTEGER NOT NULL DEFAULT 0,
+        signature_data TEXT DEFAULT '',
+        user_id INTEGER NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+      );
     `);
 
-    for (const tbl of ['sale_documents', 'purchase_documents', 'delivery_orders', 'goods_receipts', 'payment_vouchers', 'journal_lines']) {
+    for (const [k, v] of [
+      ['sale_prefix', 'PPIT'],
+      ['company_bank_accounts', '[]'],
+      ['sale_default_qt_terms', ''],
+      ['sale_default_iv_terms', '']
+    ]) {
+      db.prepare(`INSERT OR IGNORE INTO ${schema}.sale_settings (key, value) VALUES (?, ?)`).run(k, v);
+    }
+
+    for (const tbl of ['sale_documents', 'purchase_documents', 'delivery_orders', 'goods_receipts', 'payment_vouchers', 'journal_lines', 'projects']) {
       const existing = new Set(db.prepare(`PRAGMA ${schema}.table_info(${tbl})`).all().map((c) => c.name));
       if (!existing.has('sale_partner_id')) {
         db.exec(`ALTER TABLE ${schema}.${tbl} ADD COLUMN sale_partner_id INTEGER NULL`);

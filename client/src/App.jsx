@@ -2027,7 +2027,11 @@ export default function App() {
               />
             )}
             {page === 'employees' && hasPerm(user, 'page_employees') && (
-              <EmployeesPage currentUser={user} notify={notify} />
+              <EmployeesPage
+                currentUser={user}
+                notify={notify}
+                apiBase={workspaceMode === 'sale' ? '/api/sale/employees' : '/api/employees'}
+              />
             )}
             {page === 'products' && hasPerm(user, 'page_products') && (
               <ProductsPage currentUser={user} notify={notify} />

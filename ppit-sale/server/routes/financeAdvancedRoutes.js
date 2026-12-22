@@ -54,7 +54,7 @@ function registerFinanceAdvancedRoutes(app) {
     try {
       const rows = db
         .prepare(
-          `SELECT key, value FROM settings WHERE key IN ('company_bank_accounts', 'company_bank_name', 'company_bank_branch', 'company_bank_account_no', 'company_bank_account_name')`
+          `SELECT key, value FROM sale_settings WHERE key IN ('company_bank_accounts', 'company_bank_name', 'company_bank_branch', 'company_bank_account_no', 'company_bank_account_name')`
         )
         .all();
       const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -138,7 +138,7 @@ function registerFinanceAdvancedRoutes(app) {
       );
     const created = db.prepare(`SELECT * FROM bank_accounts WHERE id = ?`).get(Number(ins.lastInsertRowid));
     try {
-      const row = db.prepare(`SELECT value FROM settings WHERE key = 'company_bank_accounts'`).get();
+      const row = db.prepare(`SELECT value FROM sale_settings WHERE key = 'company_bank_accounts'`).get();
       let list = [];
       if (row?.value) {
         try {
@@ -157,7 +157,7 @@ function registerFinanceAdvancedRoutes(app) {
           is_default: list.length === 0
         });
         db.prepare(
-          `INSERT INTO settings (key, value) VALUES ('company_bank_accounts', ?)
+          `INSERT INTO sale_settings (key, value) VALUES ('company_bank_accounts', ?)
            ON CONFLICT(key) DO UPDATE SET value = excluded.value`
         ).run(JSON.stringify(list));
       }

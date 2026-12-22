@@ -553,7 +553,9 @@ function buildSaleDocumentDetail(id, user) {
   // Include approver signature only if approved or user is admin / matching approver
   let approverSignature = row.signed_signature_snapshot || '';
   if (!approverSignature && row.approver_id) {
-    const emp = db.prepare(`SELECT signature_data, user_id FROM employees WHERE id = ?`).get(row.approver_id);
+    const emp =
+      db.prepare(`SELECT signature_data, user_id FROM sale_employees WHERE id = ?`).get(row.approver_id) ||
+      db.prepare(`SELECT signature_data, user_id FROM employees WHERE id = ?`).get(row.approver_id);
     if (emp?.signature_data && (user.role === 'admin' || emp.user_id === user.id || row.approved_at)) {
       approverSignature = emp.signature_data;
     }
@@ -2303,7 +2305,9 @@ function registerSaleRoutes(app) {
     const approverId = approverIdInput ? parseInt(approverIdInput, 10) : ex.approver_id;
     let sigSnapshot = ex.signed_signature_snapshot || '';
     if (!sigSnapshot && approverId) {
-      const emp = db.prepare(`SELECT signature_data FROM employees WHERE id = ?`).get(approverId);
+      const emp =
+        db.prepare(`SELECT signature_data FROM sale_employees WHERE id = ?`).get(approverId) ||
+        db.prepare(`SELECT signature_data FROM employees WHERE id = ?`).get(approverId);
       if (emp?.signature_data) sigSnapshot = emp.signature_data;
     }
 

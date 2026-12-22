@@ -4,7 +4,7 @@ import { apiRequest } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
-import { fetchCentralSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
+import { fetchSaleSettings, parseCompanyBankAccounts } from '../../../client/src/utils/centralData';
 
 const PAYMENT_METHODS = [
   'โอนเงินธนาคาร',
@@ -83,7 +83,7 @@ export default function SalePaymentModal({
   const [companyBanks, setCompanyBanks] = useState([]);
   useEffect(() => {
     let active = true;
-    fetchCentralSettings()
+    fetchSaleSettings()
       .then((s) => {
         if (!active) return;
         setCompanyBanks(parseCompanyBankAccounts(s));
