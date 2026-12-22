@@ -421,7 +421,7 @@ export default function ApprovalsPage({ currentUser, initialDocId = null, onPrev
                 </BulkActionBar>
               </div>
             )}
-            <div ref={queueWrapRef} className="flex-1 min-h-0 md:overflow-hidden p-2.5 space-y-2">
+            <div ref={queueWrapRef} className="flex-1 min-h-0 md:overflow-y-auto p-2.5 space-y-2">
               {pagedQueue.map((item) => {
                 const active = current?.id === item.id;
                 const statusTxt = approvalTab === 'outgoing' ? item.approval_status : item.status;

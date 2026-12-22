@@ -1,5 +1,16 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-22 22:02 เวลาไทย · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า (`20261215-r30`)
+
+- **งานที่เสร็จ**:
+  - **Global Table Scroll & Sticky Header** ([index.css](../client/src/index.css)): ปรับ `.table-fit-hd` บนจอ Desktop จาก `overflow-y: hidden` เป็น `overflow-y: auto` พร้อมเพิ่ม `position: sticky; top: 0` ให้หัวตาราง (`thead`) เพื่อไม่ให้รายการหลายบรรทัดถูกตัดตกขอบในทุกหน้า
+  - **Journal Row Height** ([AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)): ปรับ `rowHeight` ในแท็บสมุดรายวัน (`journals`) เป็น `110` (`minRows: 3`, `maxRows: 10`) ให้พอดีกับความสูงจริงของคู่บัญชี
+  - **Zero-Clip Lists Across All Pages**: เปลี่ยน `md:overflow-hidden` เป็น `md:overflow-y-auto` ใน [AlertsPage.jsx](../ppit-doc/client/pages/AlertsPage.jsx), [ApprovalsPage.jsx](../ppit-doc/client/pages/ApprovalsPage.jsx), [DashboardPage.jsx](../ppit-doc/client/pages/DashboardPage.jsx), [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx) และ [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx)
+- **การตรวจสอบ**:
+  - `git diff --check -- client ppit-sale ppit-doc` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r30\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r30` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ (`pre-wrap`) + ปุ่มจัดรูปสเปคที่วางในหน้าสินค้า (`20261222-r25`)
 
 - **งานที่เสร็จ**:

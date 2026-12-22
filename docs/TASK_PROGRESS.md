@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-22 22:02 เวลาไทย · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า (`20261215-r30`)
+
+- [x] ปรับ `.table-fit-hd` (`overflow-y: auto` + sticky `thead`) ใน [index.css](../client/src/index.css)
+- [x] ปรับ `rowHeight` แท็บ `journals` ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- [x] เปลี่ยน `md:overflow-hidden` เป็น `md:overflow-y-auto` ใน `AlertsPage`, `ApprovalsPage`, `DashboardPage`, `EmployeesPage` และ `UsersSettingsPage`
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r30\ppit-release.tar.gz`
+
 ## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ + ปุ่มจัดรูปสเปคที่วาง (`20261222-r25`)
 
 - [x] เพิ่ม `white-space: pre-wrap;` และนับบรรทัดจริงจาก `\n` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
