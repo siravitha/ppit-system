@@ -161,10 +161,11 @@ function computePurchaseTotals(header = {}, rawItems = []) {
 function buildPurchaseDetail(id) {
   const row = db
     .prepare(
-      `SELECT d.*, p.partner_code, c.contract_no, c.title AS contract_title,
+      `SELECT d.*, COALESCE(sp.partner_code, p.partner_code) AS partner_code, c.contract_no, c.title AS contract_title,
               pr.project_code, pr.project_name,
               src.doc_number AS source_po_number, u.full_name AS created_by_name
        FROM purchase_documents d
+       LEFT JOIN sale_partners sp ON d.sale_partner_id = sp.id
        LEFT JOIN partners p ON d.partner_id = p.id
        LEFT JOIN contracts c ON d.contract_id = c.id
        LEFT JOIN projects pr ON d.project_id = pr.id
@@ -356,10 +357,11 @@ function registerPurchaseTaxRoutes(app) {
       .get(...scopeParams);
 
     const baseSql = `
-      SELECT d.*, p.partner_code, c.contract_no, pr.project_code, pr.project_name, src.doc_number AS source_po_number,
+      SELECT d.*, COALESCE(sp.partner_code, p.partner_code) AS partner_code, c.contract_no, pr.project_code, pr.project_name, src.doc_number AS source_po_number,
              (SELECT COALESCE(SUM(pi.qty), 0) FROM purchase_document_items pi WHERE pi.doc_id = d.id) AS po_ordered_qty,
              (SELECT COALESCE(SUM(pi.received_qty), 0) FROM purchase_document_items pi WHERE pi.doc_id = d.id) AS po_received_qty
       FROM purchase_documents d
+      LEFT JOIN sale_partners sp ON d.sale_partner_id = sp.id
       LEFT JOIN partners p ON d.partner_id = p.id
       LEFT JOIN contracts c ON d.contract_id = c.id
       LEFT JOIN projects pr ON d.project_id = pr.id

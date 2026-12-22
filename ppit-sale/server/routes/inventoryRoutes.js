@@ -71,10 +71,11 @@ function buildGrDetail(id) {
   const row = db
     .prepare(
       `SELECT g.*, po.doc_number AS po_number, po.doc_date AS po_date, po.status AS po_status,
-              c.contract_no, c.title AS contract_title, p.partner_code, u.full_name AS created_by_name
+              c.contract_no, c.title AS contract_title, COALESCE(sp.partner_code, p.partner_code) AS partner_code, u.full_name AS created_by_name
        FROM goods_receipts g
        LEFT JOIN purchase_documents po ON g.purchase_doc_id = po.id
        LEFT JOIN contracts c ON g.contract_id = c.id
+       LEFT JOIN sale_partners sp ON g.sale_partner_id = sp.id
        LEFT JOIN partners p ON g.partner_id = p.id
        LEFT JOIN users u ON g.created_by = u.id
        WHERE g.id = ?`
@@ -1213,10 +1214,11 @@ function registerInventoryRoutes(app) {
     const row = db
       .prepare(
         `SELECT d.*, s.doc_number AS sale_doc_number, s.doc_type AS sale_doc_type,
-                c.contract_no, c.title AS contract_title, p.partner_code, u.full_name AS created_by_name
+                c.contract_no, c.title AS contract_title, COALESCE(sp.partner_code, p.partner_code) AS partner_code, u.full_name AS created_by_name
          FROM delivery_orders d
          LEFT JOIN sale_documents s ON d.sale_doc_id = s.id
          LEFT JOIN contracts c ON d.contract_id = c.id
+         LEFT JOIN sale_partners sp ON d.sale_partner_id = sp.id
          LEFT JOIN partners p ON d.partner_id = p.id
          LEFT JOIN users u ON d.created_by = u.id
          WHERE d.id = ?`

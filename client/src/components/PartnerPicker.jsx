@@ -169,8 +169,9 @@ export default function PartnerPicker({
     let full = partner;
     try {
       const res = await apiRequest(`${resolvedApiBase}/${partner.id}`);
-      if (res?.data) {
-        full = res.data;
+      const detail = res?.data || (res?.partner ? { ...res.partner, contacts: res.contacts || [] } : null);
+      if (detail) {
+        full = detail;
         setSelectedDetail(full);
       }
     } catch {

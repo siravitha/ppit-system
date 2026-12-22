@@ -929,8 +929,18 @@ function registerAccountingRoutes(app) {
     }
 
     if (!contactName) {
-      const partnerLine = lines.find((l) => l.partner_id);
-      if (partnerLine?.partner_id) {
+      const partnerLine = lines.find((l) => l.sale_partner_id || l.partner_id);
+      if (partnerLine?.sale_partner_id) {
+        const pt = db
+          .prepare(`SELECT name, branch_code, tax_id FROM sale_partners WHERE id = ?`)
+          .get(partnerLine.sale_partner_id);
+        if (pt) {
+          contactName = pt.name || '';
+          contactBranch = pt.branch_code || '';
+          contactTaxId = pt.tax_id || '';
+        }
+      }
+      if (!contactName && partnerLine?.partner_id) {
         const pt = db
           .prepare(`SELECT name, branch_code, tax_id FROM partners WHERE id = ?`)
           .get(partnerLine.partner_id);

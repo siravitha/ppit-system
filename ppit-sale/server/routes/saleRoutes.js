@@ -502,11 +502,13 @@ function buildSaleDocumentDetail(id, user) {
               p.partner_code, p.sector AS partner_sector, p.name AS partner_name,
               c.ref_no AS contract_ref_no, c.contract_no AS contract_no, c.title AS contract_title,
               ci.installment_no, ci.title AS installment_title, ci.amount AS installment_amount,
+              COALESCE(slp.partner_code, p.partner_code) AS partner_code,
               sp.full_name AS salesperson_name, sp.position AS salesperson_position,
               ap.full_name AS approver_name, ap.position AS approver_position,
               src.doc_number AS source_doc_number, src.doc_type AS source_doc_type,
               u.full_name AS created_by_name
        FROM ${displayedDocuments(db)} s
+       LEFT JOIN sale_partners slp ON s.sale_partner_id = slp.id
        LEFT JOIN partners p ON s.partner_id = p.id
        LEFT JOIN contracts c ON s.contract_id = c.id
        LEFT JOIN contract_installments ci ON s.installment_id = ci.id
@@ -1317,6 +1319,7 @@ function registerSaleRoutes(app) {
               WHERE b.doc_type = 'BL' AND b.status != 'ยกเลิก' AND s.doc_type IN ('IV', 'TX')
                 AND ((b.internal_notes = '[CONSOLIDATED_BL]' AND bi.source_item_id = s.id) OR bi.sku = s.doc_number)) AS bl_numbers
       FROM ${displayedDocuments(db)} s
+      LEFT JOIN sale_partners slp ON s.sale_partner_id = slp.id
       LEFT JOIN partners p ON s.partner_id = p.id
       LEFT JOIN contracts c ON s.contract_id = c.id
       LEFT JOIN contract_installments ci ON s.installment_id = ci.id

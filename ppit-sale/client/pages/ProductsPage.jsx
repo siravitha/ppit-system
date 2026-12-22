@@ -32,7 +32,7 @@ import BulkActionBar, { useBulkSelection, runBulkActions } from '../../../client
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
-import { fetchCentralPartners, notifyCentralUpdate } from '../../../client/src/utils/centralData';
+import { fetchSalePartners, notifyCentralUpdate } from '../../../client/src/utils/centralData';
 import { generateCode128Svg, generateEan13Barcode } from '../utils/barcodeSvg';
 import BarcodeLabelPrintModal from '../components/BarcodeLabelPrintModal';
 
@@ -168,7 +168,7 @@ export default function ProductsPage({ currentUser, notify }) {
   }, [fetchProducts]);
 
   useEffect(() => {
-    fetchCentralPartners({ activeOnly: true }).then(setPartners).catch(() => {});
+    fetchSalePartners({ activeOnly: true }).then(setPartners).catch(() => {});
     apiRequest('/api/products/master-options')
       .then((res) => {
         if (res?.options) setMasterOptions(res.options);
