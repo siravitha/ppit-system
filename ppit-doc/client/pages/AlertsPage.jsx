@@ -102,7 +102,7 @@ export default function AlertsPage({ onOpenContract, onDraftGuaranteeReturn }) {
 
       {/* Auto-Fit Paginated List */}
       <div className="card-fit-hd">
-        <div ref={listWrapRef} className="flex-1 min-h-0 md:overflow-hidden divide-y divide-slate-100">
+        <div ref={listWrapRef} className="flex-1 min-h-0 md:overflow-y-auto divide-y divide-slate-100">
           {loading ? (
             <div className="py-12 text-center text-slate-400 text-sm">กำลังตรวจสอบกำหนดการ...</div>
           ) : alerts.length === 0 ? (

@@ -157,7 +157,12 @@
     .table-fit-hd {
       flex: 1 1 0%;
       min-height: 0;
-      overflow-y: hidden;
+      overflow-y: auto;
+    }
+    .table-fit-hd > table > thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
     }
   }
 

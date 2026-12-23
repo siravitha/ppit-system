@@ -3104,7 +3104,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab: Employee Auth Cards */}
           {usersSubTab === 'cards' && (
-            <div className="flex-1 min-h-0 md:overflow-hidden p-4 flex flex-col gap-3">
+            <div className="flex-1 min-h-0 md:overflow-y-auto p-4 flex flex-col gap-3">
               {!authCardsHasPin && (
                 <div className="shrink-0 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
                   <strong>หมายเหตุ:</strong> บัญชีนี้ยังไม่ได้ตั้งรหัส <strong>PIN ลงนาม 6 หลัก</strong> — กรุณาไปตั้ง PIN ที่เมนู <strong>อนุมัติออนไลน์</strong> ก่อนใช้บัตร Login หรือลงนาม
@@ -3491,7 +3491,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab 1: Backup & Restore */}
           {backupSubTab === 'backup' && (
-            <div className="flex-1 min-h-0 md:overflow-hidden p-4 flex flex-col gap-3">
+            <div className="flex-1 min-h-0 md:overflow-y-auto p-4 flex flex-col gap-3">
               {sysInfo && (
                 <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50/60 border border-indigo-200/70 text-xs text-slate-700">
                   <div className="flex flex-wrap gap-3">
@@ -3532,7 +3532,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   <div className="shrink-0 px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700">
                     ไฟล์สำรองบนเซิร์ฟเวอร์ ({backups.length} ไฟล์)
                   </div>
-                  <div ref={backupWrapRef} className="flex-1 min-h-0 md:overflow-hidden divide-y divide-slate-100 text-xs">
+                  <div ref={backupWrapRef} className="flex-1 min-h-0 md:overflow-y-auto divide-y divide-slate-100 text-xs">
                     {backups.length === 0 ? (
                       <div className="py-8 text-center text-slate-400">ยังไม่มีไฟล์สำรอง</div>
                     ) : (
@@ -3600,7 +3600,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
 
           {/* Sub-Tab 2: Selective & Full Data Reset */}
           {backupSubTab === 'wipe' && (
-            <div className="flex-1 min-h-0 md:overflow-hidden p-4 flex flex-col justify-between gap-3">
+            <div className="flex-1 min-h-0 md:overflow-y-auto p-4 flex flex-col justify-between gap-3">
               <div className="shrink-0 px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-950 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>

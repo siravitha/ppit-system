@@ -14,10 +14,11 @@ import {
   Barcode,
   Repeat,
   CalendarRange,
-  Sparkles
+  Sparkles,
+  FileSpreadsheet
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
-import { formatCurrency } from '../../../client/src/utils/format';
+import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/components/PartnerPicker';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
@@ -71,13 +72,24 @@ export default function SaleDocFormModal({
   const isPartiallyOrFullyPaid = isEdit && Number(doc?.paid_amount || 0) > 0;
   const docType = doc?.doc_type || draft?.doc_type || defaultDocType || 'QT';
   const typeMeta = SALE_DOC_TYPES[docType] || SALE_DOC_TYPES.QT;
+  const isBillingNote = docType === 'BL';
+  const isCreditOrDebitNote = ['CN', 'DN'].includes(docType);
+  const isReceipt = docType === 'RC';
+  const allowBoqCost = ['QT', 'SO'].includes(docType);
+  const hideCreditDue = isReceipt || isCreditOrDebitNote;
+  const hideWarehouseTools = isBillingNote || isCreditOrDebitNote || isReceipt;
 
   const [products, setProducts] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [installments, setInstallments] = useState([]);
   const [priceTier, setPriceTier] = useState('sale_price'); // 'sale_price' | 'gov_price' | 'wholesale_price'
-  const [showCostMode, setShowCostMode] = useState(docType === 'QT' && canViewCost);
+  const [showCostMode, setShowCostMode] = useState(allowBoqCost && docType === 'QT' && canViewCost);
+  const [blMode, setBlMode] = useState(isBillingNote && !isEdit ? 'invoices' : 'manual');
+  const [allUnpaidInvoices, setAllUnpaidInvoices] = useState([]);
+  const [loadingUnpaid, setLoadingUnpaid] = useState(false);
+  const [selectedInvoiceIds, setSelectedInvoiceIds] = useState([]);
+  const [refInvoices, setRefInvoices] = useState([]);
   const [productPickerRow, setProductPickerRow] = useState(null);
   const [productSearch, setProductSearch] = useState('');
   const [productHighlightIdx, setProductHighlightIdx] = useState(0);
@@ -154,7 +166,7 @@ export default function SaleDocFormModal({
         is_vat_exempt: Boolean(it.is_vat_exempt)
       }));
     }
-    return [makeEmptyItem()];
+    return [isBillingNote ? { ...makeEmptyItem(), unit: 'บิล' } : makeEmptyItem()];
   });
 
   const [schedules, setSchedules] = useState(() => {
@@ -211,6 +223,122 @@ export default function SaleDocFormModal({
       unsub();
     };
   }, [isEdit, docType]);
+
+  // Load reference IV/TX invoices when creating CN/DN
+  useEffect(() => {
+    if (!isCreditOrDebitNote || isEdit) return undefined;
+    let active = true;
+    apiRequest('/api/sale/documents?limit=250')
+      .then((res) => {
+        if (!active) return;
+        const docs = (res?.data || []).filter(
+          (d) => ['IV', 'TX'].includes(d.doc_type) && d.status !== 'ร่าง' && d.status !== 'ยกเลิก'
+        );
+        const txSourceIds = new Set(
+          docs
+            .filter((d) => d.doc_type === 'TX' && Number(d.source_doc_id) > 0)
+            .map((d) => Number(d.source_doc_id))
+        );
+        const list = docs
+          .filter(
+            (d) =>
+              d.doc_type === 'TX' ||
+              (!d.collection_tx_id &&
+                !txSourceIds.has(Number(d.id)) &&
+                d.status !== 'ออกใบกำกับภาษีแล้ว')
+          )
+          .sort((a, b) => {
+            if (a.doc_type !== b.doc_type) return a.doc_type === 'TX' ? -1 : 1;
+            return Number(b.id) - Number(a.id);
+          });
+        setRefInvoices(list);
+      })
+      .catch(() => {
+        if (active) setRefInvoices([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isCreditOrDebitNote, isEdit]);
+
+  async function handlePickRefInvoice(invId) {
+    if (!invId) {
+      setForm((prev) => ({ ...prev, source_doc_id: '' }));
+      return;
+    }
+    try {
+      const res = await apiRequest(`/api/sale/documents/${invId}`);
+      const inv = res?.data;
+      if (!inv) return;
+      setForm((prev) => ({
+        ...prev,
+        source_doc_id: String(inv.id),
+        reference_no: inv.doc_number || prev.reference_no,
+        sale_partner_id: inv.sale_partner_id ? String(inv.sale_partner_id) : prev.sale_partner_id,
+        customer_name: inv.customer_name || prev.customer_name,
+        customer_tax_id: inv.customer_tax_id || prev.customer_tax_id,
+        customer_branch: inv.customer_branch || prev.customer_branch,
+        customer_address: inv.customer_address || prev.customer_address,
+        customer_contact: inv.customer_contact || prev.customer_contact,
+        customer_phone: inv.customer_phone || prev.customer_phone,
+        customer_email: inv.customer_email || prev.customer_email,
+        contract_id: inv.contract_id ? String(inv.contract_id) : prev.contract_id,
+        vat_mode: inv.vat_mode || prev.vat_mode,
+        vat_rate: String(inv.vat_rate ?? prev.vat_rate),
+        subject: prev.subject || `${docType === 'CN' ? 'ลดหนี้อ้างอิง' : 'เพิ่มหนี้อ้างอิง'} ${inv.doc_number}`
+      }));
+      if (Array.isArray(inv.items) && inv.items.length > 0) {
+        setItems(
+          inv.items.map((it) => ({
+            product_id: it.product_id || null,
+            sku: it.sku || '',
+            item_name: it.item_name || '',
+            description: it.description || '',
+            qty: String(it.qty ?? 1),
+            unit: it.unit || 'หน่วย',
+            unit_price: String(it.unit_price ?? 0),
+            charge_type: 'one_time',
+            period_count: '1',
+            discount_amount: String(it.discount_amount ?? 0),
+            cost_unit: '0',
+            is_vat_exempt: Boolean(it.is_vat_exempt)
+          }))
+        );
+      }
+      notify?.(`ดึงข้อมูลอ้างอิงจาก ${inv.doc_number} เรียบร้อย (กรุณาปรับจำนวน/ยอดเงินตามจริง)`);
+    } catch (err) {
+      notify?.(err.message || 'ไม่สามารถดึงข้อมูลใบกำกับภาษีเดิมได้', 'error');
+    }
+  }
+
+  // Load unpaid IV/TX invoices when creating a Billing Note (BL)
+  useEffect(() => {
+    if (!isBillingNote || isEdit) return undefined;
+    let active = true;
+    setLoadingUnpaid(true);
+    apiRequest('/api/sale/documents?limit=250')
+      .then((res) => {
+        if (!active) return;
+        const unpaid = (res?.data || []).filter(
+          (d) =>
+            ['IV', 'TX'].includes(d.doc_type) &&
+            d.status !== 'ร่าง' &&
+            d.status !== 'ยกเลิก' &&
+            !Number(d.bl_count) &&
+            Number(d.balance_due) > 0.009
+        );
+        setAllUnpaidInvoices(unpaid);
+      })
+      .catch(() => {
+        if (active) setAllUnpaidInvoices([]);
+      })
+      .finally(() => {
+        if (active) setLoadingUnpaid(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isBillingNote, isEdit]);
 
   // Load full doc if opened with summary row lacking items
   useEffect(() => {
@@ -291,6 +419,91 @@ export default function SaleDocFormModal({
   }, [isEdit, form.partner_id]);
 
   const totals = useMemo(() => computeSaleTotals(form, items), [form, items]);
+
+  function sameBlCustomer(a, b) {
+    if (!a || !b) return false;
+    if (a.sale_partner_id && b.sale_partner_id) {
+      return String(a.sale_partner_id) === String(b.sale_partner_id);
+    }
+    const taxA = String(a.customer_tax_id || '').trim();
+    const taxB = String(b.customer_tax_id || '').trim();
+    if (taxA && taxB) return taxA === taxB;
+    const nameA = String(a.customer_name || '').trim().toLowerCase();
+    const nameB = String(b.customer_name || '').trim().toLowerCase();
+    return Boolean(nameA && nameB && nameA === nameB);
+  }
+
+  const customerUnpaidInvoices = useMemo(() => {
+    if (!isBillingNote) return [];
+    const hasCustomerFilter = Boolean(
+      form.sale_partner_id || String(form.customer_tax_id || '').trim() || String(form.customer_name || '').trim()
+    );
+    if (!hasCustomerFilter) return allUnpaidInvoices;
+    return allUnpaidInvoices.filter((inv) => sameBlCustomer(inv, form));
+  }, [isBillingNote, allUnpaidInvoices, form.sale_partner_id, form.customer_tax_id, form.customer_name]);
+
+  const blSelectedDocs = useMemo(
+    () => allUnpaidInvoices.filter((inv) => selectedInvoiceIds.includes(inv.id)),
+    [allUnpaidInvoices, selectedInvoiceIds]
+  );
+
+  const blInvoiceTotals = useMemo(() => {
+    const sum = (key) =>
+      Math.round(blSelectedDocs.reduce((s, d) => s + Number(d[key] || 0), 0) * 100) / 100;
+    const priceBeforeVat = sum('price_before_vat');
+    const vatAmount = sum('vat_amount');
+    const grandTotal = sum('grand_total');
+    const whtAmount = sum('wht_amount');
+    const retentionAmount = sum('retention_amount');
+    const penaltyAmount = sum('penalty_amount');
+    const balanceDue = sum('balance_due');
+    return {
+      subtotal: priceBeforeVat,
+      discount_amount: 0,
+      price_before_vat: priceBeforeVat,
+      vat_rate: blSelectedDocs[0]?.vat_rate ?? 7,
+      vat_amount: vatAmount,
+      grand_total: grandTotal,
+      wht_amount: whtAmount,
+      retention_amount: retentionAmount,
+      penalty_amount: penaltyAmount,
+      net_receivable: balanceDue,
+      total_cost: 0,
+      gross_profit: 0,
+      margin_percent: 0
+    };
+  }, [blSelectedDocs]);
+
+  const displayTotals = isBillingNote && !isEdit && blMode === 'invoices' ? blInvoiceTotals : totals;
+
+  function toggleBlInvoice(inv) {
+    const alreadySelected = selectedInvoiceIds.includes(inv.id);
+    if (alreadySelected) {
+      setSelectedInvoiceIds((prev) => prev.filter((id) => id !== inv.id));
+      return;
+    }
+    if (blSelectedDocs.length > 0 && !sameBlCustomer(blSelectedDocs[0], inv)) {
+      notify?.('กรุณาเลือกใบแจ้งหนี้ของลูกค้ารายเดียวกันเพื่อรวมวางบิล', 'error');
+      return;
+    }
+    if (!form.customer_name.trim()) {
+      const cDays = Number(inv.credit_days ?? 30);
+      setForm((prev) => ({
+        ...prev,
+        sale_partner_id: inv.sale_partner_id ? String(inv.sale_partner_id) : '',
+        customer_name: inv.customer_name || '',
+        customer_tax_id: inv.customer_tax_id || '',
+        customer_branch: inv.customer_branch || 'สำนักงานใหญ่',
+        customer_address: inv.customer_address || '',
+        customer_contact: inv.customer_contact || '',
+        customer_phone: inv.customer_phone || '',
+        customer_email: inv.customer_email || '',
+        credit_days: String(cDays),
+        due_date: addDaysToYmd(prev.doc_date, cDays)
+      }));
+    }
+    setSelectedInvoiceIds((prev) => [...prev, inv.id]);
+  }
 
   const productCategories = useMemo(() => {
     const cats = new Set();
@@ -387,6 +600,21 @@ export default function SaleDocFormModal({
       credit_days: String(cDays),
       due_date: addDaysToYmd(prev.doc_date, cDays)
     }));
+    if (isBillingNote) {
+      setSelectedInvoiceIds((prevIds) =>
+        prevIds.filter((id) => {
+          const inv = allUnpaidInvoices.find((x) => x.id === id);
+          return (
+            inv &&
+            sameBlCustomer(inv, {
+              sale_partner_id: String(p.id),
+              customer_tax_id: p.tax_id || '',
+              customer_name: p.name || ''
+            })
+          );
+        })
+      );
+    }
   }
 
   function handlePickContract(cid) {
@@ -555,6 +783,39 @@ export default function SaleDocFormModal({
 
   async function handleSubmit(e, overrideStatus = null) {
     if (e) e.preventDefault();
+    if (isBillingNote && !isEdit && blMode === 'invoices') {
+      if (selectedInvoiceIds.length === 0) {
+        notify?.('กรุณาเลือกใบแจ้งหนี้ (IV/TX) ที่ต้องการวางบิลอย่างน้อย 1 รายการ', 'error');
+        return;
+      }
+      setSaving(true);
+      try {
+        const res = await apiRequest('/api/sale/billing-notes/consolidate', {
+          method: 'POST',
+          body: {
+            doc_ids: selectedInvoiceIds,
+            doc_date: form.doc_date,
+            due_date: form.due_date,
+            credit_days: Number(form.credit_days) || 0,
+            subject: form.subject,
+            reference_no: form.reference_no,
+            terms_text: form.terms_text,
+            notes: form.notes,
+            salesperson_id: form.salesperson_id || null,
+            approver_id: form.approver_id || null
+          }
+        });
+        notify?.(`สร้างใบวางบิล ${res.data.doc_number} เรียบร้อย`);
+        notifyCentralUpdate('SALE_DOCS');
+        onSaved?.(res.data);
+      } catch (err) {
+        notify?.(err.message, 'error');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!form.customer_name.trim()) {
       notify?.('กรุณาระบุชื่อลูกค้า / หน่วยงาน', 'error');
       return;
@@ -570,7 +831,7 @@ export default function SaleDocFormModal({
       const payload = {
         ...form,
         doc_type: docType,
-        source_doc_id: form.source_doc_id ? Number(form.source_doc_id) : null,
+        source_doc_id: form.source_doc_id ? parseInt(form.source_doc_id, 10) : null,
         status: overrideStatus || form.status,
         credit_days: Number(form.credit_days) || 0,
         vat_rate: Number(form.vat_rate) || 0,
@@ -633,13 +894,19 @@ export default function SaleDocFormModal({
                 {isEdit ? `แก้ไข${typeMeta.label} (${doc.doc_number})` : `สร้าง${typeMeta.label}ใหม่`}
               </h2>
               <p className="text-[11px] text-slate-500">
-                เชื่อมฐานข้อมูลลูกค้ากลาง + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ
+                {isBillingNote
+                  ? 'รวบรวมใบแจ้งหนี้ / ใบกำกับภาษี (IV/TX) ที่ค้างชำระของลูกค้ารายเดียวกันเพื่อวางบิลนัดชำระเงิน'
+                  : isCreditOrDebitNote
+                  ? 'อ้างอิงใบกำกับภาษี/ใบแจ้งหนี้เดิม (IV/TX) พร้อมระบุเหตุผลตามข้อกำหนดกรมสรรพากร (ม.86/9–86/10)'
+                  : isReceipt
+                  ? 'บันทึกการรับชำระเงิน / ออกใบเสร็จรับเงิน'
+                  : 'เชื่อมฐานข้อมูลลูกค้ากลาง + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ'}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {canViewCost && !isPartiallyOrFullyPaid && (
+            {canViewCost && !isPartiallyOrFullyPaid && allowBoqCost && (
               <button
                 type="button"
                 onClick={() => setShowCostMode((v) => !v)}
@@ -671,55 +938,77 @@ export default function SaleDocFormModal({
             </div>
           )}
 
-          {(docType === 'CN' || docType === 'DN') && (
-            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
-              <div className="lg:col-span-4">
-                <div className="text-[11px] font-semibold text-rose-700 mb-1">อ้างอิงใบกำกับภาษี / ใบแจ้งหนี้เดิม (IV/TX)</div>
-                <div className="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-mono font-semibold text-slate-800">
-                  {form.reference_no ? `${form.reference_no}${form.source_doc_id ? ` (#${form.source_doc_id})` : ''}` : 'ไม่อ้างอิงบิลเดิม'}
+          {isCreditOrDebitNote && (
+            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                {!isEdit && (
+                  <div className="md:col-span-5">
+                    <label className="block text-[11px] font-semibold text-rose-900 mb-1">
+                      อ้างอิงใบกำกับภาษี / ใบแจ้งหนี้เดิม (IV/TX)
+                    </label>
+                    <select
+                      value={form.source_doc_id}
+                      onChange={(e) => handlePickRefInvoice(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    >
+                      <option value="">— เลือกเอกสารเดิม (หรือกรอกเลขอ้างอิงเอง) —</option>
+                      {refInvoices
+                        .filter((inv) => !form.customer_name.trim() || sameBlCustomer(inv, form))
+                        .map((inv) => (
+                          <option key={inv.id} value={inv.id}>
+                            [{inv.doc_type === 'TX' ? 'ใบกำกับภาษี' : 'ใบแจ้งหนี้'}] {inv.doc_number} ({formatThaiDate(inv.doc_date)}) — {inv.customer_name} • ฿{formatCurrency(inv.grand_total)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+                <div className={isEdit ? 'md:col-span-12' : 'md:col-span-7'}>
+                  <label className="block text-[11px] font-semibold text-rose-900 mb-1">
+                    เหตุผลในการออก{docType === 'CN' ? 'ใบลดหนี้' : 'ใบเพิ่มหนี้'} (แสดงบนเอกสาร A4) *
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value=""
+                      disabled={isPartiallyOrFullyPaid}
+                      onChange={(e) => {
+                        if (e.target.value) setForm((prev) => ({ ...prev, reason_text: e.target.value }));
+                      }}
+                      className="sm:w-56 px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    >
+                      <option value="">— เลือกเหตุผลมาตรฐาน —</option>
+                      {(docType === 'CN'
+                        ? [
+                            'ลดราคาสินค้าเนื่องจากสินค้าผิดข้อกำหนด / ชำรุด',
+                            'รับคืนสินค้าเนื่องจากชำรุด / ส่งผิดรายการ',
+                            'คำนวณราคาสินค้าหรือค่าบริการผิดพลาดสูงกว่าความเป็นจริง',
+                            'ยกเลิกสัญญาบริการ / ลดขอบเขตงาน'
+                          ]
+                        : [
+                            'คำนวณราคาสินค้าหรือค่าบริการผิดพลาดต่ำกว่าความเป็นจริง',
+                            'เพิ่มราคาสินค้าหรือค่าบริการตามข้อตกลงเพิ่มเติม',
+                            'ค่าใช้จ่าย/ค่าขนส่งเพิ่มเติมที่เรียกเก็บภายหลัง'
+                          ]
+                      ).map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      disabled={isPartiallyOrFullyPaid}
+                      value={form.reason_text}
+                      onChange={(e) => setForm((prev) => ({ ...prev, reason_text: e.target.value }))}
+                      placeholder={
+                        docType === 'CN'
+                          ? 'ระบุเหตุผลในการลดหนี้ เช่น รับคืนสินค้า / ลดราคา...'
+                          : 'ระบุเหตุผลในการเพิ่มหนี้ เช่น เพิ่มปริมาณงาน / คิดราคาขาด...'
+                      }
+                      required
+                      className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="lg:col-span-3">
-                <label className="block text-[11px] font-semibold text-rose-700 mb-1">เลือกเหตุผลมาตรฐาน</label>
-                <select
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) setForm((p) => ({ ...p, reason_text: e.target.value }));
-                  }}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-rose-200 bg-white"
-                >
-                  <option value="">— เลือกเหตุผลมาตรฐาน —</option>
-                  {(docType === 'CN'
-                    ? [
-                        'ลดราคาสินค้าเนื่องจากสินค้าผิดข้อกำหนด / ชำรุด',
-                        'รับคืนสินค้าที่ชำรุดบกพร่อง / ไม่ตรงตามสัญญา',
-                        'คำนวณราคาสินค้า / ค่าบริการผิดพลาดสูงเกินจริง',
-                        'ยกเลิกการให้บริการบางส่วนตามข้อตกลง'
-                      ]
-                    : [
-                        'คิดค่าสินค้า / ค่าบริการเพิ่มเติมจากเดิม',
-                        'คำนวณราคาสินค้า / ค่าบริการผิดพลาดต่ำกว่าความเป็นจริง',
-                        'ปรับเพิ่มปริมาณงาน / ค่าใช้จ่ายตามสัญญา'
-                      ]
-                  ).map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="lg:col-span-5">
-                <label className="block text-[11px] font-semibold text-rose-700 mb-1">
-                  เหตุผลในการออก{docType === 'CN' ? 'ใบลดหนี้' : 'ใบเพิ่มหนี้'} (แสดงบนเอกสาร A4) *
-                </label>
-                <input
-                  type="text"
-                  value={form.reason_text}
-                  onChange={(e) => setForm((p) => ({ ...p, reason_text: e.target.value }))}
-                  placeholder="ระบุเหตุผลตามข้อกำหนดกรมสรรพากร (ม.86/9–86/10)"
-                  className="w-full px-3 py-1.5 text-xs rounded-xl border border-rose-200 bg-white"
-                  required
-                />
               </div>
             </div>
           )}
@@ -834,7 +1123,7 @@ export default function SaleDocFormModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className={`grid ${hideCreditDue ? 'grid-cols-1' : 'grid-cols-3'} gap-2`}>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">วันที่เอกสาร *</label>
                   <ThaiDateInput
@@ -852,35 +1141,39 @@ export default function SaleDocFormModal({
                     required
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เครดิต (วัน)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    disabled={isPartiallyOrFullyPaid}
-                    value={form.credit_days}
-                    onChange={(e) => {
-                      const c = e.target.value;
-                      setForm((prev) => ({
-                        ...prev,
-                        credit_days: c,
-                        due_date: addDaysToYmd(prev.doc_date, Number(c) || 0)
-                      }));
-                    }}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                    {docType === 'QT' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
-                  </label>
-                  <ThaiDateInput
-                    value={form.due_date}
-                    disabled={isPartiallyOrFullyPaid}
-                    onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
-                  />
-                </div>
+                {!hideCreditDue && (
+                  <>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">เครดิต (วัน)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        disabled={isPartiallyOrFullyPaid}
+                        value={form.credit_days}
+                        onChange={(e) => {
+                          const c = e.target.value;
+                          setForm((prev) => ({
+                            ...prev,
+                            credit_days: c,
+                            due_date: addDaysToYmd(prev.doc_date, Number(c) || 0)
+                          }));
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        {docType === 'QT' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
+                      </label>
+                      <ThaiDateInput
+                        value={form.due_date}
+                        disabled={isPartiallyOrFullyPaid}
+                        onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Contract & Installment Link */}
@@ -1081,7 +1374,286 @@ export default function SaleDocFormModal({
             </div>
           )}
 
-          {/* Section 2: Line Items & BOQ */}
+          {/* Section 2: Line Items & BOQ (or Billing Note Invoice Picker for BL) */}
+          {isBillingNote ? (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-sky-600" />
+                  {!isEdit && blMode === 'invoices'
+                    ? `รายการใบแจ้งหนี้สำหรับวางบิล (เลือกแล้ว ${selectedInvoiceIds.length} บิล)`
+                    : `รายการเอกสารอ้างอิงในใบวางบิล (${items.length} รายการ)`}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isEdit && (
+                    <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setBlMode('invoices')}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                          blMode === 'invoices' ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        ดึงจากใบแจ้งหนี้ (IV/TX)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBlMode('manual')}
+                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                          blMode === 'manual' ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        เพิ่มรายการอ้างอิงเอง
+                      </button>
+                    </div>
+                  )}
+                  {!isEdit && blMode === 'invoices' && customerUnpaidInvoices.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const firstCust = blSelectedDocs[0] || customerUnpaidInvoices[0];
+                          const sameCustIds = customerUnpaidInvoices
+                            .filter((inv) => sameBlCustomer(inv, firstCust))
+                            .map((inv) => inv.id);
+                          if (!form.customer_name.trim() && firstCust) {
+                            const cDays = Number(firstCust.credit_days ?? 30);
+                            setForm((prev) => ({
+                              ...prev,
+                              sale_partner_id: firstCust.sale_partner_id ? String(firstCust.sale_partner_id) : '',
+                              customer_name: firstCust.customer_name || '',
+                              customer_tax_id: firstCust.customer_tax_id || '',
+                              customer_branch: firstCust.customer_branch || 'สำนักงานใหญ่',
+                              customer_address: firstCust.customer_address || '',
+                              customer_contact: firstCust.customer_contact || '',
+                              customer_phone: firstCust.customer_phone || '',
+                              customer_email: firstCust.customer_email || '',
+                              credit_days: String(cDays),
+                              due_date: addDaysToYmd(prev.doc_date, cDays)
+                            }));
+                          }
+                          setSelectedInvoiceIds(sameCustIds);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
+                      >
+                        เลือกทั้งหมด
+                      </button>
+                      {selectedInvoiceIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoiceIds([])}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          ล้างที่เลือก
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {(!isPartiallyOrFullyPaid && (isEdit || blMode === 'manual')) && (
+                    <button
+                      type="button"
+                      onClick={() => setItems((prev) => [...prev, { ...makeEmptyItem(), unit: 'บิล' }])}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      เพิ่มรายการวางบิล
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {!isEdit && blMode === 'invoices' ? (
+                loadingUnpaid ? (
+                  <div className="p-6 text-center text-xs text-slate-500">กำลังโหลดรายการใบแจ้งหนี้ค้างชำระ...</div>
+                ) : customerUnpaidInvoices.length === 0 ? (
+                  <div className="p-6 text-center space-y-2">
+                    <div className="text-xs text-slate-500">
+                      {form.customer_name.trim()
+                        ? `ไม่พบใบแจ้งหนี้ (IV/TX) ค้างชำระที่ยังไม่วางบิลของ "${form.customer_name}"`
+                        : 'ไม่พบใบแจ้งหนี้ (IV/TX) ค้างชำระที่ยังไม่วางบิลในระบบ'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setBlMode('manual')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-xs font-semibold cursor-pointer"
+                    >
+                      เปลี่ยนไปเพิ่มรายการอ้างอิงเอง
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                        <tr>
+                          <th className="py-2 px-3 w-10 text-center">เลือก</th>
+                          <th className="py-2 px-3">เลขที่ใบแจ้งหนี้</th>
+                          <th className="py-2 px-3">วันที่เอกสาร</th>
+                          <th className="py-2 px-3">ครบกำหนด</th>
+                          <th className="py-2 px-3">ลูกค้า / เรื่อง</th>
+                          <th className="py-2 px-3 text-right">ยอดตามบิล</th>
+                          <th className="py-2 px-3 text-right">ยอดค้างวางบิล</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {customerUnpaidInvoices.map((inv) => {
+                          const checked = selectedInvoiceIds.includes(inv.id);
+                          const diffCustomer =
+                            blSelectedDocs.length > 0 && !sameBlCustomer(blSelectedDocs[0], inv);
+                          return (
+                            <tr
+                              key={inv.id}
+                              onClick={() => !diffCustomer && toggleBlInvoice(inv)}
+                              className={`transition ${
+                                diffCustomer
+                                  ? 'opacity-45 cursor-not-allowed bg-slate-50/40'
+                                  : checked
+                                  ? 'bg-sky-50/70 cursor-pointer'
+                                  : 'hover:bg-slate-50 cursor-pointer'
+                              }`}
+                            >
+                              <td className="py-2 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={diffCustomer}
+                                  title={diffCustomer ? 'เลือกได้เฉพาะลูกค้ารายเดียวกัน' : undefined}
+                                  onChange={() => toggleBlInvoice(inv)}
+                                  className="rounded border-slate-300 text-sky-600"
+                                />
+                              </td>
+                              <td className="py-2 px-3 font-mono font-semibold text-sky-700 whitespace-nowrap">
+                                {inv.doc_number}
+                              </td>
+                              <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                {formatThaiDate(inv.doc_date)}
+                              </td>
+                              <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                {inv.due_date ? formatThaiDate(inv.due_date) : '-'}
+                              </td>
+                              <td className="py-2 px-3">
+                                <div className="font-medium text-slate-900">{inv.customer_name}</div>
+                                {inv.subject && (
+                                  <div className="text-[11px] text-slate-500 truncate max-w-xs">{inv.subject}</div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-600">
+                                ฿{formatCurrency(inv.grand_total)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900">
+                                ฿{formatCurrency(inv.balance_due)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="py-2 px-2.5 text-center w-10">#</th>
+                        <th className="py-2 px-2.5 w-44">เลขที่ใบแจ้งหนี้ / อ้างอิง</th>
+                        <th className="py-2 px-2.5 min-w-[260px]">รายละเอียดเอกสาร (วันที่ / ครบกำหนด / โครงการ)</th>
+                        <th className="py-2 px-2 text-right w-20">จำนวน</th>
+                        <th className="py-2 px-2 w-20">หน่วย</th>
+                        <th className="py-2 px-2 text-right w-32">ยอดวางบิล</th>
+                        <th className="py-2 px-2.5 text-right w-28">รวมเงิน</th>
+                        {!isPartiallyOrFullyPaid && <th className="py-2 px-2 w-10"></th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {items.map((it, idx) => {
+                        const computed = totals.items[idx] || { line_total: 0 };
+                        return (
+                          <tr key={idx} className="align-top">
+                            <td className="py-2 px-2.5 text-center text-slate-400 font-mono pt-3">{idx + 1}</td>
+                            <td className="py-2 px-2.5">
+                              <input
+                                type="text"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.sku}
+                                onChange={(e) => updateItem(idx, { sku: e.target.value.toUpperCase() })}
+                                placeholder="เช่น IV690001"
+                                className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white focus:border-sky-400 focus:outline-none"
+                              />
+                            </td>
+                            <td className="py-2 px-2.5 space-y-1">
+                              <input
+                                type="text"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.item_name}
+                                onChange={(e) => updateItem(idx, { item_name: e.target.value })}
+                                placeholder="เช่น ใบแจ้งหนี้ / ใบกำกับภาษี เลขที่ ..."
+                                className="w-full px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 focus:border-sky-400 focus:outline-none"
+                                required
+                              />
+                              <input
+                                type="text"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.description}
+                                onChange={(e) => updateItem(idx, { description: e.target.value })}
+                                placeholder="ลงวันที่ / ครบกำหนด / ชื่อโครงการ (ไม่บังคับ)"
+                                className="w-full px-2.5 py-1 text-[11px] text-slate-600 rounded-lg border border-slate-200 bg-slate-50/50"
+                              />
+                            </td>
+                            <td className="py-2 px-2">
+                              <input
+                                type="number"
+                                step="1"
+                                min="1"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.qty}
+                                onChange={(e) => updateItem(idx, { qty: e.target.value })}
+                                className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
+                              />
+                            </td>
+                            <td className="py-2 px-2">
+                              <input
+                                type="text"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.unit}
+                                onChange={(e) => updateItem(idx, { unit: e.target.value })}
+                                className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300"
+                              />
+                            </td>
+                            <td className="py-2 px-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.unit_price}
+                                onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
+                                className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-slate-300"
+                              />
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-mono tabular-nums font-bold text-slate-900 pt-3">
+                              {formatCurrency(computed.line_total)}
+                            </td>
+                            {!isPartiallyOrFullyPaid && (
+                              <td className="py-2 px-2 text-center pt-2.5">
+                                <button
+                                  type="button"
+                                  disabled={items.length <= 1}
+                                  onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
@@ -1089,7 +1661,7 @@ export default function SaleDocFormModal({
                 รายการสินค้า / บริการ ({items.length} รายการ)
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {!isPartiallyOrFullyPaid && (
+                {!isPartiallyOrFullyPaid && !hideWarehouseTools && (
                   <div className="relative">
                     <Barcode className="w-3.5 h-3.5 text-violet-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -1108,7 +1680,7 @@ export default function SaleDocFormModal({
                     />
                   </div>
                 )}
-                {!isPartiallyOrFullyPaid && (
+                {!isPartiallyOrFullyPaid && !hideWarehouseTools && (
                   <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
                     ระดับราคาคลัง:
                     <select
@@ -1234,14 +1806,14 @@ export default function SaleDocFormModal({
                         <th className="py-2 px-2 text-right w-16">เดือน</th>
                       </>
                     )}
-                    {showCostMode && canViewCost && (
+                    {showCostMode && canViewCost && allowBoqCost && (
                       <th className="py-2 px-2 text-right w-26 bg-emerald-50/70 text-emerald-800">ทุน/หน่วย</th>
                     )}
                     <th className="py-2 px-2 text-right w-28">ราคา/หน่วย</th>
                     <th className="py-2 px-2 text-right w-24">ส่วนลด</th>
                     <th className="py-2 px-2 text-center w-16">ยกเว้น VAT</th>
                     <th className="py-2 px-2.5 text-right w-28">รวมเงิน</th>
-                    {showCostMode && canViewCost && (
+                    {showCostMode && canViewCost && allowBoqCost && (
                       <th className="py-2 px-2 text-right w-24 bg-emerald-50/70 text-emerald-800">กำไร</th>
                     )}
                     {!isPartiallyOrFullyPaid && <th className="py-2 px-2 w-10"></th>}
@@ -1295,7 +1867,7 @@ export default function SaleDocFormModal({
                               className="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
                               required
                             />
-                            {!isPartiallyOrFullyPaid && products.length > 0 && (
+                            {!isPartiallyOrFullyPaid && !isCreditOrDebitNote && products.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1482,7 +2054,7 @@ export default function SaleDocFormModal({
                             </td>
                           </>
                         )}
-                        {showCostMode && canViewCost && (
+                        {showCostMode && canViewCost && allowBoqCost && (
                           <td className="py-2 px-2 bg-emerald-50/40">
                             <input
                               type="number"
@@ -1529,7 +2101,7 @@ export default function SaleDocFormModal({
                         <td className="py-2 px-2.5 text-right font-mono tabular-nums font-bold text-slate-900 tabular-nums pt-3">
                           {formatCurrency(computed.line_total)}
                         </td>
-                        {showCostMode && canViewCost && (
+                        {showCostMode && canViewCost && allowBoqCost && (
                           <td
                             className={`py-2 px-2 text-right font-mono tabular-nums font-semibold tabular-nums pt-3 bg-emerald-50/40 ${
                               rowProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'
@@ -1557,6 +2129,7 @@ export default function SaleDocFormModal({
               </table>
             </div>
           </div>
+          )}
 
           {/* Section 2.5: Payment / Billing Schedules (Rental Monthly or Milestone) */}
           {['QT', 'SO'].includes(docType) && (form.billing_mode !== 'standard' || schedules.length > 0) && (
@@ -1873,19 +2446,65 @@ export default function SaleDocFormModal({
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
                 <span className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Calculator className="w-4 h-4 text-indigo-600" />
-                  สรุปยอดเงิน ภาษี และรายการหัก
+                  {isBillingNote ? 'สรุปยอดวางบิล (อ้างอิงจากใบแจ้งหนี้)' : 'สรุปยอดเงิน ภาษี และรายการหัก'}
                 </span>
-                <select
-                  value={form.vat_mode}
-                  disabled={isPartiallyOrFullyPaid}
-                  onChange={(e) => setForm({ ...form, vat_mode: e.target.value })}
-                  className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white font-semibold"
-                >
-                  <option value="exclusive">ราคาไม่รวม VAT (บวก VAT 7%)</option>
-                  <option value="inclusive">ราคารวม VAT 7% แล้ว</option>
-                  <option value="none">ไม่มี VAT (0% / ยกเว้น)</option>
-                </select>
+                {!(isBillingNote && !isEdit && blMode === 'invoices') && (
+                  <select
+                    value={form.vat_mode}
+                    disabled={isPartiallyOrFullyPaid}
+                    onChange={(e) => setForm({ ...form, vat_mode: e.target.value })}
+                    className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white font-semibold"
+                  >
+                    <option value="exclusive">ราคาไม่รวม VAT (บวก VAT 7%)</option>
+                    <option value="inclusive">ราคารวม VAT 7% แล้ว</option>
+                    <option value="none">ไม่มี VAT (0% / ยกเว้น)</option>
+                  </select>
+                )}
               </div>
+
+              {isBillingNote && !isEdit && blMode === 'invoices' ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600">จำนวนเอกสารที่วางบิล</span>
+                    <span className="font-mono font-semibold tabular-nums">{blSelectedDocs.length} บิล</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600">มูลค่าก่อนภาษีมูลค่าเพิ่ม</span>
+                    <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(displayTotals.price_before_vat)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600">ภาษีมูลค่าเพิ่ม</span>
+                    <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(displayTotals.vat_amount)}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 text-sm font-bold text-slate-900">
+                    <span>จำนวนเงินรวมทั้งสิ้น</span>
+                    <span className="font-mono text-indigo-700 tabular-nums">฿{formatCurrency(displayTotals.grand_total)}</span>
+                  </div>
+                  <div className="text-[11px] text-right text-slate-500">({numberToThaiBahtText(displayTotals.grand_total)})</div>
+                  {displayTotals.wht_amount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600">หักภาษี ณ ที่จ่าย (WHT)</span>
+                      <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(displayTotals.wht_amount)}</span>
+                    </div>
+                  )}
+                  {displayTotals.retention_amount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600">หักเงินประกันผลงาน</span>
+                      <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(displayTotals.retention_amount)}</span>
+                    </div>
+                  )}
+                  {displayTotals.penalty_amount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600">หักค่าปรับล่าช้า</span>
+                      <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(displayTotals.penalty_amount)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
+                    <span>ยอดวางบิลสุทธิ (Net Receivable)</span>
+                    <span className="font-mono tabular-nums">฿{formatCurrency(displayTotals.net_receivable)}</span>
+                  </div>
+                </div>
+              ) : (
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -1994,7 +2613,7 @@ export default function SaleDocFormModal({
                   <span className="font-mono tabular-nums">฿{formatCurrency(totals.net_receivable)}</span>
                 </div>
 
-                {canViewCost && (
+                {canViewCost && allowBoqCost && (
                   <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs">
                     <span className="flex items-center gap-1.5 text-emerald-300">
                       <TrendingUp className="w-3.5 h-3.5" />
@@ -2006,6 +2625,7 @@ export default function SaleDocFormModal({
                   </div>
                 )}
               </div>
+              )}
             </div>
           </div>
 
@@ -2016,9 +2636,9 @@ export default function SaleDocFormModal({
                 ยกเลิก
               </button>
               <div className="hidden sm:flex items-center gap-2 text-xs text-slate-600">
-                <span>รวมทั้งสิ้น <strong className="font-mono text-slate-900 tabular-nums">฿{formatCurrency(totals.grand_total)}</strong></span>
+                <span>รวมทั้งสิ้น <strong className="font-mono text-slate-900 tabular-nums">฿{formatCurrency(displayTotals.grand_total)}</strong></span>
                 <span className="text-slate-300">|</span>
-                <span>รับสุทธิ <strong className="font-mono text-emerald-700 tabular-nums">฿{formatCurrency(totals.net_receivable)}</strong></span>
+                <span>รับสุทธิ <strong className="font-mono text-emerald-700 tabular-nums">฿{formatCurrency(displayTotals.net_receivable)}</strong></span>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

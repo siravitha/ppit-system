@@ -17,6 +17,35 @@
 - **Allow `CN/DN` with `source_doc_id`**: ปรับ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js#L1426-L1432) ให้อนุญาต `sourceDocId` เฉพาะ `CN` และ `DN` ที่อ้างอิง `IV`/`TX` ที่ยังไม่ยกเลิก
 - **Verification (`20261223-r26`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
 
+## 2026-12-23 (20261215-r34) · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน
+
+- **CN/DN Reference Picker**: ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และแสดงป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]`
+- **Verification**: `git diff --check -- ppit-sale/client/components/SaleDocFormModal.jsx` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r34\ppit-release.tar.gz`
+
+## 2026-12-23 (20261215-r33) · ปรับฟอร์มเอกสารขาย/ซื้อให้ตรงหลักบัญชีไทย และแก้แบ่งหน้าพิมพ์สเปคยาวครบทุกแบบพิมพ์
+
+- **Sale Forms (`CN/DN`, `RC`, `IV/TX`)**: เพิ่มอ้างอิง `IV/TX` + เหตุผลมาตรฐานสรรพากรใน `CN/DN` (และพิมพ์บน A4), จำกัดโหมด BOQ เฉพาะ `QT/SO` และซ่อนเครดิต/ระดับราคาคลังใน `RC/CN/DN`
+- **Purchase Credit Note (`EXP_CN`)**: เพิ่มตัวเลือกอ้างอิงบิลซื้อ `EXP/AP` + เหตุผลลดหนี้ และซ่อนบาร์โค้ด/สร้างสินค้าใหม่อัตโนมัติ
+- **Print Pagination**: เพิ่มการตัดแบ่งบรรทัดสเปคยาวข้ามหน้าและ `overflow: hidden` ใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) และ [DoubleEntryPrintModal.jsx](../ppit-sale/client/components/DoubleEntryPrintModal.jsx)
+- **Verification**: `git diff --check -- ppit-sale/client/components` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r33\ppit-release.tar.gz`
+
+## 2026-12-23 (20261215-r32) · ปรับหน้าสร้างใบวางบิล (BL) ให้เป็นมาตรฐานบัญชีไทย
+
+- **Billing Note UI**: ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) สำหรับ `BL` ให้ดึงใบแจ้งหนี้/ใบกำกับภาษี (`IV/TX`) ค้างชำระของลูกค้ารายเดียวกันมาวางบิลได้ทันที หรือสลับเป็นเพิ่มรายการอ้างอิงเอง โดยซ่อน `โหมด BOQ`, `ยิงบาร์โค้ด`, `ระดับราคาคลัง` และ `คลังสินค้า`
+- **Backend**: อัปเดต `POST /api/sale/billing-notes/consolidate` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js) ให้รองรับทั้ง `IV` และ `TX` พร้อมฟิลด์จากฟอร์ม
+- **Verification**: `node --check`, `git diff --check` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r32\ppit-release.tar.gz`
+
+## 2026-12-22 (20261215-r31) · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย
+
+- **Print Pagination**: ปรับ [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ให้ตัดแบ่ง `description` ที่ยาวหลายสิบบรรทัดข้ามหน้าได้พร้อมแถวต่อเนื่อง `(ต่อจากรายการที่ X)` และสำรองความสูงหน้าสุดท้ายตาม `terms`, `notes`, `bankHtml`, `qrHtml` และตารางยอดรวม ป้องกันตารางทับท้ายเอกสาร
+- **CSS Guard**: เพิ่ม `overflow: hidden` ให้ `.items-wrap` และ `flex-shrink: 0` ให้ `.bottom-grid` และ `.sign-grid`
+- **Verification**: `git diff --check -- ppit-sale/client/components/SaleDocPrintModal.jsx` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r31\ppit-release.tar.gz`
+
+## 2026-12-22 (20261215-r30) · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า
+
+- **UI/Layout**: ปรับ `.table-fit-hd` (`client/src/index.css`) เป็น `overflow-y: auto` + sticky `thead`, ปรับ `rowHeight` สมุดรายวันใน `AccountingPage.jsx`, และเปลี่ยน `md:overflow-hidden` เป็น `md:overflow-y-auto` ใน `AlertsPage`, `ApprovalsPage`, `DashboardPage`, `EmployeesPage`, `UsersSettingsPage`
+- **Verification**: `git diff --check -- client ppit-sale ppit-doc` ผ่าน, สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r30\ppit-release.tar.gz`
+
 ## 2026-12-22 (20261222-r25) · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ + ปุ่มจัดรูปสเปคที่วาง
 
 - **Multiline Spec Print**: เพิ่ม `white-space: pre-wrap;` และนับบรรทัดจริงจาก `\n` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)

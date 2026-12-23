@@ -183,101 +183,172 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
            </div>`
         : '';
 
-    // Paginate items & split long multiline specs across pages; reserve bottom-grid space on the final page
-    const maxNormalMm = landscape ? (paper === 'A5' ? 56 : 86) : (paper === 'A5' ? 80 : 142);
-    const hasExtraNotes = Boolean(terms || d.notes || bankHtml || qrHtml);
-    const bottomReserveMm = (hasExtraNotes ? 54 : 38) + (extras.length ? 10 : 0) + (d.billing_mode && d.billing_mode !== 'standard' ? 24 : 0);
-    const maxLastMm = Math.max(44, maxNormalMm - bottomReserveMm);
-    const descWrapW = landscape ? 74 : 46;
-    const nameWrapW = landscape ? 66 : 40;
+    // Paginate items by estimated millimeter height, splitting long multi-line descriptions across pages
+    const subjectAndFooterMm = (d.subject ? 10 : 0) + (d.reason_text ? 10 : 0) + (activeTpl?.footer_note ? 6 : 0);
+    const termsLines = terms ? String(terms).split(/\r?\n/).length : 0;
+    const notesLines = d.notes ? String(d.notes).split(/\r?\n/).length : 0;
+    const leftBottomMm =
+      11 +
+      (terms ? 10 + termsLines * 4.2 : 0) +
+      (d.notes ? 10 + notesLines * 4.2 : 0) +
+      (bankHtml || qrHtml ? 26 : 0);
+    const hasNetRow =
+      Number(d.wht_amount) > 0 || Number(d.retention_amount) > 0 || Number(d.penalty_amount) > 0;
+    const totalsRows =
+      4 +
+      (Number(d.discount_amount) > 0 ? 1 : 0) +
+      (Number(d.wht_amount) > 0 ? 1 : 0) +
+      (Number(d.retention_amount) > 0 ? 1 : 0) +
+      (Number(d.penalty_amount) > 0 ? 1 : 0) +
+      (hasNetRow ? 1 : 0);
+    const rightBottomMm = totalsRows * 7.2 + 6;
+    const extraBottomMm =
+      extras.length * 6 +
+      (d.billing_mode && d.billing_mode !== 'standard'
+        ? 18 + (Array.isArray(d.schedules) ? d.schedules.length * 7 : 0)
+        : 0);
+    const lastPageBottomMm = Math.max(leftBottomMm, rightBottomMm) + extraBottomMm + 4;
 
-    // Flatten each item into atomic visual chunks so even a 42-line description splits cleanly across pages
-    const chunks = [];
-    items.forEach((it, idx) => {
-      const nameLen = String((it.sku ? `[${it.sku}] ` : '') + (it.item_name || '')).trim().length;
-      const headerMm = 2.8 + Math.max(1, Math.ceil(nameLen / nameWrapW)) * 4.4;
-      const rawLines = String(it.description || '').trim()
-        ? String(it.description || '').trim().split(/\r?\n/)
-        : [];
-      if (rawLines.length === 0) {
-        chunks.push({ it, idx: String(idx + 1), isContinuation: false, descText: '', mm: headerMm });
-        return;
-      }
-      let lineIdx = 0;
-      let isFirstChunk = true;
-      while (lineIdx < rawLines.length) {
-        // Group up to ~maxNormalMm per chunk, starting with headerMm on first chunk or continuation headerMm
-        const baseMm = isFirstChunk ? headerMm : 6.4;
-        let chunkLines = [];
-        let chunkMm = baseMm;
-        while (lineIdx < rawLines.length) {
-          const ln = rawLines[lineIdx];
-          const lnMm = Math.max(1, Math.ceil(ln.trim().length / descWrapW)) * 3.85;
-          if (chunkLines.length > 0 && chunkMm + lnMm > maxNormalMm - 4) break;
-          chunkLines.push(ln);
-          chunkMm += lnMm;
-          lineIdx++;
-        }
-        chunks.push({
-          it,
-          idx: isFirstChunk ? String(idx + 1) : `${idx + 1} (ต่อ)`,
-          isContinuation: !isFirstChunk,
-          descText: chunkLines.join('\n'),
-          mm: chunkMm
-        });
-        isFirstChunk = false;
-      }
-    });
+    const MAX_INTERMEDIATE_MM = Math.max(
+      60,
+      (landscape ? (paper === 'A5' ? 60 : 96) : (paper === 'A5' ? 92 : 152)) - subjectAndFooterMm
+    );
+    const MAX_LAST_PAGE_MM = Math.max(
+      40,
+      (landscape ? (paper === 'A5' ? 46 : 86) : (paper === 'A5' ? 76 : 156)) -
+        subjectAndFooterMm -
+        lastPageBottomMm
+    );
+
+    const descWrapW = landscape ? 74 : 46;
+    const descLineMm = (ln) => {
+      const len = String(ln || '').trim().length;
+      return Math.max(1, Math.ceil(len / descWrapW)) * 4.05;
+    };
 
     const itemPages = [];
     let curItems = [];
     let curMm = 0;
-    const pushRowOrSplitLines = (chunk, limitMm) => {
-      if (curItems.length > 0 && curMm + chunk.mm > limitMm) {
+
+    items.forEach((it, idx) => {
+      const lineNo = idx + 1;
+      const nameLen = String((it.sku ? `[${it.sku}] ` : '') + (it.item_name || '')).trim().length;
+      const nameLines = Math.max(1, Math.ceil(nameLen / (landscape ? 68 : 42)));
+      const nameMm = 3.2 + nameLines * 4.6;
+      const rawDesc = String(it.description || '').trim();
+      const rawLines = rawDesc ? rawDesc.split(/\r?\n/) : [];
+
+      if (rawLines.length === 0) {
+        if (curItems.length > 0 && curMm + nameMm > MAX_INTERMEDIATE_MM) {
+          itemPages.push(curItems);
+          curItems = [];
+          curMm = 0;
+        }
+        curItems.push({ it, idx: lineNo, isContinuation: false, descChunk: '', estMm: nameMm });
+        curMm += nameMm;
+        return;
+      }
+
+      const firstLineMm = descLineMm(rawLines[0]);
+      if (curItems.length > 0 && curMm + nameMm + firstLineMm > MAX_INTERMEDIATE_MM) {
         itemPages.push(curItems);
         curItems = [];
         curMm = 0;
       }
-      curItems.push(chunk);
-      curMm += chunk.mm;
-    };
-    chunks.forEach((ch) => pushRowOrSplitLines(ch, maxNormalMm));
+
+      let isCont = false;
+      let chunkLines = [];
+      let chunkMm = nameMm;
+
+      for (const ln of rawLines) {
+        const lnMm = descLineMm(ln);
+        if (chunkLines.length > 0 && curMm + chunkMm + lnMm > MAX_INTERMEDIATE_MM) {
+          curItems.push({
+            it,
+            idx: lineNo,
+            isContinuation: isCont,
+            descChunk: chunkLines.join('\n'),
+            estMm: chunkMm,
+          });
+          itemPages.push(curItems);
+          curItems = [];
+          curMm = 0;
+          isCont = true;
+          chunkLines = [];
+          chunkMm = 6.2;
+        }
+        chunkLines.push(ln);
+        chunkMm += lnMm;
+      }
+
+      curItems.push({
+        it,
+        idx: lineNo,
+        isContinuation: isCont,
+        descChunk: chunkLines.join('\n'),
+        estMm: chunkMm,
+      });
+      curMm += chunkMm;
+    });
+
     if (curItems.length > 0 || itemPages.length === 0) itemPages.push(curItems);
 
-    // Ensure the final page leaves enough room for bottom-grid + signatures without overlapping
-    while (itemPages.length > 0) {
+    // Ensure the final page leaves enough room for totals, notes/terms/QR, and signatures
+    let guard = 0;
+    while (guard++ < 12) {
       const lastPage = itemPages[itemPages.length - 1];
-      const lastMm = lastPage.reduce((s, r) => s + r.mm, 0);
-      if (lastMm <= maxLastMm) break;
+      const lastMm = lastPage.reduce((s, r) => s + (r.estMm || 0), 0);
+      if (lastMm <= MAX_LAST_PAGE_MM) break;
+
       if (lastPage.length > 1) {
-        const overflow = lastPage.pop();
-        itemPages.push([overflow]);
-      } else {
-        // Single long chunk on last page: split its descText lines to fit maxLastMm
-        const ch = lastPage[0];
-        const lines = ch.descText ? ch.descText.split('\n') : [];
-        if (lines.length <= 2) break;
-        const baseMm = ch.isContinuation ? 6.4 : 7.2;
-        let fitLines = [];
-        let fitMm = baseMm;
-        for (const ln of lines) {
-          const lnMm = Math.max(1, Math.ceil(ln.trim().length / descWrapW)) * 3.85;
-          if (fitLines.length > 0 && fitMm + lnMm > maxLastMm) break;
-          fitLines.push(ln);
-          fitMm += lnMm;
+        const popped = lastPage.pop();
+        itemPages.push([popped]);
+      } else if (lastPage.length === 1) {
+        const row = lastPage[0];
+        const lines = row.descChunk ? row.descChunk.split(/\r?\n/) : [];
+        if (lines.length <= 1) {
+          itemPages.push([]);
+          break;
         }
-        const restLines = lines.slice(fitLines.length);
-        if (restLines.length === 0) break;
-        ch.descText = fitLines.join('\n');
-        ch.mm = fitMm;
-        const restMm = 6.4 + restLines.reduce((s, ln) => s + Math.max(1, Math.ceil(ln.trim().length / descWrapW)) * 3.85, 0);
-        itemPages.push([{
-          it: ch.it,
-          idx: `${String(ch.idx).replace(' (ต่อ)', '')} (ต่อ)`,
+        // Keep a prefix on the current page and move trailing lines that fit MAX_LAST_PAGE_MM to the new last page
+        const tailBudget = Math.max(8, MAX_LAST_PAGE_MM - 6.2);
+        let tailMm = 0;
+        let splitIdx = lines.length - 1;
+        for (let i = lines.length - 1; i >= 1; i--) {
+          const lm = descLineMm(lines[i]);
+          if (i < lines.length - 1 && tailMm + lm > tailBudget) {
+            splitIdx = i + 1;
+            break;
+          }
+          tailMm += lm;
+          splitIdx = i;
+        }
+        const headLines = lines.slice(0, splitIdx);
+        const tailLines = lines.slice(splitIdx);
+        const headBaseMm = row.isContinuation
+          ? 6.2
+          : 3.2 +
+            Math.max(
+              1,
+              Math.ceil(
+                String((row.it.sku ? `[${row.it.sku}] ` : '') + (row.it.item_name || '')).trim()
+                  .length / (landscape ? 68 : 42)
+              )
+            ) *
+              4.6;
+        row.descChunk = headLines.join('\n');
+        row.estMm = headBaseMm + headLines.reduce((s, l) => s + descLineMm(l), 0);
+        const tailRow = {
+          it: row.it,
+          idx: row.idx,
           isContinuation: true,
-          descText: restLines.join('\n'),
-          mm: restMm
-        }]);
+          descChunk: tailLines.join('\n'),
+          estMm: 6.2 + tailLines.reduce((s, l) => s + descLineMm(l), 0),
+        };
+        itemPages.push([tailRow]);
+        if (tailRow.estMm <= MAX_LAST_PAGE_MM) break;
+      } else {
+        break;
       }
     }
 
@@ -288,15 +359,27 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         const pageNo = pIdx + 1;
         const isLastPage = pageNo === totalPages;
         const pageRowsHtml = pageItems
-          .map(
-            ({ it, idx, isContinuation, descText }) => `
+          .map(({ it, idx, isContinuation, descChunk }) =>
+            isContinuation
+              ? `
+      <tr class="cont-row">
+        <td class="tc"></td>
+        <td>
+          <div class="cont-label">(ต่อจากรายการที่ ${idx})</div>
+          ${descChunk ? `<div class="item-desc">${esc(descChunk)}</div>` : ''}
+        </td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>`
+              : `
       <tr>
         <td class="tc">${esc(idx)}</td>
         <td>
-          ${isContinuation
-            ? `<div class="item-name" style="color:#64748b;font-weight:500;">${esc(it.item_name)} (ต่อ)</div>`
-            : `<div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>`}
-          ${descText ? `<div class="item-desc">${esc(descText)}</div>` : ''}
+          <div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>
+          ${descChunk ? `<div class="item-desc">${esc(descChunk)}</div>` : ''}
         </td>
         <td class="tr num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
         <td class="tc">${isContinuation ? '' : esc(it.unit || 'หน่วย')}</td>
@@ -348,7 +431,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
             <tr><td>เลขที่เอกสาร:</td><td class="tr fw mono">${esc(d.doc_number)}</td></tr>
             <tr><td>วันที่เอกสาร:</td><td class="tr">${esc(formatThaiDate(d.doc_date))}</td></tr>
             ${d.due_date ? `<tr><td>${d.doc_type === 'QT' ? 'ยืนราคาถึง:' : d.doc_type === 'BL' ? 'วันนัดชำระ:' : 'ครบกำหนด:'}</td><td class="tr">${esc(formatThaiDate(d.due_date))}</td></tr>` : ''}
-            ${d.reference_no ? `<tr><td>อ้างอิง:</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
+            ${d.reference_no ? `<tr><td>${['CN', 'DN'].includes(d.doc_type) ? 'อ้างอิงใบกำกับภาษีเดิม:' : 'อ้างอิง:'}</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
             ${d.contract_no ? `<tr><td>เลขที่สัญญา:</td><td class="tr">${esc(d.contract_no)}</td></tr>` : ''}
             ${d.salesperson_name ? `<tr><td>ผู้ขาย/ผู้จัดทำ:</td><td class="tr">${esc(d.salesperson_name)}</td></tr>` : ''}
           </table>
@@ -356,6 +439,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       </div>
 
       ${d.subject ? `<div class="subject-bar" data-print-block="subject"><strong>เรื่อง / โครงการ:</strong> ${esc(d.subject)}</div>` : ''}
+      ${d.reason_text ? `<div class="subject-bar" style="background:#fff1f2;border-color:#fecdd3;color:#881337;"><strong>เหตุผลในการออก${d.doc_type === 'CN' ? 'ใบลดหนี้' : d.doc_type === 'DN' ? 'ใบเพิ่มหนี้' : 'เอกสาร'}:</strong> ${esc(d.reason_text)}</div>` : ''}
 
       <div class="items-wrap">
         <table class="items-table" data-print-block="items">
@@ -481,9 +565,11 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13px; line-height: 1.4; background: #fff; }
     .sheet { position: relative; height: ${sheetH}mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
     .sheet:last-child { page-break-after: auto; }
-    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
+    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; overflow: hidden; }
     .items-table { width: 100%; border-collapse: collapse; flex: 1; }
     .items-table tbody tr.filler-row td { height: 100%; border-top: none; border-bottom: 1px solid #cbd5e1; }
+    .items-table tr.cont-row td { border-top: none; padding-top: 2px; }
+    .cont-label { font-size: 10px; color: #64748b; font-style: italic; margin-bottom: 2px; }
     .void-watermark { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 64px; font-weight: 800; color: rgba(225, 29, 72, 0.16); border: 6px solid rgba(225, 29, 72, 0.18); padding: 8px 28px; pointer-events: none; z-index: 10; }
     .top-band { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
     .company-block { display: flex; align-items: flex-start; gap: 10px; flex: 1; }
@@ -512,7 +598,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .tc { text-align: center; } .tr { text-align: right; } .fw { font-weight: 700; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .mono { font-family: ui-monospace, monospace; }
-    .bottom-grid { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
+    .bottom-grid { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; flex-shrink: 0; }
     .left-notes { flex: 1.3; display: flex; flex-direction: column; gap: 6px; }
     .baht-text { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 9px; font-size: 12px; }
     .terms-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 9px; font-size: 11.5px; color: #334155; }
@@ -526,7 +612,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .totals-box td { padding: 4px 8px; border-bottom: 1px solid #e2e8f0; }
     .grand-row td { background: #ecfdf5; font-weight: 700; font-size: 13.5px; color: #065f46; border-top: 1px solid #6ee7b7; border-bottom: 1px solid #6ee7b7; }
     .net-row td { background: #eef2ff; font-weight: 700; color: #3730a3; }
-    .sign-grid { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; page-break-inside: avoid; }
+    .sign-grid { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; page-break-inside: avoid; flex-shrink: 0; }
     .sign-col { flex: 1; text-align: center; }
     .sign-space { height: 52px; display: flex; align-items: flex-end; justify-content: center; }
     .sig-img { max-height: 48px; max-width: 150px; object-fit: contain; }

@@ -22,6 +22,39 @@
 - [x] รัน `install-release.cjs --test` บน VM `10.188.120.149` (`20261223-r26`) ผ่าน **`36/36`** (`pass 36, fail 0`)
 - [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261223-r26`
 
+## 2026-12-23 08:02 เวลาไทย · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน (`20261215-r34`)
+
+- [x] ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และติดป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r34\ppit-release.tar.gz`
+
+## 2026-12-23 07:56 เวลาไทย · ปรับฟอร์มเอกสารขาย/ซื้อให้ตรงหลักบัญชีไทย และแก้แบ่งหน้าพิมพ์สเปคยาวครบทุกแบบพิมพ์ (`20261215-r33`)
+
+- [x] เพิ่มตัวเลือกอ้างอิง `IV/TX` และเหตุผล `CN/DN` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) และพิมพ์ลง A4 ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)
+- [x] จำกัดโหมด BOQ เฉพาะ `QT/SO` (ซ่อนใน `IV/TX/RC/CN/DN/BL`) และซ่อนเครดิต/ระดับราคาคลังใน `RC`
+- [x] เพิ่มตัวเลือกอ้างอิง `EXP/AP` และเหตุผลใน `EXP_CN` ใน [PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx)
+- [x] เพิ่มการแบ่งบรรทัดสเปคข้ามหน้า + `overflow: hidden` ใน [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx) และ [DoubleEntryPrintModal.jsx](../ppit-sale/client/components/DoubleEntryPrintModal.jsx)
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r33\ppit-release.tar.gz`
+
+## 2026-12-23 07:38 เวลาไทย · ปรับหน้าสร้างใบวางบิล (BL) ให้เป็นมาตรฐานบัญชีไทย (`20261215-r32`)
+
+- [x] เพิ่มโหมดดึงใบแจ้งหนี้/ใบกำกับภาษี (`IV/TX`) ค้างชำระมาวางบิล และโหมดเพิ่มรายการอ้างอิงเองใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)
+- [x] ซ่อน `โหมด BOQ`, `ยิงบาร์โค้ด`, `ระดับราคาคลัง`, `คลังสินค้า` และแถบกำไรขั้นต้นเมื่อเปิดเอกสาร `BL`
+- [x] ขยาย `POST /api/sale/billing-notes/consolidate` ให้รองรับ `TX` และฟิลด์จากฟอร์มใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js)
+- [x] ตรวจ `node --check`, `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r32\ppit-release.tar.gz`
+
+## 2026-12-22 22:25 เวลาไทย · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย (`20261215-r31`)
+
+- [x] เพิ่มการแบ่งบรรทัด `description` ของรายการเดียวข้ามหน้า (`cont-row` + `(ต่อจากรายการที่ X)`) และคำนวณ `MAX_LAST_PAGE_MM` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)
+- [x] เพิ่ม `overflow: hidden` ให้ `.items-wrap` และ `flex-shrink: 0` ให้ `.bottom-grid` / `.sign-grid`
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r31\ppit-release.tar.gz`
+
+## 2026-12-22 22:02 เวลาไทย · แก้ปัญหาตารางและรายการตกขอบล่างด้วย Scroll + Sticky Header ครบทุกหน้า (`20261215-r30`)
+
+- [x] ปรับ `.table-fit-hd` (`overflow-y: auto` + sticky `thead`) ใน [index.css](../client/src/index.css)
+- [x] ปรับ `rowHeight` แท็บ `journals` ใน [AccountingPage.jsx](../ppit-sale/client/pages/AccountingPage.jsx)
+- [x] เปลี่ยน `md:overflow-hidden` เป็น `md:overflow-y-auto` ใน `AlertsPage`, `ApprovalsPage`, `DashboardPage`, `EmployeesPage` และ `UsersSettingsPage`
+- [x] ตรวจ `git diff --check` และสร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r30\ppit-release.tar.gz`
+
 ## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ + ปุ่มจัดรูปสเปคที่วาง (`20261222-r25`)
 
 - [x] เพิ่ม `white-space: pre-wrap;` และนับบรรทัดจริงจาก `\n` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)

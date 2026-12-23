@@ -196,7 +196,7 @@ export default function EmployeesPage({ currentUser, notify, apiBase = '/api/emp
             </BulkActionBar>
           </div>
         )}
-        <div ref={gridWrapRef} className="flex-1 min-h-0 md:overflow-hidden p-3">
+        <div ref={gridWrapRef} className="flex-1 min-h-0 md:overflow-y-auto p-3">
           {loading ? (
             <div className="py-12 text-center text-slate-400 text-sm">กำลังโหลดทะเบียนพนักงาน...</div>
           ) : employees.length === 0 ? (

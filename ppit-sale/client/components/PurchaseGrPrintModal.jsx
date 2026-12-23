@@ -239,7 +239,20 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       ? `<div data-print-block="logo"><img src="${esc(settings.company_logo)}" alt="logo" style="max-height:52px;max-width:130px;object-fit:contain;" /></div>`
       : '';
 
-    const itemRows = isPv
+    const jvLineMm = (ln) => Math.max(1, Math.ceil(String(ln || '').trim().length / 62)) * 3.8;
+    const jvEntries = isJv
+      ? items.map((it) => {
+          const nameLen = String(it.account_name || it.account_code || '').trim().length;
+          const nameLines = Math.max(1, Math.ceil(nameLen / 52));
+          const rawDesc = String(it.description || '').trim();
+          const descLines = rawDesc ? rawDesc.split(/\r?\n/) : [];
+          return { it, nameMm: 2.2 + nameLines * 4.2, descLines };
+        })
+      : [];
+
+    const itemSubWrapW = 50;
+    const itemSubLineMm = (ln) => Math.max(1, Math.ceil(String(ln || '').trim().length / itemSubWrapW)) * 3.9;
+    const itemEntries = isPv
       ? items.map((a, idx) => {
           const subText = `${a.tax_invoice_no ? `ใบกำกับภาษี: ${esc(a.tax_invoice_no)} • ` : ''}วันที่บิล: ${esc(formatThaiDate(a.doc_date))}`;
           const trHtml = `
@@ -253,7 +266,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
             <td class="tr num">฿${formatCurrency(a.allocated_amount)}</td>
             <td class="tr num">฿${formatCurrency(a.wht_deducted || 0)}</td>
           </tr>`;
-          return { trHtml, mm: 11.0 };
+          return { isPv: true, trHtml, mm: 11.0 };
         })
       : items.map((it, idx) => {
           const qtyCol = isGr ? Number(it.qty_received || 0) : isDo ? Number(it.qty_delivered || 0) : Number(it.qty || 0);
@@ -265,25 +278,19 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
               : !isGr && !isDo && !isIss && it.description
               ? String(it.description)
               : '';
-          const snLine = rawSub ? `<div class="sub">${esc(rawSub)}</div>` : '';
           const nameText = `${it.sku ? `[${it.sku}] ` : ''}${it.item_name || ''}`;
           const nameLines = Math.max(1, Math.ceil(nameText.length / 42));
-          const subLines = rawSub
-            ? rawSub.split(/\r?\n/).reduce((sum, ln) => sum + Math.max(1, Math.ceil(ln.trim().length / 52)), 0)
-            : 0;
-          const trHtml = `
-          <tr>
-            <td class="tc">${idx + 1}</td>
-            <td>
-              <div class="name">${it.sku ? `[${esc(it.sku)}] ` : ''}${esc(it.item_name)}</div>
-              ${snLine}
-            </td>
-            ${isGr || isDo ? `<td class="tr num">${Number(it.qty_ordered || 0) > 0 ? formatCurrency(it.qty_ordered) : '—'}</td>` : ''}
-            <td class="tr num">${formatCurrency(qtyCol)}</td>
-            <td class="tc">${esc(it.unit || 'หน่วย')}</td>
-            ${!isDo ? `<td class="tr num">${formatCurrency(priceCol)}</td><td class="tr num">${formatCurrency(totalCol)}</td>` : ''}
-          </tr>`;
-          return { trHtml, mm: 3.0 + nameLines * 4.4 + subLines * 3.8 };
+          const subLines = rawSub ? rawSub.trim().split(/\r?\n/) : [];
+          return {
+            isPv: false,
+            it,
+            idx: idx + 1,
+            qtyCol,
+            priceCol,
+            totalCol,
+            nameMm: 3.2 + nameLines * 4.4,
+            subLines
+          };
         });
 
     const partyBlock = isDo
@@ -384,26 +391,49 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       const contactTaxId = detail?.contact_tax_id || '';
       const refNo = detail?.reference_no || detail?.contract_no || '';
 
-      // Paginate JV items by estimated millimeter height so Page 1 fills cleanly without leaving empty space
+      // Paginate JV items by estimated millimeter height, splitting long descriptions across pages
       const extraDescLines = Math.max(0, Math.ceil(String(detail?.description || '').trim().length / 78) - 1);
       const extraAddrLines = Math.max(0, Math.ceil(String(companyAddress || '').trim().length / 55) - 1);
       const MAX_TBODY_MM = Math.max(120, 158 - extraDescLines * 4 - extraAddrLines * 4);
       const pages = [];
       let curPage = [];
       let curMm = 0;
-      for (const it of items) {
-        const descLen = String(it.description || '').trim().length;
-        const nameLen = String(it.account_name || it.account_code || '').trim().length;
-        const nameLines = Math.max(1, Math.ceil(nameLen / 52));
-        const descLines = descLen > 0 ? Math.max(1, Math.ceil(descLen / 62)) : 0;
-        const itemMm = 2.0 + nameLines * 4.2 + descLines * 3.6;
-        if (curPage.length > 0 && curMm + itemMm > MAX_TBODY_MM) {
+      for (const ent of jvEntries) {
+        if (ent.descLines.length === 0) {
+          if (curPage.length > 0 && curMm + ent.nameMm > MAX_TBODY_MM) {
+            pages.push(curPage);
+            curPage = [];
+            curMm = 0;
+          }
+          curPage.push({ ...ent.it, isCont: false, descChunk: '' });
+          curMm += ent.nameMm;
+          continue;
+        }
+        const firstMm = jvLineMm(ent.descLines[0]);
+        if (curPage.length > 0 && curMm + ent.nameMm + firstMm > MAX_TBODY_MM) {
           pages.push(curPage);
           curPage = [];
           curMm = 0;
         }
-        curPage.push(it);
-        curMm += itemMm;
+        let isCont = false;
+        let chunk = [];
+        let chunkMm = ent.nameMm;
+        for (const ln of ent.descLines) {
+          const lm = jvLineMm(ln);
+          if (chunk.length > 0 && curMm + chunkMm + lm > MAX_TBODY_MM) {
+            curPage.push({ ...ent.it, isCont, descChunk: chunk.join('\n') });
+            pages.push(curPage);
+            curPage = [];
+            curMm = 0;
+            isCont = true;
+            chunk = [];
+            chunkMm = 4.2;
+          }
+          chunk.push(ln);
+          chunkMm += lm;
+        }
+        curPage.push({ ...ent.it, isCont, descChunk: chunk.join('\n') });
+        curMm += chunkMm;
       }
       if (curPage.length > 0 || pages.length === 0) {
         pages.push(curPage);
@@ -415,13 +445,21 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
           const pageNo = pIdx + 1;
           const isLastPage = pageNo === totalPages;
           const rowsHtml = pageItems
-            .map(
-              (it) => `
+            .map((it) =>
+              it.isCont
+                ? `
+          <tr>
+            <td></td>
+            <td><div style="font-size:10.5px;color:#475569;white-space:pre-wrap;">${esc(it.descChunk)}</div></td>
+            <td></td>
+            <td></td>
+          </tr>`
+                : `
           <tr>
             <td style="font-family:ui-monospace,monospace;">${esc(it.account_code)}</td>
             <td>
               <div>${esc(it.account_name || it.account_code)}</div>
-              ${it.description ? `<div style="font-size:10.5px;color:#475569;">${esc(it.description)}</div>` : ''}
+              ${it.descChunk ? `<div style="font-size:10.5px;color:#475569;white-space:pre-wrap;">${esc(it.descChunk)}</div>` : ''}
             </td>
             <td class="tr num">${Number(it.debit) > 0 ? formatCurrency(it.debit) : ''}</td>
             <td class="tr num">${Number(it.credit) > 0 ? formatCurrency(it.credit) : ''}</td>
@@ -543,7 +581,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     .meta-lbl { color: #0284c7; width: 115px; }
     .contact-box { margin-bottom: 8px; font-size: 11.5px; line-height: 1.4; }
     .desc-line { margin-bottom: 6px; font-size: 11.5px; }
-    .jv-table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #334155; }
+    .jv-table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #334155; overflow: hidden; }
     .jv-table { width: 100%; border-collapse: collapse; flex: 1; }
     .jv-table thead th { background: #0ea5e9; color: #ffffff; border: 1px solid #0284c7; padding: 5px 8px; font-size: 11.5px; font-weight: 700; text-align: left; }
     .jv-table thead th.tr { text-align: right; }
@@ -644,25 +682,170 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         : 'ผู้อนุมัติสั่งซื้อ');
 
     const pageH = paper === 'A5' ? 190 : 274;
-    const MAX_TBODY_MM = paper === 'A5' ? 84 : 138;
-    const MAX_LAST_MM = Math.max(46, MAX_TBODY_MM - 36);
+    const notesLines = detail?.notes ? String(detail.notes).split(/\r?\n/).length : 0;
+    const termsLines = activeTpl?.terms_text ? String(activeTpl.terms_text).split(/\r?\n/).length : 0;
+    const extraSumMm =
+      (notesLines ? 4 + notesLines * 4 : 0) +
+      (termsLines ? 4 + termsLines * 4 : 0) +
+      (Number(detail?.wht_amount || 0) > 0 ? 6 : 0) +
+      (Number(detail?.retention_amount || 0) > 0 ? 6 : 0);
+    const MAX_INTERMEDIATE_MM = paper === 'A5' ? 96 : 156;
+    const MAX_LAST_PAGE_MM = Math.max(46, (paper === 'A5' ? 76 : 140) - extraSumMm);
     const docPages = [];
     let curRows = [];
     let curMm = 0;
-    for (const r of itemRows) {
-      if (curRows.length > 0 && curMm + r.mm > MAX_TBODY_MM) {
+
+    const buildItemTrHtml = (ent, isContinuation, subChunk) => {
+      if (ent.isPv) return ent.trHtml;
+      if (isContinuation) {
+        return `
+          <tr class="cont-row">
+            <td class="tc"></td>
+            <td>
+              <div class="cont-label">(ต่อจากรายการที่ ${ent.idx})</div>
+              ${subChunk ? `<div class="sub">${esc(subChunk)}</div>` : ''}
+            </td>
+            ${isGr || isDo ? '<td></td>' : ''}
+            <td></td>
+            <td></td>
+            ${!isDo ? '<td></td><td></td>' : ''}
+          </tr>`;
+      }
+      const { it, idx, qtyCol, priceCol, totalCol } = ent;
+      return `
+          <tr>
+            <td class="tc">${idx}</td>
+            <td>
+              <div class="name">${it.sku ? `[${esc(it.sku)}] ` : ''}${esc(it.item_name)}</div>
+              ${subChunk ? `<div class="sub">${esc(subChunk)}</div>` : ''}
+            </td>
+            ${isGr || isDo ? `<td class="tr num">${Number(it.qty_ordered || 0) > 0 ? formatCurrency(it.qty_ordered) : '—'}</td>` : ''}
+            <td class="tr num">${formatCurrency(qtyCol)}</td>
+            <td class="tc">${esc(it.unit || 'หน่วย')}</td>
+            ${!isDo ? `<td class="tr num">${formatCurrency(priceCol)}</td><td class="tr num">${formatCurrency(totalCol)}</td>` : ''}
+          </tr>`;
+    };
+
+    for (const ent of itemEntries) {
+      if (ent.isPv) {
+        if (curRows.length > 0 && curMm + ent.mm > MAX_INTERMEDIATE_MM) {
+          docPages.push(curRows);
+          curRows = [];
+          curMm = 0;
+        }
+        curRows.push({ ent, isContinuation: false, subChunk: '', mm: ent.mm, trHtml: ent.trHtml });
+        curMm += ent.mm;
+        continue;
+      }
+
+      if (ent.subLines.length === 0) {
+        if (curRows.length > 0 && curMm + ent.nameMm > MAX_INTERMEDIATE_MM) {
+          docPages.push(curRows);
+          curRows = [];
+          curMm = 0;
+        }
+        curRows.push({
+          ent,
+          isContinuation: false,
+          subChunk: '',
+          mm: ent.nameMm,
+          trHtml: buildItemTrHtml(ent, false, '')
+        });
+        curMm += ent.nameMm;
+        continue;
+      }
+
+      const firstMm = itemSubLineMm(ent.subLines[0]);
+      if (curRows.length > 0 && curMm + ent.nameMm + firstMm > MAX_INTERMEDIATE_MM) {
         docPages.push(curRows);
         curRows = [];
         curMm = 0;
       }
-      curRows.push(r);
-      curMm += r.mm;
+      let isCont = false;
+      let chunk = [];
+      let chunkMm = ent.nameMm;
+      for (const ln of ent.subLines) {
+        const lm = itemSubLineMm(ln);
+        if (chunk.length > 0 && curMm + chunkMm + lm > MAX_INTERMEDIATE_MM) {
+          const text = chunk.join('\n');
+          curRows.push({
+            ent,
+            isContinuation: isCont,
+            subChunk: text,
+            mm: chunkMm,
+            trHtml: buildItemTrHtml(ent, isCont, text)
+          });
+          docPages.push(curRows);
+          curRows = [];
+          curMm = 0;
+          isCont = true;
+          chunk = [];
+          chunkMm = 6.2;
+        }
+        chunk.push(ln);
+        chunkMm += lm;
+      }
+      const finalText = chunk.join('\n');
+      curRows.push({
+        ent,
+        isContinuation: isCont,
+        subChunk: finalText,
+        mm: chunkMm,
+        trHtml: buildItemTrHtml(ent, isCont, finalText)
+      });
+      curMm += chunkMm;
     }
     if (curRows.length > 0 || docPages.length === 0) docPages.push(curRows);
-    const lastDocPage = docPages[docPages.length - 1];
-    if (lastDocPage.length > 1 && lastDocPage.reduce((s, r) => s + r.mm, 0) > MAX_LAST_MM) {
-      const overflow = lastDocPage.pop();
-      docPages.push([overflow]);
+
+    // Ensure the last page leaves enough room for summary & signatures
+    let guard = 0;
+    while (guard++ < 12) {
+      const lastPage = docPages[docPages.length - 1];
+      const lastMm = lastPage.reduce((s, r) => s + (r.mm || 0), 0);
+      if (lastMm <= MAX_LAST_PAGE_MM) break;
+      if (lastPage.length > 1) {
+        const popped = lastPage.pop();
+        docPages.push([popped]);
+      } else if (lastPage.length === 1 && !lastPage[0].ent.isPv) {
+        const row = lastPage[0];
+        const lines = row.subChunk ? row.subChunk.split(/\r?\n/) : [];
+        if (lines.length <= 1) {
+          docPages.push([]);
+          break;
+        }
+        const tailBudget = Math.max(8, MAX_LAST_PAGE_MM - 6.2);
+        let tailMm = 0;
+        let splitIdx = lines.length - 1;
+        for (let i = lines.length - 1; i >= 1; i--) {
+          const lm = itemSubLineMm(lines[i]);
+          if (i < lines.length - 1 && tailMm + lm > tailBudget) {
+            splitIdx = i + 1;
+            break;
+          }
+          tailMm += lm;
+          splitIdx = i;
+        }
+        const headLines = lines.slice(0, splitIdx);
+        const tailLines = lines.slice(splitIdx);
+        const headText = headLines.join('\n');
+        const tailText = tailLines.join('\n');
+        row.subChunk = headText;
+        row.mm =
+          (row.isContinuation ? 6.2 : row.ent.nameMm) +
+          headLines.reduce((s, l) => s + itemSubLineMm(l), 0);
+        row.trHtml = buildItemTrHtml(row.ent, row.isContinuation, headText);
+        const tailRow = {
+          ent: row.ent,
+          isContinuation: true,
+          subChunk: tailText,
+          mm: 6.2 + tailLines.reduce((s, l) => s + itemSubLineMm(l), 0),
+          trHtml: buildItemTrHtml(row.ent, true, tailText)
+        };
+        docPages.push([tailRow]);
+        if (tailRow.mm <= MAX_LAST_PAGE_MM) break;
+      } else {
+        break;
+      }
     }
     const totalDocPages = docPages.length;
     const colCount = isPv || isJv ? 5 : isGr ? 7 : isDo ? 5 : 6;
@@ -777,10 +960,12 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     .hdr-title .no { font-family: monospace; font-size: 14px; font-weight: 700; margin-top: 2px; }
     .box-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; margin-bottom: 10px; flex-shrink: 0; }
     .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; font-size: 11.5px; }
-    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; }
+    .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; }
     table.items-table { flex: 1; table-layout: fixed; }
     table.items-table tbody tr.filler-row td { height: 100%; border-top: none; border-bottom: 1px solid #cbd5e1; }
+    table.items-table tr.cont-row td { border-top: none; padding-top: 2px; }
+    .cont-label { font-size: 10px; color: #64748b; font-style: italic; margin-bottom: 2px; }
     th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
     table.items-table tbody td { border-top: none; border-bottom: none; border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; }
     table.items-table tfoot td { border: 1px solid #cbd5e1; }

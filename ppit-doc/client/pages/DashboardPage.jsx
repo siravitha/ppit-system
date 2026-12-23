@@ -507,7 +507,7 @@ export default function DashboardPage({ onNavigate, user }) {
             )}
           </div>
 
-          <div ref={leftBodyRef} className="flex-1 min-h-0 md:overflow-hidden p-3 flex flex-col gap-2">
+          <div ref={leftBodyRef} className="flex-1 min-h-0 md:overflow-y-auto p-3 flex flex-col gap-2">
             {leftTab === 'chart' && (
               <>
                 <div className="shrink-0 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -538,7 +538,7 @@ export default function DashboardPage({ onNavigate, user }) {
                 {valueByType.length === 0 ? (
                   <p className="text-sm text-slate-400 py-8 text-center">ยังไม่มีข้อมูลสัญญา</p>
                 ) : (
-                  <div className="space-y-1.5 flex-1 min-h-0 md:overflow-hidden">
+                  <div className="space-y-1.5 flex-1 min-h-0 md:overflow-y-auto">
                     {pagedChartItems.map((item) => {
                       const valPct =
                         item.contractValue > 0 ? Math.max(4, Math.round((item.contractValue / maxChartAmount) * 100)) : 0;
@@ -653,7 +653,7 @@ export default function DashboardPage({ onNavigate, user }) {
             )}
 
             {leftTab === 'logs' && (
-              <div className="space-y-2 flex-1 min-h-0 md:overflow-hidden">
+              <div className="space-y-2 flex-1 min-h-0 md:overflow-y-auto">
                 {recentLogs.length === 0 ? (
                   <p className="text-xs text-slate-400 py-8 text-center">ยังไม่มีประวัติกิจกรรม</p>
                 ) : (
