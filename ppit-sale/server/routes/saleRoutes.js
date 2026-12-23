@@ -1423,7 +1423,13 @@ function registerSaleRoutes(app) {
       const sourceDocId = b.source_doc_id ? parseInt(b.source_doc_id, 10) || null : null;
       const status = defaultStatusForDocType(docType, b.status);
       assertFinancialStatus(docType, status);
-      if (sourceDocId) conflict('กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร');
+      if (sourceDocId && !['CN', 'DN'].includes(docType)) conflict('กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร');
+      if (sourceDocId && ['CN', 'DN'].includes(docType)) {
+        const src = db.prepare(`SELECT id, doc_type, status FROM sale_documents WHERE id = ?`).get(sourceDocId);
+        if (!src || src.status === 'ยกเลิก' || !['IV', 'TX'].includes(src.doc_type)) {
+          return res.status(400).json({ error: 'เอกสารอ้างอิง (IV/TX) ไม่ถูกต้องหรือถูกยกเลิกแล้ว' });
+        }
+      }
       const approvalStatus =
         docType === 'QT'
           ? status === 'รออนุมัติ'

@@ -1,5 +1,28 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
+
+- **งานที่เสร็จ**:
+  - **Split Long Multiline Specs & Reserve Last-Page Totals ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx))**: แตกบรรทัดสเปคที่ยาวหลายสิบบรรทัดข้ามหน้าเป็น `(ต่อ)` อัตโนมัติ และหักพื้นที่กล่อง `bottom-grid` (`ตัวอักษร / เงื่อนไข / ธนาคาร / ตารางยอดรวม`) ออกจากหน้าสุดท้าย (`maxLastMm`) เพื่อไม่ให้สเปคยาวทะลุมาทับสรุปยอดและลายเซ็น
+  - **Clean Vertical Table Borders ([SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx), [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx))**: เปลี่ยนเส้นขอบ `tbody td` เป็นเส้นตั้งอย่างเดียว (ลบเส้นขีดแนวนอนคั่นกลางพื้นที่ว่างของตาราง) และหักพื้นที่ `sum-wrap` หน้าสุดท้ายในเอกสารจัดซื้อ/คลังด้วย
+  - **Build & Test (`20261223-r28`)**: `vite build` (`4.51s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10246.77ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261223-r28`
+
+## 2026-12-23 18:02 เวลาไทย · เพิ่มปุ่มดึงบิลใบกำกับภาษี (TX) ออกใบลดหนี้/เพิ่มหนี้ โดยค้นหาจากชื่อลูกค้า/หน่วยงาน (`20261223-r27`)
+
+- **งานที่เสร็จ**:
+  - **TX Picker for CN/DN ([SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx))**: เพิ่มปุ่ม **`ดึงจากบิล TX (ลดหนี้ / เพิ่มหนี้)`** ในหน้าใบลดหนี้ & ใบเพิ่มหนี้ พร้อม Modal ค้นหาจากชื่อลูกค้า, หน่วยงาน, เลขผู้เสียภาษี หรือเลขที่บิล TX แล้วกด **`ออกใบลดหนี้ (CN)`** หรือ **`ออกใบเพิ่มหนี้ (DN)`** เพื่อดึงข้อมูลบิล TX (ลูกค้า, รายการสินค้า, VAT/WHT, `source_doc_id`) ลงฟอร์มทันที
+  - **CN/DN Reference & Reason ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**: เชื่อม `source_doc_id` ใน `form`/`payload` และเพิ่มแถบแสดงเลขที่บิลอ้างอิง + เลือกเหตุผลมาตรฐาน / กรอกเหตุผลตาม ม.86/9–86/10 สำหรับ `CN` และ `DN`
+  - **Build & Test (`20261223-r27`)**: `vite build` (`4.77s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10121.35ms`) (รวมงาน `r26` ที่แก้ `saleRoutes.js` ด้วย)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261223-r27`
+
+## 2026-12-23 17:51 เวลาไทย · ปลดบล็อกการสร้างใบลดหนี้/เพิ่มหนี้ (`CN/DN`) ที่อ้างอิง `IV/TX` จากหน้าสร้างโดยตรง (`20261223-r26`)
+
+- **งานที่เสร็จ**:
+  - **Allow `sourceDocId` for `CN/DN` ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js#L1426-L1432))**: ปรับเงื่อนไข `POST /api/sale/documents` ให้อนุญาต `sourceDocId` สำหรับ `CN` และ `DN` (ตรวจสอบว่าเอกสารอ้างอิงต้องเป็น `IV` หรือ `TX` ที่ไม่ถูกยกเลิก) เพื่อไม่ให้ขึ้นแจ้งเตือน `กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร` เมื่อสร้างจากหน้าฟอร์มโดยตรง
+  - **Check & Package (`20261223-r26`)**: `node --check ppit-sale/server/routes/saleRoutes.js`, `vite build` (`2.62s` on VM), `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10229.12ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261223-r26`
+
 ## 2026-12-22 17:25 เวลาไทย · แก้สเปคสินค้าขึ้นบรรทัดใหม่ในหน้าพิมพ์ (`pre-wrap`) + ปุ่มจัดรูปสเปคที่วางในหน้าสินค้า (`20261222-r25`)
 
 - **งานที่เสร็จ**:

@@ -111,6 +111,7 @@ export default function SaleDocFormModal({
       customer_email: src.customer_email || '',
       contract_id: src.contract_id ? String(src.contract_id) : '',
       installment_id: src.installment_id ? String(src.installment_id) : '',
+      source_doc_id: src.source_doc_id ? String(src.source_doc_id) : '',
       reference_no: src.reference_no || '',
       subject: src.subject || '',
       vat_mode: src.vat_mode || 'exclusive',
@@ -569,6 +570,7 @@ export default function SaleDocFormModal({
       const payload = {
         ...form,
         doc_type: docType,
+        source_doc_id: form.source_doc_id ? Number(form.source_doc_id) : null,
         status: overrideStatus || form.status,
         credit_days: Number(form.credit_days) || 0,
         vat_rate: Number(form.vat_rate) || 0,
@@ -666,6 +668,59 @@ export default function SaleDocFormModal({
           {isPartiallyOrFullyPaid && (
             <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
+            </div>
+          )}
+
+          {(docType === 'CN' || docType === 'DN') && (
+            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+              <div className="lg:col-span-4">
+                <div className="text-[11px] font-semibold text-rose-700 mb-1">อ้างอิงใบกำกับภาษี / ใบแจ้งหนี้เดิม (IV/TX)</div>
+                <div className="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-mono font-semibold text-slate-800">
+                  {form.reference_no ? `${form.reference_no}${form.source_doc_id ? ` (#${form.source_doc_id})` : ''}` : 'ไม่อ้างอิงบิลเดิม'}
+                </div>
+              </div>
+              <div className="lg:col-span-3">
+                <label className="block text-[11px] font-semibold text-rose-700 mb-1">เลือกเหตุผลมาตรฐาน</label>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setForm((p) => ({ ...p, reason_text: e.target.value }));
+                  }}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-rose-200 bg-white"
+                >
+                  <option value="">— เลือกเหตุผลมาตรฐาน —</option>
+                  {(docType === 'CN'
+                    ? [
+                        'ลดราคาสินค้าเนื่องจากสินค้าผิดข้อกำหนด / ชำรุด',
+                        'รับคืนสินค้าที่ชำรุดบกพร่อง / ไม่ตรงตามสัญญา',
+                        'คำนวณราคาสินค้า / ค่าบริการผิดพลาดสูงเกินจริง',
+                        'ยกเลิกการให้บริการบางส่วนตามข้อตกลง'
+                      ]
+                    : [
+                        'คิดค่าสินค้า / ค่าบริการเพิ่มเติมจากเดิม',
+                        'คำนวณราคาสินค้า / ค่าบริการผิดพลาดต่ำกว่าความเป็นจริง',
+                        'ปรับเพิ่มปริมาณงาน / ค่าใช้จ่ายตามสัญญา'
+                      ]
+                  ).map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="lg:col-span-5">
+                <label className="block text-[11px] font-semibold text-rose-700 mb-1">
+                  เหตุผลในการออก{docType === 'CN' ? 'ใบลดหนี้' : 'ใบเพิ่มหนี้'} (แสดงบนเอกสาร A4) *
+                </label>
+                <input
+                  type="text"
+                  value={form.reason_text}
+                  onChange={(e) => setForm((p) => ({ ...p, reason_text: e.target.value }))}
+                  placeholder="ระบุเหตุผลตามข้อกำหนดกรมสรรพากร (ม.86/9–86/10)"
+                  className="w-full px-3 py-1.5 text-xs rounded-xl border border-rose-200 bg-white"
+                  required
+                />
+              </div>
             </div>
           )}
 

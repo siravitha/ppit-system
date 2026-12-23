@@ -645,6 +645,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
 
     const pageH = paper === 'A5' ? 190 : 274;
     const MAX_TBODY_MM = paper === 'A5' ? 84 : 138;
+    const MAX_LAST_MM = Math.max(46, MAX_TBODY_MM - 36);
     const docPages = [];
     let curRows = [];
     let curMm = 0;
@@ -658,6 +659,11 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       curMm += r.mm;
     }
     if (curRows.length > 0 || docPages.length === 0) docPages.push(curRows);
+    const lastDocPage = docPages[docPages.length - 1];
+    if (lastDocPage.length > 1 && lastDocPage.reduce((s, r) => s + r.mm, 0) > MAX_LAST_MM) {
+      const overflow = lastDocPage.pop();
+      docPages.push([overflow]);
+    }
     const totalDocPages = docPages.length;
     const colCount = isPv || isJv ? 5 : isGr ? 7 : isDo ? 5 : 6;
     const fillerCells = Array.from({ length: colCount }, () => '<td></td>').join('');
@@ -776,6 +782,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     table.items-table { flex: 1; table-layout: fixed; }
     table.items-table tbody tr.filler-row td { height: 100%; border-top: none; border-bottom: 1px solid #cbd5e1; }
     th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
+    table.items-table tbody td { border-top: none; border-bottom: none; border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; }
+    table.items-table tfoot td { border: 1px solid #cbd5e1; }
     th { background: #f1f5f9; font-weight: 700; font-size: 11px; text-align: center; }
     .tc { text-align: center; }
     .tr { text-align: right; }
