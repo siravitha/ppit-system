@@ -43,6 +43,8 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
   const [aiWarnings, setAiWarnings] = useState([]);
   const [aiError, setAiError] = useState('');
   const [pendingGrs, setPendingGrs] = useState([]);
+  const [refPurchaseDocs, setRefPurchaseDocs] = useState([]);
+  const [refExpId, setRefExpId] = useState('');
   const [boqBusy, setBoqBusy] = useState(false);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [saving, setSaving] = useState(false);
@@ -126,6 +128,13 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     if (!isEdit && docType === 'EXP') {
       apiRequest('/api/inventory/pending-grs')
         .then((r) => setPendingGrs(r.data || []))
+        .catch(() => {});
+    }
+    if (!isEdit && docType === 'EXP_CN') {
+      apiRequest('/api/purchase/documents?doc_type=EXP,AP&limit=200')
+        .then((r) =>
+          setRefPurchaseDocs((r.data || []).filter((d) => d.status !== 'ยกเลิก' && d.status !== 'ร่าง'))
+        )
         .catch(() => {});
     }
     if (!isEdit && !form.doc_number) {
@@ -288,6 +297,52 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     } finally {
       setAiBusy(false);
       e.target.value = '';
+    }
+  }
+
+  async function handleSelectRefExp(expId) {
+    setRefExpId(expId);
+    if (!expId) return;
+    try {
+      const res = await apiRequest(`/api/purchase/documents/${expId}`);
+      const exp = res?.data;
+      if (!exp) return;
+      setForm((prev) => ({
+        ...prev,
+        sale_partner_id: exp.sale_partner_id ? String(exp.sale_partner_id) : prev.sale_partner_id,
+        vendor_name: exp.vendor_name || prev.vendor_name,
+        vendor_tax_id: exp.vendor_tax_id || prev.vendor_tax_id,
+        vendor_branch: exp.vendor_branch || prev.vendor_branch,
+        vendor_address: exp.vendor_address || prev.vendor_address,
+        account_code: exp.account_code || prev.account_code,
+        contract_id: exp.contract_id ? String(exp.contract_id) : prev.contract_id,
+        project_id: exp.project_id ? String(exp.project_id) : prev.project_id,
+        vat_mode: exp.vat_mode || prev.vat_mode,
+        vat_rate: String(exp.vat_rate ?? prev.vat_rate),
+        subject:
+          prev.subject ||
+          `ลดหนี้อ้างอิง ${exp.doc_number}${exp.tax_invoice_no ? ` (ใบกำกับฯ ${exp.tax_invoice_no})` : ''}`
+      }));
+      if (Array.isArray(exp.items) && exp.items.length > 0) {
+        setItems(
+          exp.items.map((it) => ({
+            product_id: it.product_id || null,
+            sku: it.sku || '',
+            item_name: it.item_name || '',
+            description: it.description || '',
+            qty: String(it.qty ?? 1),
+            unit: it.unit || 'หน่วย',
+            unit_price: String(it.unit_price ?? 0),
+            discount_amount: String(it.discount_amount ?? 0),
+            is_vat_exempt: Boolean(it.is_vat_exempt),
+            item_type: 'product',
+            auto_create_product: false
+          }))
+        );
+      }
+      notify?.(`ดึงข้อมูลอ้างอิงจากบิล ${exp.doc_number} เรียบร้อย (กรุณาปรับจำนวน/ยอดลดหนี้ตามจริง)`);
+    } catch (err) {
+      notify?.(err.message || 'ไม่สามารถดึงข้อมูลบิลซื้อเดิมได้', 'error');
     }
   }
 
@@ -574,6 +629,65 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
             </div>
           )}
 
+          {docType === 'EXP_CN' && (
+            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                {!isEdit && (
+                  <div className="md:col-span-5">
+                    <label className="block text-[11px] font-semibold text-rose-900 mb-1">
+                      อ้างอิงบิลซื้อ / ค่าใช้จ่ายเดิม (EXP/AP)
+                    </label>
+                    <select
+                      value={refExpId}
+                      onChange={(e) => handleSelectRefExp(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    >
+                      <option value="">— เลือกบิลซื้อเดิม (หรือกรอกข้อมูลเอง) —</option>
+                      {refPurchaseDocs
+                        .filter(
+                          (d) =>
+                            !form.vendor_name.trim() ||
+                            String(d.vendor_name || '').trim().toLowerCase() === form.vendor_name.trim().toLowerCase()
+                        )
+                        .map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.doc_number} ({d.doc_date}) — {d.vendor_name} • ฿{formatCurrency(d.grand_total)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+                <div className={isEdit ? 'md:col-span-12' : 'md:col-span-7'}>
+                  <label className="block text-[11px] font-semibold text-rose-900 mb-1">
+                    เหตุผลในการลดหนี้ / ส่งคืนสินค้า
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) setForm((prev) => ({ ...prev, notes: e.target.value }));
+                      }}
+                      className="sm:w-52 px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    >
+                      <option value="">— เลือกเหตุผลมาตรฐาน —</option>
+                      <option value="ส่งคืนสินค้าเนื่องจากชำรุด / ไม่ตรงสเปก">ส่งคืนสินค้าเนื่องจากชำรุด / ไม่ตรงสเปก</option>
+                      <option value="ผู้ขายลดราคา / ส่วนลดรับเพิ่มเติม">ผู้ขายลดราคา / ส่วนลดรับเพิ่มเติม</option>
+                      <option value="ใบกำกับภาษีซื้อคำนวณราคาผิดพลาด">ใบกำกับภาษีซื้อคำนวณราคาผิดพลาด</option>
+                      <option value="ยกเลิกบริการ / ลดปริมาณงาน">ยกเลิกบริการ / ลดปริมาณงาน</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={form.notes}
+                      onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))}
+                      placeholder="ระบุเหตุผลการลดหนี้ / ส่งคืนสินค้า..."
+                      className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
               <PartnerPicker
@@ -778,23 +892,25 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                 <Package className="w-4 h-4 text-indigo-600" /> รายการซื้อ / ค่าใช้จ่าย ({items.length})
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Barcode className="w-3.5 h-3.5 text-violet-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={barcodeInput}
-                    onChange={(e) => setBarcodeInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleBarcodeScan(barcodeInput);
-                      }
-                    }}
-                    placeholder="ยิงบาร์โค้ดเพิ่มรายการ (Enter)"
-                    title="สแกนบาร์โค้ดสินค้าหรือพิมพ์ SKU แล้วกด Enter"
-                    className="w-48 pl-8 pr-2.5 py-1 text-xs font-mono font-normal rounded-lg border border-violet-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-                  />
-                </div>
+                {docType !== 'EXP_CN' && (
+                  <div className="relative">
+                    <Barcode className="w-3.5 h-3.5 text-violet-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={barcodeInput}
+                      onChange={(e) => setBarcodeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleBarcodeScan(barcodeInput);
+                        }
+                      }}
+                      placeholder="ยิงบาร์โค้ดเพิ่มรายการ (Enter)"
+                      title="สแกนบาร์โค้ดสินค้าหรือพิมพ์ SKU แล้วกด Enter"
+                      className="w-48 pl-8 pr-2.5 py-1 text-xs font-mono font-normal rounded-lg border border-violet-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    />
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => setItems((p) => [...p, makeEmptyItem()])}
@@ -967,7 +1083,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                 </tbody>
               </table>
             </div>
-            {!isEdit && (
+            {!isEdit && docType !== 'EXP_CN' && (
               <div className="px-4 py-2.5 bg-indigo-50/50 border-t border-indigo-100 flex flex-wrap items-center gap-4 text-xs">
                 <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-900 cursor-pointer">
                   <input

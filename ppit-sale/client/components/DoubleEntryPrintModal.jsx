@@ -56,8 +56,9 @@ function htmlForPrint({ doc, settings, accounts, bal, beYear, now, typeLabel, li
   const stamp = settings?.company_stamp
     ? `<img style="width:60px;height:60px;object-fit:contain" src="${esc(settings.company_stamp)}"/>`
     : '';
-  const css = `@page{size:A4 portrait;margin:9mm 10mm}*{box-sizing:border-box}body{font-family:'Kanit','Prompt','Noto Sans Thai','Tahoma',sans-serif;color:#0f172a;font-size:11.5px;line-height:1.45;margin:0}.page-wrap{height:274mm;display:flex;flex-direction:column;overflow:hidden}.page-wrap+.page-wrap{page-break-before:always;break-before:page}.tbl-wrap{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:8px}table{width:100%;border-collapse:collapse;flex:1}th,td{border:1px solid #94a3b8;padding:4px 8px;vertical-align:top}th{background:#f1f5f9;font-weight:600;font-size:11px}tbody tr.filler td{height:100%}.tc{text-align:center}.tr{text-align:right}.mono{font-family:Consolas,'Courier New',monospace;font-size:11px}.muted{color:#64748b;font-size:10.5px}.header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #1e293b;padding-bottom:8px;flex-shrink:0}.badge{border:1.5px solid #1e293b;padding:4px 10px;border-radius:8px;font-weight:600;font-size:11px;text-align:center}.meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:10px;flex-shrink:0}.meta div{padding:2px 0}.meta strong{display:inline-block;min-width:96px;color:#334155}.totals td{background:#f8fafc;font-weight:600}.diff td{background:#fef9c3}.narr{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;margin-top:8px;flex-shrink:0}.sign{display:flex;justify-content:space-between;gap:14px;margin-top:20px;flex-shrink:0}.sign>div{width:200px;text-align:center}.sign .line{border-bottom:1px solid #334155;height:28px;margin-bottom:4px}.footer{margin-top:10px;font-size:10px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:6px;display:flex;justify-content:space-between;flex-shrink:0}`;
-  const MAX_TBODY_MM = 148;
+  const css = `@page{size:A4 portrait;margin:9mm 10mm}*{box-sizing:border-box}body{font-family:'Kanit','Prompt','Noto Sans Thai','Tahoma',sans-serif;color:#0f172a;font-size:11.5px;line-height:1.45;margin:0}.page-wrap{height:274mm;display:flex;flex-direction:column;overflow:hidden}.page-wrap+.page-wrap{page-break-before:always;break-before:page}.tbl-wrap{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:8px;overflow:hidden}table{width:100%;border-collapse:collapse;flex:1}th,td{border:1px solid #94a3b8;padding:4px 8px;vertical-align:top}th{background:#f1f5f9;font-weight:600;font-size:11px}tbody tr.filler td{height:100%}.tc{text-align:center}.tr{text-align:right}.mono{font-family:Consolas,'Courier New',monospace;font-size:11px}.muted{color:#64748b;font-size:10.5px}.header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #1e293b;padding-bottom:8px;flex-shrink:0}.badge{border:1.5px solid #1e293b;padding:4px 10px;border-radius:8px;font-weight:600;font-size:11px;text-align:center}.meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:10px;flex-shrink:0}.meta div{padding:2px 0}.meta strong{display:inline-block;min-width:96px;color:#334155}.totals td{background:#f8fafc;font-weight:600}.diff td{background:#fef9c3}.narr{background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;margin-top:8px;flex-shrink:0}.sign{display:flex;justify-content:space-between;gap:14px;margin-top:20px;flex-shrink:0}.sign>div{width:200px;text-align:center}.sign .line{border-bottom:1px solid #334155;height:28px;margin-bottom:4px}.footer{margin-top:10px;font-size:10px;color:#64748b;border-top:1px dashed #cbd5e1;padding-top:6px;display:flex;justify-content:space-between;flex-shrink:0}`;
+  const MAX_INTERMEDIATE_MM = 154;
+  const MAX_LAST_PAGE_MM = 136;
   const pages = [];
   let cur = [];
   let curMm = 0;
@@ -65,15 +66,23 @@ function htmlForPrint({ doc, settings, accounts, bal, beYear, now, typeLabel, li
     const accName = accounts.find(a => String(a.code) === String(l.code))?.name || l.name || '';
     const textLen = (accName + (l.description ? ` — ${l.description}` : '')).length;
     const itemMm = 2.4 + Math.max(1, Math.ceil(textLen / 46)) * 4.4;
-    if (cur.length > 0 && curMm + itemMm > MAX_TBODY_MM) {
+    if (cur.length > 0 && curMm + itemMm > MAX_INTERMEDIATE_MM) {
       pages.push(cur);
       cur = [];
       curMm = 0;
     }
-    cur.push({ l, idx: i + 1, accName });
+    cur.push({ l, idx: i + 1, accName, itemMm });
     curMm += itemMm;
   });
   if (cur.length > 0 || pages.length === 0) pages.push(cur);
+  let jeGuard = 0;
+  while (jeGuard++ < 8) {
+    const lastPage = pages[pages.length - 1];
+    const lastMm = lastPage.reduce((s, r) => s + (r.itemMm || 0), 0);
+    if (lastMm <= MAX_LAST_PAGE_MM || lastPage.length <= 1) break;
+    const popped = lastPage.pop();
+    pages.push([popped]);
+  }
   const totalPages = pages.length;
   const pagesHtml = pages.map((pageItems, pIdx) => {
     const pageNo = pIdx + 1;

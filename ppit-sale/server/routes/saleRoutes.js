@@ -2149,8 +2149,8 @@ function registerSaleRoutes(app) {
             err.statusCode = 409;
             throw err;
           }
-          if (d.doc_type !== 'IV') {
-            const err = new Error(`เอกสาร ${d.doc_number} ไม่ใช่ใบแจ้งหนี้ (IV)`);
+          if (!['IV', 'TX'].includes(d.doc_type)) {
+            const err = new Error(`เอกสาร ${d.doc_number} ไม่ใช่ใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)`);
             err.statusCode = 400;
             throw err;
           }
@@ -2183,6 +2183,20 @@ function registerSaleRoutes(app) {
         const sumBalance = round2(docs.reduce((s, d) => s + Number(d.balance_due || 0), 0));
         const subject = String(b.subject || '').trim() || `วางบิลรวม ${docs.length} เอกสาร (${docNumbers})`;
 
+        const creditDays =
+          b.credit_days !== undefined && b.credit_days !== ''
+            ? Number(b.credit_days) || 0
+            : (first.credit_days ?? 30);
+        const referenceNo = String(b.reference_no || '').trim() || docNumbers;
+        const salespersonId = b.salesperson_id
+          ? parseInt(b.salesperson_id, 10) || first.salesperson_id
+          : first.salesperson_id;
+        const approverId = b.approver_id
+          ? parseInt(b.approver_id, 10) || first.approver_id
+          : first.approver_id;
+        const termsText =
+          b.terms_text !== undefined ? String(b.terms_text || '').trim() : (first.terms_text || '');
+
         const ins = db
           .prepare(
             `INSERT INTO sale_documents (
@@ -2202,7 +2216,7 @@ function registerSaleRoutes(app) {
             blNumber,
             docDate,
             dueDate,
-            first.credit_days ?? 30,
+            creditDays,
             first.partner_id,
             first.customer_name,
             first.customer_tax_id,
@@ -2215,7 +2229,7 @@ function registerSaleRoutes(app) {
             null,
             first.project_id || null,
             first.id,
-            docNumbers,
+            referenceNo,
             subject,
             first.vat_mode || 'exclusive',
             first.vat_rate ?? 7,
@@ -2229,9 +2243,9 @@ function registerSaleRoutes(app) {
             sumRet,
             sumPen,
             sumBalance,
-            first.salesperson_id,
-            first.approver_id,
-            first.terms_text || '',
+            salespersonId,
+            approverId,
+            termsText,
             notes || `รวมวางบิลเอกสาร ${docNumbers}`,
             req.user.id
           );
@@ -2255,7 +2269,7 @@ function registerSaleRoutes(app) {
             blId,
             idx + 1,
             d.doc_number,
-            `ใบแจ้งหนี้ / ใบกำกับภาษี เลขที่ ${d.doc_number}`,
+            `${d.doc_type === 'TX' ? 'ใบกำกับภาษี / ใบแจ้งหนี้' : 'ใบแจ้งหนี้'} เลขที่ ${d.doc_number}`,
             descParts.join(' • '),
             itemAmt,
             itemAmt,

@@ -1,5 +1,39 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-23 08:02 เวลาไทย · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน (`20261215-r34`)
+
+- **งานที่เสร็จ**:
+  - **Smart TX/IV Reference Filter ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**: ซ่อน `IV` ที่ออกใบกำกับภาษี (`TX`) แล้ว (`collection_tx_id`, `txSourceIds` หรือสถานะ `ออกใบกำกับภาษีแล้ว`), เรียง `TX` ขึ้นก่อน `IV`, และติดป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]` เพื่อกันเลือกผิดในการออก `CN/DN`
+- **การตรวจสอบ**:
+  - `git diff --check -- ppit-sale/client/components/SaleDocFormModal.jsx` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r34\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r34` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
+## 2026-12-23 07:56 เวลาไทย · ปรับฟอร์มเอกสารขาย/ซื้อให้ตรงหลักบัญชีไทย และแก้แบ่งหน้าพิมพ์สเปคยาวครบทุกแบบพิมพ์ (`20261215-r33`)
+
+- **งานที่เสร็จ**:
+  - **`CN / DN` ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx), [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx))**: เพิ่มตัวเลือกดึงใบกำกับภาษี/ใบแจ้งหนี้เดิม (`IV/TX`), ช่องเหตุผลมาตรฐานกรมสรรพากร (`reason_text`) พร้อมพิมพ์ลงแบบพิมพ์ A4, ซ่อน BOQ/บาร์โค้ด/ระดับราคาคลัง/ปุ่มคลังสินค้า/เครดิต-ครบกำหนด
+  - **`RC` & `IV / TX` ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**: จำกัดปุ่ม `โหมด BOQ ต้นทุน/กำไร` และแถบกำไรขั้นต้นเฉพาะ `QT` และ `SO` (ซ่อนใน `IV/TX/RC/CN/DN/BL`) พร้อมซ่อนเครดิต-ครบกำหนด/บาร์โค้ด/ระดับราคาคลังใน `RC`
+  - **`EXP_CN` ([PurchaseFormModal.jsx](../ppit-sale/client/components/PurchaseFormModal.jsx))**: เพิ่มตัวเลือกอ้างอิงบิลซื้อเดิม (`EXP/AP`) และช่องเหตุผลการลดหนี้/ส่งคืนสินค้า พร้อมซ่อนบาร์โค้ดและตัวเลือกสร้างสินค้าเข้าคลังอัตโนมัติ
+  - **Line-level Print Pagination ([PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx), [DoubleEntryPrintModal.jsx](../ppit-sale/client/components/DoubleEntryPrintModal.jsx))**: เพิ่มการตัดแบ่งบรรทัดรายละเอียด/สเปคยาวข้ามหน้า (`(ต่อจากรายการที่ X)`), กันพื้นที่หน้าสุดท้าย และ `overflow: hidden` ให้แบบพิมพ์ `PR/PO/WO/GR/EXP/ISS/JV` และสมุดรายวัน `JE`
+- **การตรวจสอบ**:
+  - `git diff --check -- ppit-sale/client/components` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r33\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r33` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
+## 2026-12-23 07:38 เวลาไทย · ปรับหน้าสร้างใบวางบิล (BL) ให้เป็นมาตรฐานบัญชีไทย เลือกรวมใบแจ้งหนี้/ใบกำกับภาษี (IV/TX) (`20261215-r32`)
+
+- **งานที่เสร็จ**:
+  - **Thai-Standard Billing Note UI ([SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx))**:
+    - เมื่อสร้างใบวางบิล (`docType === 'BL'`) ซ่อนปุ่ม `โหมด BOQ ต้นทุน/กำไร`, ช่อง `ยิงบาร์โค้ด`, `ระดับราคาคลัง`, ปุ่ม `คลังสินค้า` และแถบกำไรขั้นต้นทั้งหมด
+    - เพิ่มโหมด **`ดึงจากใบแจ้งหนี้ (IV/TX)`** ที่ดึงใบแจ้งหนี้/ใบกำกับภาษีค้างชำระที่ยังไม่วางบิลของลูกค้ารายเดียวกันมาให้ติ๊กเลือก (1 หรือหลายบิลรวมกัน พร้อมเติมข้อมูลลูกค้าอัตโนมัติถ้ายังไม่ได้เลือก และสรุปยอดวางบิลสุทธิอัตโนมัติ)
+    - เพิ่มโหมด **`เพิ่มรายการอ้างอิงเอง`** ด้วยตารางแบบใบวางบิล (`เลขที่ใบแจ้งหนี้ / อ้างอิง | รายละเอียดเอกสาร | จำนวน | หน่วย | ยอดวางบิล | รวมเงิน`) สำหรับเอกสารอ้างอิงภายนอกหรือการแก้ไขใบวางบิลเดิม
+  - **Backend Consolidate BL Support ([saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js))**: ขยาย `POST /api/sale/billing-notes/consolidate` ให้รองรับทั้ง `IV` และ `TX` พร้อมรับ `credit_days`, `reference_no`, `terms_text`, `salesperson_id`, `approver_id` จากฟอร์ม
+- **การตรวจสอบ**:
+  - `node --check ppit-sale/server/routes/saleRoutes.js` และ `git diff --check` ผ่าน
+  - สร้างแพ็กเกจ `C:\PPIT-Deploy-20261215-r32\ppit-release.tar.gz`
+- **ขั้นตอนต่อไป**: อัปโหลด `20261215-r32` ขึ้น VM เพื่อรัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-22 22:25 เวลาไทย · แก้ปัญหาสเปคสินค้ายาวล้นตารางทับท้ายใบเสนอราคา/เอกสารขาย (`20261215-r31`)
 
 - **งานที่เสร็จ**:

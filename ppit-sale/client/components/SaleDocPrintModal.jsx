@@ -184,7 +184,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         : '';
 
     // Paginate items by estimated millimeter height, splitting long multi-line descriptions across pages
-    const subjectAndFooterMm = (d.subject ? 10 : 0) + (activeTpl?.footer_note ? 6 : 0);
+    const subjectAndFooterMm = (d.subject ? 10 : 0) + (d.reason_text ? 10 : 0) + (activeTpl?.footer_note ? 6 : 0);
     const termsLines = terms ? String(terms).split(/\r?\n/).length : 0;
     const notesLines = d.notes ? String(d.notes).split(/\r?\n/).length : 0;
     const leftBottomMm =
@@ -431,7 +431,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
             <tr><td>เลขที่เอกสาร:</td><td class="tr fw mono">${esc(d.doc_number)}</td></tr>
             <tr><td>วันที่เอกสาร:</td><td class="tr">${esc(formatThaiDate(d.doc_date))}</td></tr>
             ${d.due_date ? `<tr><td>${d.doc_type === 'QT' ? 'ยืนราคาถึง:' : d.doc_type === 'BL' ? 'วันนัดชำระ:' : 'ครบกำหนด:'}</td><td class="tr">${esc(formatThaiDate(d.due_date))}</td></tr>` : ''}
-            ${d.reference_no ? `<tr><td>อ้างอิง:</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
+            ${d.reference_no ? `<tr><td>${['CN', 'DN'].includes(d.doc_type) ? 'อ้างอิงใบกำกับภาษีเดิม:' : 'อ้างอิง:'}</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
             ${d.contract_no ? `<tr><td>เลขที่สัญญา:</td><td class="tr">${esc(d.contract_no)}</td></tr>` : ''}
             ${d.salesperson_name ? `<tr><td>ผู้ขาย/ผู้จัดทำ:</td><td class="tr">${esc(d.salesperson_name)}</td></tr>` : ''}
           </table>
@@ -439,6 +439,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       </div>
 
       ${d.subject ? `<div class="subject-bar" data-print-block="subject"><strong>เรื่อง / โครงการ:</strong> ${esc(d.subject)}</div>` : ''}
+      ${d.reason_text ? `<div class="subject-bar" style="background:#fff1f2;border-color:#fecdd3;color:#881337;"><strong>เหตุผลในการออก${d.doc_type === 'CN' ? 'ใบลดหนี้' : d.doc_type === 'DN' ? 'ใบเพิ่มหนี้' : 'เอกสาร'}:</strong> ${esc(d.reason_text)}</div>` : ''}
 
       <div class="items-wrap">
         <table class="items-table" data-print-block="items">
