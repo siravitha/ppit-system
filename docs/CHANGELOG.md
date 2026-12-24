@@ -1,5 +1,35 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-23 (20261223-r35) · Cutover Production สำเร็จ — P0-P3 Frontend + Mojibake Fix + Menu Restructure + Terminology Alignment
+
+- **Production Cutover**: สลับใช้งานเป็นเวอร์ชัน `20261223-r35` บน VM `10.188.120.149` สำเร็จแล้ว
+  - Hub (port 80/443) + PPIT Doc + PPIT Sale + PPIT e-GP ทั้ง 4 workspaces active ใช้ r35
+  - ตรวจ SHA-256 ของแพ็กเกจตรงกัน, `current` symlink ชี้ไป r35, HTTP/HTTPS 4 พอร์ตตอบ 200
+  - **โครงสร้างพื้นที่ถาวร**: ย้าย uploads ไป `/var/lib/ppit/uploads`, ลบ Release เก่าทิ้ง, สร้าง SSL SAN รองรับ `10.188.120.149` และ `183.89.207.216`
+
+### P0-P3 Frontend Tasks (รวมใน r35):
+- **InventoryPage.jsx**: ปรับ `tabLabels` และหัวข้อหน้าจอ "คลังสินค้า & สต็อก (GR/DO/Stock/Serial)" แยก Tab 6 ประเภทครบ
+- **SaleDocFormModal.jsx**: BL dropdown "ดึงจากใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)" + `reason_text` CN/DN ตรงมาตรา 86/9, 86/10
+- **AccountingPrintCenter.jsx**: เพิ่มปุ่ม FileCog ลิงก์ไป PrintTemplatesManager ใน dialog เดียวกัน
+- **SaleOrdersPage.jsx**: เพิ่ม Workflow Stepper `QT → SO → DO → IV/BL → TX → RC` clickable navigation
+- **Print Modals**:
+  - SaleDocPrintModal: แสดง "เลขที่ 50 ทวิ" (wht_cert_no) บน TX, QR PromptPay, reason_text CN/DN
+  - PurchaseGrPrintModal: DO print mode แสดง "อ้างอิง PO/WO" + Serial Number ในรายการ
+  - Wht50TawiPrintModal: ตรวจสอบแบบฟอร์ม 50 ทวิ (PND3/PND53) ผ่านมาตรฐานสรรพากรแล้ว
+
+### Fix Mojibake/Thai Encoding (2026-12-23):
+- **InventoryPage.jsx**: แก้ไขข้อความไทยเพี้ยน (Mojibake) และสัญลักษณ์ ฿ ครบทุกส่วน — tab labels, buttons, table headers, loading states, confirm dialogs, CSV headers, status labels, currency symbols (`฿`), aria-labels
+- **Verification**: `npm run build` (Vite) ผ่าน, ไม่พบ mojibake patterns (`เธฃ`, `เน€เธ`, `เธฟ`) คงเหลือ
+
+### Menu Restructure (10 Groups):
+- จัดกลุ่มเมนูใหม่ 10 กลุ่ม ลบเมนูซ้ำซ้อน
+- ย้าย **DO (ใบส่งของ)** ไปอยู่กลุ่ม **คลังสินค้า & สต็อก** ให้สอดคล้องกับ workflow จริง (GR/DO/Stock/Serial)
+
+### Terminology Alignment (Revenue Dept / Central Accounting Standards):
+- แยก **TX (ใบกำกับภาษี)** ออกจาก **IV (ใบแจ้งหนี้)** ทุกจุดใน UI/API
+- เพิ่ม **เหตุผล CN/DN** ตามมาตรา 86/9 (ลดหนี้) และ 86/10 (เพิ่มหนี้) พร้อม dropdown เลือกได้
+- ปรับ **สมุดรายวัน 5 เล่ม** ให้ใช้รหัสมาตรฐาน: **UV** (ซื้อ), **SV** (ขาย), JV (ทั่วไป), PV (จ่าย), RV (รับ) — ทุกหน้าจอ/รายงาน/พิมพ์
+
 ## 2026-12-23 (20261215-r34) · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน
 
 - **CN/DN Reference Picker**: ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และแสดงป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]`

@@ -1,5 +1,16 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-23 10:30 เวลาไทย · ดำเนินงาน P1-P3 Frontend Tasks ต่อจาก Session ใหม่ (`20261223-p1-p3`)
+
+- [x] **InventoryPage.jsx**: ปรับ `tabLabels` และหัวข้อหน้าจอให้ครบถ้วน: "คลังสินค้า & สต็อก (GR/DO/Stock/Serial)" และแยก Tab `stock`, `receipts (GR)`, `deliveries (DO)`, `issues (ISS)`, `movements`, `serials`
+- [x] **SaleDocFormModal.jsx**: ปรับข้อความ BL dropdown เป็น "ดึงจากใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)" และตรวจสอบ `reason_text` ของ CN/DN ให้ตรงตามมาตรา 86/9 และ 86/10
+- [x] **AccountingPrintCenter.jsx**: เพิ่มปุ่มลิงก์ (FileCog) ไปยัง `PrintTemplatesManager` ภายในหน้าเดียวกัน (ใช้ API เดิม ห้ามแก้ Backend)
+- [x] **SaleOrdersPage.jsx**: เพิ่ม Workflow Stepper แสดงลำดับ `QT → SO → DO → IV/BL → TX → RC` และตรวจสอบ Milestone/Retention tabs
+- [x] **SaleDocPrintModal.jsx**: เพิ่มแสดง "เลขที่ 50 ทวิ" (wht_cert_no) ในหน้าพิมพ์ TX
+- [x] **PurchaseGrPrintModal.jsx**: เพิ่มแสดง "อ้างอิง PO" และ "อ้างอิง WO" ใน DO print mode + Serial Number ในรายการสินค้า
+- [x] **Wht50TawiPrintModal.jsx**: ตรวจสอบแบบฟอร์มหนังสือรับรองการหักภาษี ณ ที่จ่าย ให้ตรงตามมาตรฐานกรมสรรพากร (PND3/PND53) - ผ่านแล้ว
+- [x] `npm run build` (Vite) - Build ผ่านสมบูรณ์
+
 ## 2026-12-23 08:02 เวลาไทย · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน (`20261215-r34`)
 
 - [x] ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และติดป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)

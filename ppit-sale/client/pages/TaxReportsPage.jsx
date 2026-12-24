@@ -144,7 +144,8 @@ export default function TaxReportsPage({ defaultTab = '', rdPrep = false, curren
               { id: 'pp30', label: 'สรุปแบบ ภ.พ.30' },
               { id: 'sales_vat', label: `รายงานภาษีขาย (${vatData?.sales_vat?.length || 0})` },
               { id: 'purchase_vat', label: `รายงานภาษีซื้อ (${vatData?.purchase_vat?.length || 0})` },
-              { id: 'wht', label: `ภ.ง.ด. 3 / 53 & 50 ทวิ (${whtData?.rows?.length || 0})` }
+              { id: 'wht50', label: `หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ) (${whtData?.rows?.filter(r => r.wht_form_type !== 'PND3' && r.wht_form_type !== 'PND53')?.length || 0})` },
+              { id: 'pnd3_53', label: `ภ.ง.ด. 3 / 53 (${whtData?.rows?.filter(r => r.wht_form_type === 'PND3' || r.wht_form_type === 'PND53')?.length || 0})` }
             ].map((t) => (
               <button
                 key={t.id}

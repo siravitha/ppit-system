@@ -1394,7 +1394,7 @@ export default function SaleDocFormModal({
                           blMode === 'invoices' ? 'bg-sky-600 text-white' : 'text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        ดึงจากใบแจ้งหนี้ (IV/TX)
+                        ดึงจากใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)
                       </button>
                       <button
                         type="button"
