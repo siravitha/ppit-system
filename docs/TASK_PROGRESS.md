@@ -11,6 +11,28 @@
 - [x] **Wht50TawiPrintModal.jsx**: ตรวจสอบแบบฟอร์มหนังสือรับรองการหักภาษี ณ ที่จ่าย ให้ตรงตามมาตรฐานกรมสรรพากร (PND3/PND53) - ผ่านแล้ว
 - [x] `npm run build` (Vite) - Build ผ่านสมบูรณ์
 
+## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
+
+- [x] แตกสเปคยาวข้ามหน้าเป็น `(ต่อ)` และสำรองพื้นที่ `bottom-grid` หน้าสุดท้ายใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)
+- [x] ลบเส้นขีดแนวนอนใน `tbody td` และสำรองพื้นที่ท้ายตารางใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) กับ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM (`20261223-r28`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261223-r28`
+
+## 2026-12-23 18:02 เวลาไทย · เพิ่มปุ่มดึงบิล TX ออกใบลดหนี้/เพิ่มหนี้ ค้นหาจากชื่อลูกค้าหรือหน่วยงาน (`20261223-r27`)
+
+- [x] เพิ่มปุ่ม `ดึงจากบิล TX (ลดหนี้ / เพิ่มหนี้)` + Modal ค้นหาชื่อลูกค้า/หน่วยงาน ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx)
+- [x] เพิ่มแถบอ้างอิง TX/IV, เหตุผลมาตรฐาน และเชื่อม `source_doc_id` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)
+- [x] รัน `vite build` (`4.77s`) และแพ็ก `C:\PPIT-Deploy-20261223-r27\ppit-release.tar.gz`
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261223-r27`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261223-r27`
+
+## 2026-12-23 17:51 เวลาไทย · ปลดบล็อกการสร้างใบลดหนี้/เพิ่มหนี้ (`CN/DN`) อ้างอิง `IV/TX` จากหน้าสร้าง (`20261223-r26`)
+
+- [x] ปรับ `POST /api/sale/documents` ใน [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js#L1426-L1432) ให้อนุญาต `sourceDocId` สำหรับ `CN/DN` ที่อ้างอิง `IV/TX`
+- [x] ตรวจ `node --check` และแพ็ก `C:\PPIT-Deploy-20261223-r26\ppit-release.tar.gz`
+- [x] รัน `install-release.cjs --test` บน VM `10.188.120.149` (`20261223-r26`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261223-r26`
+
 ## 2026-12-23 08:02 เวลาไทย · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน (`20261215-r34`)
 
 - [x] ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และติดป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)

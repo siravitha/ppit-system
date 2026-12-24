@@ -849,7 +849,6 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         break;
       }
     }
-
     const totalDocPages = docPages.length;
     const colCount = isPv || isJv ? 5 : isGr ? 7 : isDo ? 5 : 6;
     const fillerCells = Array.from({ length: colCount }, () => '<td></td>').join('');
@@ -970,6 +969,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     table.items-table tr.cont-row td { border-top: none; padding-top: 2px; }
     .cont-label { font-size: 10px; color: #64748b; font-style: italic; margin-bottom: 2px; }
     th, td { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
+    table.items-table tbody td { border-top: none; border-bottom: none; border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; }
+    table.items-table tfoot td { border: 1px solid #cbd5e1; }
     th { background: #f1f5f9; font-weight: 700; font-size: 11px; text-align: center; }
     .tc { text-align: center; }
     .tr { text-align: right; }

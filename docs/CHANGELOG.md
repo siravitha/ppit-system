@@ -30,6 +30,23 @@
 - เพิ่ม **เหตุผล CN/DN** ตามมาตรา 86/9 (ลดหนี้) และ 86/10 (เพิ่มหนี้) พร้อม dropdown เลือกได้
 - ปรับ **สมุดรายวัน 5 เล่ม** ให้ใช้รหัสมาตรฐาน: **UV** (ซื้อ), **SV** (ขาย), JV (ทั่วไป), PV (จ่าย), RV (รับ) — ทุกหน้าจอ/รายงาน/พิมพ์
 
+## 2026-12-23 (20261223-r28) · แบ่งสเปคยาวข้ามหน้า, กันทับสรุปยอดหน้าสุดท้าย และลบเส้นขีดกลางตาราง
+
+- **Split Long Specs & Last-Page Reserve**: ปรับ [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ให้แตกบรรทัดสเปคยาวข้ามหน้าเป็น `(ต่อ)` และสำรองพื้นที่ `bottom-grid` หน้าสุดท้ายไม่ให้ซ้อนทับ
+- **Vertical-Only Table Borders**: ลบเส้นแนวนอน `tbody td` ใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) และ [PurchaseGrPrintModal.jsx](../ppit-sale/client/components/PurchaseGrPrintModal.jsx)
+- **Verification (`20261223-r28`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-23 (20261223-r27) · เพิ่มปุ่มดึงบิล TX ออกใบลดหนี้/เพิ่มหนี้ ค้นหาจากชื่อลูกค้าหรือหน่วยงาน
+
+- **TX Picker Modal**: เพิ่มปุ่ม `ดึงจากบิล TX (ลดหนี้ / เพิ่มหนี้)` ใน [SaleDocumentsPage.jsx](../ppit-sale/client/pages/SaleDocumentsPage.jsx) ค้นหาบิล TX จากชื่อลูกค้า/หน่วยงาน/เลขผู้เสียภาษี/เลขที่บิล แล้วเลือกออก CN หรือ DN ได้ทันที
+- **CN/DN Form Reference & Reason**: เพิ่มแถบอ้างอิงบิล TX/IV, ตัวเลือกเหตุผลมาตรฐาน และส่ง `source_doc_id` ใน [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx)
+- **Verification (`20261223-r27`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-23 (20261223-r26) · อนุญาตการสร้างใบลดหนี้/เพิ่มหนี้ (`CN/DN`) อ้างอิง `IV/TX` จากหน้าสร้างโดยตรง
+
+- **Allow `CN/DN` with `source_doc_id`**: ปรับ [saleRoutes.js](../ppit-sale/server/routes/saleRoutes.js#L1426-L1432) ให้อนุญาต `sourceDocId` เฉพาะ `CN` และ `DN` ที่อ้างอิง `IV`/`TX` ที่ยังไม่ยกเลิก
+- **Verification (`20261223-r26`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-23 (20261215-r34) · ปรับตัวเลือกอ้างอิง CN/DN ให้ซ่อน IV ที่ออก TX แล้วและเรียง TX ขึ้นก่อน
 
 - **CN/DN Reference Picker**: ปรับ [SaleDocFormModal.jsx](../ppit-sale/client/components/SaleDocFormModal.jsx) ให้ซ่อน `IV` ที่ออก `TX` แล้ว, เรียง `TX` ขึ้นก่อน และแสดงป้าย `[ใบกำกับภาษี]` / `[ใบแจ้งหนี้]`

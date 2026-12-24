@@ -376,16 +376,16 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       </tr>`
               : `
       <tr>
-        <td class="tc">${idx}</td>
+        <td class="tc">${esc(idx)}</td>
         <td>
           <div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>
           ${descChunk ? `<div class="item-desc">${esc(descChunk)}</div>` : ''}
         </td>
-        <td class="tr num">${Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
-        <td class="tc">${esc(it.unit || 'หน่วย')}</td>
-        <td class="tr num">${formatCurrency(it.unit_price)}</td>
-        <td class="tr num">${Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-'}</td>
-        <td class="tr num fw">${formatCurrency(it.line_total)}</td>
+        <td class="tr num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
+        <td class="tc">${isContinuation ? '' : esc(it.unit || 'หน่วย')}</td>
+        <td class="tr num">${isContinuation ? '' : formatCurrency(it.unit_price)}</td>
+        <td class="tr num">${isContinuation ? '' : (Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-')}</td>
+        <td class="tr num fw">${isContinuation ? '' : formatCurrency(it.line_total)}</td>
       </tr>`
           )
           .join('');
@@ -592,7 +592,8 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .subject-bar { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 10px; margin-bottom: 8px; font-size: 12.5px; }
     .items-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
     .items-table th { background: #f1f5f9; border: 1px solid #94a3b8; padding: 5px 6px; font-size: 11.5px; font-weight: 700; }
-    .items-table td { border: 1px solid #cbd5e1; padding: 5px 6px; vertical-align: top; font-size: 12px; }
+    .items-table td { border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; border-top: none; border-bottom: none; padding: 4px 6px; vertical-align: top; font-size: 12px; }
+    .items-table tfoot td { border: 1px solid #94a3b8; }
     .item-name { font-weight: 600; }
     .item-desc { font-size: 11px; color: #475569; margin-top: 1px; white-space: pre-wrap; }
     .tc { text-align: center; } .tr { text-align: right; } .fw { font-weight: 700; }
