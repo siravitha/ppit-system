@@ -34,6 +34,17 @@
 - [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r29`) ผ่าน **`36/36`** (`pass 36, fail 0`)
 - [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r29`
 
+## 2026-12-23 10:30 เวลาไทย · ดำเนินงาน P1-P3 Frontend Tasks ต่อจาก Session ใหม่ (`20261223-p1-p3`)
+
+- [x] **InventoryPage.jsx**: ปรับ `tabLabels` และหัวข้อหน้าจอให้ครบถ้วน: "คลังสินค้า & สต็อก (GR/DO/Stock/Serial)" และแยก Tab `stock`, `receipts (GR)`, `deliveries (DO)`, `issues (ISS)`, `movements`, `serials`
+- [x] **SaleDocFormModal.jsx**: ปรับข้อความ BL dropdown เป็น "ดึงจากใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)" และตรวจสอบ `reason_text` ของ CN/DN ให้ตรงตามมาตรา 86/9 และ 86/10
+- [x] **AccountingPrintCenter.jsx**: เพิ่มปุ่มลิงก์ (FileCog) ไปยัง `PrintTemplatesManager` ภายในหน้าเดียวกัน (ใช้ API เดิม ห้ามแก้ Backend)
+- [x] **SaleOrdersPage.jsx**: เพิ่ม Workflow Stepper แสดงลำดับ `QT → SO → DO → IV/BL → TX → RC` และตรวจสอบ Milestone/Retention tabs
+- [x] **SaleDocPrintModal.jsx**: เพิ่มแสดง "เลขที่ 50 ทวิ" (wht_cert_no) ในหน้าพิมพ์ TX
+- [x] **PurchaseGrPrintModal.jsx**: เพิ่มแสดง "อ้างอิง PO" และ "อ้างอิง WO" ใน DO print mode + Serial Number ในรายการสินค้า
+- [x] **Wht50TawiPrintModal.jsx**: ตรวจสอบแบบฟอร์มหนังสือรับรองการหักภาษี ณ ที่จ่าย ให้ตรงตามมาตรฐานกรมสรรพากร (PND3/PND53) - ผ่านแล้ว
+- [x] `npm run build` (Vite) - Build ผ่านสมบูรณ์
+
 ## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
 
 - [x] แตกสเปคยาวข้ามหน้าเป็น `(ต่อ)` และสำรองพื้นที่ `bottom-grid` หน้าสุดท้ายใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)

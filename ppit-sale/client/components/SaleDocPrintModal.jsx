@@ -434,6 +434,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
             ${d.reference_no ? `<tr><td>${['CN', 'DN'].includes(d.doc_type) ? 'อ้างอิงใบกำกับภาษีเดิม:' : 'อ้างอิง:'}</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
             ${d.contract_no ? `<tr><td>เลขที่สัญญา:</td><td class="tr">${esc(d.contract_no)}</td></tr>` : ''}
             ${d.salesperson_name ? `<tr><td>ผู้ขาย/ผู้จัดทำ:</td><td class="tr">${esc(d.salesperson_name)}</td></tr>` : ''}
+            ${d.doc_type === 'TX' && d.wht_cert_no ? `<tr><td>เลขที่ 50 ทวิ:</td><td class="tr"><strong>${esc(d.wht_cert_no)}</strong></td></tr>` : ''}
           </table>
         </div>
       </div>

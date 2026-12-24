@@ -1,0 +1,104 @@
+
+> ppit-doc-client@1.0.0 build
+> vite build
+
+[36mvite v6.4.6 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 1772 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                [39m[1m[2m  1.41 kB[22m[1m[22m[2m │ gzip:   0.71 kB[22m
+[2mdist/[22m[35massets/index-BFvC9F-z.css                 [39m[1m[2m137.84 kB[22m[1m[22m[2m │ gzip:  20.10 kB[22m
+[2mdist/[22m[36massets/index-Cy7_e1ZF.js                  [39m[1m[2m  0.07 kB[22m[1m[22m[2m │ gzip:   0.08 kB[22m
+[2mdist/[22m[36massets/check-BayshpBs.js                  [39m[1m[2m  0.29 kB[22m[1m[22m[2m │ gzip:   0.24 kB[22m
+[2mdist/[22m[36massets/chevron-left-DvmI8Gv5.js           [39m[1m[2m  0.30 kB[22m[1m[22m[2m │ gzip:   0.25 kB[22m
+[2mdist/[22m[36massets/loader-circle-dwaA9KYd.js          [39m[1m[2m  0.31 kB[22m[1m[22m[2m │ gzip:   0.26 kB[22m
+[2mdist/[22m[36massets/plus-DehWSjq7.js                   [39m[1m[2m  0.33 kB[22m[1m[22m[2m │ gzip:   0.25 kB[22m
+[2mdist/[22m[36massets/arrow-up-right-FmfqNmwF.js         [39m[1m[2m  0.34 kB[22m[1m[22m[2m │ gzip:   0.26 kB[22m
+[2mdist/[22m[36massets/ban-DegsWonN.js                    [39m[1m[2m  0.34 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/search-BCP_B4AA.js                 [39m[1m[2m  0.34 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/clock-DpeOqKxW.js                  [39m[1m[2m  0.35 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/rotate-ccw-pjZwuHAR.js             [39m[1m[2m  0.37 kB[22m[1m[22m[2m │ gzip:   0.29 kB[22m
+[2mdist/[22m[36massets/circle-x-BxKVqVBX.js               [39m[1m[2m  0.38 kB[22m[1m[22m[2m │ gzip:   0.28 kB[22m
+[2mdist/[22m[36massets/lock-open-eXBSnvjM.js              [39m[1m[2m  0.38 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/mail-vum0ZwFT.js                   [39m[1m[2m  0.39 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/folder-DrNiczcn.js                 [39m[1m[2m  0.40 kB[22m[1m[22m[2m │ gzip:   0.29 kB[22m
+[2mdist/[22m[36massets/ellipsis-vertical-gD3h5pwR.js      [39m[1m[2m  0.40 kB[22m[1m[22m[2m │ gzip:   0.27 kB[22m
+[2mdist/[22m[36massets/copy-DZUJ95h4.js                   [39m[1m[2m  0.40 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/download-Bvl0Rm0y.js               [39m[1m[2m  0.41 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/history-CQ58_rdm.js                [39m[1m[2m  0.41 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/banknote-qf4NJOC5.js               [39m[1m[2m  0.41 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/camera-B3NQxKW0.js                 [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/database-BXBz96gG.js               [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/funnel-QpjDGglG.js                 [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/external-link-BBG43_BB.js          [39m[1m[2m  0.42 kB[22m[1m[22m[2m │ gzip:   0.30 kB[22m
+[2mdist/[22m[36massets/map-pin-vj1m6Y6a.js                [39m[1m[2m  0.43 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/barcode-Cv25114q.js                [39m[1m[2m  0.44 kB[22m[1m[22m[2m │ gzip:   0.28 kB[22m
+[2mdist/[22m[36massets/triangle-alert-Ba6drZzD.js         [39m[1m[2m  0.44 kB[22m[1m[22m[2m │ gzip:   0.31 kB[22m
+[2mdist/[22m[36massets/image-CLES8A1B.js                  [39m[1m[2m  0.44 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/pencil-DUlKPXZj.js                 [39m[1m[2m  0.45 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/send-CPrDVQTk.js                   [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/folder-open-Pf0rScuY.js            [39m[1m[2m  0.47 kB[22m[1m[22m[2m │ gzip:   0.32 kB[22m
+[2mdist/[22m[36massets/users-3M_tTxeq.js                  [39m[1m[2m  0.48 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/phone-c-pfHS47.js                  [39m[1m[2m  0.50 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/save-CTB1EN_g.js                   [39m[1m[2m  0.50 kB[22m[1m[22m[2m │ gzip:   0.33 kB[22m
+[2mdist/[22m[36massets/key-round-BCyEhHpq.js              [39m[1m[2m  0.52 kB[22m[1m[22m[2m │ gzip:   0.36 kB[22m
+[2mdist/[22m[36massets/truck-CO_m3bhm.js                  [39m[1m[2m  0.57 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/calendar-range-vfjYGfa1.js         [39m[1m[2m  0.59 kB[22m[1m[22m[2m │ gzip:   0.36 kB[22m
+[2mdist/[22m[36massets/layers-CU6Yv73M.js                 [39m[1m[2m  0.59 kB[22m[1m[22m[2m │ gzip:   0.34 kB[22m
+[2mdist/[22m[36massets/pen-tool-DgNYQGAP.js               [39m[1m[2m  0.64 kB[22m[1m[22m[2m │ gzip:   0.41 kB[22m
+[2mdist/[22m[36massets/calendar-days-u16flfjm.js          [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:   0.37 kB[22m
+[2mdist/[22m[36massets/sparkles-CF1Bw1EW.js               [39m[1m[2m  0.68 kB[22m[1m[22m[2m │ gzip:   0.40 kB[22m
+[2mdist/[22m[36massets/calculator-yvBxS_o9.js             [39m[1m[2m  0.70 kB[22m[1m[22m[2m │ gzip:   0.39 kB[22m
+[2mdist/[22m[36massets/pagePrint-5GJ5d_fx.js              [39m[1m[2m  1.28 kB[22m[1m[22m[2m │ gzip:   0.79 kB[22m
+[2mdist/[22m[36massets/ThaiMonthInput-D4kFX2AF.js         [39m[1m[2m  1.47 kB[22m[1m[22m[2m │ gzip:   0.82 kB[22m
+[2mdist/[22m[36massets/BulkActionBar-DiFOq8Eb.js          [39m[1m[2m  2.53 kB[22m[1m[22m[2m │ gzip:   1.34 kB[22m
+[2mdist/[22m[36massets/barcodeSvg-CgximBVH.js             [39m[1m[2m  2.53 kB[22m[1m[22m[2m │ gzip:   1.27 kB[22m
+[2mdist/[22m[36massets/SignaturePad-BiJ2qb1s.js           [39m[1m[2m  3.56 kB[22m[1m[22m[2m │ gzip:   1.63 kB[22m
+[2mdist/[22m[36massets/address-DpFFWFuT.js                [39m[1m[2m  3.97 kB[22m[1m[22m[2m │ gzip:   1.50 kB[22m
+[2mdist/[22m[36massets/EditableSelect-Cf0nJ2fb.js         [39m[1m[2m  4.48 kB[22m[1m[22m[2m │ gzip:   1.94 kB[22m
+[2mdist/[22m[36massets/PdfViewerModal-bLWGSAWR.js         [39m[1m[2m  4.48 kB[22m[1m[22m[2m │ gzip:   1.52 kB[22m
+[2mdist/[22m[36massets/VerifyPage-BeqtEOVP.js             [39m[1m[2m  4.86 kB[22m[1m[22m[2m │ gzip:   1.82 kB[22m
+[2mdist/[22m[36massets/ThaiDateInput-DbKqsMNY.js          [39m[1m[2m  6.37 kB[22m[1m[22m[2m │ gzip:   2.60 kB[22m
+[2mdist/[22m[36massets/PaginationBar-CzwayCbW.js          [39m[1m[2m  6.38 kB[22m[1m[22m[2m │ gzip:   2.45 kB[22m
+[2mdist/[22m[36massets/printLayout-DBowr2h7.js            [39m[1m[2m  6.61 kB[22m[1m[22m[2m │ gzip:   2.65 kB[22m
+[2mdist/[22m[36massets/AlertsPage-DfjDM4pQ.js             [39m[1m[2m  7.18 kB[22m[1m[22m[2m │ gzip:   2.37 kB[22m
+[2mdist/[22m[36massets/PartnerPicker-48h066yk.js          [39m[1m[2m  8.74 kB[22m[1m[22m[2m │ gzip:   3.27 kB[22m
+[2mdist/[22m[36massets/OpeningBalancesPage-TBGFUCd0.js    [39m[1m[2m  9.33 kB[22m[1m[22m[2m │ gzip:   2.91 kB[22m
+[2mdist/[22m[36massets/ThaiAddressFields-DKSYChWO.js      [39m[1m[2m 10.00 kB[22m[1m[22m[2m │ gzip:   2.87 kB[22m
+[2mdist/[22m[36massets/QuickPosPage-C3Q86psD.js           [39m[1m[2m 10.02 kB[22m[1m[22m[2m │ gzip:   3.44 kB[22m
+[2mdist/[22m[36massets/FlowAccountImportPage-COTIZw2Z.js  [39m[1m[2m 11.70 kB[22m[1m[22m[2m │ gzip:   3.42 kB[22m
+[2mdist/[22m[36massets/EgpReportsPage-CId3Jm0l.js         [39m[1m[2m 13.69 kB[22m[1m[22m[2m │ gzip:   3.63 kB[22m
+[2mdist/[22m[36massets/EmployeesPage-DKyHcErf.js          [39m[1m[2m 14.01 kB[22m[1m[22m[2m │ gzip:   4.28 kB[22m
+[2mdist/[22m[36massets/TaxReportsPage-C2OHoEC_.js         [39m[1m[2m 14.88 kB[22m[1m[22m[2m │ gzip:   3.58 kB[22m
+[2mdist/[22m[36massets/DeliveryOrderModal-kPpODpLy.js     [39m[1m[2m 17.36 kB[22m[1m[22m[2m │ gzip:   5.08 kB[22m
+[2mdist/[22m[36massets/SaleDashboardPage-C-vU8BBI.js      [39m[1m[2m 18.54 kB[22m[1m[22m[2m │ gzip:   4.66 kB[22m
+[2mdist/[22m[36massets/AiAssistantWidget-DUr0k67q.js      [39m[1m[2m 19.66 kB[22m[1m[22m[2m │ gzip:   6.64 kB[22m
+[2mdist/[22m[36massets/BranchWarehousePage-CtiOBv9Z.js    [39m[1m[2m 19.74 kB[22m[1m[22m[2m │ gzip:   4.49 kB[22m
+[2mdist/[22m[36massets/IncomingPage-DMCQHir2.js           [39m[1m[2m 23.60 kB[22m[1m[22m[2m │ gzip:   6.84 kB[22m
+[2mdist/[22m[36massets/DashboardPage-DCKgkbwV.js          [39m[1m[2m 28.59 kB[22m[1m[22m[2m │ gzip:   6.59 kB[22m
+[2mdist/[22m[36massets/PeriodicReportPage-BA1NdstX.js     [39m[1m[2m 28.90 kB[22m[1m[22m[2m │ gzip:   6.18 kB[22m
+[2mdist/[22m[36massets/SalePaymentModal-B65kRKDa.js       [39m[1m[2m 29.45 kB[22m[1m[22m[2m │ gzip:   7.09 kB[22m
+[2mdist/[22m[36massets/ApprovalsPage-Cz534GcU.js          [39m[1m[2m 31.38 kB[22m[1m[22m[2m │ gzip:   7.88 kB[22m
+[2mdist/[22m[36massets/SaleOrdersPage-BSLdIUpr.js         [39m[1m[2m 32.19 kB[22m[1m[22m[2m │ gzip:   7.99 kB[22m
+[2mdist/[22m[36massets/browser-Be0TUUDH.js                [39m[1m[2m 37.83 kB[22m[1m[22m[2m │ gzip:  13.95 kB[22m
+[2mdist/[22m[36massets/FinanceAdvancedPage-DCht5E4U.js    [39m[1m[2m 37.85 kB[22m[1m[22m[2m │ gzip:   8.18 kB[22m
+[2mdist/[22m[36massets/ReportsPage-BkU8r8QN.js            [39m[1m[2m 45.09 kB[22m[1m[22m[2m │ gzip:   8.34 kB[22m
+[2mdist/[22m[36massets/SaleDocPrintModal-Q09WpBzE.js      [39m[1m[2m 45.11 kB[22m[1m[22m[2m │ gzip:  12.07 kB[22m
+[2mdist/[22m[36massets/InventoryPage-MWszHLOT.js          [39m[1m[2m 50.59 kB[22m[1m[22m[2m │ gzip:  10.88 kB[22m
+[2mdist/[22m[36massets/ErpReportsPage-BujRKy8g.js         [39m[1m[2m 50.62 kB[22m[1m[22m[2m │ gzip:   9.67 kB[22m
+[2mdist/[22m[36massets/EgpFeedPage-B9iYchKM.js            [39m[1m[2m 52.29 kB[22m[1m[22m[2m │ gzip:  11.70 kB[22m
+[2mdist/[22m[36massets/SaleDocumentsPage-Bd5WOcKN.js      [39m[1m[2m 55.64 kB[22m[1m[22m[2m │ gzip:  12.15 kB[22m
+[2mdist/[22m[36massets/GoodsReceiptModal-HMYKemL6.js      [39m[1m[2m 66.81 kB[22m[1m[22m[2m │ gzip:  15.25 kB[22m
+[2mdist/[22m[36massets/PurchasePage-Cg3EHYMN.js           [39m[1m[2m 68.33 kB[22m[1m[22m[2m │ gzip:  12.53 kB[22m
+[2mdist/[22m[36massets/AccountingPage-BH_cm6L3.js         [39m[1m[2m 80.94 kB[22m[1m[22m[2m │ gzip:  17.42 kB[22m
+[2mdist/[22m[36massets/SaleDocFormModal-EfWcyksb.js       [39m[1m[2m 83.43 kB[22m[1m[22m[2m │ gzip:  17.42 kB[22m
+[2mdist/[22m[36massets/OutgoingPage-DqBKP7iS.js           [39m[1m[2m 85.21 kB[22m[1m[22m[2m │ gzip:  19.11 kB[22m
+[2mdist/[22m[36massets/ProductsPage-DM-d2mLr.js           [39m[1m[2m 85.79 kB[22m[1m[22m[2m │ gzip:  19.23 kB[22m
+[2mdist/[22m[36massets/DocumentCenterPage-CETdDvai.js     [39m[1m[2m 86.48 kB[22m[1m[22m[2m │ gzip:  19.39 kB[22m
+[2mdist/[22m[36massets/PartnersPage-rPTnOXPh.js           [39m[1m[2m101.61 kB[22m[1m[22m[2m │ gzip:  20.73 kB[22m
+[2mdist/[22m[36massets/AccountingPrintCenter-qPwZXbnY.js  [39m[1m[2m139.44 kB[22m[1m[22m[2m │ gzip:  35.55 kB[22m
+[2mdist/[22m[36massets/UsersSettingsPage-BYYeEv8e.js      [39m[1m[2m142.59 kB[22m[1m[22m[2m │ gzip:  28.62 kB[22m
+[2mdist/[22m[36massets/ContractsPage-6Z8D-ZjR.js          [39m[1m[2m153.22 kB[22m[1m[22m[2m │ gzip:  30.43 kB[22m
+[2mdist/[22m[36massets/index-BE-kEh74.js                  [39m[1m[2m459.18 kB[22m[1m[22m[2m │ gzip: 130.61 kB[22m
+[32m✓ built in 4.55s[39m

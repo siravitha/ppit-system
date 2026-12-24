@@ -332,6 +332,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
          <div><b>จำนวนรับเข้าทั้งหมด:</b> ${formatCurrency(detail?.total_qty || 0)} หน่วย</div>`
       : isDo
       ? `<div><b>อ้างอิงเอกสารขาย:</b> ${esc(detail?.sale_doc_number || 'ส่งมอบทั่วไป')}</div>
+         ${detail?.po_number ? `<div><b>อ้างอิง PO:</b> ${esc(detail.po_number)}</div>` : ''}
+         ${detail?.wo_number ? `<div><b>อ้างอิง WO:</b> ${esc(detail.wo_number)}</div>` : ''}
          <div><b>เลขพัสดุ / ขนส่ง:</b> ${esc(detail?.tracking_no || '—')}</div>
          <div><b>ผู้ส่ง / ผู้รับ:</b> ${esc(detail?.delivered_by || '-')} / ${esc(detail?.receiver_name || '-')}</div>
          <div><b>จำนวนส่งมอบรวม:</b> ${formatCurrency(detail?.total_qty || 0)} หน่วย</div>`

@@ -118,9 +118,9 @@ const PAGE_META = {
   approvals: { title: 'อนุมัติออนไลน์ (Mobile Approval)', subtitle: 'ตรวจสอบและลงนามอนุมัติเอกสารออกผ่านมือถือหรืออุปกรณ์อื่น' },
   reports: { title: 'รายงานและวิเคราะห์ข้อมูล', subtitle: 'ศูนย์รายงานผู้บริหาร 8 หมวด พร้อมพิมพ์ A4 และส่งออก Excel (.xlsx)' },
   incoming: { title: 'ทะเบียนหนังสือรับ', subtitle: 'ลงรับหนังสือจากหน่วยงานภายนอก (PPIT-RC0001) และสร้างหนังสือตอบกลับ' },
-  outgoing: { title: 'ทะเบียนเอกสารออก', subtitle: 'ออกเลขที่หนังสืออัตโนมัติ (PPIT-XX0001) ลงนามดิจิทัล และติดตามการส่ง' },
-  contracts: { title: 'ทะเบียนสัญญา', subtitle: 'จัดการแฟ้มสัญญา หลักประกัน งวดงาน และไฟล์แนบ' },
-  egp_feed: { title: 'ติดตามประกาศ e-GP (RSS รายวัน)', subtitle: 'ดึงประกาศจัดซื้อจัดจ้างภาครัฐอัตโนมัติและเก็บประวัติลงฐานข้อมูล' },
+  outgoing: { title: 'ทะเบียนหนังสือออก', subtitle: 'ออกเลขที่หนังสืออัตโนมัติ (PPIT-XX0001) ลงนามดิจิทัล และติดตามการส่ง' },
+  contracts: { title: 'ทะเบียนสัญญาและหลักประกัน', subtitle: 'จัดการแฟ้มสัญญา หลักประกัน งวดงาน และไฟล์แนบ' },
+  egp_feed: { title: 'ติดตามประกาศจัดซื้อจัดจ้างภาครัฐ (e-GP)', subtitle: 'ดึงประกาศจัดซื้อจัดจ้างภาครัฐอัตโนมัติและเก็บประวัติลงฐานข้อมูล' },
   egp_reports: { title: 'รายงานวิเคราะห์ e-GP', subtitle: 'สรุปโอกาสประมูล ประสิทธิภาพ Watchlist และประกาศผลผู้ชนะ' },
   partners: { title: 'ฐานข้อมูลคู่ค้า & ลูกค้า', subtitle: 'ทะเบียนหน่วยงานรัฐ เอกชน เลขผู้เสียภาษี ข้อมูลติดต่อ และบัญชีองค์กร' },
   alerts: { title: 'ศูนย์แจ้งเตือนกำหนดการ', subtitle: 'ติดตามวันส่งมอบ สิ้นสุดสัญญา รับประกัน และขอคืนหลักประกัน' },
@@ -141,7 +141,6 @@ const PAGE_META = {
   sale_receipts: { title: 'ใบเสร็จรับเงิน (RC)', subtitle: 'ทะเบียนใบเสร็จรับเงินทั้งหมดและหลักฐานการรับชำระ' },
   sale_cn: { title: 'ใบลดหนี้ (CN)', subtitle: 'ปรับลดมูลค่าใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
   sale_dn: { title: 'ใบเพิ่มหนี้ (DN)', subtitle: 'ปรับเพิ่มมูลค่าใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
-  sale_adjustments: { title: 'ใบลดหนี้ & ใบเพิ่มหนี้ (CN/DN)', subtitle: 'ปรับปรุงยอดใบแจ้งหนี้หรือใบกำกับภาษีตามเกณฑ์สรรพากร' },
   sale_pr: { title: 'ใบขอซื้อ / ขอจ้าง (PR)', subtitle: 'ขอซื้อวัสดุและขอจ้างผู้รับเหมาช่วงจากหน้างาน เพื่อแปลงเป็น PO/WO' },
   sale_po: { title: 'ใบสั่งซื้อ (PO)', subtitle: 'ออกใบสั่งซื้อสินค้า/วัสดุ ดึงรายการจาก BOQ หรือ PR อนุมัติ และตรวจรับ' },
   sale_wo: { title: 'ใบสั่งจ้างเหมา (WO)', subtitle: 'ออกใบสั่งจ้างเหมาช่วง (Work Order) สำหรับงานบริการและผู้รับเหมาโครงการ' },
@@ -149,20 +148,20 @@ const PAGE_META = {
   sale_inventory: { title: 'คลังสินค้า & สต็อกคงเหลือ', subtitle: 'ตรวจยอดคงเหลือ จุดสั่งซื้อ บัตรคุมสต็อก และ Serial Number' },
   sale_warehouses: { title: 'โอนย้ายคลัง & สต็อกสาขา', subtitle: 'ดูยอดสต็อกคงเหลือแยกตามคลังสินค้า/สาขา และโอนย้ายสินค้าระหว่างสาขา' },
   sale_iss: { title: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', subtitle: 'บันทึกใบเบิกวัสดุออกคลังและตัดต้นทุนเข้าโครงการอัตโนมัติ' },
-  sale_purchases: { title: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', subtitle: 'ตั้งยอดเจ้าหนี้ AP บันทึกภาษีซื้อ อ่านบิล AI OCR และใบลดหนี้ฝั่งซื้อ' },
+  sale_purchases: { title: 'บิลซื้อ / ค่าใช้จ่าย (EXP/AP)', subtitle: 'ตั้งยอดเจ้าหนี้ AP บันทึกภาษีซื้อ อ่านบิล AI OCR และใบลดหนี้ฝั่งซื้อ' },
   sale_pv: { title: 'ใบสำคัญจ่าย (PV)', subtitle: 'ออกใบสำคัญจ่ายตัดยอดเจ้าหนี้ AP และบันทึกการจ่ายชำระเงิน' },
-  sale_wht50: { title: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', subtitle: 'ออกและพิมพ์หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ)' },
+  sale_wht50: { title: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', subtitle: 'ออกและพิมพ์หนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) แบบมาตรฐานสรรพากร' },
   sale_finance: { title: 'บัญชีธนาคาร & กระทบยอด', subtitle: 'บริหารบัญชีธนาคารและกระทบยอด Bank Statement อัตโนมัติ' },
   sale_petty_cash: { title: 'เงินสดย่อย (Petty Cash)', subtitle: 'คุมวงเงินสดย่อย บันทึกใบสำคัญจ่ายเงินสดย่อย และเบิกชดเชย' },
   sale_cash_advance: { title: 'เงินทดรองจ่าย (Cash Advance)', subtitle: 'เบิกจ่ายและเคลียร์เงินทดรองจ่ายหน้างานโครงการ' },
   sale_coa: { title: 'ผังบัญชี (Chart of Accounts)', subtitle: 'บริหารรหัสบัญชี 5 หมวดมาตรฐานไทย ยอดคงเหลือ GL และการผูกบัญชีอัตโนมัติ' },
   sale_opening_balances: { title: 'ตั้งยอดยกมาต้นปีบัญชี', subtitle: 'กำหนดยอดยกมาสินค้าคงเหลือรายคลัง และยอดยกมาผังบัญชี ณ วันเปิดปีบัญชี' },
   sale_branches: { title: 'สาขา & คลังสินค้า (5 สาขา)', subtitle: 'บริหารทะเบียนสาขา สำนักงานใหญ่ และคลังสินค้าประจำสาขา' },
-  sale_accounting: { title: 'สมุดรายวัน (Journals)', subtitle: 'สมุดรายวันอัตโนมัติ (SJ / PJ / RV / PV / JV) และรายการบันทึกบัญชี' },
+  sale_accounting: { title: 'สมุดรายวัน 5 เล่ม (JV/UV/SV/PV/RV)', subtitle: 'สมุดรายวันอัตโนมัติ (JV/UV/SV/PV/RV) และรายการบันทึกบัญชี' },
   sale_gl: { title: 'บัญชีแยกประเภท (GL)', subtitle: 'ตรวจสอบบัญชีแยกประเภททั่วไปรายบัญชีและปิดงวดบัญชี' },
   sale_assets: { title: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อมราคา', subtitle: 'ขึ้นทะเบียนทรัพย์สินและคำนวณค่าเสื่อมราคาลงบัญชีอัตโนมัติ' },
   sale_tax: { title: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', subtitle: 'รายงานภาษีซื้อ-ภาษีขาย และสรุปแบบแสดงรายการ ภ.พ.30' },
-  sale_tax_rd: { title: 'ภาษีหัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', subtitle: 'รายงานหัก ณ ที่จ่าย (ภ.ง.ด.3 / 53) และส่งออกไฟล์ RD Prep (.txt)' },
+  sale_tax_rd: { title: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD Prep)', subtitle: 'รายงานหัก ณ ที่จ่าย (ภ.ง.ด.3 / 53) และส่งออกไฟล์ RD Prep (.txt)' },
   sale_tb: { title: 'งบทดลอง (Trial Balance)', subtitle: 'งบทดลองเปรียบเทียบยอดเดบิต-เครดิตตามผังบัญชี 5 หลัก' },
   sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
   sale_print_center: { title: 'ศูนย์เอกสารและรายงาน', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
@@ -209,7 +208,6 @@ const PAGE_PERMISSION_MAP = {
   sale_receipts: 'page_sale_billing',
   sale_cn: 'page_sale_billing',
   sale_dn: 'page_sale_billing',
-  sale_adjustments: 'page_sale_billing',
   sale_pr: 'page_purchasing',
   sale_po: 'page_purchasing',
   sale_wo: 'page_purchasing',
@@ -264,12 +262,12 @@ function findGroupKeyForPage(workspaceMode, pageId) {
       return 'sale_overview';
     if (['sale_quick_pos'].includes(pageId)) return 'sale_pos';
     if (
-      ['sale_quotations', 'sale_orders', 'sale_deliveries', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn', 'sale_adjustments'].includes(pageId)
+      ['sale_quotations', 'sale_orders', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn'].includes(pageId)
     ) {
       return 'sale_ar';
     }
     if (['sale_pr', 'sale_po', 'sale_wo'].includes(pageId)) return 'sale_procure';
-    if (['sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_inventory_group';
+    if (['sale_deliveries', 'sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_inventory_group';
     if (['sale_purchases', 'sale_pv', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
     if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
@@ -496,10 +494,20 @@ export default function App() {
           lastSalePage,
           'sale_dashboard',
           'sale_quotations',
+          'sale_orders',
+          'sale_iv',
           'sale_billing',
           'sale_invoices',
           'sale_receipts',
-          'sale_adjustments'
+          'sale_cn',
+          'sale_dn',
+          'sale_deliveries',
+          'sale_gr',
+          'sale_inventory',
+          'sale_purchases',
+          'sale_pv',
+          'sale_accounting',
+          'sale_tax'
         ];
         const target =
           order.find((id) => isSalePage(id) && (!PAGE_PERMISSION_MAP[id] || hasPerm(user, PAGE_PERMISSION_MAP[id]))) ||
@@ -945,9 +953,9 @@ export default function App() {
       icon: FileSignature,
       items: [
         { id: 'incoming', label: 'ทะเบียนหนังสือรับ', icon: FileInput },
-        { id: 'outgoing', label: 'ทะเบียนเอกสารออก', icon: FileOutput },
+        { id: 'outgoing', label: 'ทะเบียนหนังสือออก', icon: FileOutput },
         { id: 'approvals', label: 'อนุมัติออนไลน์ (Mobile)', icon: ShieldCheck, badge: pendingApprovalCount },
-        { id: 'contracts', label: 'ทะเบียนสัญญา', icon: FileSignature },
+        { id: 'contracts', label: 'ทะเบียนสัญญาและหลักประกัน', icon: FileSignature },
         { id: 'partners', label: 'คู่ค้า & ลูกค้า (รัฐ/เอกชน)', icon: Building2, count: centralCounts.partners },
         { id: 'alerts', label: 'ศูนย์แจ้งเตือน', icon: BellRing, badge: alertCount }
       ]
@@ -960,7 +968,7 @@ export default function App() {
       label: 'จัดซื้อจัดจ้างภาครัฐ (e-GP)',
       icon: Rss,
       items: [
-        { id: 'egp_feed', label: 'ติดตามประกาศ e-GP (RSS)', icon: Rss },
+        { id: 'egp_feed', label: 'ติดตามประกาศจัดซื้อจัดจ้างภาครัฐ (e-GP)', icon: Rss },
         { id: 'egp_reports', label: 'รายงานวิเคราะห์ e-GP', icon: BarChart3 }
       ]
     }
@@ -994,7 +1002,6 @@ export default function App() {
       items: [
         { id: 'sale_quotations', label: 'ใบเสนอราคา & BOQ (QT)', icon: FileText },
         { id: 'sale_orders', label: 'สัญญาจ้าง / ใบสั่งขาย (SO)', icon: ShieldCheck },
-        { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
         { id: 'sale_iv', label: 'ใบแจ้งหนี้ (IV)', icon: FileSpreadsheet },
         { id: 'sale_billing', label: 'ใบวางบิล (BL)', icon: FileSpreadsheet },
         { id: 'sale_invoices', label: 'ใบกำกับภาษี (TX)', icon: Receipt },
@@ -1005,7 +1012,7 @@ export default function App() {
     },
     {
       key: 'sale_procure',
-      label: '4. จัดซื้อ & จ้างเหมา [PO]',
+      label: '5. จัดซื้อ & จ้างเหมา [PO]',
       icon: ShoppingCart,
       items: [
         { id: 'sale_pr', label: 'ใบขอซื้อ / ขอจ้าง (PR)', icon: ClipboardList },
@@ -1015,9 +1022,10 @@ export default function App() {
     },
     {
       key: 'sale_inventory_group',
-      label: '5. คลังสินค้า & สต็อก',
+      label: '4. ส่งมอบ & คลังสินค้า [Delivery & Stock]',
       icon: Boxes,
       items: [
+        { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
         { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)', icon: FileCheck2 },
         { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ', icon: Boxes },
         { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา', icon: ArrowRightLeft },
@@ -1026,10 +1034,10 @@ export default function App() {
     },
     {
       key: 'sale_ap',
-      label: '6. ค่าใช้จ่าย & การเงิน [AP]',
+      label: '5. ค่าใช้จ่าย & การเงิน [AP]',
       icon: Landmark,
       items: [
-        { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP)', icon: FileInput },
+        { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP/AP)', icon: FileInput },
         { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)', icon: FileOutput },
         { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด', icon: Landmark },
         { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)', icon: Wallet },
@@ -1038,12 +1046,12 @@ export default function App() {
     },
     {
       key: 'sale_acc',
-      label: '7. บัญชี & งบการเงิน [GL]',
+      label: '6. บัญชี & งบการเงิน [GL]',
       icon: BookOpen,
       items: [
         { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)', icon: ClipboardList },
         { id: 'sale_opening_balances', label: 'ตั้งยอดยกมาต้นปี', icon: FileInput },
-        { id: 'sale_accounting', label: 'สมุดรายวัน (Journals)', icon: BookOpen },
+        { id: 'sale_accounting', label: 'สมุดรายวัน 5 เล่ม (JV/UV/SV/PV/RV)', icon: BookOpen },
         { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)', icon: FileText },
         { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม', icon: Building2 },
         { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)', icon: Scale },
@@ -1052,17 +1060,17 @@ export default function App() {
     },
     {
       key: 'sale_tax_group',
-      label: '8. ภาษี & ยื่นสรรพากร [Tax]',
+      label: '7. ภาษี & ยื่นสรรพากร [Tax]',
       icon: FileSpreadsheet,
       items: [
         { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', icon: Receipt },
         { id: 'sale_wht50', label: 'หนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)', icon: Receipt },
-        { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD)', icon: FileSpreadsheet }
+        { id: 'sale_tax_rd', label: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD Prep)', icon: FileSpreadsheet }
       ]
     },
     {
       key: 'sale_master',
-      label: '9. ข้อมูลหลัก PPIT Sale',
+      label: '8. ข้อมูลหลัก PPIT Sale',
       icon: Settings,
       items: [
         { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.salePartners },
@@ -1073,12 +1081,12 @@ export default function App() {
     },
     {
       key: 'sale_settings',
-      label: '10. การตั้งค่าระบบ PPIT Sale',
+      label: '9. การตั้งค่าระบบ PPIT Sale',
       icon: Settings,
       items: [
         { id: 'sale_print_center', label: 'ศูนย์เอกสารและรายงาน', icon: ClipboardList },
         { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Building2 },
-        { id: 'sale_settings_templates', label: 'แบบพิมพ์เอกสาร Sale', icon: Printer },
+        { id: 'sale_settings_templates', label: 'จัดการแม่แบบเอกสาร (Print Templates)', icon: Printer },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale', icon: Hash }] : []),
         { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
@@ -1089,7 +1097,7 @@ export default function App() {
     },
     {
       key: 'sale_periodic',
-      label: '11. รายงานประจำ',
+      label: '10. รายงานประจำ',
       icon: CalendarClock,
       items: [
         { id: 'sale_periodic_daily', label: 'รายงานประจำวัน', icon: CalendarClock },
@@ -1486,19 +1494,6 @@ export default function App() {
               <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-300">
                 6. ข้อมูลหลัก & ตั้งค่า
               </div>
-              {hasPerm(user, 'page_accounting') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGearMenuOpen(false);
-                    setPage('sale_coa');
-                  }}
-                  className="w-full px-2.5 py-2 rounded-xl flex items-center gap-2 text-left text-slate-200 hover:bg-white/10 hover:text-white cursor-pointer"
-                >
-                  <ClipboardList className="w-3.5 h-3.5 text-teal-300 shrink-0" />
-                  <span className="truncate">ผังบัญชี (Chart of Accounts)</span>
-                </button>
-              )}
             </div>
           )}
 

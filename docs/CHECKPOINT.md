@@ -38,6 +38,37 @@
   - **Check, Build & Test (`20261224-r29`)**: `node --check` ทั้ง 3 ไฟล์ route, `vite build` (`4.75s`), `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10233.77ms`)
 - **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r29`
 
+## 2026-12-23 14:00 เวลาไทย · Cutover Production สำเร็จ ใช้เวอร์ชัน `20261223-r35`
+
+- **เวอร์ชัน**: `20261223-r35` (build จาก commit ล่าสุด)
+- **สถานะ**: Cutover ขึ้น Production สำเร็จแล้ว บน VM `10.188.120.149`
+- **บริการ**: Hub และ Workspaces ทั้งหมด active ใช้ r35 แล้ว
+- **ตรวจสอบ**: HTTP ภายในและ HTTPS ภายนอก 4 พอร์ตได้ 200, SHA-256 ตรงกัน, current symlink ชี้ไป r35
+- **โครงสร้างพื้นที่**: ย้าย uploads ไป `/var/lib/ppit/uploads` ถาวร, ลบ Release เก่าทิ้ง, สร้าง SSL SAN รองรับ `10.188.120.149` และ `183.89.207.216`
+
+### งานที่รวมใน r35:
+- **P0-P3 Frontend Tasks**: InventoryPage, SaleDocFormModal, AccountingPrintCenter, SaleOrdersPage, Print Modals
+- **Fix Mojibake/Thai Encoding**: แก้ไขข้อความไทยเพี้ยน (Mojibake) และสัญลักษณ์ ฿ ใน InventoryPage.jsx ครบทุกส่วน
+- **Menu Restructure**: จัดกลุ่มเมนูใหม่ 10 กลุ่ม (ลบเมนูซ้ำซ้อน, ย้าย DO ไปกลุ่มคลังสินค้า)
+- **Terminology Alignment**: ปรับคำศัพท์เอกสาร/ภาษีให้ตรงมาตรฐานกรมสรรพากร/กรมบัญชีกลาง (แยก TX ออกจาก IV, เพิ่มเหตุผล CN/DN ตาม ม.86/9 และ ม.86/10, สมุดรายวัน 5 เล่มเป็น UV/SV)
+- **Verification**: `npm run build` (Vite) ผ่าน, ไม่มี mojibake patterns คงเหลือ
+
+## 2026-12-23 10:30 เวลาไทย · ดำเนินงาน P1-P3 Frontend Tasks ต่อจาก Session ใหม่ (`20261223-p1-p3`)
+
+- **งานที่เสร็จ**:
+  - **InventoryPage.jsx**: ปรับ `tabLabels` และหัวข้อหน้าจอให้ครบถ้วน: "คลังสินค้า & สต็อก (GR/DO/Stock/Serial)" และแยก Tab `stock`, `receipts (GR)`, `deliveries (DO)`, `issues (ISS)`, `movements`, `serials`
+  - **SaleDocFormModal.jsx**: ปรับข้อความ BL dropdown เป็น "ดึงจากใบแจ้งหนี้/ใบกำกับภาษี (IV/TX)" และตรวจสอบ `reason_text` ของ CN/DN ให้ตรงตามมาตรา 86/9 และ 86/10
+  - **AccountingPrintCenter.jsx**: เพิ่มปุ่มลิงก์ (FileCog) ไปยัง `PrintTemplatesManager` ภายในหน้าเดียวกัน (ใช้ API เดิม ห้ามแก้ Backend)
+  - **SaleOrdersPage.jsx**: เพิ่ม Workflow Stepper แสดงลำดับ `QT → SO → DO → IV/BL → TX → RC` และตรวจสอบ Milestone/Retention tabs
+  - **Print Modals**:
+    - SaleDocPrintModal.jsx: เพิ่มแสดง "เลขที่ 50 ทวิ" (wht_cert_no) ในหน้าพิมพ์ TX
+    - PurchaseGrPrintModal.jsx: เพิ่มแสดง "อ้างอิง PO" และ "อ้างอิง WO" ใน DO print mode + Serial Number ในรายการสินค้า
+    - Wht50TawiPrintModal.jsx: ตรวจสอบแบบฟอร์มหนังสือรับรองการหักภาษี ณ ที่จ่าย ให้ตรงตามมาตรฐานกรมสรรพากร (PND3/PND53) - ผ่านแล้ว
+- **การตรวจสอบ**:
+  - `npm run build` (Vite) - Build ผ่านสมบูรณ์
+  - ไฟล์ที่แก้ไข compile ได้ไม่มี error
+- **ขั้นตอนต่อไป**: รัน `node tests/run-isolated.js` ยืนยัน Test Suite ผ่าน 36/36
+
 ## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
 
 - **งานที่เสร็จ**:

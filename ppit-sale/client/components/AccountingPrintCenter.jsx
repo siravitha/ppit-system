@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { Printer, X, FileCog } from 'lucide-react';
 import { legacyOptions, legacyReport, supportsLegacy } from '../utils/legacyOperations.mjs';
 import QRCode from 'qrcode';
 import { apiRequest } from '../../../client/src/api';
@@ -215,7 +215,21 @@ export function Dialog({ initial, initialItem, templateId, period, from, to, cur
     <div className="bg-white w-full flex flex-col rounded-2xl overflow-hidden text-slate-800">
       <div className="flex items-center justify-between gap-3 p-3 border-b border-slate-200">
         <div className="font-bold text-sm">{operationMode ? "แบบพิมพ์ PPIT Sale" : "บัญชีและภาษี"} <span className="text-teal-700"> / {form?.title}</span></div>
-        <button type="button" aria-label="ปิด" onClick={close} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition"><X size={20}/></button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="จัดการแม่แบบเอกสาร"
+            onClick={() => {
+              close();
+              if (props.onNavigate) props.onNavigate('document_center');
+            }}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-teal-50 cursor-pointer transition"
+            title="จัดการแม่แบบเอกสาร (PrintTemplatesManager)"
+          >
+            <FileCog className="w-5 h-5" />
+          </button>
+          <button type="button" aria-label="ปิด" onClick={close} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition"><X size={20}/></button>
+        </div>
       </div>
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
         <aside className="w-full md:w-80 shrink-0 overflow-auto max-h-[45vh] md:max-h-full p-4 text-xs">
