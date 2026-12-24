@@ -1,5 +1,39 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-24 20:18 เวลาไทย · นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale (`20261224-r33`)
+
+- [x] ซ่อนปุ่ม `ส่งออก CSV` ในโหมด `isSalePartners` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] รัน `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r33`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r33`
+
+## 2026-12-24 20:16 เวลาไทย · แก้สคีมา Import/Export `sale_partners` (`20261224-r32`)
+
+- [x] ปรับคอลัมน์ `sale_partners` (`credit_days`, `website`, `notes`) และเชื่อม `sale_partner_contacts` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- [x] รัน `node --check` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r32`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r32`
+
+## 2026-12-24 20:11 เวลาไทย · แก้ `authenticateDownload('report')` ใน Export Excel (`20261224-r31`)
+
+- [x] แก้ `authenticateDownload` → `authenticateDownload('report')` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js)
+- [x] รัน `node --check` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r31`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r31`
+
+## 2026-12-24 20:04 เวลาไทย · แก้ลำดับ Route `/api/sale/partners/export` ไม่ให้ชน `:id` (`20261224-r30`)
+
+- [x] ย้าย `/api/sale/partners/export` และ `/api/sale/partners/import-excel` ขึ้นก่อน `:id` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- [x] รัน `node --check` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r30`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r30`
+
+## 2026-12-24 19:57 เวลาไทย · เพิ่ม Import / Export Excel ครบทั้ง 4 ทะเบียนหลักของ PPIT Sale (`20261224-r29`)
+
+- [x] เพิ่ม Import / Export Excel สำหรับ **คู่ค้า & ลูกค้า Sale** ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- [x] เพิ่มคอลัมน์ `รายละเอียดสเปค` ใน Export/Import **สินค้า & BOQ** ใน [productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js)
+- [x] เพิ่ม Import / Export Excel สำหรับ **พนักงาน & ลายเซ็นดิจิทัล Sale** ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx)
+- [x] เพิ่ม Import / Export Excel (2 ชีต) สำหรับ **สาขา & คลังสินค้า** ใน [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js) และ [BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx)
+- [x] ตรวจ `node --check`, `vite build` (`4.75s`) และแพ็ก `C:\PPIT-Deploy-20261224-r29\ppit-release.tar.gz`
+- [x] รัน `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` (`20261224-r29`) ผ่าน **`36/36`** (`pass 36, fail 0`)
+- [ ] รันคำสั่ง `sudo` cutover บน VM เพื่อสลับใช้งาน `/opt/ppit/releases/20261224-r29`
+
 ## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
 
 - [x] แตกสเปคยาวข้ามหน้าเป็น `(ต่อ)` และสำรองพื้นที่ `bottom-grid` หน้าสุดท้ายใน [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx)

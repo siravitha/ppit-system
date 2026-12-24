@@ -1,3 +1,5 @@
+const multer = require('multer');
+const ExcelJS = require('exceljs');
 const { syncSaleStock, seedWarehouse } = require('../stock');
 const {
   db,
@@ -5,8 +7,13 @@ const {
   withImmediateTx,
   generateNextDocSequence
 } = require('../../../server/db');
-const { authenticate, requirePermission } = require('../../../server/auth');
+const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 const { autoPostSaleDocument, autoPostSalePayment, postJournalEntry, assertPeriodOpen } = require('../../../server/accountingEngine');
+
+const uploadExcel = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 }
+});
 
 function round2(n) {
   const num = Number(n);
@@ -34,8 +41,201 @@ function syncProductTotalStock(productId) {
 function registerBranchWarehouseRoutes(app) {
   const requireSaleRead = [authenticate, requirePermission('page_sale')];
   const requireSaleWrite = [authenticate, requirePermission('can_write_sale')];
+  const requireExport = [authenticateDownload('report'), requirePermission('can_export')];
   const requirePurchaseRead = [authenticate, requirePermission('page_purchasing')];
   const requireAccountingRead = [authenticate, requirePermission('page_accounting')];
+
+  // ── Export / Import Branches & Warehouses (Excel 2 Sheets) ─────────────────
+  app.get('/api/branches-warehouses/export', ...requireExport, async (req, res) => {
+    const branches = db.prepare(`SELECT * FROM branches ORDER BY is_headquarters DESC, code ASC`).all();
+    const warehouses = db
+      .prepare(
+        `SELECT w.*, b.code AS branch_code
+         FROM warehouses w
+         LEFT JOIN branches b ON b.id = w.branch_id
+         ORDER BY w.is_default DESC, w.code ASC`
+      )
+      .all();
+
+    const wb = new ExcelJS.Workbook();
+    const wsB = wb.addWorksheet('สาขา', { views: [{ state: 'frozen', ySplit: 1 }] });
+    wsB.columns = ['รหัสสาขา', 'ชื่อสาขา', 'เลขผู้เสียภาษี', 'ที่อยู่', 'โทรศัพท์', 'สำนักงานใหญ่', 'สถานะ'].map((h) => ({
+      header: h,
+      key: h,
+      width: Math.max(15, h.length + 6)
+    }));
+    for (const b of branches) {
+      wsB.addRow({
+        รหัสสาขา: b.code || '',
+        ชื่อสาขา: b.name || '',
+        เลขผู้เสียภาษี: b.tax_id || '',
+        ที่อยู่: b.address || '',
+        โทรศัพท์: b.phone || '',
+        สำนักงานใหญ่: b.is_headquarters ? 'ใช่' : 'ไม่',
+        สถานะ: b.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'
+      });
+    }
+    wsB.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    wsB.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
+
+    const wsW = wb.addWorksheet('คลังสินค้า', { views: [{ state: 'frozen', ySplit: 1 }] });
+    wsW.columns = ['รหัสคลัง', 'ชื่อคลัง', 'รหัสสาขา', 'ที่อยู่คลัง', 'คลังหลัก', 'สถานะ'].map((h) => ({
+      header: h,
+      key: h,
+      width: Math.max(15, h.length + 6)
+    }));
+    for (const w of warehouses) {
+      wsW.addRow({
+        รหัสคลัง: w.code || '',
+        ชื่อคลัง: w.name || '',
+        รหัสสาขา: w.branch_code || '',
+        ที่อยู่คลัง: w.address || '',
+        คลังหลัก: w.is_default ? 'ใช่' : 'ไม่',
+        สถานะ: w.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'
+      });
+    }
+    wsW.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    wsW.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+
+    const buf = await wb.xlsx.writeBuffer();
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="ppit-branches-warehouses-${stamp}.xlsx"`);
+    res.send(Buffer.from(buf));
+  });
+
+  app.post('/api/branches-warehouses/import-excel', ...requireSaleWrite, uploadExcel.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: 'กรุณาเลือกไฟล์ Excel (.xlsx)' });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(req.file.buffer);
+      if (!wb.worksheets.length) return res.status(400).json({ error: 'ไม่พบชีตข้อมูลในไฟล์ Excel' });
+
+      const readHeader = (ws) => {
+        const colMap = {};
+        ws.getRow(1).eachCell((cell, colNumber) => {
+          const key = String(cell.value || '').trim().toLowerCase();
+          if (key) colMap[key] = colNumber;
+        });
+        const getVal = (row, ...names) => {
+          for (const n of names) {
+            const idx = colMap[n.toLowerCase()];
+            if (idx) {
+              const v = row.getCell(idx).value;
+              if (v && typeof v === 'object' && v.result !== undefined) return v.result;
+              return v ?? '';
+            }
+          }
+          return '';
+        };
+        return { colMap, getVal };
+      };
+      const isYes = (v) => ['1', 'true', 'ใช่', 'yes', 'y'].includes(String(v ?? '').trim().toLowerCase());
+
+      const wsBranches =
+        wb.worksheets.find((w) => /สาขา|branch/i.test(w.name)) ||
+        wb.worksheets[0];
+      const wsWarehouses =
+        wb.worksheets.find((w) => /คลัง|warehouse/i.test(w.name)) ||
+        (wb.worksheets.length > 1 ? wb.worksheets[1] : null);
+
+      let branchesCreated = 0;
+      let branchesUpdated = 0;
+      let warehousesCreated = 0;
+      let warehousesUpdated = 0;
+
+      withImmediateTx(() => {
+        if (wsBranches) {
+          const { colMap, getVal } = readHeader(wsBranches);
+          if (colMap['รหัสสาขา'] || colMap['code'] || colMap['ชื่อสาขา']) {
+            for (let r = 2; r <= wsBranches.rowCount; r += 1) {
+              const row = wsBranches.getRow(r);
+              const code = String(getVal(row, 'รหัสสาขา', 'code') || '').trim();
+              const name = String(getVal(row, 'ชื่อสาขา', 'name') || '').trim();
+              if (!code || !name) continue;
+              const isHq = isYes(getVal(row, 'สำนักงานใหญ่', 'is_headquarters')) ? 1 : 0;
+              if (isHq) db.prepare(`UPDATE branches SET is_headquarters = 0`).run();
+              const ex = db.prepare(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?)`).get(code);
+              if (ex) {
+                db.prepare(
+                  `UPDATE branches SET name = ?, tax_id = ?, address = ?, phone = ?, is_headquarters = ? WHERE id = ?`
+                ).run(
+                  name,
+                  String(getVal(row, 'เลขผู้เสียภาษี', 'tax_id') || '').trim(),
+                  String(getVal(row, 'ที่อยู่', 'address') || '').trim(),
+                  String(getVal(row, 'โทรศัพท์', 'phone') || '').trim(),
+                  isHq,
+                  ex.id
+                );
+                branchesUpdated += 1;
+              } else {
+                db.prepare(
+                  `INSERT INTO branches (code, name, tax_id, address, phone, is_headquarters, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`
+                ).run(
+                  code,
+                  name,
+                  String(getVal(row, 'เลขผู้เสียภาษี', 'tax_id') || '').trim(),
+                  String(getVal(row, 'ที่อยู่', 'address') || '').trim(),
+                  String(getVal(row, 'โทรศัพท์', 'phone') || '').trim(),
+                  isHq
+                );
+                branchesCreated += 1;
+              }
+            }
+          }
+        }
+
+        if (wsWarehouses) {
+          const { colMap, getVal } = readHeader(wsWarehouses);
+          if (colMap['รหัสคลัง'] || colMap['code'] || colMap['ชื่อคลัง']) {
+            for (let r = 2; r <= wsWarehouses.rowCount; r += 1) {
+              const row = wsWarehouses.getRow(r);
+              const code = String(getVal(row, 'รหัสคลัง', 'code') || '').trim();
+              const name = String(getVal(row, 'ชื่อคลัง', 'name') || '').trim();
+              if (!code || !name) continue;
+              const branchCode = String(getVal(row, 'รหัสสาขา', 'branch_code') || '').trim();
+              const branchRow = branchCode
+                ? db.prepare(`SELECT id FROM branches WHERE UPPER(code) = UPPER(?)`).get(branchCode)
+                : db.prepare(`SELECT id FROM branches ORDER BY is_headquarters DESC, id ASC LIMIT 1`).get();
+              const branchId = branchRow ? branchRow.id : null;
+              const isDef = isYes(getVal(row, 'คลังหลัก', 'is_default')) ? 1 : 0;
+              if (isDef) db.prepare(`UPDATE warehouses SET is_default = 0`).run();
+              const ex = db.prepare(`SELECT id FROM warehouses WHERE UPPER(code) = UPPER(?)`).get(code);
+              if (ex) {
+                db.prepare(
+                  `UPDATE warehouses SET branch_id = COALESCE(?, branch_id), name = ?, address = ?, is_default = ? WHERE id = ?`
+                ).run(branchId, name, String(getVal(row, 'ที่อยู่คลัง', 'address') || '').trim(), isDef, ex.id);
+                warehousesUpdated += 1;
+              } else {
+                db.prepare(
+                  `INSERT INTO warehouses (branch_id, code, name, address, is_default, is_active) VALUES (?, ?, ?, ?, ?, 1)`
+                ).run(branchId, code, name, String(getVal(row, 'ที่อยู่คลัง', 'address') || '').trim(), isDef);
+                warehousesCreated += 1;
+              }
+            }
+          }
+        }
+      });
+
+      logActivity(
+        req.user,
+        'IMPORT',
+        'branches',
+        null,
+        `นำเข้าสาขา/คลัง Excel: สาขา +${branchesCreated}/~${branchesUpdated}, คลัง +${warehousesCreated}/~${warehousesUpdated}`,
+        req
+      );
+      res.json({
+        ok: true,
+        branches_created: branchesCreated,
+        branches_updated: branchesUpdated,
+        warehouses_created: warehousesCreated,
+        warehouses_updated: warehousesUpdated
+      });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
 
   // ── Branches ────────────────────────────────────────────────────────────────
   app.get('/api/branches', ...requireSaleRead, (req, res) => {

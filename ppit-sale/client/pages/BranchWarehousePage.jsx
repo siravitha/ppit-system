@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, Warehouse, ArrowLeftRight, Plus, CheckCircle2 } from 'lucide-react';
-import { apiRequest } from '../../../client/src/api';
+import { Building2, Warehouse, ArrowLeftRight, Plus, CheckCircle2, Download, FileSpreadsheet, X } from 'lucide-react';
+import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
@@ -8,6 +8,10 @@ import PaginationBar, { useAutoFitPageSize } from '../../../client/src/component
 
 export default function BranchWarehousePage({ defaultTab = 'branches', currentUser, notify }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
+  const canExport = hasPerm(currentUser, 'can_export');
+  const [excelModal, setExcelModal] = useState(false);
+  const [excelFile, setExcelFile] = useState(null);
+  const [importingExcel, setImportingExcel] = useState(false);
   const [tab, setTab] = useState(defaultTab || 'branches'); // 'branches' | 'warehouses' | 'transfers'
   const [branches, setBranches] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -143,19 +147,40 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
             บริหารโครงสร้าง 5 สาขา คลังสินค้าแยกตามสาขา สต็อกคงเหลือรายคลัง และโอนย้ายสินค้าระหว่างสาขา
           </p>
         </div>
-        {canWrite && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setShowTrModal(true)} className="btn-secondary">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600" /> โอนย้ายระหว่างคลัง
+        <div className="flex flex-wrap items-center gap-2">
+          {canExport && (
+            <button
+              type="button"
+              onClick={() => openWithTicket('/api/branches-warehouses/export').catch((e) => notify?.(e.message, 'error'))}
+              className="btn-secondary"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-600" /> ส่งออก Excel
             </button>
-            <button type="button" onClick={() => setShowWhModal(true)} className="btn-secondary">
-              <Plus className="w-3.5 h-3.5 text-emerald-600" /> เพิ่มคลังสินค้า
-            </button>
-            <button type="button" onClick={() => setShowBranchModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <Plus className="w-3.5 h-3.5" /> เพิ่มสาขา
-            </button>
-          </div>
-        )}
+          )}
+          {canWrite && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelFile(null);
+                  setExcelModal(true);
+                }}
+                className="btn-secondary"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> นำเข้า Excel
+              </button>
+              <button type="button" onClick={() => setShowTrModal(true)} className="btn-secondary">
+                <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600" /> โอนย้ายระหว่างคลัง
+              </button>
+              <button type="button" onClick={() => setShowWhModal(true)} className="btn-secondary">
+                <Plus className="w-3.5 h-3.5 text-emerald-600" /> เพิ่มคลังสินค้า
+              </button>
+              <button type="button" onClick={() => setShowBranchModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
+                <Plus className="w-3.5 h-3.5" /> เพิ่มสาขา
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="card-fit-hd">
@@ -452,6 +477,67 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowTrModal(false)} className="btn-secondary">ยกเลิก</button>
                 <button type="submit" className="btn-primary bg-emerald-600 hover:bg-emerald-700">ยืนยันโอนย้าย</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {excelModal && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="นำเข้าสาขาและคลังสินค้า Excel">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">นำเข้าสาขา & คลังสินค้า (Excel .xlsx)</h3>
+              <button type="button" onClick={() => setExcelModal(false)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!excelFile) return;
+                setImportingExcel(true);
+                try {
+                  const fd = new FormData();
+                  fd.append('file', excelFile);
+                  const res = await apiRequest('/api/branches-warehouses/import-excel', { method: 'POST', body: fd });
+                  notify?.(
+                    `นำเข้าสำเร็จ: สาขา +${res.branches_created}/อัปเดต ${res.branches_updated}, คลัง +${res.warehouses_created}/อัปเดต ${res.warehouses_updated}`
+                  );
+                  setExcelModal(false);
+                  setExcelFile(null);
+                  loadAll();
+                } catch (err) {
+                  notify?.(err.message, 'error');
+                } finally {
+                  setImportingExcel(false);
+                }
+              }}
+              className="p-5 space-y-4 text-xs"
+            >
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-slate-600">
+                <p>รองรับไฟล์ <span className="font-mono font-semibold">.xlsx</span> แบบ 2 ชีต (<span className="font-semibold">สาขา</span> และ <span className="font-semibold">คลังสินค้า</span>) อัปเดตอัตโนมัติจาก <span className="font-semibold">รหัสสาขา / รหัสคลัง</span></p>
+                {canExport && (
+                  <button
+                    type="button"
+                    onClick={() => openWithTicket('/api/branches-warehouses/export').catch((err) => notify?.(err.message, 'error'))}
+                    className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> ดาวน์โหลดไฟล์ตัวอย่าง (ข้อมูลปัจจุบัน)
+                  </button>
+                )}
+              </div>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setExcelModal(false)} className="btn-secondary">ยกเลิก</button>
+                <button type="submit" disabled={importingExcel || !excelFile} className="btn-primary bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
+                  {importingExcel ? 'กำลังนำเข้า...' : 'นำเข้าข้อมูล'}
+                </button>
               </div>
             </form>
           </div>

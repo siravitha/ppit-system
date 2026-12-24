@@ -1,5 +1,33 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-24 (20261224-r33) · นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale
+
+- **Clean Action Bar**: ซ่อนปุ่ม `ส่งออก CSV` เมื่ออยู่ในโหมด `isSalePartners` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- **Verification (`20261224-r33`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-24 (20261224-r32) · แก้สคีมา Import/Export `sale_partners` ให้ตรงตารางจริง
+
+- **Schema Fix**: ปรับ `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) ให้ใช้ `credit_days`, `website`, `notes` และเชื่อมผู้ติดต่อหลักผ่าน `sale_partner_contacts`
+- **Verification (`20261224-r32`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-24 (20261224-r31) · แก้ `authenticateDownload('report')` ให้ Export Excel ทำงานทันทีไม่ค้าง
+
+- **Middleware Factory Fix**: แก้ `authenticateDownload` เป็น `authenticateDownload('report')` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) และ [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js)
+- **Verification (`20261224-r31`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-24 (20261224-r30) · แก้ลำดับ Route `/api/sale/partners/export` ไม่ให้ชน `:id`
+
+- **Route Ordering**: ย้าย `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` ขึ้นก่อน `GET /api/sale/partners/:id` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js)
+- **Verification (`20261224-r30`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-24 (20261224-r29) · เพิ่ม Import / Export Excel ครบทั้ง 4 ทะเบียนหลักของ PPIT Sale
+
+- **Sale Partners Excel**: เพิ่ม `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) พร้อมปุ่มใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)
+- **Products & BOQ Spec Round-trip**: เพิ่ม `รายละเอียดสเปค` ใน `GET /api/products/export` ใน [productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js)
+- **Sale Employees & Signatures Excel**: เพิ่ม `GET /api/sale/employees/export` และ `POST /api/sale/employees/import-excel` ใน [salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js) พร้อมปุ่มใน [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx)
+- **Branches & Warehouses Excel (2 Sheets)**: เพิ่ม `GET /api/branches-warehouses/export` และ `POST /api/branches-warehouses/import-excel` ใน [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js) พร้อมปุ่มใน [BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx)
+- **Verification (`20261224-r29`)**: `node --check`, `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-23 (20261223-r28) · แบ่งสเปคยาวข้ามหน้า, กันทับสรุปยอดหน้าสุดท้าย และลบเส้นขีดกลางตาราง
 
 - **Split Long Specs & Last-Page Reserve**: ปรับ [SaleDocPrintModal.jsx](../ppit-sale/client/components/SaleDocPrintModal.jsx) ให้แตกบรรทัดสเปคยาวข้ามหน้าเป็น `(ต่อ)` และสำรองพื้นที่ `bottom-grid` หน้าสุดท้ายไม่ให้ซ้อนทับ

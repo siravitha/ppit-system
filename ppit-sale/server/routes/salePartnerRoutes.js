@@ -1,16 +1,26 @@
+const multer = require('multer');
+const ExcelJS = require('exceljs');
 const {
   db,
   logActivity,
   withImmediateTx,
   generateNextSalePartnerCode
 } = require('../../../server/db');
-const { authenticate, requirePermission } = require('../../../server/auth');
+const { authenticate, authenticateDownload, requirePermission } = require('../../../server/auth');
 const { lookupDbdByTaxId, normalizeTaxIdDigits } = require('../../../server/dbdLookup');
 const { lookupRdVatBranches, hasMultipleRdBranches } = require('../../../server/rdVatLookup');
+
+const uploadExcel = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 }
+});
 
 function registerSalePartnerRoutes(app) {
   const requireSalePartnersRead = [authenticate, requirePermission('page_partners')];
   const requireSalePartnersWrite = [authenticate, requirePermission('can_write_sale')];
+  const requireSaleRead = [authenticate, requirePermission('page_sale')];
+  const requireSaleWrite = [authenticate, requirePermission('can_write_sale')];
+  const requireExport = [authenticateDownload('report'), requirePermission('can_export')];
   const requireDelete = [authenticate, requirePermission('can_delete')];
 
   app.post('/api/sale/partners/:id/contacts', ...requireSalePartnersWrite, (req, res) => {
@@ -78,6 +88,208 @@ function registerSalePartnerRoutes(app) {
       )
       .all();
     res.json({ duplicates: rows });
+  });
+
+  // ── Export / Import Sale Partners (Excel) ──────────────────────────────────
+  app.get('/api/sale/partners/export', ...requireExport, async (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT p.*,
+                (SELECT c.contact_name FROM sale_partner_contacts c WHERE c.partner_id = p.id ORDER BY c.is_primary DESC, c.id ASC LIMIT 1) AS primary_contact_name,
+                (SELECT c.position FROM sale_partner_contacts c WHERE c.partner_id = p.id ORDER BY c.is_primary DESC, c.id ASC LIMIT 1) AS primary_contact_position,
+                (SELECT c.phone FROM sale_partner_contacts c WHERE c.partner_id = p.id ORDER BY c.is_primary DESC, c.id ASC LIMIT 1) AS primary_contact_phone
+         FROM sale_partners p
+         ORDER BY p.is_active DESC, p.id DESC`
+      )
+      .all();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('คู่ค้าและลูกค้า PPIT Sale', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const headers = [
+      'รหัสคู่ค้า', 'ภาคส่วน', 'ประเภทองค์กร', 'บทบาท', 'ชื่อหน่วยงาน/บริษัท', 'ชื่อย่อ',
+      'เลขผู้เสียภาษี', 'สาขา', 'รหัสหน่วยงาน e-GP', 'ที่อยู่', 'จังหวัด',
+      'โทรศัพท์องค์กร', 'อีเมลองค์กร', 'เว็บไซต์', 'ผู้ติดต่อหลัก', 'ตำแหน่งผู้ติดต่อ', 'เบอร์ผู้ติดต่อ',
+      'เครดิตเทอม (วัน)', 'หมายเหตุ', 'สถานะ'
+    ];
+    ws.columns = headers.map((h) => ({ header: h, key: h, width: Math.min(34, Math.max(13, h.length + 5)) }));
+    for (const r of rows) {
+      ws.addRow({
+        รหัสคู่ค้า: r.partner_code || '',
+        ภาคส่วน: r.sector === 'private' ? 'เอกชน' : 'หน่วยงานรัฐ',
+        ประเภทองค์กร: r.org_type || '',
+        บทบาท: r.partner_role || 'customer',
+        'ชื่อหน่วยงาน/บริษัท': r.name || '',
+        ชื่อย่อ: r.short_name || '',
+        เลขผู้เสียภาษี: r.tax_id || '',
+        สาขา: r.branch_code || 'สำนักงานใหญ่',
+        'รหัสหน่วยงาน e-GP': r.dept_code || '',
+        ที่อยู่: r.address || '',
+        จังหวัด: r.province || '',
+        โทรศัพท์องค์กร: r.phone || '',
+        อีเมลองค์กร: r.email || '',
+        เว็บไซต์: r.website || '',
+        ผู้ติดต่อหลัก: r.primary_contact_name || '',
+        ตำแหน่งผู้ติดต่อ: r.primary_contact_position || '',
+        เบอร์ผู้ติดต่อ: r.primary_contact_phone || '',
+        'เครดิตเทอม (วัน)': r.credit_days ?? 30,
+        หมายเหตุ: r.notes || '',
+        สถานะ: r.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'
+      });
+    }
+    const head = ws.getRow(1);
+    head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    const buf = await wb.xlsx.writeBuffer();
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="ppit-sale-partners-${stamp}.xlsx"`);
+    res.send(Buffer.from(buf));
+  });
+
+  app.post('/api/sale/partners/import-excel', ...requireSalePartnersWrite, uploadExcel.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: 'กรุณาเลือกไฟล์ Excel (.xlsx)' });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(req.file.buffer);
+      const ws = wb.worksheets[0];
+      if (!ws) return res.status(400).json({ error: 'ไม่พบชีตข้อมูลในไฟล์ Excel' });
+
+      const headerRow = ws.getRow(1);
+      const colMap = {};
+      headerRow.eachCell((cell, colNumber) => {
+        const key = String(cell.value || '').trim().toLowerCase();
+        if (key) colMap[key] = colNumber;
+      });
+      const getVal = (row, ...names) => {
+        for (const n of names) {
+          const idx = colMap[n.toLowerCase()];
+          if (idx) {
+            const v = row.getCell(idx).value;
+            if (v && typeof v === 'object' && v.result !== undefined) return v.result;
+            return v ?? '';
+          }
+        }
+        return '';
+      };
+
+      let created = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      withImmediateTx(() => {
+        for (let r = 2; r <= ws.rowCount; r += 1) {
+          const row = ws.getRow(r);
+          const name = String(getVal(row, 'name', 'ชื่อหน่วยงาน/บริษัท', 'ชื่อลูกค้า', 'ชื่อคู่ค้า') || '').trim();
+          if (!name) {
+            skipped += 1;
+            continue;
+          }
+          const rawSector = String(getVal(row, 'sector', 'ภาคส่วน') || '').trim().toLowerCase();
+          const sector = rawSector === 'private' || rawSector === 'เอกชน' ? 'private' : 'government';
+          const rawRole = String(getVal(row, 'partner_role', 'บทบาท') || 'customer').trim().toLowerCase();
+          const partnerRole = ['customer', 'vendor', 'both'].includes(rawRole)
+            ? rawRole
+            : rawRole.includes('ขาย') || rawRole.includes('ซัพ')
+            ? 'vendor'
+            : rawRole.includes('ทั้ง')
+            ? 'both'
+            : 'customer';
+          const rawCode = String(getVal(row, 'partner_code', 'รหัสคู่ค้า', 'รหัส') || '').trim().toUpperCase();
+          const taxId = normalizeTaxIdDigits(String(getVal(row, 'tax_id', 'เลขผู้เสียภาษี') || ''));
+          const branchCode = String(getVal(row, 'branch_code', 'สาขา') || 'สำนักงานใหญ่').trim() || 'สำนักงานใหญ่';
+
+          let existing = rawCode ? db.prepare(`SELECT id, partner_code FROM sale_partners WHERE UPPER(partner_code) = UPPER(?)`).get(rawCode) : null;
+          if (!existing && taxId.length === 13) {
+            existing = db.prepare(`SELECT id, partner_code FROM sale_partners WHERE tax_id = ? AND branch_code = ?`).get(taxId, branchCode);
+          }
+          if (!existing) {
+            existing = db.prepare(`SELECT id, partner_code FROM sale_partners WHERE LOWER(TRIM(name)) = LOWER(?)`).get(name);
+          }
+
+          const partnerCode = existing?.partner_code || rawCode || generateNextSalePartnerCode(sector);
+          const creditDays = Math.max(0, parseInt(getVal(row, 'credit_days', 'credit_term_days', 'เครดิตเทอม (วัน)'), 10) || 30);
+          let partnerId = existing?.id || null;
+
+          if (existing) {
+            db.prepare(
+              `UPDATE sale_partners
+               SET sector = ?, org_type = ?, partner_role = ?, name = ?, short_name = ?,
+                   tax_id = COALESCE(NULLIF(?, ''), tax_id), branch_code = ?, dept_code = ?,
+                   address = ?, province = ?, phone = ?, email = ?, website = ?,
+                   credit_days = ?, notes = ?,
+                   updated_at = datetime('now', 'localtime')
+               WHERE id = ?`
+            ).run(
+              sector,
+              String(getVal(row, 'org_type', 'ประเภทองค์กร') || '').trim(),
+              partnerRole,
+              name,
+              String(getVal(row, 'short_name', 'ชื่อย่อ') || '').trim(),
+              taxId,
+              branchCode,
+              String(getVal(row, 'dept_code', 'รหัสหน่วยงาน e-gp') || '').trim(),
+              String(getVal(row, 'address', 'ที่อยู่') || '').trim(),
+              String(getVal(row, 'province', 'จังหวัด') || '').trim(),
+              String(getVal(row, 'phone', 'โทรศัพท์องค์กร') || '').trim(),
+              String(getVal(row, 'email', 'อีเมลองค์กร') || '').trim(),
+              String(getVal(row, 'website', 'เว็บไซต์') || '').trim(),
+              creditDays,
+              String(getVal(row, 'notes', 'หมายเหตุ') || '').trim(),
+              existing.id
+            );
+            updated += 1;
+          } else {
+            const ins = db.prepare(
+              `INSERT INTO sale_partners (
+                partner_code, sector, org_type, partner_role, name, short_name,
+                tax_id, branch_code, dept_code, address, province, phone, email, website,
+                credit_days, notes, is_active, created_by
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+            ).run(
+              partnerCode,
+              sector,
+              String(getVal(row, 'org_type', 'ประเภทองค์กร') || '').trim(),
+              partnerRole,
+              name,
+              String(getVal(row, 'short_name', 'ชื่อย่อ') || '').trim(),
+              taxId,
+              branchCode,
+              String(getVal(row, 'dept_code', 'รหัสหน่วยงาน e-gp') || '').trim(),
+              String(getVal(row, 'address', 'ที่อยู่') || '').trim(),
+              String(getVal(row, 'province', 'จังหวัด') || '').trim(),
+              String(getVal(row, 'phone', 'โทรศัพท์องค์กร') || '').trim(),
+              String(getVal(row, 'email', 'อีเมลองค์กร') || '').trim(),
+              String(getVal(row, 'website', 'เว็บไซต์') || '').trim(),
+              creditDays,
+              String(getVal(row, 'notes', 'หมายเหตุ') || '').trim(),
+              req.user.id
+            );
+            partnerId = Number(ins.lastInsertRowid);
+            created += 1;
+          }
+
+          const cName = String(getVal(row, 'contact_name', 'ผู้ติดต่อหลัก') || '').trim();
+          if (cName && partnerId) {
+            const cPos = String(getVal(row, 'contact_position', 'ตำแหน่งผู้ติดต่อ') || '').trim();
+            const cPhone = String(getVal(row, 'contact_phone', 'เบอร์ผู้ติดต่อ') || '').trim();
+            const exContact = db.prepare(`SELECT id FROM sale_partner_contacts WHERE partner_id = ? AND is_primary = 1 LIMIT 1`).get(partnerId);
+            if (exContact) {
+              db.prepare(`UPDATE sale_partner_contacts SET contact_name = ?, full_name = ?, position = ?, phone = ? WHERE id = ?`).run(
+                cName, cName, cPos, cPhone, exContact.id
+              );
+            } else {
+              db.prepare(
+                `INSERT INTO sale_partner_contacts (partner_id, contact_name, full_name, position, phone, is_primary) VALUES (?, ?, ?, ?, ?, 1)`
+              ).run(partnerId, cName, cName, cPos, cPhone);
+            }
+          }
+        }
+      });
+
+      logActivity(req.user, 'IMPORT', 'sale_partners', null, `นำเข้าคู่ค้า Sale Excel: ใหม่ ${created}, อัปเดต ${updated}`, req);
+      res.json({ ok: true, created, updated, skipped });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   app.get('/api/sale/partners/lookup-tax-id/:taxId', ...requireSalePartnersRead, async (req, res) => {
@@ -520,8 +732,6 @@ function registerSalePartnerRoutes(app) {
   });
 
   // ── Sale-isolated Settings (ppit-sale.db: sale_settings) ───────────────────
-  const requireSaleRead = [authenticate, requirePermission('page_sale')];
-  const requireSaleWrite = [authenticate, requirePermission('can_write_sale')];
 
   app.get('/api/sale/settings', ...requireSaleRead, (_req, res) => {
     const rows = db.prepare(`SELECT key, value FROM sale_settings`).all();
@@ -655,6 +865,141 @@ function registerSalePartnerRoutes(app) {
     db.prepare(`DELETE FROM sale_employees WHERE id = ?`).run(existing.id);
     logActivity(req.user, 'DELETE', 'sale_employees', existing.id, `ลบพนักงาน Sale: ${existing.emp_code} ${existing.full_name}`, req);
     res.json({ ok: true, message: 'ลบข้อมูลพนักงานเรียบร้อยแล้ว' });
+  });
+
+  // ── Export / Import Sale Employees (Excel) ─────────────────────────────────
+  app.get('/api/sale/employees/export', ...requireExport, async (req, res) => {
+    const rows = db.prepare(`SELECT * FROM sale_employees ORDER BY is_approver DESC, id ASC`).all();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('ทะเบียนพนักงาน PPIT Sale', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const headers = [
+      'รหัสพนักงาน', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'แผนก', 'โทรศัพท์', 'อีเมล',
+      'ผู้จัดทำเอกสาร', 'ผู้อนุมัติ', 'มีลายเซ็นดิจิทัล', 'ลายเซ็น (Base64)', 'สถานะ'
+    ];
+    ws.columns = headers.map((h) => ({ header: h, key: h, width: h === 'ลายเซ็น (Base64)' ? 24 : 18 }));
+    for (const r of rows) {
+      ws.addRow({
+        รหัสพนักงาน: r.emp_code || '',
+        'ชื่อ-นามสกุล': r.full_name || '',
+        ตำแหน่ง: r.position || '',
+        แผนก: r.department || '',
+        โทรศัพท์: r.phone || '',
+        อีเมล: r.email || '',
+        ผู้จัดทำเอกสาร: r.is_creator ? 'ใช่' : 'ไม่',
+        ผู้อนุมัติ: r.is_approver ? 'ใช่' : 'ไม่',
+        มีลายเซ็นดิจิทัล: r.signature_data ? 'มี' : 'ไม่มี',
+        'ลายเซ็น (Base64)': r.signature_data || '',
+        สถานะ: r.is_active ? 'ใช้งาน' : 'ปิดใช้งาน'
+      });
+    }
+    const head = ws.getRow(1);
+    head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
+    const buf = await wb.xlsx.writeBuffer();
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="ppit-sale-employees-${stamp}.xlsx"`);
+    res.send(Buffer.from(buf));
+  });
+
+  app.post('/api/sale/employees/import-excel', ...requireSaleWrite, uploadExcel.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: 'กรุณาเลือกไฟล์ Excel (.xlsx)' });
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(req.file.buffer);
+      const ws = wb.worksheets[0];
+      if (!ws) return res.status(400).json({ error: 'ไม่พบชีตข้อมูลในไฟล์ Excel' });
+
+      const headerRow = ws.getRow(1);
+      const colMap = {};
+      headerRow.eachCell((cell, colNumber) => {
+        const key = String(cell.value || '').trim().toLowerCase();
+        if (key) colMap[key] = colNumber;
+      });
+      const getVal = (row, ...names) => {
+        for (const n of names) {
+          const idx = colMap[n.toLowerCase()];
+          if (idx) {
+            const v = row.getCell(idx).value;
+            if (v && typeof v === 'object' && v.result !== undefined) return v.result;
+            return v ?? '';
+          }
+        }
+        return '';
+      };
+
+      const isYes = (v, def = false) => {
+        const s = String(v ?? '').trim().toLowerCase();
+        if (!s) return def;
+        return ['1', 'true', 'ใช่', 'yes', 'y'].includes(s);
+      };
+
+      let created = 0;
+      let updated = 0;
+      let skipped = 0;
+
+      withImmediateTx(() => {
+        for (let r = 2; r <= ws.rowCount; r += 1) {
+          const row = ws.getRow(r);
+          const fullName = String(getVal(row, 'full_name', 'ชื่อ-นามสกุล', 'ชื่อพนักงาน') || '').trim();
+          if (!fullName) {
+            skipped += 1;
+            continue;
+          }
+          const rawCode = String(getVal(row, 'emp_code', 'รหัสพนักงาน') || '').trim();
+          let existing = rawCode ? db.prepare(`SELECT * FROM sale_employees WHERE UPPER(emp_code) = UPPER(?)`).get(rawCode) : null;
+          if (!existing) {
+            existing = db.prepare(`SELECT * FROM sale_employees WHERE LOWER(TRIM(full_name)) = LOWER(?)`).get(fullName);
+          }
+
+          const empCode = existing?.emp_code || rawCode || `SEMP-${String(db.prepare(`SELECT COUNT(*) AS cnt FROM sale_employees`).get().cnt + 1).padStart(3, '0')}`;
+          const sigVal = String(getVal(row, 'signature_data', 'ลายเซ็น (base64)') || '').trim();
+
+          if (existing) {
+            db.prepare(
+              `UPDATE sale_employees
+               SET full_name = ?, position = ?, department = ?, phone = ?, email = ?,
+                   is_creator = ?, is_approver = ?,
+                   signature_data = COALESCE(NULLIF(?, ''), signature_data),
+                   updated_at = datetime('now', 'localtime')
+               WHERE id = ?`
+            ).run(
+              fullName,
+              String(getVal(row, 'position', 'ตำแหน่ง') || '').trim(),
+              String(getVal(row, 'department', 'แผนก') || '').trim(),
+              String(getVal(row, 'phone', 'โทรศัพท์') || '').trim(),
+              String(getVal(row, 'email', 'อีเมล') || '').trim(),
+              isYes(getVal(row, 'is_creator', 'ผู้จัดทำเอกสาร'), Boolean(existing.is_creator)) ? 1 : 0,
+              isYes(getVal(row, 'is_approver', 'ผู้อนุมัติ'), Boolean(existing.is_approver)) ? 1 : 0,
+              sigVal,
+              existing.id
+            );
+            updated += 1;
+          } else {
+            db.prepare(
+              `INSERT INTO sale_employees (emp_code, full_name, position, department, phone, email, is_creator, is_approver, signature_data, is_active)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+            ).run(
+              empCode,
+              fullName,
+              String(getVal(row, 'position', 'ตำแหน่ง') || '').trim(),
+              String(getVal(row, 'department', 'แผนก') || '').trim(),
+              String(getVal(row, 'phone', 'โทรศัพท์') || '').trim(),
+              String(getVal(row, 'email', 'อีเมล') || '').trim(),
+              isYes(getVal(row, 'is_creator', 'ผู้จัดทำเอกสาร'), true) ? 1 : 0,
+              isYes(getVal(row, 'is_approver', 'ผู้อนุมัติ'), false) ? 1 : 0,
+              sigVal
+            );
+            created += 1;
+          }
+        }
+      });
+
+      logActivity(req.user, 'IMPORT', 'sale_employees', null, `นำเข้าพนักงาน Sale Excel: ใหม่ ${created}, อัปเดต ${updated}`, req);
+      res.json({ ok: true, created, updated, skipped });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
   });
 }
 

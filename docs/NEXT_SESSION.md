@@ -1,5 +1,30 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-24 20:18 เวลาไทย · Cutover รุ่น 20261224-r33
+
+- แพ็กเกจ `20261224-r33` (นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r33` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-24 20:16 เวลาไทย · Cutover รุ่น 20261224-r32
+
+- แพ็กเกจ `20261224-r32` (แก้สคีมา Import/Export `sale_partners` ใช้ `credit_days` + `sale_partner_contacts`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r32` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-24 20:11 เวลาไทย · Cutover รุ่น 20261224-r31
+
+- แพ็กเกจ `20261224-r31` (แก้ `authenticateDownload('report')` ใน `salePartnerRoutes.js` และ `branchWarehouseRoutes.js` ให้ Export Excel ไม่ค้าง) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r31` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-24 20:04 เวลาไทย · Cutover รุ่น 20261224-r30
+
+- แพ็กเกจ `20261224-r30` (รวม `r29` + แก้ลำดับ route `/api/sale/partners/export` ขึ้นก่อน `:id`) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r30` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-24 19:57 เวลาไทย · Cutover รุ่น 20261224-r29
+
+- แพ็กเกจ `20261224-r29` (เพิ่ม Import / Export Excel ครบทั้ง 4 ทะเบียน: คู่ค้า & ลูกค้า, สินค้า & BOQ, พนักงาน & ลายเซ็นดิจิทัล, และสาขา & คลังสินค้า) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r29` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-23 18:12 เวลาไทย · Cutover รุ่น 20261223-r28
 
 - แพ็กเกจ `20261223-r28` (แบ่งสเปคยาวข้ามหน้าเป็น `(ต่อ)` + สำรองพื้นที่สรุปยอดหน้าสุดท้ายไม่ให้ทับกัน + ลบเส้นขีดกลางตาราง) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

@@ -1,5 +1,43 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-24 20:18 เวลาไทย · นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale (`20261224-r33`)
+
+- **งานที่เสร็จ**:
+  - **Hide CSV Export in Sale Partners ([PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: ซ่อนปุ่ม `ส่งออก CSV` เมื่ออยู่ในโหมด `isSalePartners` (ให้ใช้ `ส่งออก Excel` และ `นำเข้า Excel` แทน)
+  - **Build & Test (`20261224-r33`)**: `vite build` (`4.55s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10323.85ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r33`
+
+## 2026-12-24 20:16 เวลาไทย · แก้สคีมา Import/Export `sale_partners` (`credit_days` + `sale_partner_contacts`) (`20261224-r32`)
+
+- **งานที่เสร็จ**:
+  - **Schema Alignment ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js))**: ปรับ `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` ให้ใช้คอลัมน์จริงของ `sale_partners` (`credit_days`, `website`, `notes`) และบันทึก/อ่านผู้ติดต่อหลักในตาราง `sale_partner_contacts` แทน (แก้ error `table sale_partners has no column named contact_name`)
+  - **Check & Test (`20261224-r32`)**: `node --check`, `vite build` (`2.59s` on VM), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10244.57ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r32`
+
+## 2026-12-24 20:11 เวลาไทย · แก้ `authenticateDownload('report')` ใน Export Excel คู่ค้า, พนักงาน และสาขา/คลัง (`20261224-r31`)
+
+- **งานที่เสร็จ**:
+  - **Fix `authenticateDownload` Middleware Factory ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js))**: ปรับ `requireExport` จาก `authenticateDownload` เป็น `authenticateDownload('report')` เพื่อไม่ให้คำขอ Export Excel ค้างที่ `about:blank` / timeout
+  - **Check & Test (`20261224-r31`)**: `node --check`, `vite build` (`2.61s` on VM), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10216.13ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r31`
+
+## 2026-12-24 20:04 เวลาไทย · แก้ลำดับ Route `/api/sale/partners/export` ไม่ให้ชน `:id` (`20261224-r30`)
+
+- **งานที่เสร็จ**:
+  - **Route Order Fix ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js))**: ย้าย `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` ขึ้นมาก่อน `GET /api/sale/partners/:id` เพื่อไม่ให้ Express จับคำว่า `export` เป็น `:id` แล้วคืน error `ไม่พบข้อมูลคู่ค้า / ลูกค้าในระบบ Sale`
+  - **Check & Test (`20261224-r30`)**: `node --check`, `vite build` (`2.7s` on VM), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10135.98ms`) (รวมงาน `r29` ทั้งหมด)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r30`
+
+## 2026-12-24 19:57 เวลาไทย · เพิ่ม Import / Export Excel ครบทั้ง 4 ทะเบียนหลักของ PPIT Sale (`20261224-r29`)
+
+- **งานที่เสร็จ**:
+  - **คู่ค้า & ลูกค้า Sale ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx))**: เพิ่ม `GET /api/sale/partners/export` และ `POST /api/sale/partners/import-excel` (Upsert จากรหัสคู่ค้า / เลขผู้เสียภาษี+สาขา / ชื่อ) พร้อมปุ่ม `ส่งออก Excel` และ Modal `นำเข้า Excel` ในหน้าคู่ค้า (โหมด PPIT Sale)
+  - **สินค้า บริการ & BOQ ([productAdvancedRoutes.js](../ppit-sale/server/routes/productAdvancedRoutes.js))**: เพิ่มคอลัมน์ `รายละเอียดสเปค` ลงใน `GET /api/products/export` และรองรับการนำเข้ากลับใน `POST /api/products/import-excel` (หน้า [ProductsPage.jsx](../ppit-sale/client/pages/ProductsPage.jsx) มีปุ่มนำเข้า/ส่งออกครบแล้ว)
+  - **พนักงาน & ลายเซ็นดิจิทัล Sale ([salePartnerRoutes.js](../ppit-sale/server/routes/salePartnerRoutes.js), [EmployeesPage.jsx](../ppit-doc/client/pages/EmployeesPage.jsx))**: เพิ่ม `GET /api/sale/employees/export` และ `POST /api/sale/employees/import-excel` (รองรับ Base64 ลายเซ็นและคงลายเซ็นเดิมไว้ถ้าช่องว่าง) พร้อมปุ่ม `ส่งออก Excel` และ Modal `นำเข้า Excel`
+  - **สาขา & คลังสินค้า ([branchWarehouseRoutes.js](../ppit-sale/server/routes/branchWarehouseRoutes.js), [BranchWarehousePage.jsx](../ppit-sale/client/pages/BranchWarehousePage.jsx))**: เพิ่ม `GET /api/branches-warehouses/export` และ `POST /api/branches-warehouses/import-excel` (Excel 2 ชีต: `สาขา` และ `คลังสินค้า`) พร้อมปุ่ม `ส่งออก Excel` และ Modal `นำเข้า Excel`
+  - **Check, Build & Test (`20261224-r29`)**: `node --check` ทั้ง 3 ไฟล์ route, `vite build` (`4.75s`), `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10233.77ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261224-r29`
+
 ## 2026-12-23 18:12 เวลาไทย · แก้สเปคยาวทับสรุปยอดหน้าสุดท้าย + แบ่งสเปคยาวข้ามหน้า + ลบเส้นขีดกลางตาราง (`20261223-r28`)
 
 - **งานที่เสร็จ**:

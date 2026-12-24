@@ -22,9 +22,10 @@ import {
   GitMerge,
   RefreshCw,
   AlertTriangle,
-  Copy
+  Copy,
+  FileSpreadsheet
 } from 'lucide-react';
-import { apiRequest } from '../../../client/src/api';
+import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
 import ThaiAddressFields from '../../../client/src/components/ThaiAddressFields';
@@ -139,6 +140,9 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
     : hasPerm(currentUser, 'can_write_docs');
   const canDelete = hasPerm(currentUser, 'can_delete');
   const canExport = hasPerm(currentUser, 'can_export');
+  const [excelModal, setExcelModal] = useState(false);
+  const [excelFile, setExcelFile] = useState(null);
+  const [importingExcel, setImportingExcel] = useState(false);
   const [taxBatchOpen, setTaxBatchOpen] = useState(false);
   const [taxBatchText, setTaxBatchText] = useState('');
   const [taxBatchRole, setTaxBatchRole] = useState('customer');
@@ -1112,7 +1116,17 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
               ตรวจสอบชื่อซ้ำ
             </button>
           )}
-          {canExport && (
+          {canExport && isSalePartners && (
+            <button
+              type="button"
+              onClick={() => openWithTicket('/api/sale/partners/export').catch((e) => notify?.(e.message, 'error'))}
+              className="btn-secondary py-1.5! min-h-8!"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+              ส่งออก Excel
+            </button>
+          )}
+          {canExport && !isSalePartners && (
             <button
               type="button"
               onClick={handleExportCsv}
@@ -1120,6 +1134,19 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               ส่งออก CSV
+            </button>
+          )}
+          {canWrite && isSalePartners && (
+            <button
+              type="button"
+              onClick={() => {
+                setExcelFile(null);
+                setExcelModal(true);
+              }}
+              className="btn-secondary py-1.5! min-h-8!"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+              นำเข้า Excel
             </button>
           )}
           {canWrite && (
@@ -3175,6 +3202,66 @@ export default function PartnersPage({ currentUser, notify, apiBase = '/api/part
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {excelModal && isSalePartners && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="นำเข้าคู่ค้าและลูกค้า Excel">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">นำเข้าคู่ค้า & ลูกค้า PPIT Sale (Excel .xlsx)</h3>
+              <button type="button" onClick={() => setExcelModal(false)} className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!excelFile) return;
+                setImportingExcel(true);
+                try {
+                  const fd = new FormData();
+                  fd.append('file', excelFile);
+                  const res = await apiRequest('/api/sale/partners/import-excel', { method: 'POST', body: fd });
+                  notify?.(`นำเข้าสำเร็จ: เพิ่มใหม่ ${res.created} ราย, อัปเดต ${res.updated} ราย`);
+                  setExcelModal(false);
+                  setExcelFile(null);
+                  notifyCentralUpdate('SALE_PARTNERS');
+                  loadData();
+                } catch (err) {
+                  notify?.(err.message, 'error');
+                } finally {
+                  setImportingExcel(false);
+                }
+              }}
+              className="p-5 space-y-4 text-xs"
+            >
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-slate-600">
+                <p>รองรับไฟล์ <span className="font-mono font-semibold">.xlsx</span> โดยจับคู่และอัปเดตอัตโนมัติจาก <span className="font-semibold">รหัสคู่ค้า</span>, <span className="font-semibold">เลขผู้เสียภาษี + สาขา</span> หรือ <span className="font-semibold">ชื่อหน่วยงาน/บริษัท</span></p>
+                {canExport && (
+                  <button
+                    type="button"
+                    onClick={() => openWithTicket('/api/sale/partners/export').catch((err) => notify?.(err.message, 'error'))}
+                    className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> ดาวน์โหลดไฟล์ตัวอย่าง (ข้อมูลปัจจุบัน)
+                  </button>
+                )}
+              </div>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setExcelModal(false)} className="btn-secondary">ยกเลิก</button>
+                <button type="submit" disabled={importingExcel || !excelFile} className="btn-primary bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50">
+                  {importingExcel ? 'กำลังนำเข้า...' : 'นำเข้าข้อมูล'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
