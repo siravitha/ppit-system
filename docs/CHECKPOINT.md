@@ -1,5 +1,92 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 10:42 เวลาไทย · ปรับ Workflow Stepper เป็นเมนู Dropdown (`20261225-r42`)
+- **งานที่ทำ:**
+  1. ปรับ [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) จากแถบปุ่มแนวนอนเป็นเมนู **Dropdown** (`ขั้นตอนงานขาย / รับเงิน:` และ `ขั้นตอนจัดซื้อ / จ่ายเงิน:`) แสดงขั้นตอนปัจจุบันพร้อมลูกศร กดเปิดรายการลำดับ `1..N` เพื่อคลิกสลับหน้าได้ และปิดอัตโนมัติเมื่อคลิกนอกกรอบหรือกด `Escape`
+  2. ลบ release เก่าบน VM (`10.188.120.149`) ทำให้ `/` มีพื้นที่ว่าง `8.9G` (ใช้ไป `60%`)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.54s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r42\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10217.85ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r42` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:38 เวลาไทย · จัดตำแหน่ง Workflow Stepper ให้อยู่ล่างหัวข้อหน้าเหมือนกันทุกหน้า (`20261225-r41`)
+- **ปัญหา:** ในรุ่น `20261225-r40` ตำแหน่งของ `SaleWorkflowStepper` ใน `SaleDocumentsPage`, `InventoryPage`, และ `PurchasePage` อยู่เหนือหัวข้อหน้า (และใน `PurchasePage` มีแถบขั้นตอนเดิมซ้ำซ้อน) ไม่ตรงกับ `SaleOrdersPage` ที่วางอยู่ใต้หัวข้อหน้า
+- **การแก้ไข:**
+  1. ย้าย `<SaleWorkflowStepper />` ลงมาวาง **ใต้หัวข้อหน้า** (ก่อนแถบ KPI) ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx), [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx)
+  2. นำแถบขั้นตอนจัดซื้อแบบเก่าที่ซ้ำใน `PurchasePage.jsx` ออก
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.59s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r41\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 15009.06ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r41` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:35 เวลาไทย · เพิ่ม Shared Workflow Stepper ครบทุกหน้าทั้งสายงานขาย (AR) และจัดซื้อ/การเงิน (AP) (`20261225-r40`)
+- **งานที่ทำ:**
+  1. สร้าง [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) รองรับ 2 สายงาน:
+     - `flow="ar"`: `QT → SO → DO → IV → BL → TX → RC`
+     - `flow="ap"`: `PR → PO → GR → EXP → PV`
+  2. ติดตั้งลงในทุกหน้าของทั้ง 2 สายงาน:
+     - [SaleOrdersPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleOrdersPage.jsx) (แทนแถบเดิม)
+     - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (`QT`, `IV`, `BL`, `TX`, `RC`)
+     - [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx) (`DO` แสดง AR stepper, `GR` แสดง AP stepper)
+     - [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (`PR`, `PO`/`WO`, `EXP`, `PV`)
+     - [App.jsx](file:///D:/ppit-system/client/src/App.jsx) ส่ง `onNavigate={setPage}` ให้ `InventoryPage` หน้า `sale_deliveries` และ `sale_gr`
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.62s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r40\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10308.42ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r40` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:28 เวลาไทย · แก้สีและลิงก์ Workflow Stepper ในหน้าใบสั่งขาย (`20261225-r39`)
+- **ปัญหา:** แถบ Workflow Stepper ใน [SaleOrdersPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleOrdersPage.jsx#L341-L366) ใช้คลาส Tailwind แบบต่อสตริง (`bg-${step.color}-600`) ทำให้สีปุ่ม `ใบสั่งขาย (SO)` ที่ active ไม่ถูกสร้างใน CSS (ตัวหนังสือขาวกลืนพื้นหลัง) และปุ่ม `ใบแจ้งหนี้/วางบิล (IV/BL)` ชี้ไปหน้า `sale_invoices` ซ้ำกับ `TX`
+- **การแก้ไข:** เปลี่ยนเป็นคลาส Tailwind แบบ static (`bg-cyan-600 text-white shadow-sm` และสีพาสเทลสำหรับแต่ละขั้นตอน) และปรับลิงก์ `ใบแจ้งหนี้/วางบิล (IV/BL)` ให้ชี้ไปหน้า `sale_iv`
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.42s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r39\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10098.81ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r39` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:24 เวลาไทย · นำเมนู `จัดการแม่แบบเอกสาร (Print Templates)` ที่ไม่ได้ใช้งานออก (`20261225-r38`)
+- **ปัญหา:** เมนู `จัดการแม่แบบเอกสาร (Print Templates)` (`sale_settings_templates`) ในแถบเมนูตั้งค่า PPIT Sale ชี้ไปที่ `UsersSettingsPage` พร้อม `defaultSubTab="templates"` ซึ่งไม่มีแท็บนี้อยู่จริง ทำให้เปิดแล้วไม่แสดงเนื้อหาจัดการแม่แบบ (โดยฟังก์ชันจัดการแม่แบบจริงถูกรวมอยู่ใน **ศูนย์เอกสารและรายงาน** แล้ว)
+- **การแก้ไข:**
+  1. [App.jsx](file:///D:/ppit-system/client/src/App.jsx) — นำ `sale_settings_templates` ออกจาก `PAGE_META`, `PAGE_PERMISSION_MAP`, `getNavGroupForPage`, `saleNavGroups` และบล็อก render หน้า
+  2. [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js) — นำ `sale_settings_templates` ออกจาก `ALL_SALE_MENU_IDS` และ `SALE_MENU_CATALOG`
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.48s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r38\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 9913.39ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r38` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:15 เวลาไทย · แก้ปัญหาเลือก `ประเภทบัญชี` แล้วไม่บันทึก (`20261225-r37`)
+- **ปัญหา:** ใน `UsersSettingsPage.jsx` เมื่อเลือก `ประเภทบัญชี` แล้วค่าถูกส่งเข้า `updateCompanyBanks` แต่ `parseCompanyBankAccounts` ใน [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js) ไม่ได้เก็บฟิลด์ `account_type` ไว้ตอนแปลงข้อมูล จึงถูกล้างกลับเป็นค่าว่างทันที
+- **การแก้ไข:**
+  1. [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js) — เพิ่ม `account_type: String(b?.account_type || '').trim()` ใน `parseCompanyBankAccounts` (ทั้งรายการหลักและ fallback `company_bank_account_type`)
+  2. ตรวจพบระหว่าง cutover บน VM `10.188.120.149` ว่า service จริงคือ `ppit-workspaces` และ `ppit-hub` (ไม่ใช่ `ppit-doc.service`)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.50s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r37\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10087.97ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r37` และรีสตาร์ต `ppit-workspaces` กับ `ppit-hub`
+
+## 2026-12-25 10:05 เวลาไทย · เพิ่มช่องกรอกประเภทบัญชีในบัญชีธนาคารของบริษัท (`20261225-r36`)
+- **ปัญหา:** หน้าตั้งค่า `บัญชีธนาคารของบริษัท` ใน `UsersSettingsPage.jsx` มี 5 ช่อง (ธนาคาร, สาขาธนาคาร, เลขที่บัญชี, ชื่อบัญชี, รหัสพร้อมเพย์) แต่ยังไม่มีช่องเลือก `ประเภทบัญชี` (ออมทรัพย์ / กระแสรายวัน / ฝากประจำ / อื่นๆ)
+- **การแก้ไข:**
+  1. [UsersSettingsPage.jsx](file:///D:/ppit-system/client/src/pages/UsersSettingsPage.jsx) — เพิ่ม `account_type` ใน `updateCompanyBanks`, ค่าเริ่มต้น `'ออมทรัพย์'` ตอนกด `+ เพิ่มบัญชีธนาคาร`, ปรับกริดเป็น `lg:grid-cols-6` และเพิ่มช่องเลือก `ประเภทบัญชี` (`ออมทรัพย์`, `กระแสรายวัน`, `ฝากประจำ`, `อื่นๆ`)
+  2. [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx) — แสดง `(${account_type})` ต่อท้ายชื่อธนาคารในส่วนช่องทางชำระเงินของเอกสารขายเมื่อมีการระบุไว้
+- **ผลทดสอบจริง:**
+  - `npx vite build` ฝั่ง Windows ผ่าน (`4.64s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r36\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10276.52ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r36`
+
+## 2026-12-25 09:58 เวลาไทย · นำปุ่ม `+ เพิ่มบัญชีธนาคาร` ที่ซ้ำซ้อนออกจากหน้ากระทบยอดธนาคาร (`20261225-r35`)
+
+- **งานที่เสร็จ**:
+  - **Single Bank Source ([FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx))**: นำปุ่ม `+ เพิ่มบัญชีธนาคาร` และ Modal เพิ่มบัญชีออกจากหน้า `การเงินขั้นสูง: กระทบยอดธนาคาร` เพื่อให้เพิ่ม/แก้ไขบัญชีธนาคารทั้งหมดจาก `ตั้งค่าระบบ → บัญชีธนาคารของบริษัท` เพียงจุดเดียว (Backend ซิงค์เข้า `bank_accounts` ให้อัตโนมัติ)
+  - **Build & Test (`20261225-r35`)**: `vite build` (`4.90s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10069.25ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261225-r35`
+
+## 2026-12-25 09:50 เวลาไทย · ตัดส่วน `บัญชีรับเงิน & พร้อมเพย์` ที่ซ้ำซ้อนออก ใช้ `บัญชีธนาคารของบริษัท` เพียงจุดเดียว (`20261225-r34`)
+
+- **งานที่เสร็จ**:
+  - **Single Bank Settings Entry ([UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx))**: ตัดกล่อง `บัญชีรับเงิน & พร้อมเพย์ (แสดงบนเอกสารขายและ QR Code)` ที่ซ้ำซ้อนออกจากแท็บ `sale_bank` (เปลี่ยนชื่อแท็บเป็น `เงื่อนไขขาย & เลขรันเอกสาร` / `เงื่อนไขขาย & PPIT Sale` พร้อมปุ่มลัดไปยัง `บัญชีธนาคารของบริษัท` โดยยังคงซิงค์ค่าบัญชีหลักลง `company_bank_*` และ `company_promptpay_id` อัตโนมัติ)
+  - **Build & Test (`20261225-r34`)**: `vite build` (`5.14s`), `next build` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ **`36/36`** (`pass 36, fail 0, duration_ms 10183.82ms`)
+- **ขั้นตอนต่อไป**: รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261225-r34`
+
 ## 2026-12-24 20:18 เวลาไทย · นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale (`20261224-r33`)
 
 - **งานที่เสร็จ**:

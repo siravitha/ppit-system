@@ -1,4 +1,5 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShieldCheck,
@@ -339,37 +340,7 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
       </div>
 
       {/* Workflow Stepper */}
-      <div className="shrink-0 overflow-x-auto pb-2">
-        <div className="flex items-center gap-1 min-w-max px-2">
-          {[
-            { id: 'QT', label: 'ใบเสนอราคา (QT)', icon: FileSignature, href: 'sale_quotations', color: 'indigo' },
-            { id: 'SO', label: 'ใบสั่งขาย (SO)', icon: ShieldCheck, href: 'sale_orders', color: 'cyan', active: true },
-            { id: 'DO', label: 'ใบส่งของ (DO)', icon: Send, href: 'sale_deliveries', color: 'sky' },
-            { id: 'IV_BL', label: 'ใบแจ้งหนี้/วางบิล (IV/BL)', icon: FolderKanban, href: 'sale_invoices', color: 'emerald' },
-            { id: 'TX', label: 'ใบกำกับภาษี (TX)', icon: FileSignature, href: 'sale_invoices', color: 'teal' },
-            { id: 'RC', label: 'ใบเสร็จรับเงิน (RC)', icon: Banknote, href: 'sale_receipts', color: 'amber' }
-          ].map((step, idx) => (
-            <div key={step.id} className="flex items-center">
-              <button
-                type="button"
-                onClick={() => onNavigate?.(step.href)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  step.active
-                    ? `bg-${step.color}-600 text-white shadow-sm`
-                    : `bg-${step.color}-50 text-${step.color}-700 hover:bg-${step.color}-100`
-                }`}
-                title={step.label}
-              >
-                <step.icon className="w-3.5 h-3.5" />
-                {step.label}
-              </button>
-              {idx < 5 && (
-                <ChevronRight className="w-4 h-4 text-slate-300 flex-shrink-0" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <SaleWorkflowStepper flow="ar" active="SO" onNavigate={onNavigate} />
 
       {/* KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -1,4 +1,5 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingCart,
@@ -508,37 +509,8 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
       </div>
       </div>
 
-      {/* Purchase Workflow Stepper - Conditional: PR → (PO|WO) → GR → EXP → PV */}
-      <div className="shrink-0 flex flex-wrap items-center gap-1.5 bg-white rounded-2xl border border-slate-200 px-3 py-2 text-[11px] shadow-2xs overflow-x-auto">
-        <span className="font-semibold text-slate-500 mr-1">ขั้นตอนจัดซื้อ:</span>
-        {[
-          { code: 'PR', label: 'ขอซื้อ (PR)', page: 'sale_pr', active: tab === 'PR' },
-          ...(tab === 'WO' ? [
-            { code: 'WO', label: 'จ้างเหมา (WO)', page: 'sale_wo', active: tab === 'WO' }
-          ] : [
-            { code: 'PO', label: 'สั่งซื้อ (PO)', page: 'sale_po', active: tab === 'PO' }
-          ]),
-          { code: 'GR', label: 'ตรวจรับ (GR)', page: 'sale_gr', active: false },
-          { code: 'EXP', label: 'ตั้งหนี้ (EXP)', page: 'sale_purchases', active: tab === 'EXP' },
-          { code: 'PV', label: 'จ่ายชำระ (PV)', page: 'sale_pv', active: tab === 'PV' }
-        ].map((step, idx, arr) => (
-          <React.Fragment key={step.code}>
-            <button
-              type="button"
-              onClick={() => onNavigate?.(step.page)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                step.active
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-              }`}
-            >
-              <span className="font-mono">{step.code}</span>
-              <span className="hidden sm:inline">· {step.label.replace(/\s*\([^)]*\)/, '')}</span>
-            </button>
-            {idx < arr.length - 1 && <span className="text-slate-300 font-bold">→</span>}
-          </React.Fragment>
-        ))}
-      </div>
+      {/* Purchase Workflow Stepper */}
+      <SaleWorkflowStepper flow="ap" active={tab === 'WO' ? 'PO' : tab} onNavigate={onNavigate} />
 
       {/* 4 KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">

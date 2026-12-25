@@ -700,6 +700,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
       branch: b.branch || '',
       account_no: b.account_no || '',
       account_name: b.account_name || '',
+      account_type: b.account_type || '',
       promptpay_id: b.promptpay_id || '',
       is_default: Boolean(b.is_default)
     }));
@@ -1134,7 +1135,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               {(isSaleSettings
                 ? [
                     { id: 'company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Settings },
-                    { id: 'sale_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
+                    { id: 'sale_bank', label: 'เงื่อนไขขาย & เลขรันเอกสาร', icon: Landmark },
                     ...(isAdmin ? [{ id: 'sequences', label: `เลขรันเอกสาร Sale (${docSequences.length})`, icon: Hash }] : []),
                     ...(isAdmin ? [{ id: 'ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
                     ...(isAdmin ? [{ id: 'menus', label: 'เปิด-ปิดหัวข้อเมนู', icon: SlidersHorizontal }] : []),
@@ -1142,7 +1143,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                   ]
                 : [
                     { id: 'company', label: 'ข้อมูลองค์กร & ที่อยู่', icon: Settings },
-                    { id: 'sale_bank', label: 'บัญชีรับเงิน & PPIT Sale', icon: Landmark },
+                    { id: 'sale_bank', label: 'เงื่อนไขขาย & PPIT Sale', icon: Landmark },
                     ...(isAdmin ? [{ id: 'sequences', label: `เลขรันเอกสาร ERP (${docSequences.length})`, icon: Hash }] : []),
                     { id: 'categories', label: `หมวดหมู่หนังสือ (${categories.length})`, icon: Hash },
                     ...(isAdmin ? [{ id: 'notify', label: 'แจ้งเตือน LINE / Telegram', icon: BellRing }] : []),
@@ -1477,6 +1478,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                             branch: '',
                             account_no: '',
                             account_name: settings.company_name || '',
+                            account_type: 'ออมทรัพย์',
                             promptpay_id: '',
                             is_default: companyBanks.length === 0
                           }
@@ -1529,7 +1531,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                             </button>
                           )}
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
                           <div>
                             <label className="block text-[10px] font-medium text-slate-500 mb-0.5">ธนาคาร</label>
                             <input
@@ -1559,6 +1561,25 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                               placeholder="เช่น สาขาอุดรธานี"
                               className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
                             />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-medium text-slate-500 mb-0.5">ประเภทบัญชี</label>
+                            <select
+                              disabled={!isAdmin}
+                              value={bank.account_type || ''}
+                              onChange={(e) =>
+                                updateCompanyBanks(
+                                  companyBanks.map((x, xi) => (xi === bIdx ? { ...x, account_type: e.target.value } : x))
+                                )
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white disabled:bg-slate-50"
+                            >
+                              <option value="">— เลือกประเภท —</option>
+                              <option value="ออมทรัพย์">ออมทรัพย์</option>
+                              <option value="กระแสรายวัน">กระแสรายวัน</option>
+                              <option value="ฝากประจำ">ฝากประจำ</option>
+                              <option value="อื่นๆ">อื่นๆ</option>
+                            </select>
                           </div>
                           <div>
                             <label className="block text-[10px] font-medium text-slate-500 mb-0.5">เลขที่บัญชี</label>
@@ -1625,67 +1646,32 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
             </form>
           )}
 
-          {/* Sub-Tab: Bank Account & PPIT Sale Config */}
+          {/* Sub-Tab: Sale Prefix & Default Terms */}
           {orgSubTab === 'sale_bank' && (
             <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div className="lg:col-span-6 space-y-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
-                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Landmark className="w-4 h-4 text-emerald-600" />
-                    บัญชีรับเงิน & พร้อมเพย์ (แสดงบนเอกสารขายและ QR Code)
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-3">
+                <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    บัญชีรับเงินและรหัสพร้อมเพย์สำหรับเอกสารขาย / QR Code จัดการรวมศูนย์อยู่ที่ <strong>บัญชีธนาคารของบริษัท</strong> ({companyBanks.length} บัญชี)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOrgSubTab('company')}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-700 font-semibold hover:bg-emerald-50 cursor-pointer"
+                  >
+                    จัดการบัญชีธนาคารของบริษัท
+                  </button>
+                </div>
+
+                <div className="space-y-2.5 bg-slate-50/70 p-4 rounded-2xl border border-slate-200">
+                  <div className="text-xs font-bold text-slate-800">เลขรันเอกสาร & เงื่อนไขเริ่มต้น (PPIT Sale)</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">ธนาคารรับเงิน</label>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">คำนำหน้าเลขที่เอกสารขาย (เช่น PPIT → PPIT-QT-690001)</label>
                       <input
                         type="text"
-                        value={settings.company_bank_name || ''}
-                        onChange={(e) => setSettings({ ...settings, company_bank_name: e.target.value })}
-                        placeholder="เช่น ธนาคารกรุงไทย"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">สาขาธนาคาร</label>
-                      <input
-                        type="text"
-                        value={settings.company_bank_branch || ''}
-                        onChange={(e) => setSettings({ ...settings, company_bank_branch: e.target.value })}
-                        placeholder="เช่น สาขาอุดรธานี"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">เลขที่บัญชี</label>
-                      <input
-                        type="text"
-                        value={settings.company_bank_account_no || ''}
-                        onChange={(e) => setSettings({ ...settings, company_bank_account_no: e.target.value })}
-                        placeholder="xxx-x-xxxxx-x"
-                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">ชื่อบัญชีรับเงิน</label>
-                      <input
-                        type="text"
-                        value={settings.company_bank_account_name || ''}
-                        onChange={(e) => setSettings({ ...settings, company_bank_account_name: e.target.value })}
-                        placeholder="ห้างหุ้นส่วนจำกัด แปซิฟิก พลัส ไอที"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-1">รหัสพร้อมเพย์ (เบอร์/Tax ID 13 หลัก)</label>
-                      <input
-                        type="text"
-                        value={settings.company_promptpay_id || ''}
-                        onChange={(e) => setSettings({ ...settings, company_promptpay_id: e.target.value })}
-                        placeholder="ปล่อยว่างเพื่อใช้เลขผู้เสียภาษี 13 หลัก"
+                        value={settings.sale_prefix || 'PPIT'}
+                        onChange={(e) => setSettings({ ...settings, sale_prefix: e.target.value.toUpperCase() })}
                         className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 bg-white"
                       />
                     </div>
@@ -1699,36 +1685,25 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                       />
                     </div>
                   </div>
-                </div>
-
-                <div className="lg:col-span-6 space-y-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
-                  <div className="text-xs font-bold text-slate-800">เลขรันเอกสาร & เงื่อนไขเริ่มต้น (PPIT Sale)</div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">คำนำหน้าเลขที่เอกสารขาย (เช่น PPIT → PPIT-QT-690001)</label>
-                    <input
-                      type="text"
-                      value={settings.sale_prefix || 'PPIT'}
-                      onChange={(e) => setSettings({ ...settings, sale_prefix: e.target.value.toUpperCase() })}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">เงื่อนไขมาตรฐานในใบเสนอราคา (QT)</label>
-                    <textarea
-                      rows={2}
-                      value={settings.sale_default_qt_terms || ''}
-                      onChange={(e) => setSettings({ ...settings, sale_default_qt_terms: e.target.value })}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-700 mb-1">เงื่อนไขมาตรฐานในใบวางบิล / ใบแจ้งหนี้ (BL/IV/TX)</label>
-                    <textarea
-                      rows={2}
-                      value={settings.sale_default_iv_terms || ''}
-                      onChange={(e) => setSettings({ ...settings, sale_default_iv_terms: e.target.value })}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
-                    />
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">เงื่อนไขมาตรฐานในใบเสนอราคา (QT)</label>
+                      <textarea
+                        rows={3}
+                        value={settings.sale_default_qt_terms || ''}
+                        onChange={(e) => setSettings({ ...settings, sale_default_qt_terms: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-1">เงื่อนไขมาตรฐานในใบวางบิล / ใบแจ้งหนี้ (BL/IV/TX)</label>
+                      <textarea
+                        rows={3}
+                        value={settings.sale_default_iv_terms || ''}
+                        onChange={(e) => setSettings({ ...settings, sale_default_iv_terms: e.target.value })}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1736,7 +1711,7 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               {isAdmin && (
                 <div className="shrink-0 pt-2 border-t border-slate-100 flex items-center justify-end">
                   <button type="submit" className="btn-primary bg-emerald-600 hover:bg-emerald-700 py-1.5! min-h-8!">
-                    บันทึกบัญชีรับเงิน & ตั้งค่า PPIT Sale
+                    บันทึกเงื่อนไขขาย & ตั้งค่า PPIT Sale
                   </button>
                 </div>
               )}

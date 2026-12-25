@@ -1,5 +1,47 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-25 (20261225-r42) · ปรับ Workflow Stepper เป็นเมนู Dropdown
+- ปรับ `ppit-sale/client/components/SaleWorkflowStepper.jsx` ให้แสดงเป็นปุ่ม Dropdown ใต้หัวข้อหน้า ทั้งสายงานขาย (AR) และจัดซื้อ/การเงิน (AP)
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r41) · จัดตำแหน่ง Workflow Stepper ให้อยู่ใต้หัวข้อหน้าเหมือนกันทุกหน้า
+- ย้าย `SaleWorkflowStepper` ลงมาวางใต้หัวข้อหน้า (ก่อนแถบ KPI) ใน `SaleDocumentsPage`, `InventoryPage`, และ `PurchasePage` ให้ตรงกับ `SaleOrdersPage`
+- นำแถบขั้นตอนจัดซื้อแบบเก่าที่ซ้ำซ้อนใน `PurchasePage` ออก
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r40) · เพิ่ม Shared Workflow Stepper ครบทั้งสายงานขาย (AR) และจัดซื้อ/การเงิน (AP)
+- สร้าง `ppit-sale/client/components/SaleWorkflowStepper.jsx` รองรับทั้งสายงานขาย (`QT → SO → DO → IV → BL → TX → RC`) และสายงานจัดซื้อ/การเงิน (`PR → PO → GR → EXP → PV`)
+- เชื่อมใช้งานใน `SaleDocumentsPage`, `SaleOrdersPage`, `InventoryPage` (`DO` / `GR`), `PurchasePage` และส่ง `onNavigate` จาก `App.jsx`
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r39) · แก้สีและลิงก์ Workflow Stepper หน้าใบสั่งขาย (SO)
+- เปลี่ยนคลาสสีปุ่ม Workflow Stepper ใน `ppit-sale/client/pages/SaleOrdersPage.jsx` เป็นคลาส Tailwind แบบ static ให้สีปุ่ม `ใบสั่งขาย (SO)` ที่ active แสดงผลชัดเจน
+- ปรับลิงก์ `ใบแจ้งหนี้/วางบิล (IV/BL)` ให้ชี้ไปหน้า `sale_iv`
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r38) · นำเมนูจัดการแม่แบบเอกสาร (Print Templates) ที่ไม่ได้ใช้งานออก
+- นำ `sale_settings_templates` ออกจากแถบเมนูตั้งค่าระบบ PPIT Sale (`client/src/App.jsx`, `client/src/utils/centralData.js`) เนื่องจากไม่มีแท็บ `templates` ใน `UsersSettingsPage` และระบบจัดการแม่แบบรวมอยู่ใน **ศูนย์เอกสารและรายงาน** แล้ว
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r37) · แก้ปัญหาเลือกประเภทบัญชีธนาคารของบริษัทแล้วไม่บันทึก
+- แก้ไข `parseCompanyBankAccounts` ใน `client/src/utils/centralData.js` ให้เก็บฟิลด์ `account_type` ไว้ครบถ้วนไม่ถูกล้างตอน render/บันทึก
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r36) · เพิ่มช่องกรอกประเภทบัญชีในบัญชีธนาคารของบริษัท
+- เพิ่มช่องเลือก `ประเภทบัญชี` (`ออมทรัพย์`, `กระแสรายวัน`, `ฝากประจำ`, `อื่นๆ`) ในหน้าตั้งค่า `บัญชีธนาคารของบริษัท` (`UsersSettingsPage.jsx`)
+- แสดงประเภทบัญชีต่อท้ายชื่อธนาคารบนแบบพิมพ์เอกสารขาย (`SaleDocPrintModal.jsx`) เมื่อมีการระบุไว้
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r35) · นำปุ่ม `+ เพิ่มบัญชีธนาคาร` ที่ซ้ำซ้อนออกจากหน้ากระทบยอดธนาคาร
+
+- **Single Bank Source**: นำปุ่ม `+ เพิ่มบัญชีธนาคาร` และ Modal ออกมาจาก [FinanceAdvancedPage.jsx](../ppit-sale/client/pages/FinanceAdvancedPage.jsx) ให้จัดการบัญชีธนาคารทั้งหมดที่ `บัญชีธนาคารของบริษัท` เพียงจุดเดียว
+- **Verification (`20261225-r35`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
+## 2026-12-25 (20261225-r34) · ตัดส่วน `บัญชีรับเงิน & พร้อมเพย์` ที่ซ้ำซ้อนออก ใช้ `บัญชีธนาคารของบริษัท` เพียงจุดเดียว
+
+- **Deduplicate Bank Settings**: ตัดกล่อง `บัญชีรับเงิน & พร้อมเพย์` ที่ซ้ำซ้อนออกจากแท็บ `sale_bank` ใน [UsersSettingsPage.jsx](../client/src/pages/UsersSettingsPage.jsx) และเปลี่ยนชื่อแท็บเป็น `เงื่อนไขขาย & เลขรันเอกสาร` พร้อมลิงก์ไปจัดการที่ `บัญชีธนาคารของบริษัท`
+- **Verification (`20261225-r34`)**: `vite build`, `next build` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`pass 36, fail 0`)
+
 ## 2026-12-24 (20261224-r33) · นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale
 
 - **Clean Action Bar**: ซ่อนปุ่ม `ส่งออก CSV` เมื่ออยู่ในโหมด `isSalePartners` ใน [PartnersPage.jsx](../ppit-doc/client/pages/PartnersPage.jsx)

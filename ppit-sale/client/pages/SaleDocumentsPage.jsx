@@ -1,4 +1,5 @@
 import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileText,
@@ -533,6 +534,9 @@ export default function SaleDocumentsPage({
 
   const today = new Date().toISOString().slice(0, 10);
 
+  const activeArStep =
+    section === 'quotations' ? 'QT' : section === 'iv' ? 'IV' : section === 'bl' ? 'BL' : section === 'tx' ? 'TX' : section === 'rc' ? 'RC' : '';
+
   return (
     <div className="page-fit-hd">
       {/* Page Title & Primary CTAs */}
@@ -641,6 +645,9 @@ export default function SaleDocumentsPage({
           )}
         </div>
       </div>
+
+      {/* Workflow Stepper */}
+      <SaleWorkflowStepper flow="ar" active={activeArStep} onNavigate={onNavigate} />
 
       {/* Compact 4-KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -290,11 +290,9 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
                     </option>
                   ))}
                 </select>
-                {canWrite && (
-                  <button type="button" onClick={() => setBankModal(true)} className="btn-secondary py-1! min-h-7!">
-                    <Plus className="w-3.5 h-3.5" /> เพิ่มบัญชีธนาคาร
-                  </button>
-                )}
+                <span className="text-[11px] text-slate-500">
+                  (เพิ่ม/แก้ไขบัญชีธนาคารได้ที่ <strong>ตั้งค่าระบบ → บัญชีธนาคารของบริษัท</strong>)
+                </span>
               </div>
               {canWrite && (
                 <div className="flex items-center gap-2">
@@ -950,35 +948,6 @@ export default function FinanceAdvancedPage({ defaultTab = '', currentUser, noti
           </div>
         )}
       </div>
-
-      {bankModal && (
-        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="เพิ่มบัญชีธนาคาร">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-sm animate-modal-in">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-bold">เพิ่มบัญชีธนาคารบริษัท</h3>
-              <button type="button" onClick={() => setBankModal(false)} className="p-1 text-slate-400 cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-            <form onSubmit={handleAddBank} className="p-5 space-y-3 text-xs">
-              <EditableSelect
-                groupKey="bank_names"
-                label="ชื่อธนาคาร"
-                required
-                value={bankForm.bank_name}
-                onChange={(val) => setBankForm({ ...bankForm, bank_name: val })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
-                notify={notify}
-              />
-              <input type="text" placeholder="เลขที่บัญชี *" value={bankForm.account_no} onChange={(e) => setBankForm({ ...bankForm, account_no: e.target.value })} className="w-full px-3 py-2 font-mono rounded-xl border border-slate-300" required />
-              <input type="text" placeholder="ชื่อบัญชี" value={bankForm.account_name} onChange={(e) => setBankForm({ ...bankForm, account_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="number" step="0.01" placeholder="ยอดยกมา" value={bankForm.opening_balance} onChange={(e) => setBankForm({ ...bankForm, opening_balance: e.target.value })} className="w-full px-3 py-2 font-mono rounded-xl border border-slate-300" />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setBankModal(false)} className="btn-secondary">ยกเลิก</button>
-                <button type="submit" className="btn-primary bg-emerald-600 hover:bg-emerald-700">บันทึกบัญชี</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {assetModal && (
         <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ขึ้นทะเบียนสินทรัพย์">

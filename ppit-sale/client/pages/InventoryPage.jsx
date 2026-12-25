@@ -1,4 +1,5 @@
-﻿import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Boxes,
@@ -29,7 +30,7 @@ import PurchaseFormModal from '../components/PurchaseFormModal';
 import DeliveryOrderModal from '../components/DeliveryOrderModal';
 import { notifyCentralUpdate, subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 
-export default function InventoryPage({ defaultTab = '', currentUser, notify }) {
+export default function InventoryPage({ defaultTab = '', currentUser, notify, onNavigate }) {
   const canWrite = hasPerm(currentUser, 'can_write_sale');
   const canViewCost = hasPerm(currentUser, 'view_cost_margin');
   const canExport = hasPerm(currentUser, 'can_export');
@@ -297,6 +298,13 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify }) 
           )}
         </div>
       </div>
+
+      {tab === 'deliveries' && (
+        <SaleWorkflowStepper flow="ar" active="DO" onNavigate={onNavigate} />
+      )}
+      {tab === 'receipts' && (
+        <SaleWorkflowStepper flow="ap" active="GR" onNavigate={onNavigate} />
+      )}
 
       {/* 4 KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">

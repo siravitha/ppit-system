@@ -1,5 +1,50 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-25 10:42 เวลาไทย · Cutover รุ่น 20261225-r42
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r42` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r42 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r42/ && sudo ln -sfn /opt/ppit/releases/20261225-r42 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ทดสอบเปิดปุ่ม Dropdown `ขั้นตอนงานขาย / รับเงิน` และ `ขั้นตอนจัดซื้อ / จ่ายเงิน` และคลิกสลับหน้า
+
+## 2026-12-25 10:38 เวลาไทย · Cutover รุ่น 20261225-r41
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r41` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r41 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r41/ && sudo ln -sfn /opt/ppit/releases/20261225-r41 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบว่าแถบ Workflow Stepper อยู่ใต้หัวข้อหน้าเหมือนกันทุกหน้าทั้งฝั่งขาย (AR) และจัดซื้อ/การเงิน (AP)
+
+## 2026-12-25 10:35 เวลาไทย · Cutover รุ่น 20261225-r40
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r40` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r40 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r40/ && sudo ln -sfn /opt/ppit/releases/20261225-r40 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ทดสอบคลิกสลับหน้าผ่านแถบ Workflow Stepper ทั้งฝั่งขาย (`QT → SO → DO → IV → BL → TX → RC`) และฝั่งจัดซื้อ/การเงิน (`PR → PO → GR → EXP → PV`)
+
+## 2026-12-25 10:28 เวลาไทย · Cutover รุ่น 20261225-r39
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r39` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r39 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r39/ && sudo ln -sfn /opt/ppit/releases/20261225-r39 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบแถบ Workflow Stepper ในหน้า **ใบสั่งขาย (SO)** ว่าปุ่ม `ใบสั่งขาย (SO)` มีสีฟ้าเข้มชัดเจน และปุ่ม `ใบแจ้งหนี้/วางบิล (IV/BL)` กดแล้วพาไปหน้า `sale_iv`
+
+## 2026-12-25 10:24 เวลาไทย · Cutover รุ่น 20261225-r38
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r38` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r38 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r38/ && sudo ln -sfn /opt/ppit/releases/20261225-r38 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบแถบเมนูหมวด `9. การตั้งค่าระบบ PPIT Sale` ว่าไม่มีเมนู `จัดการแม่แบบเอกสาร (Print Templates)` แล้ว และทดสอบบันทึก `ประเภทบัญชี` ใน **บัญชีธนาคารของบริษัท**
+
+## 2026-12-25 10:15 เวลาไทย · Cutover รุ่น 20261225-r37
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r37` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r37 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r37/ && sudo ln -sfn /opt/ppit/releases/20261225-r37 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ทดสอบเลือก `ประเภทบัญชี` ในหน้าตั้งค่า **บัญชีธนาคารของบริษัท** แล้วกด **บันทึกการตั้งค่าองค์กร** และรีเฟรชหน้าเพื่อยืนยันว่าค่าบันทึกอยู่ครบ
+
+## 2026-12-25 10:05 เวลาไทย · Cutover รุ่น 20261225-r36
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r36` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r36 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r36/ && sudo ln -sfn /opt/ppit/releases/20261225-r36 /opt/ppit/current && sudo systemctl restart ppit-doc`
+2. ตรวจสอบหน้าตั้งค่า **บัญชีธนาคารของบริษัท** ว่ามีช่องเลือก `ประเภทบัญชี` (`ออมทรัพย์`, `กระแสรายวัน`, `ฝากประจำ`, `อื่นๆ`) และแสดงบนแบบพิมพ์เอกสารขายเมื่อเลือกไว้
+
+## 2026-12-25 09:58 เวลาไทย · Cutover รุ่น 20261225-r35
+
+- แพ็กเกจ `20261225-r35` (นำปุ่ม `+ เพิ่มบัญชีธนาคาร` ออกจากหน้ากระทบยอดธนาคาร ให้จัดการที่ `บัญชีธนาคารของบริษัท` เพียงจุดเดียว) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261225-r35` (หลัง cutover กด `Ctrl+Shift+R`)
+
+## 2026-12-25 09:50 เวลาไทย · Cutover รุ่น 20261225-r34
+
+- แพ็กเกจ `20261225-r34` (ตัดส่วน `บัญชีรับเงิน & พร้อมเพย์` ที่ซ้ำซ้อนออก เหลือจัดการที่ `บัญชีธนาคารของบริษัท` เพียงจุดเดียว) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว
+- รันคำสั่ง `sudo` cutover บน VM เพื่อสลับ `/opt/ppit/current` ไปยัง `/opt/ppit/releases/20261225-r34` (หลัง cutover กด `Ctrl+Shift+R`)
+
 ## 2026-12-24 20:18 เวลาไทย · Cutover รุ่น 20261224-r33
 
 - แพ็กเกจ `20261224-r33` (นำปุ่ม `ส่งออก CSV` ออกจากหน้าคู่ค้า & ลูกค้า PPIT Sale) ผ่าน `install-release.cjs --test` บน VM `10.188.120.149` ครบ **`36/36`** แล้ว

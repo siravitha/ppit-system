@@ -166,7 +166,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                .map(
                  (bk, idx) => `
                <div style="${idx > 0 ? 'margin-top:4px;padding-top:4px;border-top:1px dashed #cbd5e1;' : ''}">
-                 <div><strong>${esc(bk.bank_name)}</strong> ${bk.branch ? `สาขา${esc(bk.branch)}` : ''}</div>
+                 <div><strong>${esc(bk.bank_name)}</strong> ${bk.branch ? `สาขา${esc(bk.branch)}` : ''}${bk.account_type ? ` (${esc(bk.account_type)})` : ''}</div>
                  <div>เลขที่บัญชี: <strong class="mono">${esc(bk.account_no)}</strong></div>
                  <div>ชื่อบัญชี: ${esc(bk.account_name || orgName)}</div>
                </div>`

@@ -167,7 +167,6 @@ const PAGE_META = {
   sale_print_center: { title: 'ศูนย์เอกสารและรายงาน', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
   sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' },
   sale_settings_company: { title: 'ข้อมูลบริษัทที่ใช้งานระบบ', subtitle: 'ตั้งค่าชื่อบริษัท เลขประจำตัวผู้เสียภาษี ที่อยู่ เบอร์โทร และโลโก้สำหรับเอกสาร Sale' },
-  sale_settings_templates: { title: 'แบบพิมพ์เอกสาร Sale', subtitle: 'จัดการและออกแบบผังหน้าพิมพ์ A4/A5 สำหรับเอกสาร PPIT Sale' },
   sale_settings_sequences: { title: 'เลขรันเอกสาร Sale', subtitle: 'ตั้งค่ารูปแบบเลขที่เอกสารอัตโนมัติ (QT, SO, IV, BL, TX, RC, PO, PV)' },
   sale_settings_bank: { title: 'บัญชีรับเงิน & เงื่อนไขขาย', subtitle: 'ตั้งค่าบัญชีธนาคารรับเงิน PromptPay และเงื่อนไขท้ายเอกสาร' },
   sale_settings_ai: { title: 'ตั้งค่า Local AI (DGX)', subtitle: 'กำหนด Endpoint, โมเดลหลัก, โมเดลงานเร็ว และทดสอบการเชื่อมต่อ AI' },
@@ -234,7 +233,6 @@ const PAGE_PERMISSION_MAP = {
   sale_print_center: 'page_sale',
   sale_settings: null,
   sale_settings_company: null,
-  sale_settings_templates: null,
   sale_settings_sequences: null,
   sale_settings_bank: null,
   sale_settings_ai: null,
@@ -272,7 +270,7 @@ function findGroupKeyForPage(workspaceMode, pageId) {
     if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
     if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
-    if (['sale_settings', 'sale_settings_company', 'sale_settings_templates', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_flowaccount_import', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
+    if (['sale_settings', 'sale_settings_company', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_flowaccount_import', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
     if (['sale_periodic_daily', 'sale_periodic_weekly', 'sale_periodic_monthly', 'sale_periodic_yearly'].includes(pageId)) return 'sale_periodic';
     return 'sale_overview';
   }
@@ -1086,7 +1084,6 @@ export default function App() {
       items: [
         { id: 'sale_print_center', label: 'ศูนย์เอกสารและรายงาน', icon: ClipboardList },
         { id: 'sale_settings_company', label: 'ข้อมูลบริษัทที่ใช้งานระบบ', icon: Building2 },
-        { id: 'sale_settings_templates', label: 'จัดการแม่แบบเอกสาร (Print Templates)', icon: Printer },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_sequences', label: 'เลขรันเอกสาร Sale', icon: Hash }] : []),
         { id: 'sale_settings_bank', label: 'บัญชีรับเงิน & เงื่อนไขขาย', icon: Landmark },
         ...(user?.role === 'admin' ? [{ id: 'sale_settings_ai', label: 'ตั้งค่า Local AI (DGX)', icon: Cpu }] : []),
@@ -2104,7 +2101,7 @@ export default function App() {
               <SaleOrdersPage currentUser={user} notify={notify} onNavigate={setPage} />
             )}
             {page === 'sale_deliveries' && hasPerm(user, 'page_sale_billing') && (
-              <InventoryPage defaultTab="deliveries" currentUser={user} notify={notify} />
+              <InventoryPage defaultTab="deliveries" currentUser={user} notify={notify} onNavigate={setPage} />
             )}
             {page === 'sale_iv' && hasPerm(user, 'page_sale_billing') && (
               <SaleDocumentsPage
@@ -2186,7 +2183,7 @@ export default function App() {
               <PurchasePage section="WO" currentUser={user} notify={notify} onNavigate={setPage} />
             )}
             {page === 'sale_gr' && hasPerm(user, 'page_purchasing') && (
-              <InventoryPage defaultTab="receipts" currentUser={user} notify={notify} />
+              <InventoryPage defaultTab="receipts" currentUser={user} notify={notify} onNavigate={setPage} />
             )}
             {page === 'sale_inventory' && hasPerm(user, 'page_purchasing') && (
               <InventoryPage defaultTab="stock" currentUser={user} notify={notify} />
@@ -2273,15 +2270,6 @@ export default function App() {
                 notify={notify}
                 initialSection="sale"
                 defaultSubTab="company"
-                onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
-              />
-            )}
-            {page === 'sale_settings_templates' && (
-              <UsersSettingsPage
-                currentUser={user}
-                notify={notify}
-                initialSection="sale"
-                defaultSubTab="templates"
                 onUserUpdated={(updated) => setUser((prev) => ({ ...prev, ...updated }))}
               />
             )}
