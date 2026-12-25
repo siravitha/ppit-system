@@ -1,5 +1,10 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-25 12:41 เวลาไทย · Cutover รุ่น 20261225-r53
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r53` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r53 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r53/ && sudo ln -sfn /opt/ppit/releases/20261225-r53 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบเมนูย่อยตอนย่อ Sidebar ด้านซ้ายว่าไม่ถูกหัวตารางทับแล้ว
+
 ## 2026-12-25 12:38 เวลาไทย · Cutover รุ่น 20261225-r52
 1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r52` ที่ทดสอบผ่านแล้ว (`36/36`):
    `sudo mkdir -p /opt/ppit/releases/20261225-r52 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r52/ && sudo ln -sfn /opt/ppit/releases/20261225-r52 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`

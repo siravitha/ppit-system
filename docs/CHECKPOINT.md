@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 12:41 เวลาไทย · แก้ `z-index` ของ Sidebar ย่อไม่ให้หัวตารางทับ (`20261225-r53`)
+- **ปัญหา:** เมื่อย่อแถบเมนูด้านซ้าย (`sidebarCollapsed`) แล้วกางเมนูย่อยลอยออกมา (`flyout`) หัวตารางแบบ `sticky` ในพื้นที่เนื้อหาหลักลอยขึ้นมาทับเมนูย่อย เพราะ `<aside>` มี `sticky top-0` โดยไม่ได้กำหนด `z-index`
+- **การแก้ไข:** เพิ่ม `z-40` ให้ `<aside>` ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx#L1237)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.65s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r53\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10243.28ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r53` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
 ## 2026-12-25 12:38 เวลาไทย · แก้ปัญหา 500 `no such table: pdc_cheques` บนฐานแยกและแก้พื้นหลัง Modal (`20261225-r52`)
 - **ปัญหา:**
   1. บน VM ที่แยกฐาน `ppit-sale.db` แล้ว ฟังก์ชัน `initDatabase()` ใน [db.js](file:///D:/ppit-system/server/db.js) return ออกหลังรัน `ensure*('sale')` ทำให้ไม่สร้างตารางใหม่ทั้ง 9 ตารางลง `ppit-sale.db` เกิด error `500 (no such table: pdc_cheques)`

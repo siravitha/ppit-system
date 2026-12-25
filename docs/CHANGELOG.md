@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-25 (20261225-r53) · แก้ z-index ของ Sidebar ย่อไม่ให้หัวตารางทับ
+- เพิ่ม `z-40` ให้ `<aside>` ใน `client/src/App.jsx` เพื่อให้เมนูย่อยลอยตอนย่อแถบเมนูด้านซ้ายอยู่เหนือหัวตาราง `sticky`
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
 ## 2026-12-25 (20261225-r52) · แก้ปัญหา 500 `no such table` บนฐานแยกและแก้พื้นหลัง Modal
 - เพิ่ม `ensureErpExtendedAndCommissionSchema('sale')` ใน `initDatabase()` ของ `server/db.js` เพื่อสร้างตารางใหม่ทั้ง 9 ตารางลง `ppit-sale.db` บนเครื่องที่แยกฐานข้อมูลแล้ว
 - แก้พื้นหลัง Modal ใน `ErpExtendedPage.jsx` และ `CommissionPage.jsx` เป็น `bg-white` ทึบ
