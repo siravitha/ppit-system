@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-25 12:38 เวลาไทย · แก้ 500 `no such table` บนฐานแยกและพื้นหลัง Modal (`20261225-r52`)
+- [x] เพิ่ม `ensureErpExtendedAndCommissionSchema('sale')` ใน [db.js](file:///D:/ppit-system/server/db.js)
+- [x] แก้ Modal `bg-white` ใน [ErpExtendedPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpExtendedPage.jsx) และ [CommissionPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/CommissionPage.jsx)
+- [x] Build แพ็กเกจ `20261225-r52` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r52` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
 ## 2026-12-25 12:24 เวลาไทย · ระบบค่าคอมมิชชั่น & Incentive (`20261225-r51`)
 - [x] เพิ่มตารางใน [db.js](file:///D:/ppit-system/server/db.js) และ [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)
 - [x] สร้าง API คำนวณและออก PV ใน [commissionRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/commissionRoutes.js)

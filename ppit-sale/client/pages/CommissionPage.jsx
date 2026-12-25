@@ -489,8 +489,8 @@ export default function CommissionPage({ currentUser, notify }) {
 
       {/* Modal: Pay PV */}
       {payModal && (
-        <div className="modal-backdrop-hd">
-          <form onSubmit={handlePaySelected} className="modal-card-hd max-w-md p-5 space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handlePaySelected} className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-sm text-slate-900">ออกใบสำคัญจ่าย (PV) ค่าคอมมิชชั่น</h3>
               <button type="button" onClick={() => setPayModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
@@ -517,8 +517,8 @@ export default function CommissionPage({ currentUser, notify }) {
 
       {/* Modal: New Rule */}
       {ruleModal && (
-        <div className="modal-backdrop-hd">
-          <form onSubmit={handleCreateRule} className="modal-card-hd max-w-lg p-5 space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateRule} className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-sm text-slate-900">สร้างกติกาค่าคอมมิชชั่นใหม่</h3>
               <button type="button" onClick={() => setRuleModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>

@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-25 (20261225-r52) · แก้ปัญหา 500 `no such table` บนฐานแยกและแก้พื้นหลัง Modal
+- เพิ่ม `ensureErpExtendedAndCommissionSchema('sale')` ใน `initDatabase()` ของ `server/db.js` เพื่อสร้างตารางใหม่ทั้ง 9 ตารางลง `ppit-sale.db` บนเครื่องที่แยกฐานข้อมูลแล้ว
+- แก้พื้นหลัง Modal ใน `ErpExtendedPage.jsx` และ `CommissionPage.jsx` เป็น `bg-white` ทึบ
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
 ## 2026-12-25 (20261225-r51) · ระบบค่าคอมมิชชั่น & Incentive พนักงานขาย
 - เพิ่มตาราง `commission_rules`, `commission_targets`, `commission_records` (`server/db.js`, `server/workspaceDatabases.js`)
 - เพิ่ม API คำนวณค่าคอมมิชชั่น (รองรับทั้งกำไรขั้นต้นและยอดขาย, อัตราคงที่/ขั้นบันได, Margin Floor, ปลดล็อกเมื่อรับเงิน `RC`, ออก `PV` + ลงบัญชี) ใน `ppit-sale/server/routes/commissionRoutes.js`

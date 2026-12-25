@@ -697,8 +697,8 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
 
       {/* Modal: Sales Return */}
       {returnModal && (
-        <div className="modal-backdrop-hd">
-          <form onSubmit={handleCreateReturn} className="modal-card-hd max-w-2xl p-5 space-y-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateReturn} className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl p-5 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-slate-900">บันทึกรับคืนสินค้าเข้าคลัง (Sales Return)</h3>
               <button type="button" onClick={() => setReturnModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
@@ -777,8 +777,8 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
 
       {/* Modal: RMA */}
       {rmaModal && (
-        <div className="modal-backdrop-hd">
-          <form onSubmit={handleCreateRma} className="modal-card-hd max-w-lg p-5 space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateRma} className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-sm text-slate-900">เปิดใบรับซ่อม / เคลมสินค้า (RMA)</h3>
               <button type="button" onClick={() => setRmaModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>
@@ -822,8 +822,8 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
 
       {/* Modal: PDC */}
       {pdcModal && (
-        <div className="modal-backdrop-hd">
-          <form onSubmit={handleCreatePdc} className="modal-card-hd max-w-lg p-5 space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleCreatePdc} className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-sm text-slate-900">บันทึกเช็ครับ / เช็คจ่ายล่วงหน้า</h3>
               <button type="button" onClick={() => setPdcModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-4 h-4" /></button>

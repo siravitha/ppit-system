@@ -1,5 +1,17 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 12:38 เวลาไทย · แก้ปัญหา 500 `no such table: pdc_cheques` บนฐานแยกและแก้พื้นหลัง Modal (`20261225-r52`)
+- **ปัญหา:**
+  1. บน VM ที่แยกฐาน `ppit-sale.db` แล้ว ฟังก์ชัน `initDatabase()` ใน [db.js](file:///D:/ppit-system/server/db.js) return ออกหลังรัน `ensure*('sale')` ทำให้ไม่สร้างตารางใหม่ทั้ง 9 ตารางลง `ppit-sale.db` เกิด error `500 (no such table: pdc_cheques)`
+  2. Modal ใน [ErpExtendedPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpExtendedPage.jsx) และ [CommissionPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/CommissionPage.jsx) ใช้คลาส `modal-card-hd` ซึ่งไม่มี `bg-white` ทำให้พื้นหลังโปร่งใส
+- **การแก้ไข:**
+  1. เพิ่ม `ensureErpExtendedAndCommissionSchema('sale')` ใน `initDatabase()` ของ [db.js](file:///D:/ppit-system/server/db.js)
+  2. แก้ Modal wrapper และ card ใน `ErpExtendedPage.jsx` และ `CommissionPage.jsx` เป็น `bg-white rounded-2xl shadow-xl border border-slate-200`
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.66s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r52\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10368.61ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r52` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
 ## 2026-12-25 12:24 เวลาไทย · สร้างระบบคำนวณและจ่ายค่าคอมมิชชั่น & Incentive (`20261225-r51`)
 - **งานที่ทำ:**
   1. เพิ่มตาราง `commission_rules`, `commission_targets`, `commission_records` ใน [db.js](file:///D:/ppit-system/server/db.js) และลงทะเบียนใน `saleTables` ของ [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)

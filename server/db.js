@@ -24,6 +24,173 @@ if (WORKSPACE_DB_DIR) {
 }
 db.exec(`PRAGMA foreign_keys = ON;`);
 
+function ensureErpExtendedAndCommissionSchema(schema = 'main') {
+  const q = (tbl) => `${schema}.${tbl}`;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ${q('stock_takes')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_no TEXT UNIQUE NOT NULL,
+      take_date TEXT NOT NULL,
+      warehouse_id INTEGER NULL,
+      category TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('draft', 'approved', 'cancelled')) DEFAULT 'draft',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      approved_by INTEGER NULL,
+      approved_at TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('stock_take_items')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      stock_take_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      product_code TEXT DEFAULT '',
+      product_name TEXT NOT NULL,
+      unit TEXT DEFAULT 'หน่วย',
+      system_qty REAL DEFAULT 0,
+      counted_qty REAL DEFAULT 0,
+      variance_qty REAL DEFAULT 0,
+      unit_cost REAL DEFAULT 0,
+      note TEXT DEFAULT '',
+      FOREIGN KEY (stock_take_id) REFERENCES stock_takes(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('sales_returns')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      return_no TEXT UNIQUE NOT NULL,
+      return_date TEXT NOT NULL,
+      ref_doc_type TEXT DEFAULT '',
+      ref_doc_id INTEGER NULL,
+      ref_doc_no TEXT DEFAULT '',
+      customer_name TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      total_amount REAL DEFAULT 0,
+      cn_doc_id INTEGER NULL,
+      cn_doc_no TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('completed', 'cancelled')) DEFAULT 'completed',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('sales_return_items')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      return_id INTEGER NOT NULL,
+      product_id INTEGER NULL,
+      product_code TEXT DEFAULT '',
+      description TEXT NOT NULL,
+      qty REAL DEFAULT 1,
+      unit TEXT DEFAULT 'หน่วย',
+      unit_price REAL DEFAULT 0,
+      line_total REAL DEFAULT 0,
+      serial_no TEXT DEFAULT '',
+      restock INTEGER DEFAULT 1,
+      FOREIGN KEY (return_id) REFERENCES sales_returns(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('rma_tickets')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rma_no TEXT UNIQUE NOT NULL,
+      received_date TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT DEFAULT '',
+      product_id INTEGER NULL,
+      product_name TEXT NOT NULL,
+      serial_no TEXT DEFAULT '',
+      warranty_status TEXT NOT NULL CHECK(warranty_status IN ('in_warranty', 'out_of_warranty')) DEFAULT 'in_warranty',
+      issue_desc TEXT NOT NULL,
+      vendor_name TEXT DEFAULT '',
+      vendor_rma_no TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('received', 'diagnosing', 'sent_to_vendor', 'repaired', 'returned_to_customer', 'closed')) DEFAULT 'received',
+      repair_cost REAL DEFAULT 0,
+      resolution TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('pdc_cheques')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cheque_no TEXT NOT NULL,
+      direction TEXT NOT NULL CHECK(direction IN ('in', 'out')) DEFAULT 'in',
+      bank_name TEXT NOT NULL,
+      branch TEXT DEFAULT '',
+      cheque_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      amount REAL NOT NULL DEFAULT 0,
+      party_name TEXT NOT NULL,
+      doc_ref TEXT DEFAULT '',
+      bank_account_id INTEGER NULL,
+      status TEXT NOT NULL CHECK(status IN ('pending', 'deposited', 'cleared', 'bounced', 'cancelled')) DEFAULT 'pending',
+      cleared_date TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('commission_rules')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      calc_base TEXT NOT NULL CHECK(calc_base IN ('gross_profit', 'net_sales')) DEFAULT 'gross_profit',
+      rate_type TEXT NOT NULL CHECK(rate_type IN ('flat', 'tiered')) DEFAULT 'flat',
+      flat_rate REAL NOT NULL DEFAULT 5,
+      tiers_json TEXT NOT NULL DEFAULT '[{"min_pct":0,"max_pct":80,"rate":3},{"min_pct":80,"max_pct":100,"rate":5},{"min_pct":100,"max_pct":9999,"rate":8}]',
+      min_margin_pct REAL NOT NULL DEFAULT 10,
+      require_collection INTEGER NOT NULL DEFAULT 1,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('commission_targets')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_key TEXT NOT NULL,
+      employee_id INTEGER NOT NULL,
+      employee_name TEXT NOT NULL DEFAULT '',
+      rule_id INTEGER NULL,
+      target_amount REAL NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(period_key, employee_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ${q('commission_records')} (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_key TEXT NOT NULL,
+      employee_id INTEGER NULL,
+      employee_name TEXT NOT NULL,
+      doc_id INTEGER NOT NULL,
+      doc_number TEXT NOT NULL,
+      doc_date TEXT NOT NULL,
+      customer_name TEXT DEFAULT '',
+      rule_id INTEGER NULL,
+      rule_name TEXT DEFAULT '',
+      calc_base TEXT NOT NULL DEFAULT 'gross_profit',
+      net_sales REAL NOT NULL DEFAULT 0,
+      total_cost REAL NOT NULL DEFAULT 0,
+      gross_profit REAL NOT NULL DEFAULT 0,
+      margin_percent REAL NOT NULL DEFAULT 0,
+      collected_ratio REAL NOT NULL DEFAULT 0,
+      applied_rate REAL NOT NULL DEFAULT 0,
+      commission_amount REAL NOT NULL DEFAULT 0,
+      payable_amount REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL CHECK(status IN ('pending', 'eligible', 'approved', 'paid', 'ineligible')) DEFAULT 'pending',
+      ineligible_reason TEXT DEFAULT '',
+      pv_id INTEGER NULL,
+      pv_number TEXT DEFAULT '',
+      approved_by INTEGER NULL,
+      approved_at TEXT DEFAULT '',
+      paid_at TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(period_key, doc_id, employee_name)
+    );
+  `);
+}
+
 function initDatabase() {
   if (WORKSPACE_DB_DIR) {
     ensurePrintLayoutColumn('sale');
@@ -31,6 +198,7 @@ function initDatabase() {
     ensureMultiBranchSchema('sale');
     ensurePeriodicReportSchema('sale');
     ensureSalePartnersSchema('sale');
+    ensureErpExtendedAndCommissionSchema('sale');
     seedDefaultEgpWatchlists();
     normalizeChartOfAccounts();
     return;
