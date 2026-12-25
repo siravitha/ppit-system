@@ -1,5 +1,25 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-25 11:25 เวลาไทย · Cutover รุ่น 20261225-r49
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r49` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r49 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r49/ && sudo ln -sfn /opt/ppit/releases/20261225-r49 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบหน้า **ผังบัญชี (Chart of Accounts)** ว่าไม่เยื้องทะแยงล้นจอและไม่มีปุ่ม `+ สร้างผังบัญชี` ซ้ำซ้อน พร้อมตรวจสอบ 5 โมดูลใหม่
+
+## 2026-12-25 11:22 เวลาไทย · Cutover รุ่น 20261225-r48
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r48` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r48 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r48/ && sudo ln -sfn /opt/ppit/releases/20261225-r48 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบเมนูใหม่ทั้ง 5 รายการ (`ตรวจนับสต็อก`, `รับคืนสินค้า`, `ทะเบียนเคลม RMA`, `ทะเบียนเช็ค PDC`, `ปิดบัญชีสิ้นปี`) และลำดับหมวดเมนู `1..11`
+
+## 2026-12-25 10:55 เวลาไทย · Cutover รุ่น 20261225-r44
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r44` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r44 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r44/ && sudo ln -sfn /opt/ppit/releases/20261225-r44 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบเมนู Dropdown ปุ่มคำสั่งด้านขวาบนในหน้าต่างๆ (`QT`, `SO`, `IV`, `BL`, `TX`, `RC`, `CN/DN`, `DO`, `PR`, `PO`, `EXP`, `PV`, `Accounting`, `Products`, `Branches`, `Reports`, `Tax`) และตรวจว่า Workflow Stepper ยังแสดงเหมือนเดิม
+
+## 2026-12-25 10:45 เวลาไทย · Cutover รุ่น 20261225-r43
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r43` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r43 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r43/ && sudo ln -sfn /opt/ppit/releases/20261225-r43 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบแถบ Workflow Stepper ใต้หัวข้อหน้าทั้งสายงานขาย (AR) และจัดซื้อ/การเงิน (AP)
+
 ## 2026-12-25 10:42 เวลาไทย · Cutover รุ่น 20261225-r42
 1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r42` ที่ทดสอบผ่านแล้ว (`36/36`):
    `sudo mkdir -p /opt/ppit/releases/20261225-r42 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r42/ && sudo ln -sfn /opt/ppit/releases/20261225-r42 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`

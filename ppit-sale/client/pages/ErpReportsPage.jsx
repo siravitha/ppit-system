@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
@@ -263,10 +263,6 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
             <BarChart3 className="w-5 h-5 text-emerald-600" />
             ศูนย์รายงานวิเคราะห์ธุรกิจ ERP (PPIT Sale Report Center)
           </h1>
-          {(mode !== 'costing' || canViewCost) && <AccountingPrintCenter currentUser={currentUser}
-            initial={mode === 'aging' ? ({ ar:'AR-AGING', ap:'AP-AGING', retention:'RET' })[agingSubTab]
-              : ({ costing:'PROJ-COST', sales:'DASH', purchasing:'RFQ', inventory:'STOCK-BAL', cashflow:'CASH-FC' })[mode]}
-            from={dateFrom} to={mode === 'aging' ? asOf : dateTo} />}
           <p className="text-xs text-slate-500">
             รายงานลูกหนี้-เจ้าหนี้, ต้นทุนโครงการ BOQ+VO, ยอดขาย/ปิดการขาย, จัดซื้อ PO/WO, คลังสินค้า และกระแสเงินสด (พ.ศ.)
           </p>
@@ -286,17 +282,45 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
             </div>
           ) : null}
 
-          <button type="button" onClick={loadData} className="btn-secondary">
-            <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช
-          </button>
-          {canExport && (
-            <button type="button" onClick={handleExportExcel} className="btn-secondary text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100">
-              <FileSpreadsheet className="w-3.5 h-3.5" /> ส่งออก Excel
-            </button>
-          )}
-          <button type="button" onClick={handlePrintA4} className="btn-primary bg-indigo-600 hover:bg-indigo-700">
-            <Printer className="w-3.5 h-3.5" /> พิมพ์ A4
-          </button>
+          <HeaderActionsDropdown
+            label="รายงาน / ส่งออก"
+            printCenter={
+              mode !== 'costing' || canViewCost
+                ? {
+                    currentUser,
+                    initial:
+                      mode === 'aging'
+                        ? { ar: 'AR-AGING', ap: 'AP-AGING', retention: 'RET' }[agingSubTab]
+                        : { costing: 'PROJ-COST', sales: 'DASH', purchasing: 'RFQ', inventory: 'STOCK-BAL', cashflow: 'CASH-FC' }[mode],
+                    from: dateFrom,
+                    to: mode === 'aging' ? asOf : dateTo
+                  }
+                : null
+            }
+            items={[
+              {
+                id: 'refresh',
+                label: 'รีเฟรช',
+                icon: RefreshCw,
+                onClick: loadData
+              },
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: handleExportExcel
+              },
+              {
+                id: 'print_a4',
+                label: 'พิมพ์ A4',
+                icon: Printer,
+                variant: 'primary',
+                onClick: handlePrintA4
+              }
+            ]}
+          />
         </div>
       </div>
 

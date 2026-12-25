@@ -1380,6 +1380,110 @@ function initDatabase() {
       UNIQUE(asset_id, period_key)
     );
 
+    CREATE TABLE IF NOT EXISTS stock_takes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_no TEXT UNIQUE NOT NULL,
+      take_date TEXT NOT NULL,
+      warehouse_id INTEGER NULL,
+      category TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('draft', 'approved', 'cancelled')) DEFAULT 'draft',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      approved_by INTEGER NULL,
+      approved_at TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS stock_take_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      stock_take_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      product_code TEXT DEFAULT '',
+      product_name TEXT NOT NULL,
+      unit TEXT DEFAULT 'หน่วย',
+      system_qty REAL DEFAULT 0,
+      counted_qty REAL DEFAULT 0,
+      variance_qty REAL DEFAULT 0,
+      unit_cost REAL DEFAULT 0,
+      note TEXT DEFAULT '',
+      FOREIGN KEY (stock_take_id) REFERENCES stock_takes(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS sales_returns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      return_no TEXT UNIQUE NOT NULL,
+      return_date TEXT NOT NULL,
+      ref_doc_type TEXT DEFAULT '',
+      ref_doc_id INTEGER NULL,
+      ref_doc_no TEXT DEFAULT '',
+      customer_name TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      total_amount REAL DEFAULT 0,
+      cn_doc_id INTEGER NULL,
+      cn_doc_no TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('completed', 'cancelled')) DEFAULT 'completed',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sales_return_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      return_id INTEGER NOT NULL,
+      product_id INTEGER NULL,
+      product_code TEXT DEFAULT '',
+      description TEXT NOT NULL,
+      qty REAL DEFAULT 1,
+      unit TEXT DEFAULT 'หน่วย',
+      unit_price REAL DEFAULT 0,
+      line_total REAL DEFAULT 0,
+      serial_no TEXT DEFAULT '',
+      restock INTEGER DEFAULT 1,
+      FOREIGN KEY (return_id) REFERENCES sales_returns(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS rma_tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rma_no TEXT UNIQUE NOT NULL,
+      received_date TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT DEFAULT '',
+      product_id INTEGER NULL,
+      product_name TEXT NOT NULL,
+      serial_no TEXT DEFAULT '',
+      warranty_status TEXT NOT NULL CHECK(warranty_status IN ('in_warranty', 'out_of_warranty')) DEFAULT 'in_warranty',
+      issue_desc TEXT NOT NULL,
+      vendor_name TEXT DEFAULT '',
+      vendor_rma_no TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK(status IN ('received', 'diagnosing', 'sent_to_vendor', 'repaired', 'returned_to_customer', 'closed')) DEFAULT 'received',
+      repair_cost REAL DEFAULT 0,
+      resolution TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS pdc_cheques (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cheque_no TEXT NOT NULL,
+      direction TEXT NOT NULL CHECK(direction IN ('in', 'out')) DEFAULT 'in',
+      bank_name TEXT NOT NULL,
+      branch TEXT DEFAULT '',
+      cheque_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      amount REAL NOT NULL DEFAULT 0,
+      party_name TEXT NOT NULL,
+      doc_ref TEXT DEFAULT '',
+      bank_account_id INTEGER NULL,
+      status TEXT NOT NULL CHECK(status IN ('pending', 'deposited', 'cleared', 'bounced', 'cancelled')) DEFAULT 'pending',
+      cleared_date TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_by INTEGER NULL,
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_prod_vendors_pid ON product_vendors(product_id);
     CREATE INDEX IF NOT EXISTS idx_prod_bundle_pid ON product_bundle_items(bundle_product_id);
     CREATE INDEX IF NOT EXISTS idx_prod_stock_pid ON product_stock_movements(product_id);

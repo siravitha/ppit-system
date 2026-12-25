@@ -20,7 +20,8 @@ const saleTables = new Set([
   'project_budget_versions', 'project_change_order_lines', 'project_change_orders', 'project_cost_codes',
   'project_guarantees', 'project_members', 'project_milestones', 'project_retention_transactions',
   'projects', 'purchase_document_items', 'purchase_documents', 'periodic_report_items', 'sale_document_items', 'sale_document_schedules', 'sale_documents',
-  'sale_partner_aliases', 'sale_partner_contacts', 'sale_partners', 'sale_payments', 'sale_employees', 'sale_settings', 'stock_issue_items', 'stock_issues', 'stock_transfer_items', 'stock_transfers', 'warehouse_stocks', 'warehouses'
+  'sale_partner_aliases', 'sale_partner_contacts', 'sale_partners', 'sale_payments', 'sale_employees', 'sale_settings', 'stock_issue_items', 'stock_issues', 'stock_transfer_items', 'stock_transfers', 'warehouse_stocks', 'warehouses',
+  'stock_takes', 'stock_take_items', 'sales_returns', 'sales_return_items', 'rma_tickets', 'pdc_cheques'
 
 ]);
 const egpTables = new Set(['egp_announcements', 'egp_sync_logs', 'egp_watchlists']);

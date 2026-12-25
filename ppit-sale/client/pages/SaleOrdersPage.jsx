@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -321,22 +321,31 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AccountingPrintCenter currentUser={currentUser} initial="JOB" />
-          {canWrite && (
-            <>
-            <button type="button" onClick={() => onNavigate?.('sale_quotations')} className="btn-secondary">
-              <ArrowRightLeft className="w-3.5 h-3.5 text-indigo-600" /> แปลงจาก QT
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormModal({ defaultDocType: 'SO' })}
-              className="btn-primary bg-cyan-700 hover:bg-cyan-800"
-            >
-              <Plus className="w-3.5 h-3.5" /> สร้างสัญญาจ้าง / SO
-            </button>
-          </>
-        )}
-      </div>
+          <HeaderActionsDropdown
+            label="จัดการ / พิมพ์"
+            buttonClassName="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+            printCenter={{ currentUser, initial: 'JOB' }}
+            items={[
+              {
+                id: 'convert_qt',
+                label: 'แปลงจาก QT',
+                icon: ArrowRightLeft,
+                iconClassName: 'text-indigo-600',
+                variant: 'accent',
+                hidden: !canWrite,
+                onClick: () => onNavigate?.('sale_quotations')
+              },
+              {
+                id: 'create_so',
+                label: 'สร้างสัญญาจ้าง / SO',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setFormModal({ defaultDocType: 'SO' })
+              }
+            ]}
+          />
+        </div>
       </div>
 
       {/* Workflow Stepper */}

@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useEffect, useState, useCallback, useRef } from 'react';
 import {
   LayoutDashboard,
+  RotateCcw,
+  Wrench,
   FileOutput,
   FileInput,
   FileSignature,
@@ -74,6 +76,7 @@ import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
 
 const DocumentCenterPage = lazy(() => import('../../ppit-sale/client/pages/DocumentCenterPage'));
+const ErpExtendedPage = lazy(() => import('../../ppit-sale/client/pages/ErpExtendedPage'));
 const DashboardPage = lazy(() => import('../../ppit-doc/client/pages/DashboardPage'));
 const ReportsPage = lazy(() => import('../../ppit-doc/client/pages/ReportsPage'));
 const ApprovalsPage = lazy(() => import('../../ppit-doc/client/pages/ApprovalsPage'));
@@ -164,6 +167,11 @@ const PAGE_META = {
   sale_tax_rd: { title: 'หัก ณ ที่จ่าย & ยื่นสรรพากร (RD Prep)', subtitle: 'รายงานหัก ณ ที่จ่าย (ภ.ง.ด.3 / 53) และส่งออกไฟล์ RD Prep (.txt)' },
   sale_tb: { title: 'งบทดลอง (Trial Balance)', subtitle: 'งบทดลองเปรียบเทียบยอดเดบิต-เครดิตตามผังบัญชี 5 หลัก' },
   sale_statements: { title: 'งบการเงิน (P&L / BS)', subtitle: 'งบกำไรขาดทุน และงบดุลมาตรฐานบัญชีไทย' },
+  sale_stock_take: { title: 'ตรวจนับสต็อกประจำงวด (Stock Take)', subtitle: 'สร้างรอบนับ เทียบยอดระบบ-นับจริง และอนุมัติปรับสต็อก' },
+  sale_sales_return: { title: 'รับคืนสินค้าเข้าคลัง (Sales Return)', subtitle: 'รับคืนสินค้าจากลูกค้า คืนสต็อกและ Serial Number เข้าคลัง' },
+  sale_rma: { title: 'ทะเบียนเคลม & ซ่อม (RMA / Warranty)', subtitle: 'ติดตามเครื่องรับซ่อมและส่งเคลมซัพพลายเออร์' },
+  sale_pdc: { title: 'ทะเบียนเช็ครับ / เช็คจ่ายล่วงหน้า (PDC)', subtitle: 'ติดตามเช็คครบกำหนด นำฝาก และเช็คคงค้าง' },
+  sale_year_end: { title: 'ปิดบัญชีสิ้นปี & ยกยอดอัตโนมัติ', subtitle: 'โอนกำไร(ขาดทุน)สุทธิเข้ากำไรสะสมและปิดล็อกงวด 12 เดือน' },
   sale_print_center: { title: 'ศูนย์เอกสารและรายงาน', subtitle: 'ค้นหาและพิมพ์เอกสาร PPIT Sale ทุกหมวดงาน' },
   sale_settings: { title: 'การตั้งค่าระบบ PPIT Sale', subtitle: 'เลขรันเอกสาร แบบพิมพ์ บัญชีรับเงิน และเงื่อนไขเอกสารขาย' },
   sale_settings_company: { title: 'ข้อมูลบริษัทที่ใช้งานระบบ', subtitle: 'ตั้งค่าชื่อบริษัท เลขประจำตัวผู้เสียภาษี ที่อยู่ เบอร์โทร และโลโก้สำหรับเอกสาร Sale' },
@@ -230,6 +238,11 @@ const PAGE_PERMISSION_MAP = {
   sale_tax_rd: 'page_accounting',
   sale_tb: 'page_accounting',
   sale_statements: 'page_accounting',
+  sale_stock_take: 'page_purchasing',
+  sale_sales_return: 'page_sale_billing',
+  sale_rma: 'page_sale_billing',
+  sale_pdc: 'page_finance',
+  sale_year_end: 'page_accounting',
   sale_print_center: 'page_sale',
   sale_settings: null,
   sale_settings_company: null,
@@ -260,14 +273,14 @@ function findGroupKeyForPage(workspaceMode, pageId) {
       return 'sale_overview';
     if (['sale_quick_pos'].includes(pageId)) return 'sale_pos';
     if (
-      ['sale_quotations', 'sale_orders', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn'].includes(pageId)
+      ['sale_quotations', 'sale_orders', 'sale_iv', 'sale_billing', 'sale_invoices', 'sale_receipts', 'sale_cn', 'sale_dn', 'sale_sales_return', 'sale_rma'].includes(pageId)
     ) {
       return 'sale_ar';
     }
     if (['sale_pr', 'sale_po', 'sale_wo'].includes(pageId)) return 'sale_procure';
-    if (['sale_deliveries', 'sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss'].includes(pageId)) return 'sale_inventory_group';
-    if (['sale_purchases', 'sale_pv', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance'].includes(pageId)) return 'sale_ap';
-    if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements'].includes(pageId)) return 'sale_acc';
+    if (['sale_deliveries', 'sale_gr', 'sale_inventory', 'sale_warehouses', 'sale_iss', 'sale_stock_take'].includes(pageId)) return 'sale_inventory_group';
+    if (['sale_purchases', 'sale_pv', 'sale_finance', 'sale_petty_cash', 'sale_cash_advance', 'sale_pdc'].includes(pageId)) return 'sale_ap';
+    if (['sale_coa', 'sale_opening_balances', 'sale_accounting', 'sale_gl', 'sale_assets', 'sale_tb', 'sale_statements', 'sale_year_end'].includes(pageId)) return 'sale_acc';
     if (['sale_tax', 'sale_wht50', 'sale_tax_rd'].includes(pageId)) return 'sale_tax_group';
     if (['partners', 'products', 'employees', 'sale_branches'].includes(pageId)) return 'sale_master';
     if (['sale_settings', 'sale_settings_company', 'sale_settings_sequences', 'sale_settings_bank', 'sale_settings_ai', 'sale_settings_menus', 'sale_flowaccount_import', 'sale_settings_reset', 'sale_print_center'].includes(pageId)) return 'sale_settings';
@@ -1005,12 +1018,14 @@ export default function App() {
         { id: 'sale_invoices', label: 'ใบกำกับภาษี (TX)', icon: Receipt },
         { id: 'sale_receipts', label: 'ใบเสร็จรับเงิน (RC)', icon: FileCheck2 },
         { id: 'sale_cn', label: 'ใบลดหนี้ (CN)', icon: ArrowRightLeft },
-        { id: 'sale_dn', label: 'ใบเพิ่มหนี้ (DN)', icon: ArrowRightLeft }
+        { id: 'sale_dn', label: 'ใบเพิ่มหนี้ (DN)', icon: ArrowRightLeft },
+        { id: 'sale_sales_return', label: 'รับคืนสินค้าเข้าคลัง (Return)', icon: RotateCcw },
+        { id: 'sale_rma', label: 'ทะเบียนเคลม & ซ่อม (RMA)', icon: Wrench }
       ]
     },
     {
       key: 'sale_procure',
-      label: '5. จัดซื้อ & จ้างเหมา [PO]',
+      label: '4. จัดซื้อ & จ้างเหมา [PO]',
       icon: ShoppingCart,
       items: [
         { id: 'sale_pr', label: 'ใบขอซื้อ / ขอจ้าง (PR)', icon: ClipboardList },
@@ -1020,31 +1035,33 @@ export default function App() {
     },
     {
       key: 'sale_inventory_group',
-      label: '4. ส่งมอบ & คลังสินค้า [Delivery & Stock]',
+      label: '5. ส่งมอบ & คลังสินค้า [Delivery & Stock]',
       icon: Boxes,
       items: [
         { id: 'sale_deliveries', label: 'ใบส่งของ / ส่งมอบงาน (DO)', icon: Package },
         { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)', icon: FileCheck2 },
         { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ', icon: Boxes },
         { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา', icon: ArrowRightLeft },
-        { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', icon: Package }
+        { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)', icon: Package },
+        { id: 'sale_stock_take', label: 'ตรวจนับสต็อกประจำงวด (Stock Take)', icon: ClipboardList }
       ]
     },
     {
       key: 'sale_ap',
-      label: '5. ค่าใช้จ่าย & การเงิน [AP]',
+      label: '6. ค่าใช้จ่าย & การเงิน [AP]',
       icon: Landmark,
       items: [
         { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP/AP)', icon: FileInput },
         { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)', icon: FileOutput },
         { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด', icon: Landmark },
+        { id: 'sale_pdc', label: 'ทะเบียนเช็ครับ / เช็คจ่าย (PDC)', icon: Wallet },
         { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)', icon: Wallet },
         { id: 'sale_cash_advance', label: 'เงินทดรองจ่าย (Cash Advance)', icon: Coins }
       ]
     },
     {
       key: 'sale_acc',
-      label: '6. บัญชี & งบการเงิน [GL]',
+      label: '7. บัญชี & งบการเงิน [GL]',
       icon: BookOpen,
       items: [
         { id: 'sale_coa', label: 'ผังบัญชี (Chart of Accounts)', icon: ClipboardList },
@@ -1053,12 +1070,13 @@ export default function App() {
         { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)', icon: FileText },
         { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม', icon: Building2 },
         { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)', icon: Scale },
-        { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)', icon: BarChart3 }
+        { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)', icon: BarChart3 },
+        { id: 'sale_year_end', label: 'ปิดบัญชีสิ้นปี (Year-End)', icon: ShieldCheck }
       ]
     },
     {
       key: 'sale_tax_group',
-      label: '7. ภาษี & ยื่นสรรพากร [Tax]',
+      label: '8. ภาษี & ยื่นสรรพากร [Tax]',
       icon: FileSpreadsheet,
       items: [
         { id: 'sale_tax', label: 'ภาษีมูลค่าเพิ่ม (ภ.พ.30)', icon: Receipt },
@@ -1068,7 +1086,7 @@ export default function App() {
     },
     {
       key: 'sale_master',
-      label: '8. ข้อมูลหลัก PPIT Sale',
+      label: '9. ข้อมูลหลัก PPIT Sale',
       icon: Settings,
       items: [
         { id: 'partners', label: 'ฐานข้อมูลคู่ค้าและลูกค้า', icon: Building2, count: centralCounts.salePartners },
@@ -1079,7 +1097,7 @@ export default function App() {
     },
     {
       key: 'sale_settings',
-      label: '9. การตั้งค่าระบบ PPIT Sale',
+      label: '10. การตั้งค่าระบบ PPIT Sale',
       icon: Settings,
       items: [
         { id: 'sale_print_center', label: 'ศูนย์เอกสารและรายงาน', icon: ClipboardList },
@@ -1094,7 +1112,7 @@ export default function App() {
     },
     {
       key: 'sale_periodic',
-      label: '10. รายงานประจำ',
+      label: '11. รายงานประจำ',
       icon: CalendarClock,
       items: [
         { id: 'sale_periodic_daily', label: 'รายงานประจำวัน', icon: CalendarClock },
@@ -2254,6 +2272,21 @@ export default function App() {
             )}
             {page === 'sale_print_center' && hasPerm(user,'page_sale') && (
               <DocumentCenterPage currentUser={user} notify={notify} onNavigate={setPage} permissions={PAGE_PERMISSION_MAP} />
+            )}
+            {page === 'sale_stock_take' && hasPerm(user, 'page_purchasing') && (
+              <ErpExtendedPage section="stock_take" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_sales_return' && hasPerm(user, 'page_sale_billing') && (
+              <ErpExtendedPage section="sales_return" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_rma' && hasPerm(user, 'page_sale_billing') && (
+              <ErpExtendedPage section="rma" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_pdc' && hasPerm(user, 'page_finance') && (
+              <ErpExtendedPage section="pdc" currentUser={user} notify={notify} />
+            )}
+            {page === 'sale_year_end' && hasPerm(user, 'page_accounting') && (
+              <ErpExtendedPage section="year_end" currentUser={user} notify={notify} />
             )}
             {page === 'sale_settings' && (
               <UsersSettingsPage

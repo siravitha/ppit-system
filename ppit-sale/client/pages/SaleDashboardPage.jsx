@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   TrendingUp,
@@ -85,35 +85,37 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <AccountingPrintCenter currentUser={currentUser} initial="DASH" />
-          {canWrite && (
-            <>
-              <button
-                type="button"
-                onClick={() => setFormState({ docType: 'QT' })}
-                className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                ใบเสนอราคา (QT)
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormState({ docType: 'IV' })}
-                className="btn-secondary border-blue-200 text-blue-700 hover:bg-blue-50"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                ใบแจ้งหนี้/วางบิล (IV)
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormState({ docType: 'TX' })}
-                className="btn-primary bg-emerald-600 hover:bg-emerald-700"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                ใบกำกับภาษี (TX)
-              </button>
-            </>
-          )}
+          <HeaderActionsDropdown
+            label="สร้าง / พิมพ์"
+            printCenter={{ currentUser, initial: 'DASH' }}
+            items={[
+              {
+                id: 'create_qt',
+                label: 'ใบเสนอราคา (QT)',
+                icon: Plus,
+                iconClassName: 'text-indigo-600',
+                variant: 'accent',
+                hidden: !canWrite,
+                onClick: () => setFormState({ docType: 'QT' })
+              },
+              {
+                id: 'create_iv',
+                label: 'ใบแจ้งหนี้/วางบิล (IV)',
+                icon: Plus,
+                iconClassName: 'text-blue-600',
+                hidden: !canWrite,
+                onClick: () => setFormState({ docType: 'IV' })
+              },
+              {
+                id: 'create_tx',
+                label: 'ใบกำกับภาษี (TX)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setFormState({ docType: 'TX' })
+              }
+            ]}
+          />
         </div>
       </div>
 

@@ -1,5 +1,47 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 11:25 เวลาไทย · ปรับผังบัญชี (COA Tree) ให้กระชับ ไม่เยื้องล้นจอ (`20261225-r49`)
+- **ปัญหา:** โครงสร้างต้นไม้ผังบัญชี 5 หลักใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx) เยื้องตามความลึก (`depth * 18px`) ทำให้เมื่อกางหมวดย่อยหลายชั้นแล้วเยื้องทะแยงล้นจอ และแสดงปุ่ม `+ สร้างผังบัญชี` ซ้ำท้ายทุกโฟลเดอร์
+- **การแก้ไข:**
+  1. จำกัดระยะเยื้องสูงสุดของต้นไม้ผังบัญชีเป็น `Math.min(depth, 4) * 14 + 8` px และปรับระยะห่างแถวให้กระชับ (`py-1 px-2`)
+  2. นำปุ่ม `+ สร้างผังบัญชี` ท้ายทุกโฟลเดอร์ออก แล้วเปลี่ยนเป็นปุ่ม `+ เพิ่มย่อย` ที่แสดงเฉพาะเมื่อวางเมาส์บนแถวหมวดบัญชี
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.51s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r49\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 14929.22ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r49` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 11:22 เวลาไทย · เพิ่ม 5 โมดูลใหม่และจัดลำดับเลขแถบเมนู PPIT Sale (`20261225-r48`)
+- **งานที่ทำ:**
+  1. เพิ่มตารางใหม่ใน `ppit-sale.db` ([db.js](file:///D:/ppit-system/server/db.js) และ [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)): `stock_takes`, `stock_take_items`, `sales_returns`, `sales_return_items`, `rma_tickets`, `pdc_cheques`
+  2. สร้าง API routes ใหม่ใน [erpExtendedRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/erpExtendedRoutes.js) (mount ใน [hardening.js](file:///D:/ppit-system/server/hardening.js)) ครบทั้ง 5 โมดูล:
+     - ตรวจนับสต็อกประจำงวด (`/api/erp/stock-takes`)
+     - รับคืนสินค้าเข้าคลัง (`/api/erp/sales-returns`)
+     - ทะเบียนเคลม & ซ่อม (`/api/erp/rma`)
+     - ทะเบียนเช็ครับ / เช็คจ่ายล่วงหน้า (`/api/erp/pdc`)
+     - ปิดบัญชีสิ้นปี & ปิดล็อก 12 งวด (`/api/erp/year-end/preview`, `/api/erp/year-end/close`)
+  3. สร้างหน้า UI ใน [ErpExtendedPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpExtendedPage.jsx) และเชื่อมเมนูพร้อมจัดลำดับเลขหมวดเมนู `1..11` ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build` + `next build`) และ `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10156.22ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r48` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:55 เวลาไทย · ยุบรวมปุ่มคำสั่งด้านขวาบนหัวข้อหน้าเข้าเมนู Dropdown ทั้งโครงการ (`20261225-r44`)
+- **งานที่ทำ:**
+  1. สร้าง [HeaderActionsDropdown.jsx](file:///D:/ppit-system/client/src/components/HeaderActionsDropdown.jsx) และเพิ่มโหมด `headless` + `canUseAccountingPrint` ใน [AccountingPrintCenter.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPrintCenter.jsx) เพื่อเปิด Dialog แบบพิมพ์เพิ่มเติมจากในเมนู Dropdown ได้โดยไม่หลุด state
+  2. นำ `HeaderActionsDropdown` ไปใช้รวมปุ่มคำสั่งด้านขวาบนหัวข้อหน้าทั้งหมด 11 หน้า (โดยไม่แก้ไข Workflow Stepper):
+     - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx), [SaleOrdersPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleOrdersPage.jsx), [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx), [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx), [SaleDashboardPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDashboardPage.jsx)
+     - [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx), [ProductsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ProductsPage.jsx), [BranchWarehousePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/BranchWarehousePage.jsx), [ErpReportsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpReportsPage.jsx), [TaxReportsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/TaxReportsPage.jsx), [PeriodicReportPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PeriodicReportPage.jsx)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.53s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r44\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10127.86ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r44` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
+## 2026-12-25 10:45 เวลาไทย · คืนค่า Workflow Stepper เป็นแถบปุ่มขั้นตอนแนวนอนเหมือนเดิม (`20261225-r43`)
+- **งานที่ทำ:** ปรับ [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) จาก Dropdown กลับมาเป็นแถบปุ่มขั้นตอนแนวนอนเหมือนรุ่น `20261225-r41` (วางใต้หัวข้อหน้าเหมือนกันทุกหน้าทั้งสายงานขาย `QT → SO → DO → IV → BL → TX → RC` และสายงานจัดซื้อ/การเงิน `PR → PO → GR → EXP → PV`)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.66s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r43\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10096.98ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r43` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
 ## 2026-12-25 10:42 เวลาไทย · ปรับ Workflow Stepper เป็นเมนู Dropdown (`20261225-r42`)
 - **งานที่ทำ:**
   1. ปรับ [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) จากแถบปุ่มแนวนอนเป็นเมนู **Dropdown** (`ขั้นตอนงานขาย / รับเงิน:` และ `ขั้นตอนจัดซื้อ / จ่ายเงิน:`) แสดงขั้นตอนปัจจุบันพร้อมลูกศร กดเปิดรายการลำดับ `1..N` เพื่อคลิกสลับหน้าได้ และปิดอัตโนมัติเมื่อคลิกนอกกรอบหรือกด `Escape`

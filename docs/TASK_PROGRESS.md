@@ -1,5 +1,28 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-25 11:25 เวลาไทย · ปรับผังบัญชี (COA Tree) ให้กระชับ (`20261225-r49`)
+- [x] จำกัดระยะเยื้องต้นไม้ผังบัญชีและเปลี่ยนปุ่มสร้างย่อยเป็น hover ใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx)
+- [x] Build แพ็กเกจ `20261225-r49` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r49` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
+## 2026-12-25 11:22 เวลาไทย · เพิ่ม 5 โมดูลใหม่และจัดลำดับเลขแถบเมนู (`20261225-r48`)
+- [x] เพิ่มสคีมาฐานข้อมูลใน [db.js](file:///D:/ppit-system/server/db.js) และลงทะเบียน `saleTables` ใน [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)
+- [x] สร้าง API routes ใน [erpExtendedRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/erpExtendedRoutes.js) และ UI ใน [ErpExtendedPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpExtendedPage.jsx)
+- [x] เชื่อมเมนูและจัดลำดับเลขหมวด `1..11` ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js)
+- [x] Build แพ็กเกจ `20261225-r48` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r48` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
+## 2026-12-25 10:55 เวลาไทย · ยุบรวมปุ่มคำสั่งหัวข้อหน้าเข้าเมนู Dropdown ทั้งโครงการ (`20261225-r44`)
+- [x] สร้าง [HeaderActionsDropdown.jsx](file:///D:/ppit-system/client/src/components/HeaderActionsDropdown.jsx) และรองรับ `headless` ใน [AccountingPrintCenter.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPrintCenter.jsx)
+- [x] ติดตั้งใช้งานครบทั้ง 11 หน้าที่มีกลุ่มปุ่มคำสั่งด้านขวาบน (ไม่แก้ Workflow Stepper)
+- [x] Build แพ็กเกจ `20261225-r44` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r44` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
+## 2026-12-25 10:45 เวลาไทย · คืนค่า Workflow Stepper เป็นแถบปุ่มขั้นตอนแนวนอน (`20261225-r43`)
+- [x] คืนค่า [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) เป็นแถบปุ่มขั้นตอนแนวนอนเหมือนรุ่น `20261225-r41`
+- [x] Build แพ็กเกจ `20261225-r43` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r43` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
 ## 2026-12-25 10:42 เวลาไทย · ปรับ Workflow Stepper เป็นเมนู Dropdown (`20261225-r42`)
 - [x] ปรับ [SaleWorkflowStepper.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleWorkflowStepper.jsx) เป็นเมนู Dropdown
 - [x] Build แพ็กเกจ `20261225-r42` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)

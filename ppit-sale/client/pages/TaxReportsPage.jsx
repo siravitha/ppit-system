@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FileSpreadsheet, Download, Printer, Receipt, Landmark } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
@@ -83,33 +83,43 @@ export default function TaxReportsPage({ defaultTab = '', rdPrep = false, curren
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
           />
-          <AccountingPrintCenter initial={({pp30:'PP30',sales_vat:'VAT-S',purchase_vat:'VAT-P',wht:'WHT-OUT'})[tab]}
-            period={period} currentUser={currentUser} />
-          {canExport && (
-            <>
-              <button
-                type="button"
-                onClick={() => openWithTicket(`/api/tax/vat-export?period=${period}`).catch((e) => notify?.(e.message, 'error'))}
-                className="btn-secondary"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-600" /> Excel ภาษีซื้อ-ขาย
-              </button>
-              <button
-                type="button"
-                onClick={() => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND53`).catch((e) => notify?.(e.message, 'error'))}
-                className={rdPrep ? 'btn-primary' : 'btn-secondary'}
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600" /> RD Prep ภ.ง.ด.53 (.txt)
-              </button>
-              <button
-                type="button"
-                onClick={() => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND3`).catch((e) => notify?.(e.message, 'error'))}
-                className={rdPrep ? 'btn-primary' : 'btn-secondary'}
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-sky-600" /> RD Prep ภ.ง.ด.3 (.txt)
-              </button>
-            </>
-          )}
+          <HeaderActionsDropdown
+            label="พิมพ์ / ส่งออกภาษี"
+            printCenter={{
+              initial: { pp30: 'PP30', sales_vat: 'VAT-S', purchase_vat: 'VAT-P', wht: 'WHT-OUT' }[tab],
+              period,
+              currentUser,
+              label: 'พิมพ์รายงานบัญชีและภาษี'
+            }}
+            items={[
+              {
+                id: 'vat_export',
+                label: 'Excel ภาษีซื้อ-ขาย',
+                icon: Download,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: () => openWithTicket(`/api/tax/vat-export?period=${period}`).catch((e) => notify?.(e.message, 'error'))
+              },
+              {
+                id: 'rd_pnd53',
+                label: 'RD Prep ภ.ง.ด.53 (.txt)',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-indigo-600',
+                variant: rdPrep ? 'primary' : 'default',
+                hidden: !canExport,
+                onClick: () => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND53`).catch((e) => notify?.(e.message, 'error'))
+              },
+              {
+                id: 'rd_pnd3',
+                label: 'RD Prep ภ.ง.ด.3 (.txt)',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-sky-600',
+                variant: rdPrep ? 'primary' : 'default',
+                hidden: !canExport,
+                onClick: () => openWithTicket(`/api/tax/rd-prep?period=${period}&form=PND3`).catch((e) => notify?.(e.message, 'error'))
+              }
+            ]}
+          />
         </div>
       </div>
 

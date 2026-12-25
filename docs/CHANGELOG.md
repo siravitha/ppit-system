@@ -1,5 +1,24 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-25 (20261225-r49) · ปรับผังบัญชี (COA Tree) ให้กระชับ ไม่เยื้องล้นจอ
+- จำกัดระยะเยื้องสูงสุดของต้นไม้ผังบัญชีใน `ppit-sale/client/pages/AccountingPage.jsx` (`Math.min(depth, 4) * 14 + 8` px) และนำปุ่ม `+ สร้างผังบัญชี` ที่ซ้ำทุกโฟลเดอร์ออก เปลี่ยนเป็นปุ่ม `+ เพิ่มย่อย` ตอน hover บนแถวหมวด
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r48) · เพิ่ม 5 โมดูลใหม่ (Stock Take, Sales Return, RMA, PDC, Year-End) และจัดลำดับเมนู
+- เพิ่มตารางและ API ครบทั้ง 5 โมดูล (`server/db.js`, `server/workspaceDatabases.js`, `ppit-sale/server/routes/erpExtendedRoutes.js`, `server/hardening.js`)
+- เพิ่มหน้า UI `ppit-sale/client/pages/ErpExtendedPage.jsx` และเชื่อมเมนูใหม่ใน `client/src/App.jsx` กับ `client/src/utils/centralData.js`
+- จัดลำดับเลขหมวดเมนู PPIT Sale `1..11` ให้เรียงถูกต้อง (แก้เลข `5.` ซ้ำ)
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r44) · ยุบรวมปุ่มคำสั่งด้านขวาบนหัวข้อหน้าเข้าเมนู Dropdown ทั้งโครงการ
+- สร้าง `client/src/components/HeaderActionsDropdown.jsx` และเพิ่มโหมด `headless` ใน `AccountingPrintCenter.jsx`
+- ยุบรวมกลุ่มปุ่มคำสั่งด้านขวาบน (`แบบพิมพ์เพิ่มเติม`, `ส่งออก Excel`, `+ สร้าง...`, ฯลฯ) เข้า Dropdown เดียวใน 11 หน้าหลักของ PPIT Sale (คง Workflow Stepper ไว้เหมือนเดิม)
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
+## 2026-12-25 (20261225-r43) · คืนค่า Workflow Stepper เป็นแถบปุ่มขั้นตอนแนวนอนเหมือนเดิม
+- ปรับ `ppit-sale/client/components/SaleWorkflowStepper.jsx` กลับมาเป็นแถบปุ่มขั้นตอนแนวนอนวางใต้หัวข้อหน้าเหมือนรุ่น `20261225-r41`
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
 ## 2026-12-25 (20261225-r42) · ปรับ Workflow Stepper เป็นเมนู Dropdown
 - ปรับ `ppit-sale/client/components/SaleWorkflowStepper.jsx` ให้แสดงเป็นปุ่ม Dropdown ใต้หัวข้อหน้า ทั้งสายงานขาย (AR) และจัดซื้อ/การเงิน (AP)
 - ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`

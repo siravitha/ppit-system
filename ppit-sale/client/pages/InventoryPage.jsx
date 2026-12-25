@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -265,37 +265,65 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <AccountingPrintCenter currentUser={currentUser} initial={tab==='deliveries'?'SERIAL':tab==='serials'?'STOCK-SN':tab==='receipts'?'QC':tab==='movements'?'STOCK-CARD':'STOCK-BAL'} />
-          {canExport && (
-            <button
-              type="button"
-              onClick={() => openWithTicket('/api/inventory/export').catch((e) => notify?.(e.message, 'error'))}
-              className="btn-secondary"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-600" />
-              ส่งออก Excel
-            </button>
-          )}
-          {canWrite && (
-            <>
-              <button type="button" onClick={() => setIssueModal({ mode: 'ADJUST' })} className="btn-secondary">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
-                ปรับสต็อก
-              </button>
-              <button type="button" onClick={() => setIssueModal({ mode: 'OUT' })} className="btn-secondary border-rose-200 text-rose-700">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                เบิก/ส่งมอบ
-              </button>
-              <button type="button" onClick={() => setGrModal({})} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                <PackageCheck className="w-4 h-4" />
-                ใบรับสินค้า/ตรวจรับ (GR)
-              </button>
-              <button type="button" onClick={() => setDoModal({})} className="btn-primary bg-sky-600 hover:bg-sky-700">
-                <Truck className="w-4 h-4" />
-                ใบส่งของ/ส่งมอบ (DO)
-              </button>
-            </>
-          )}
+          <HeaderActionsDropdown
+            label="จัดการ / พิมพ์"
+            printCenter={{
+              currentUser,
+              initial:
+                tab === 'deliveries'
+                  ? 'SERIAL'
+                  : tab === 'serials'
+                  ? 'STOCK-SN'
+                  : tab === 'receipts'
+                  ? 'QC'
+                  : tab === 'movements'
+                  ? 'STOCK-CARD'
+                  : 'STOCK-BAL'
+            }}
+            items={[
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: Download,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: () => openWithTicket('/api/inventory/export').catch((e) => notify?.(e.message, 'error'))
+              },
+              {
+                id: 'adjust_stock',
+                label: 'ปรับสต็อก',
+                icon: SlidersHorizontal,
+                iconClassName: 'text-amber-600',
+                hidden: !canWrite,
+                onClick: () => setIssueModal({ mode: 'ADJUST' })
+              },
+              {
+                id: 'issue_out',
+                label: 'เบิก/ส่งมอบ',
+                icon: ArrowUpRight,
+                iconClassName: 'text-rose-600',
+                hidden: !canWrite,
+                onClick: () => setIssueModal({ mode: 'OUT' })
+              },
+              {
+                id: 'create_gr',
+                label: 'ใบรับสินค้า/ตรวจรับ (GR)',
+                icon: PackageCheck,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setGrModal({})
+              },
+              {
+                id: 'create_do',
+                label: 'ใบส่งของ/ส่งมอบ (DO)',
+                icon: Truck,
+                iconClassName: 'text-sky-600',
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setDoModal({})
+              }
+            ]}
+          />
         </div>
       </div>
 

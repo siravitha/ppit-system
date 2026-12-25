@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -574,75 +574,75 @@ export default function SaleDocumentsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <AccountingPrintCenter currentUser={currentUser} initial={section==='quotations'?'BOQ':'COLLECTION'} />
-          {canExport && (
-            <button type="button" onClick={handleExportExcel} className="btn-secondary">
-              <Download className="w-3.5 h-3.5 text-emerald-600" />
-              ส่งออก Excel
-            </button>
-          )}
-          {canWrite && (section === 'bl' || section === 'billing') && (
-            <button
-              type="button"
-              onClick={openConsolidateBlPicker}
-              className="btn-secondary border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              + รวมใบแจ้งหนี้ (IV) วางบิล
-            </button>
-          )}
-          {canWrite && section === 'billing' && (
-            <button
-              type="button"
-              onClick={() => setFormModal({ defaultDocType: 'BL' })}
-              className="btn-secondary border-sky-200 text-sky-700 hover:bg-sky-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              สร้างใบวางบิล (BL)
-            </button>
-          )}
-          {canWrite && (section === 'adjustments' || section === 'cn' || section === 'dn') && (
-            <button
-              type="button"
-              onClick={openTxAdjustPicker}
-              className="btn-secondary border-amber-300 text-amber-800 bg-amber-50/70 hover:bg-amber-100"
-            >
-              <Search className="w-3.5 h-3.5" />
-              ดึงจากบิล TX (ลดหนี้ / เพิ่มหนี้)
-            </button>
-          )}
-          {canWrite && section === 'adjustments' && (
-            <button
-              type="button"
-              onClick={() => setFormModal({ defaultDocType: 'DN' })}
-              className="btn-secondary border-violet-200 text-violet-700 hover:bg-violet-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              สร้างใบเพิ่มหนี้ (DN)
-            </button>
-          )}
-          {canWrite && (section === 'rc' || section === 'receipts') && (
-            <button
-              type="button"
-              onClick={() => {
-                setMultiPayDocs([]);
-                setPayDoc({ id: null, customer_name: '' });
-              }}
-              className="btn-primary bg-indigo-600 hover:bg-indigo-700"
-            >
-              <Banknote className="w-3.5 h-3.5" />
-              รับชำระเงิน (1 / หลายบิล)
-            </button>
-          )}
-          {canWrite && (
-            <button
-              type="button"
-              onClick={() => setFormModal({ defaultDocType: cfg.defaultCreateType })}
-              className="btn-primary bg-emerald-600 hover:bg-emerald-700"
-            >
-              {cfg.createLabel}
-            </button>
-          )}
+          <HeaderActionsDropdown
+            label="จัดการ / พิมพ์"
+            printCenter={{
+              currentUser,
+              initial: section === 'quotations' ? 'BOQ' : 'COLLECTION'
+            }}
+            items={[
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: Download,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: handleExportExcel
+              },
+              {
+                id: 'consolidate_bl',
+                label: '+ รวมใบแจ้งหนี้ (IV) วางบิล',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-indigo-600',
+                variant: 'accent',
+                hidden: !(canWrite && (section === 'bl' || section === 'billing')),
+                onClick: openConsolidateBlPicker
+              },
+              {
+                id: 'create_bl_billing',
+                label: 'สร้างใบวางบิล (BL)',
+                icon: Plus,
+                hidden: !(canWrite && section === 'billing'),
+                onClick: () => setFormModal({ defaultDocType: 'BL' })
+              },
+              {
+                id: 'tx_adjust_picker',
+                label: 'ดึงจากบิล TX (ลดหนี้ / เพิ่มหนี้)',
+                icon: Search,
+                iconClassName: 'text-amber-600',
+                hidden: !(canWrite && (section === 'adjustments' || section === 'cn' || section === 'dn')),
+                onClick: openTxAdjustPicker
+              },
+              {
+                id: 'create_dn_adjustments',
+                label: 'สร้างใบเพิ่มหนี้ (DN)',
+                icon: Plus,
+                iconClassName: 'text-violet-600',
+                hidden: !(canWrite && section === 'adjustments'),
+                onClick: () => setFormModal({ defaultDocType: 'DN' })
+              },
+              {
+                id: 'receive_payment',
+                label: 'รับชำระเงิน (1 / หลายบิล)',
+                icon: Banknote,
+                iconClassName: 'text-indigo-600',
+                variant: 'accent',
+                hidden: !(canWrite && (section === 'rc' || section === 'receipts')),
+                onClick: () => {
+                  setMultiPayDocs([]);
+                  setPayDoc({ id: null, customer_name: '' });
+                }
+              },
+              {
+                id: 'create_doc',
+                label: cfg.createLabel,
+                icon: Plus,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setFormModal({ defaultDocType: cfg.defaultCreateType })
+              }
+            ]}
+          />
         </div>
       </div>
 

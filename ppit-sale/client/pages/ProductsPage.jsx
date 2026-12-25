@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import {
   Package,
   Plus,
@@ -763,32 +764,44 @@ export default function ProductsPage({ currentUser, notify }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {canExport && (
-            <button
-              type="button"
-              onClick={() => openWithTicket('/api/products/export').catch((e) => notify?.(e.message, 'error'))}
-              className="btn-secondary"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-600" />
-              ส่งออก Excel
-            </button>
-          )}
-          {canWrite && (
-            <>
-              <button type="button" onClick={() => setExcelModal(true)} className="btn-secondary">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-violet-600" />
-                นำเข้า Excel
-              </button>
-              <button type="button" onClick={() => openAddModal('bundle')} className="btn-secondary border-violet-200 text-violet-700">
-                <Layers className="w-3.5 h-3.5" />
-                + ชุด BOQ
-              </button>
-              <button type="button" onClick={() => openAddModal('product')} className="btn-primary">
-                <Plus className="w-4 h-4" />
-                เพิ่มสินค้า / บริการ
-              </button>
-            </>
-          )}
+          <HeaderActionsDropdown
+            label="จัดการ / นำเข้า-ส่งออก"
+            items={[
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: Download,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: () => openWithTicket('/api/products/export').catch((e) => notify?.(e.message, 'error'))
+              },
+              {
+                id: 'import_excel',
+                label: 'นำเข้า Excel',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-violet-600',
+                hidden: !canWrite,
+                onClick: () => setExcelModal(true)
+              },
+              {
+                id: 'add_bundle',
+                label: '+ ชุด BOQ',
+                icon: Layers,
+                iconClassName: 'text-violet-600',
+                variant: 'accent',
+                hidden: !canWrite,
+                onClick: () => openAddModal('bundle')
+              },
+              {
+                id: 'add_product',
+                label: 'เพิ่มสินค้า / บริการ',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => openAddModal('product')
+              }
+            ]}
+          />
         </div>
       </div>
 

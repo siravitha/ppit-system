@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import {
   CalendarRange,
   FileSpreadsheet,
@@ -291,17 +292,32 @@ export default function PeriodicReportPage({ defaultPeriodType = 'daily', curren
             <span className="text-slate-500">ณ วันที่:</span>
             <ThaiDateInput value={asOf} onChange={(e) => setAsOf(e.target.value)} className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white" />
           </div>
-          <button type="button" onClick={loadReport} className="btn-secondary">
-            <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช
-          </button>
-          {canExport && (
-            <button type="button" onClick={handleExportExcel} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <FileSpreadsheet className="w-3.5 h-3.5" /> ส่งออก Excel
-            </button>
-          )}
-          <button type="button" onClick={handlePrintReport} className="btn-primary bg-indigo-600 hover:bg-indigo-700">
-            <Printer className="w-3.5 h-3.5" /> พิมพ์รายงาน A4
-          </button>
+          <HeaderActionsDropdown
+            label="รายงาน / ส่งออก"
+            items={[
+              {
+                id: 'refresh',
+                label: 'รีเฟรช',
+                icon: RefreshCw,
+                onClick: loadReport
+              },
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: handleExportExcel
+              },
+              {
+                id: 'print_a4',
+                label: 'พิมพ์รายงาน A4',
+                icon: Printer,
+                variant: 'primary',
+                onClick: handlePrintReport
+              }
+            ]}
+          />
         </div>
       </div>
 

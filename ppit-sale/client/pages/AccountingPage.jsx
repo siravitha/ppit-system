@@ -1,5 +1,6 @@
 import { createPortal as printPortal } from 'react-dom';
-import AccountingPrintCenter, { Dialog as PrintDialog } from '../components/AccountingPrintCenter';
+import { Dialog as PrintDialog } from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 import {
@@ -737,23 +738,37 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
               <ThaiDateInput value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white" />
             </div>
           )}
-          <AccountingPrintCenter
-            initial={
-              tab === 'journals'
-                ? ({ ALL: 'GJ', JV: 'GJ', PJ: 'PJ', SJ: 'SJ', PV: 'CPJ', RV: 'CRJ' }[journalTypeFilter] || 'GJ')
-                : ({ coa: 'COA', gl: 'GL', tb: 'TB', statements: 'PL', contract_pnl: 'PL-PROJ', periods: 'CLOSE' }[tab] || 'COA')
-            }
-            from={dateFrom} to={dateTo} currentUser={currentUser} />
-          {tab !== 'coa' && isAdmin && (
-            <button type="button" onClick={handleBackfill} className="btn-secondary">
-              <RefreshCw className="w-3.5 h-3.5 text-indigo-600" /> ลงบัญชีย้อนหลัง
-            </button>
-          )}
-          {tab !== 'coa' && canWrite && (
-            <button type="button" onClick={() => setJvModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-              <Plus className="w-3.5 h-3.5" /> ลงรายวันทั่วไป (JV)
-            </button>
-          )}
+          <HeaderActionsDropdown
+            label="จัดการ / พิมพ์"
+            printCenter={{
+              initial:
+                tab === 'journals'
+                  ? ({ ALL: 'GJ', JV: 'GJ', PJ: 'PJ', SJ: 'SJ', PV: 'CPJ', RV: 'CRJ' }[journalTypeFilter] || 'GJ')
+                  : ({ coa: 'COA', gl: 'GL', tb: 'TB', statements: 'PL', contract_pnl: 'PL-PROJ', periods: 'CLOSE' }[tab] || 'COA'),
+              from: dateFrom,
+              to: dateTo,
+              currentUser,
+              label: 'พิมพ์รายงานบัญชีและภาษี'
+            }}
+            items={[
+              {
+                id: 'backfill_acc',
+                label: 'ลงบัญชีย้อนหลัง',
+                icon: RefreshCw,
+                iconClassName: 'text-indigo-600',
+                hidden: !(tab !== 'coa' && isAdmin),
+                onClick: handleBackfill
+              },
+              {
+                id: 'create_jv',
+                label: 'ลงรายวันทั่วไป (JV)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(tab !== 'coa' && canWrite),
+                onClick: () => setJvModal(true)
+              }
+            ]}
+          />
         </div>
       </div>
 
@@ -1237,12 +1252,12 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                             return (
                               <div key={node.code} className="select-none">
                                 <div
-                                  className={`group flex items-center justify-between gap-2 py-1.5 px-2 rounded-xl transition cursor-pointer ${
+                                  className={`group flex items-center justify-between gap-2 py-1 px-2 rounded-lg transition cursor-pointer ${
                                     isSelected
                                       ? 'bg-sky-100/90 text-slate-950 ring-1 ring-sky-300'
                                       : 'hover:bg-slate-100/80 text-slate-800'
                                   } ${!node.is_active ? 'opacity-55' : ''}`}
-                                  style={{ paddingLeft: `${depth * 18 + 8}px` }}
+                                  style={{ paddingLeft: `${Math.min(depth, 4) * 14 + 8}px` }}
                                   onClick={() => {
                                     selectAccountForInspector(node);
                                     if (isFolder && !expandedCodes.has(node.code)) {
@@ -1301,6 +1316,19 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                                   </div>
 
                                   <div className="flex items-center gap-1.5 shrink-0">
+                                    {canWrite && isFolder && depth >= 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          startInlineCreateUnderParent(node);
+                                        }}
+                                        title={`สร้างผังบัญชีย่อยใน ${node.code}`}
+                                        className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 text-[10px] font-semibold transition cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" /> เพิ่มย่อย
+                                      </button>
+                                    )}
                                     {displayBal !== 0 && (
                                       <span
                                         className={`font-mono text-[11px] tabular-nums ${
@@ -1330,16 +1358,6 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                                 {isFolder && isExpanded && (
                                   <div>
                                     {children.map((child) => renderTreeNode(child, depth + 1))}
-                                    {canWrite && depth >= 1 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => startInlineCreateUnderParent(node)}
-                                        style={{ marginLeft: `${(depth + 1) * 18 + 26}px` }}
-                                        className="inline-flex items-center gap-1 py-1 px-2 my-0.5 rounded-lg text-[11.5px] font-semibold text-sky-600 hover:text-sky-800 hover:bg-sky-50 transition cursor-pointer"
-                                      >
-                                        <Plus className="w-3.5 h-3.5" /> สร้างผังบัญชี
-                                      </button>
-                                    )}
                                   </div>
                                 )}
                               </div>

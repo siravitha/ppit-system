@@ -34,6 +34,8 @@ export const SALE_PAGE_IDS = [
   'sale_cn',
   'sale_dn',
   'sale_adjustments',
+  'sale_sales_return',
+  'sale_rma',
   'sale_pr',
   'sale_po',
   'sale_wo',
@@ -41,10 +43,12 @@ export const SALE_PAGE_IDS = [
   'sale_inventory',
   'sale_warehouses',
   'sale_iss',
+  'sale_stock_take',
   'sale_purchases',
   'sale_pv',
   'sale_wht50',
   'sale_finance',
+  'sale_pdc',
   'sale_petty_cash',
   'sale_cash_advance',
   'sale_coa',
@@ -56,6 +60,7 @@ export const SALE_PAGE_IDS = [
   'sale_tax_rd',
   'sale_tb',
   'sale_statements',
+  'sale_year_end',
   'sale_print_center',
   'sale_settings',
   'sale_settings_company',
@@ -117,7 +122,9 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_invoices', label: 'ใบกำกับภาษี (TX)' },
       { id: 'sale_receipts', label: 'ใบเสร็จรับเงิน (RC)' },
       { id: 'sale_cn', label: 'ใบลดหนี้ (CN)' },
-      { id: 'sale_dn', label: 'ใบเพิ่มหนี้ (DN)' }
+      { id: 'sale_dn', label: 'ใบเพิ่มหนี้ (DN)' },
+      { id: 'sale_sales_return', label: 'รับคืนสินค้าเข้าคลัง (Return)' },
+      { id: 'sale_rma', label: 'ทะเบียนเคลม & ซ่อม (RMA)' }
     ]
   },
   {
@@ -136,7 +143,8 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_gr', label: 'รับเข้า / ตรวจรับงาน (GR)' },
       { id: 'sale_inventory', label: 'คลังสินค้า & สต็อกคงเหลือ' },
       { id: 'sale_warehouses', label: 'โอนย้ายคลัง & สต็อกสาขา' },
-      { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)' }
+      { id: 'sale_iss', label: 'เบิกวัสดุ / โอนเข้าโครงการ (ISS)' },
+      { id: 'sale_stock_take', label: 'ตรวจนับสต็อกประจำงวด (Stock Take)' }
     ]
   },
   {
@@ -146,6 +154,7 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_purchases', label: 'บิลซื้อ / ค่าใช้จ่าย (EXP)' },
       { id: 'sale_pv', label: 'ใบสำคัญจ่าย (PV)' },
       { id: 'sale_finance', label: 'บัญชีธนาคาร & กระทบยอด' },
+      { id: 'sale_pdc', label: 'ทะเบียนเช็ครับ / เช็คจ่าย (PDC)' },
       { id: 'sale_petty_cash', label: 'เงินสดย่อย (Petty Cash)' },
       { id: 'sale_cash_advance', label: 'เงินทดรองจ่าย (Cash Advance)' }
     ]
@@ -160,7 +169,8 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_gl', label: 'บัญชีแยกประเภท (GL)' },
       { id: 'sale_assets', label: 'ทะเบียนสินทรัพย์ถาวร & ค่าเสื่อม' },
       { id: 'sale_tb', label: 'งบทดลอง (Trial Balance)' },
-      { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)' }
+      { id: 'sale_statements', label: 'งบการเงิน (P&L / BS)' },
+      { id: 'sale_year_end', label: 'ปิดบัญชีสิ้นปี (Year-End)' }
     ]
   },
   {

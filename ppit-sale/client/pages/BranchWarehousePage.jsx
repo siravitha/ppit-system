@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import { Building2, Warehouse, ArrowLeftRight, Plus, CheckCircle2, Download, FileSpreadsheet, X } from 'lucide-react';
 import { apiRequest, openWithTicket } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
@@ -148,38 +149,55 @@ export default function BranchWarehousePage({ defaultTab = 'branches', currentUs
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canExport && (
-            <button
-              type="button"
-              onClick={() => openWithTicket('/api/branches-warehouses/export').catch((e) => notify?.(e.message, 'error'))}
-              className="btn-secondary"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-600" /> ส่งออก Excel
-            </button>
-          )}
-          {canWrite && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
+          <HeaderActionsDropdown
+            label="จัดการ / นำเข้า-ส่งออก"
+            items={[
+              {
+                id: 'export_excel',
+                label: 'ส่งออก Excel',
+                icon: Download,
+                iconClassName: 'text-emerald-600',
+                hidden: !canExport,
+                onClick: () => openWithTicket('/api/branches-warehouses/export').catch((e) => notify?.(e.message, 'error'))
+              },
+              {
+                id: 'import_excel',
+                label: 'นำเข้า Excel',
+                icon: FileSpreadsheet,
+                iconClassName: 'text-emerald-700',
+                hidden: !canWrite,
+                onClick: () => {
                   setExcelFile(null);
                   setExcelModal(true);
-                }}
-                className="btn-secondary"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> นำเข้า Excel
-              </button>
-              <button type="button" onClick={() => setShowTrModal(true)} className="btn-secondary">
-                <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600" /> โอนย้ายระหว่างคลัง
-              </button>
-              <button type="button" onClick={() => setShowWhModal(true)} className="btn-secondary">
-                <Plus className="w-3.5 h-3.5 text-emerald-600" /> เพิ่มคลังสินค้า
-              </button>
-              <button type="button" onClick={() => setShowBranchModal(true)} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                <Plus className="w-3.5 h-3.5" /> เพิ่มสาขา
-              </button>
-            </>
-          )}
+                }
+              },
+              {
+                id: 'transfer_wh',
+                label: 'โอนย้ายระหว่างคลัง',
+                icon: ArrowLeftRight,
+                iconClassName: 'text-indigo-600',
+                variant: 'accent',
+                hidden: !canWrite,
+                onClick: () => setShowTrModal(true)
+              },
+              {
+                id: 'add_wh',
+                label: 'เพิ่มคลังสินค้า',
+                icon: Plus,
+                iconClassName: 'text-emerald-600',
+                hidden: !canWrite,
+                onClick: () => setShowWhModal(true)
+              },
+              {
+                id: 'add_branch',
+                label: 'เพิ่มสาขา',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !canWrite,
+                onClick: () => setShowBranchModal(true)
+              }
+            ]}
+          />
         </div>
       </div>
 

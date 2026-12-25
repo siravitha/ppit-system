@@ -17,10 +17,24 @@ const root = '/api/accounting/print';
 const box = 'w-full bg-white rounded-lg border border-slate-300 px-2 py-2 text-xs text-slate-800';
 const today = () => new Date(Date.now()+7*3600000).toISOString().slice(0,10);
 
+export function canUseAccountingPrint(initial, currentUser) {
+  const operation = __OPERATION_FORMS__.find((f) => f.id === initial);
+  if (!operation) return true;
+  return hasPerm(currentUser, operation.permission) && (!operation.cost || hasPerm(currentUser, 'view_cost_margin'));
+}
+
 export default function AccountingPrintCenter(props) {
-  const [open,setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = props.open !== undefined ? props.open : internalOpen;
+  const setOpen = (v) => {
+    if (props.onOpenChange) props.onOpenChange(v);
+    else setInternalOpen(v);
+  };
   const operation = __OPERATION_FORMS__.find(f=>f.id===props.initial);
-  if (operation && (!hasPerm(props.currentUser,operation.permission) || (operation.cost && !hasPerm(props.currentUser,'view_cost_margin')))) return null;
+  if (!canUseAccountingPrint(props.initial, props.currentUser)) return null;
+  if (props.headless) {
+    return open ? createPortal(<Dialog {...props} close={() => setOpen(false)} />, document.body) : null;
+  }
   return <>
     <button type="button" className={props.className || "btn-secondary print:hidden"} onClick={() => setOpen(true)}>
       <Printer className="w-4 h-4 text-teal-700" /> {props.label || (operation ? "แบบพิมพ์เพิ่มเติม" : "พิมพ์รายงานบัญชีและภาษี")}

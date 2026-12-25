@@ -1,4 +1,4 @@
-import AccountingPrintCenter from '../components/AccountingPrintCenter';
+import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -466,47 +466,72 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AccountingPrintCenter currentUser={currentUser} initial={['PR','PO','WO'].includes(tab)?'RFQ':'PAY-REQ'} />
-          {canWrite && (
-            <>
-            {tab === 'PR' ? (
-              <button type="button" onClick={() => setFormModal({ defaultDocType: 'PR' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                <Plus className="w-3.5 h-3.5" /> สร้างใบขอซื้อ / ขอจ้าง (PR)
-              </button>
-            ) : tab === 'PO' || tab === 'WO' ? (
-              <>
-                {onNavigate && (
-                  <button type="button" onClick={() => onNavigate('sale_gr')} className="btn-secondary">
-                    <PackageCheck className="w-3.5 h-3.5 text-emerald-600" /> ไปหน้าตรวจรับเข้าคลัง (GR)
-                  </button>
-                )}
-                {tab === 'WO' ? (
-                  <button type="button" onClick={() => setFormModal({ defaultDocType: 'WO' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="w-3.5 h-3.5" /> สร้างใบสั่งจ้างเหมา (WO)
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => setFormModal({ defaultDocType: 'PO' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                    <Plus className="w-3.5 h-3.5" /> สร้างใบสั่งซื้อ (PO)
-                  </button>
-                )}
-              </>
-            ) : tab === 'PV' ? (
-              <button type="button" onClick={openMultiBillPvModal} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                <Plus className="w-3.5 h-3.5" /> ออกใบสำคัญจ่าย (PV — จ่ายหลายบิล)
-              </button>
-            ) : (
-              <>
-                <button type="button" onClick={() => setFormModal({ defaultDocType: 'EXP_CN' })} className="btn-secondary">
-                  <Plus className="w-3.5 h-3.5 text-rose-600" /> ใบลดหนี้ฝั่งซื้อ (EXP_CN)
-                </button>
-                <button type="button" onClick={() => setFormModal({ defaultDocType: 'EXP' })} className="btn-primary bg-emerald-600 hover:bg-emerald-700">
-                  <Plus className="w-3.5 h-3.5" /> บันทึกค่าใช้จ่าย / บิลซื้อ (EXP)
-                </button>
-              </>
-            )}
-          </>
-        )}
-      </div>
+          <HeaderActionsDropdown
+            label="จัดการ / พิมพ์"
+            printCenter={{
+              currentUser,
+              initial: ['PR', 'PO', 'WO'].includes(tab) ? 'RFQ' : 'PAY-REQ'
+            }}
+            items={[
+              {
+                id: 'go_gr',
+                label: 'ไปหน้าตรวจรับเข้าคลัง (GR)',
+                icon: PackageCheck,
+                iconClassName: 'text-emerald-600',
+                hidden: !(canWrite && (tab === 'PO' || tab === 'WO') && onNavigate),
+                onClick: () => onNavigate?.('sale_gr')
+              },
+              {
+                id: 'create_pr',
+                label: 'สร้างใบขอซื้อ / ขอจ้าง (PR)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(canWrite && tab === 'PR'),
+                onClick: () => setFormModal({ defaultDocType: 'PR' })
+              },
+              {
+                id: 'create_wo',
+                label: 'สร้างใบสั่งจ้างเหมา (WO)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(canWrite && tab === 'WO'),
+                onClick: () => setFormModal({ defaultDocType: 'WO' })
+              },
+              {
+                id: 'create_po',
+                label: 'สร้างใบสั่งซื้อ (PO)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(canWrite && tab === 'PO'),
+                onClick: () => setFormModal({ defaultDocType: 'PO' })
+              },
+              {
+                id: 'create_pv',
+                label: 'ออกใบสำคัญจ่าย (PV — จ่ายหลายบิล)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(canWrite && tab === 'PV'),
+                onClick: openMultiBillPvModal
+              },
+              {
+                id: 'create_exp_cn',
+                label: 'ใบลดหนี้ฝั่งซื้อ (EXP_CN)',
+                icon: Plus,
+                iconClassName: 'text-rose-600',
+                hidden: !(canWrite && !['PR', 'PO', 'WO', 'PV'].includes(tab)),
+                onClick: () => setFormModal({ defaultDocType: 'EXP_CN' })
+              },
+              {
+                id: 'create_exp',
+                label: 'บันทึกค่าใช้จ่าย / บิลซื้อ (EXP)',
+                icon: Plus,
+                variant: 'primary',
+                hidden: !(canWrite && !['PR', 'PO', 'WO', 'PV'].includes(tab)),
+                onClick: () => setFormModal({ defaultDocType: 'EXP' })
+              }
+            ]}
+          />
+        </div>
       </div>
 
       {/* Purchase Workflow Stepper */}
