@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-25 12:24 เวลาไทย · ระบบค่าคอมมิชชั่น & Incentive (`20261225-r51`)
+- [x] เพิ่มตารางใน [db.js](file:///D:/ppit-system/server/db.js) และ [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)
+- [x] สร้าง API คำนวณและออก PV ใน [commissionRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/commissionRoutes.js)
+- [x] สร้างหน้า UI ใน [CommissionPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/CommissionPage.jsx) และเชื่อมเมนูใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx)
+- [x] Build แพ็กเกจ `20261225-r51` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r51` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
 ## 2026-12-25 12:15 เวลาไทย · จัดระเบียบหน้าตั้งค่าข้อมูลบริษัท PPIT Sale (`20261225-r50`)
 - [x] ปรับหัวข้อ ซ่อนช่อง PPIT Doc และจัดเลย์เอาต์ 3 การ์ดใน [UsersSettingsPage.jsx](file:///D:/ppit-system/client/src/pages/UsersSettingsPage.jsx)
 - [x] Build แพ็กเกจ `20261225-r50` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)

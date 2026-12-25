@@ -22,6 +22,7 @@ export const SALE_PAGE_IDS = [
   'sale_dashboard',
   'sale_ar_ap_report',
   'sale_project_costing',
+  'sale_commissions',
   'sale_retention_schedule',
   'sale_quotations',
   'sale_quick_pos',
@@ -99,6 +100,7 @@ export const SALE_MENU_CATALOG = [
       { id: 'sale_dashboard', label: 'ภาพรวมธุรกิจ (Dashboard)' },
       { id: 'sale_ar_ap_report', label: 'รายงานลูกหนี้ & เจ้าหนี้ (Aging)' },
       { id: 'sale_project_costing', label: 'กำไรขาดทุนรายสัญญา' },
+      { id: 'sale_commissions', label: 'ค่าคอมมิชชั่น & Incentive' },
       { id: 'sale_retention_schedule', label: 'แผน MILESTONE & RETENTION' },
       { id: 'approvals', label: 'อนุมัติเอกสาร (Approvals)' }
     ]

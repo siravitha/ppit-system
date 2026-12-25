@@ -1484,6 +1484,64 @@ function initDatabase() {
       updated_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
 
+    CREATE TABLE IF NOT EXISTS commission_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      calc_base TEXT NOT NULL CHECK(calc_base IN ('gross_profit', 'net_sales')) DEFAULT 'gross_profit',
+      rate_type TEXT NOT NULL CHECK(rate_type IN ('flat', 'tiered')) DEFAULT 'flat',
+      flat_rate REAL NOT NULL DEFAULT 5,
+      tiers_json TEXT NOT NULL DEFAULT '[{"min_pct":0,"max_pct":80,"rate":3},{"min_pct":80,"max_pct":100,"rate":5},{"min_pct":100,"max_pct":9999,"rate":8}]',
+      min_margin_pct REAL NOT NULL DEFAULT 10,
+      require_collection INTEGER NOT NULL DEFAULT 1,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS commission_targets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_key TEXT NOT NULL,
+      employee_id INTEGER NOT NULL,
+      employee_name TEXT NOT NULL DEFAULT '',
+      rule_id INTEGER NULL,
+      target_amount REAL NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(period_key, employee_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS commission_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_key TEXT NOT NULL,
+      employee_id INTEGER NULL,
+      employee_name TEXT NOT NULL,
+      doc_id INTEGER NOT NULL,
+      doc_number TEXT NOT NULL,
+      doc_date TEXT NOT NULL,
+      customer_name TEXT DEFAULT '',
+      rule_id INTEGER NULL,
+      rule_name TEXT DEFAULT '',
+      calc_base TEXT NOT NULL DEFAULT 'gross_profit',
+      net_sales REAL NOT NULL DEFAULT 0,
+      total_cost REAL NOT NULL DEFAULT 0,
+      gross_profit REAL NOT NULL DEFAULT 0,
+      margin_percent REAL NOT NULL DEFAULT 0,
+      collected_ratio REAL NOT NULL DEFAULT 0,
+      applied_rate REAL NOT NULL DEFAULT 0,
+      commission_amount REAL NOT NULL DEFAULT 0,
+      payable_amount REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL CHECK(status IN ('pending', 'eligible', 'approved', 'paid', 'ineligible')) DEFAULT 'pending',
+      ineligible_reason TEXT DEFAULT '',
+      pv_id INTEGER NULL,
+      pv_number TEXT DEFAULT '',
+      approved_by INTEGER NULL,
+      approved_at TEXT DEFAULT '',
+      paid_at TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now', 'localtime')),
+      UNIQUE(period_key, doc_id, employee_name)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_prod_vendors_pid ON product_vendors(product_id);
     CREATE INDEX IF NOT EXISTS idx_prod_bundle_pid ON product_bundle_items(bundle_product_id);
     CREATE INDEX IF NOT EXISTS idx_prod_stock_pid ON product_stock_movements(product_id);

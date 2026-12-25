@@ -35,6 +35,7 @@ const { registerFlowAccountImportRoutes } = require('../ppit-sale/server/routes/
 const { registerSalePartnerRoutes } = require('../ppit-sale/server/routes/salePartnerRoutes');
 const { registerPeriodicReportRoutes } = require('../ppit-sale/server/routes/periodicReportRoutes');
 const { registerErpExtendedRoutes } = require('../ppit-sale/server/routes/erpExtendedRoutes');
+const { registerCommissionRoutes } = require('../ppit-sale/server/routes/commissionRoutes');
 const { registerEgpRoutes } = require('../ppit-egp/server/routes/egpRoutes');
 
 const WEAK_PASSWORDS = new Set(['admin1234', 'staff1234', '12345678', '123456789', 'password', '11111111', 'qwertyui']);
@@ -411,5 +412,6 @@ module.exports = function registerHardening(app) {
   registerSalePartnerRoutes(app);
   registerPeriodicReportRoutes(app);
   registerErpExtendedRoutes(app);
+  registerCommissionRoutes(app);
   registerEgpRoutes(app);
 };

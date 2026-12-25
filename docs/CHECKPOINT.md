@@ -1,5 +1,18 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 12:24 เวลาไทย · สร้างระบบคำนวณและจ่ายค่าคอมมิชชั่น & Incentive (`20261225-r51`)
+- **งานที่ทำ:**
+  1. เพิ่มตาราง `commission_rules`, `commission_targets`, `commission_records` ใน [db.js](file:///D:/ppit-system/server/db.js) และลงทะเบียนใน `saleTables` ของ [workspaceDatabases.js](file:///D:/ppit-system/server/workspaceDatabases.js)
+  2. สร้าง API routes ใน [commissionRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/commissionRoutes.js) (mount ใน [hardening.js](file:///D:/ppit-system/server/hardening.js)):
+     - จัดการกติกา (`gross_profit` / `net_sales`, `flat` / `tiered`, `min_margin_pct`, `require_collection`)
+     - ตั้งเป้าหมายยอดขายรายบุคคลรายเดือน
+     - คำนวณยอดคอมมิชชั่นอัตโนมัติ (ปลดล็อกสิทธิ์จ่ายเมื่อรับชำระเงิน `RC` แล้ว), อนุมัติ และออกใบสำคัญจ่าย (`PV`) พร้อมหัก ณ ที่จ่ายและลงบัญชีคู่
+  3. สร้างหน้า UI [CommissionPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/CommissionPage.jsx) และเชื่อมเมนู `ค่าคอมมิชชั่น & Incentive` (`sale_commissions`) ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [centralData.js](file:///D:/ppit-system/client/src/utils/centralData.js)
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.70s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r51\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10194.13ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r51` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
 ## 2026-12-25 12:15 เวลาไทย · จัดระเบียบหน้าตั้งค่าข้อมูลบริษัท PPIT Sale ใหม่ (`20261225-r50`)
 - **ปัญหา:** หน้าตั้งค่า **ข้อมูลบริษัทที่ใช้งานระบบ** ใน PPIT Sale ([UsersSettingsPage.jsx](file:///D:/ppit-system/client/src/pages/UsersSettingsPage.jsx)) ยังแสดงหัวข้อ `ผู้ใช้งานและการตั้งค่าระบบ [ตั้งค่าระบบกลาง]` และมีช่องเฉพาะของ PPIT Doc ปนอยู่ (`คำนำหน้าหลัก`, `ตัวคั่นเลขรัน`, `แจ้งเตือน (วัน)`, `โดเมน Passkey`, `นโยบาย MFA ลงนาม`, `รูปแบบเลขที่หนังสือออก`) รวมถึงยังไม่ได้แบ่งกรอบการ์ดชัดเจน
 - **การแก้ไข:**

@@ -76,6 +76,7 @@ import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
 
 const DocumentCenterPage = lazy(() => import('../../ppit-sale/client/pages/DocumentCenterPage'));
+const CommissionPage = lazy(() => import('../../ppit-sale/client/pages/CommissionPage'));
 const ErpExtendedPage = lazy(() => import('../../ppit-sale/client/pages/ErpExtendedPage'));
 const DashboardPage = lazy(() => import('../../ppit-doc/client/pages/DashboardPage'));
 const ReportsPage = lazy(() => import('../../ppit-doc/client/pages/ReportsPage'));
@@ -133,6 +134,7 @@ const PAGE_META = {
   sale_dashboard: { title: 'ภาพรวมธุรกิจ (Dashboard)', subtitle: 'สรุปยอดขาย ลูกหนี้-เจ้าหนี้ และสถานะโครงการ PPIT Sale' },
   sale_ar_ap_report: { title: 'รายงานลูกหนี้ & เจ้าหนี้ (AR/AP Aging & Retention)', subtitle: 'วิเคราะห์อายุลูกหนี้-เจ้าหนี้ และยอดเงินประกันผลงานคงค้าง' },
   sale_project_costing: { title: 'กำไรขาดทุนรายสัญญา (Project Costing)', subtitle: 'เปรียบเทียบงบ BOQ + VO กับต้นทุนจริงและยอดผูกพัน PO/WO' },
+  sale_commissions: { title: 'ค่าคอมมิชชั่น & Incentive', subtitle: 'คำนวณค่าคอมมิชชั่นจากกำไรขั้นต้น/ยอดขาย ปลดล็อกเมื่อรับเงิน (RC) และออก PV' },
   sale_retention_schedule: { title: 'แผน MILESTONE & RETENTION', subtitle: 'แผนกำหนดส่งมอบรายงวด ยอดเงินประกันผลงานหักสะสม ปล่อยคืน และคงค้าง' },
   sale_quotations: { title: 'ใบเสนอราคา & BOQ (QT)', subtitle: 'สร้างใบเสนอราคา คำนวณกำไรขั้นต้น อนุมัติ และแปลงเป็น SO หรือขายสด TX/RC' },
   sale_quick_pos: { title: 'ขายสดหน้าร้าน (Quick POS)', subtitle: 'ยิงบาร์โค้ดขายสดหน้าร้าน ตัดสต็อกตามสาขา/คลัง และลงบัญชีอัตโนมัติ' },
@@ -204,6 +206,7 @@ const PAGE_PERMISSION_MAP = {
   sale_dashboard: 'page_sale',
   sale_ar_ap_report: 'page_sale_reports',
   sale_project_costing: 'page_sale_reports',
+  sale_commissions: 'page_sale_reports',
   sale_retention_schedule: 'page_sale_reports',
   sale_quotations: 'page_sale',
   sale_quick_pos: 'page_sale_billing',
@@ -994,6 +997,7 @@ export default function App() {
         { id: 'sale_dashboard', label: 'ภาพรวมธุรกิจ (Dashboard)', icon: TrendingUp },
         { id: 'sale_ar_ap_report', label: 'รายงานลูกหนี้ & เจ้าหนี้ (Aging)', icon: BarChart3 },
         { id: 'sale_project_costing', label: 'กำไรขาดทุนรายสัญญา', icon: FileSignature },
+        { id: 'sale_commissions', label: 'ค่าคอมมิชชั่น & Incentive', icon: Coins },
         { id: 'sale_retention_schedule', label: 'แผน MILESTONE & RETENTION', icon: CalendarClock },
         { id: 'approvals', label: 'อนุมัติเอกสาร (Approvals)', icon: ShieldCheck, badge: pendingApprovalCount }
       ]
@@ -2272,6 +2276,9 @@ export default function App() {
             )}
             {page === 'sale_print_center' && hasPerm(user,'page_sale') && (
               <DocumentCenterPage currentUser={user} notify={notify} onNavigate={setPage} permissions={PAGE_PERMISSION_MAP} />
+            )}
+            {page === 'sale_commissions' && hasPerm(user, 'page_sale_reports') && (
+              <CommissionPage currentUser={user} notify={notify} />
             )}
             {page === 'sale_stock_take' && hasPerm(user, 'page_purchasing') && (
               <ErpExtendedPage section="stock_take" currentUser={user} notify={notify} />

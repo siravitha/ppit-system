@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-25 (20261225-r51) · ระบบค่าคอมมิชชั่น & Incentive พนักงานขาย
+- เพิ่มตาราง `commission_rules`, `commission_targets`, `commission_records` (`server/db.js`, `server/workspaceDatabases.js`)
+- เพิ่ม API คำนวณค่าคอมมิชชั่น (รองรับทั้งกำไรขั้นต้นและยอดขาย, อัตราคงที่/ขั้นบันได, Margin Floor, ปลดล็อกเมื่อรับเงิน `RC`, ออก `PV` + ลงบัญชี) ใน `ppit-sale/server/routes/commissionRoutes.js`
+- เพิ่มหน้า `ppit-sale/client/pages/CommissionPage.jsx` และเชื่อมเมนู `sale_commissions` ใน `client/src/App.jsx` และ `client/src/utils/centralData.js`
+- ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`
+
 ## 2026-12-25 (20261225-r50) · จัดระเบียบหน้าตั้งค่าข้อมูลบริษัท PPIT Sale ใหม่
 - ปรับหัวข้อหน้าตั้งค่า PPIT Sale และนำช่องเฉพาะของ PPIT Doc ออกเมื่ออยู่ในโหมด `isSaleSettings` (`client/src/pages/UsersSettingsPage.jsx`)
 - จัดเลย์เอาต์ข้อมูลบริษัทเป็น 3 การ์ดแยกสัดส่วน (`ข้อมูลทั่วไป โลโก้ & ผู้เสียภาษี`, `ที่อยู่สำนักงาน`, `บัญชีธนาคารของบริษัท`)
