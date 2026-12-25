@@ -1235,7 +1235,7 @@ export default function App() {
     <div className="app-shell-hd">
       {/* Desktop Executive Sidebar */}
       <aside
-        className={`hidden md:flex md:flex-col shrink-0 bg-gradient-to-b from-[#0b132b] via-[#111c3a] to-[#0f172a] text-slate-100 border-r border-slate-800/80 transition-all duration-200 sticky top-0 h-dvh ${
+        className={`hidden md:flex md:flex-col shrink-0 bg-gradient-to-b from-[#0b132b] via-[#111c3a] to-[#0f172a] text-slate-100 border-r border-slate-800/80 transition-all duration-200 sticky top-0 z-40 h-dvh ${
           sidebarCollapsed ? 'w-20' : 'w-68'
         } print:hidden!`}
       >
