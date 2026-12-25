@@ -1,5 +1,13 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-25 12:48 เวลาไทย · ปรับจำนวนแถวต่อหน้าในตาราง GL ให้เต็มพื้นที่ถึงด้านล่าง (`20261225-r54`)
+- **ปัญหา:** หน้า `แยกประเภท (GL)` ใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx#L205-L210) ใช้ `rowHeight: 46` และ `maxRows: 24` ทำให้แสดงเพียง `14/หน้า` ทั้งที่พื้นที่ด้านล่างยังว่างอีกมาก
+- **การแก้ไข:** ปรับ `useAutoFitPageSize` ใน `AccountingPage.jsx` เป็น `rowHeight: tab === 'journals' ? 110 : tab === 'gl' ? 33 : 40`, `headerHeight: tab === 'coa' ? 86 : 36`, `maxRows: tab === 'journals' ? 12 : 45`
+- **ผลทดสอบจริง:**
+  - `npm run build` (`vite build`) ฝั่ง Windows ผ่าน (`4.58s`)
+  - อัปโหลด `C:\PPIT-Deploy-20261225-r54\ppit-release.tar.gz` และรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่านครบ `36/36` (`pass 36`, `fail 0`, `duration_ms 10410.25ms`)
+- **ขั้นตอนต่อไป:** รันคำสั่ง `sudo` cutover บน VM `10.188.120.149` เพื่อสลับไปใช้รุ่น `20261225-r54` และรีสตาร์ต `ppit-workspaces ppit-hub`
+
 ## 2026-12-25 12:41 เวลาไทย · แก้ `z-index` ของ Sidebar ย่อไม่ให้หัวตารางทับ (`20261225-r53`)
 - **ปัญหา:** เมื่อย่อแถบเมนูด้านซ้าย (`sidebarCollapsed`) แล้วกางเมนูย่อยลอยออกมา (`flyout`) หัวตารางแบบ `sticky` ในพื้นที่เนื้อหาหลักลอยขึ้นมาทับเมนูย่อย เพราะ `<aside>` มี `sticky top-0` โดยไม่ได้กำหนด `z-index`
 - **การแก้ไข:** เพิ่ม `z-40` ให้ `<aside>` ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx#L1237)

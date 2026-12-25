@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-25 12:48 เวลาไทย · ปรับแถวตาราง GL ให้เต็มหน้าจอก่อนตัดหน้า (`20261225-r54`)
+- [x] ปรับ `useAutoFitPageSize` ใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx#L205-L210)
+- [x] Build แพ็กเกจ `20261225-r54` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] รันคำสั่ง `sudo` cutover รุ่น `20261225-r54` และรีสตาร์ต `ppit-workspaces ppit-hub` บน VM
+
 ## 2026-12-25 12:41 เวลาไทย · แก้ `z-index` ของ Sidebar ย่อ (`20261225-r53`)
 - [x] เพิ่ม `z-40` ให้ `<aside>` ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx#L1237)
 - [x] Build แพ็กเกจ `20261225-r53` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)

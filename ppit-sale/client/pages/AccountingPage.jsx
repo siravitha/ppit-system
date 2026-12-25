@@ -203,10 +203,10 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   const tableRef = useRef(null);
   const coaImportInputRef = useRef(null);
   const pageSize = useAutoFitPageSize(tableRef, {
-    rowHeight: tab === 'journals' ? 110 : 46,
-    headerHeight: tab === 'coa' ? 86 : 38,
+    rowHeight: tab === 'journals' ? 110 : tab === 'gl' ? 33 : 40,
+    headerHeight: tab === 'coa' ? 86 : 36,
     minRows: tab === 'journals' ? 3 : 5,
-    maxRows: tab === 'journals' ? 10 : 24,
+    maxRows: tab === 'journals' ? 12 : 45,
     watch: `${tab}-${coaViewMode}`
   });
 
