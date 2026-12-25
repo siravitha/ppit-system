@@ -1077,15 +1077,31 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
       <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">{isAccountSettings ? 'บัญชีผู้ใช้และสิทธิ์เข้าถึง' : 'ผู้ใช้งานและการตั้งค่าระบบ'}</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
+              {isAccountSettings
+                ? 'บัญชีผู้ใช้และสิทธิ์เข้าถึง'
+                : isSaleSettings
+                ? 'ตั้งค่าระบบ PPIT Sale'
+                : 'ผู้ใช้งานและการตั้งค่าระบบ'}
+            </h1>
             {isAdmin && (
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
-                ตั้งค่าระบบกลาง
+              <span
+                className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
+                  isSaleSettings
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-violet-50 text-violet-700 border-violet-200'
+                }`}
+              >
+                {isSaleSettings ? 'PPIT Sale' : 'ตั้งค่าระบบกลาง'}
               </span>
             )}
           </div>
           <p className="text-xs text-slate-500 hidden sm:block truncate">
-            {isAccountSettings ? 'จัดการบัญชีผู้บริหาร พนักงาน และสิทธิ์ของทั้งสามระบบ' : 'จัดการข้อมูลห้างฯ หมวดหมู่หนังสือ บัญชีผู้ใช้ สำรองฐานข้อมูล และประวัติการใช้งาน'}
+            {isAccountSettings
+              ? 'จัดการบัญชีผู้บริหาร พนักงาน และสิทธิ์ของทั้งสามระบบ'
+              : isSaleSettings
+              ? 'ข้อมูลบริษัทที่ใช้งานระบบ บัญชีธนาคาร เงื่อนไขขาย เลขรันเอกสาร และระบบ AI'
+              : 'จัดการข้อมูลห้างฯ หมวดหมู่หนังสือ บัญชีผู้ใช้ สำรองฐานข้อมูล และประวัติการใช้งาน'}
           </p>
         </div>
 
@@ -1183,12 +1199,16 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
             )}
           </div>
 
-          {/* Sub-Tab 1: Company Info & Address (Compact 2-Column Layout) */}
+          {/* Sub-Tab 1: Company Info & Address (Clean 3-Card Layout) */}
           {orgSubTab === 'company' && (
-            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col justify-between gap-3">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                {/* Left Column (5/12): Identity, Contact, Tax & Policy */}
-                <div className="lg:col-span-5 space-y-2.5">
+            <form onSubmit={handleSaveSettings} className="flex-1 min-h-0 overflow-y-auto p-4 bg-slate-50/40 flex flex-col justify-between gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* Left Card (5/12): Identity, Contact & Tax */}
+                <div className="lg:col-span-5 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
+                    <Settings className="w-3.5 h-3.5 text-indigo-600" />
+                    ข้อมูลทั่วไป โลโก้ & ผู้เสียภาษี
+                  </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2">
                       <div className="w-11 h-11 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0 p-1">
@@ -1351,74 +1371,78 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">คำนำหน้าหลัก</label>
-                      <input
-                        type="text"
-                        disabled={!isAdmin}
-                        value={settings.outgoing_prefix}
-                        onChange={(e) => setSettings({ ...settings, outgoing_prefix: e.target.value })}
-                        placeholder="PPIT"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">ตัวคั่นเลขรัน</label>
-                      <select
-                        disabled={!isAdmin}
-                        value={settings.outgoing_code_separator || ''}
-                        onChange={(e) => setSettings({ ...settings, outgoing_code_separator: e.target.value })}
-                        className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-50"
-                      >
-                        <option value="">ติดกัน</option>
-                        <option value="-">มีขีดคั่น (-)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">แจ้งเตือน (วัน)</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        disabled={!isAdmin}
-                        value={settings.alert_days_before}
-                        onChange={(e) => setSettings({ ...settings, alert_days_before: e.target.value })}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
-                      />
-                    </div>
-                  </div>
+                  {!isSaleSettings && (
+                    <>
+                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-0.5">คำนำหน้าหลัก</label>
+                          <input
+                            type="text"
+                            disabled={!isAdmin}
+                            value={settings.outgoing_prefix}
+                            onChange={(e) => setSettings({ ...settings, outgoing_prefix: e.target.value })}
+                            placeholder="PPIT"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-0.5">ตัวคั่นเลขรัน</label>
+                          <select
+                            disabled={!isAdmin}
+                            value={settings.outgoing_code_separator || ''}
+                            onChange={(e) => setSettings({ ...settings, outgoing_code_separator: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-50"
+                          >
+                            <option value="">ติดกัน</option>
+                            <option value="-">มีขีดคั่น (-)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-0.5">แจ้งเตือน (วัน)</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            disabled={!isAdmin}
+                            value={settings.alert_days_before}
+                            onChange={(e) => setSettings({ ...settings, alert_days_before: e.target.value })}
+                            className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
+                          />
+                        </div>
+                      </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">โดเมน Passkey (RP ID)</label>
-                      <input
-                        type="text"
-                        disabled={!isAdmin}
-                        value={settings.webauthn_rp_id || ''}
-                        onChange={(e) => setSettings({ ...settings, webauthn_rp_id: e.target.value.trim() })}
-                        placeholder="อัตโนมัติ (HTTPS)"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">นโยบาย MFA ลงนาม</label>
-                      <select
-                        disabled={!isAdmin}
-                        value={settings.approval_require_mfa || 'optional'}
-                        onChange={(e) => setSettings({ ...settings, approval_require_mfa: e.target.value })}
-                        className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-50"
-                      >
-                        <option value="optional">ยืดหยุ่น (PIN / บัตร / Passkey)</option>
-                        <option value="card_or_passkey">เข้มงวด (บังคับบัตร / Passkey)</option>
-                      </select>
-                    </div>
-                  </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-0.5">โดเมน Passkey (RP ID)</label>
+                          <input
+                            type="text"
+                            disabled={!isAdmin}
+                            value={settings.webauthn_rp_id || ''}
+                            onChange={(e) => setSettings({ ...settings, webauthn_rp_id: e.target.value.trim() })}
+                            placeholder="อัตโนมัติ (HTTPS)"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 disabled:bg-slate-50"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-700 mb-0.5">นโยบาย MFA ลงนาม</label>
+                          <select
+                            disabled={!isAdmin}
+                            value={settings.approval_require_mfa || 'optional'}
+                            onChange={(e) => setSettings({ ...settings, approval_require_mfa: e.target.value })}
+                            className="w-full px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white disabled:bg-slate-50"
+                          >
+                            <option value="optional">ยืดหยุ่น (PIN / บัตร / Passkey)</option>
+                            <option value="card_or_passkey">เข้มงวด (บังคับบัตร / Passkey)</option>
+                          </select>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                {/* Right Column (7/12): Thai Address Split Fields */}
-                <div className="lg:col-span-7 space-y-2">
-                  <div className="text-xs font-semibold text-slate-700">
+                {/* Right Card (7/12): Thai Address Split Fields */}
+                <div className="lg:col-span-7 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-2.5">
+                  <div className="text-xs font-bold text-slate-800 pb-2 border-b border-slate-100">
                     ที่อยู่สำนักงาน (แบ่งส่วนตามมาตรฐาน • ขึ้นบรรทัดใหม่อัตโนมัติตามแบบหัวหนังสือ)
                   </div>
                   <ThaiAddressFields
@@ -1459,8 +1483,8 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
                 </div>
               </div>
 
-              {/* Multi-Bank Account Section inside Company Info */}
-              <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+              {/* Multi-Bank Account Card */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                     <Landmark className="w-4 h-4 text-emerald-600" />
@@ -1636,7 +1660,13 @@ export default function UsersSettingsPage({ currentUser, notify, onUserUpdated, 
               {isAdmin && (
                 <div className="sticky bottom-0 z-10 -mx-4 -mb-4 px-4 py-2.5 bg-white/95 backdrop-blur-xs border-t border-slate-200 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">
-                    รูปแบบเลขที่หนังสือออก: <strong className="text-slate-600">{previewFormat}</strong>
+                    {isSaleSettings ? (
+                      'ใช้สำหรับออกเอกสารขาย, ใบกำกับภาษี และ QR พร้อมเพย์ใน PPIT Sale'
+                    ) : (
+                      <>
+                        รูปแบบเลขที่หนังสือออก: <strong className="text-slate-600">{previewFormat}</strong>
+                      </>
+                    )}
                   </span>
                   <button type="submit" className="btn-primary py-1.5! min-h-8!">
                     บันทึกการตั้งค่าองค์กร

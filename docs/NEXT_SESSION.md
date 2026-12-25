@@ -1,5 +1,10 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-25 12:15 เวลาไทย · Cutover รุ่น 20261225-r50
+1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r50` ที่ทดสอบผ่านแล้ว (`36/36`):
+   `sudo mkdir -p /opt/ppit/releases/20261225-r50 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r50/ && sudo ln -sfn /opt/ppit/releases/20261225-r50 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
+2. ตรวจสอบหน้า **ตั้งค่าระบบ PPIT Sale → ข้อมูลบริษัทที่ใช้งานระบบ** ว่าสะอาดตา แยก 3 การ์ดชัดเจน และไม่มีช่องของ PPIT Doc ปนอยู่
+
 ## 2026-12-25 11:25 เวลาไทย · Cutover รุ่น 20261225-r49
 1. รันคำสั่ง cutover บน VM `10.188.120.149` เพื่อเปิดใช้งานรุ่น `20261225-r49` ที่ทดสอบผ่านแล้ว (`36/36`):
    `sudo mkdir -p /opt/ppit/releases/20261225-r49 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261225-r49/ && sudo ln -sfn /opt/ppit/releases/20261225-r49 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub`
