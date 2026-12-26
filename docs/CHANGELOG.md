@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-26 (20261226-r59) · ปรับปรุงแบบพิมพ์เอกสาร Sale และตัวจัดรูปสเปคครบชุด (`SaleDocPrintModal`, `ProductsPage`)
+
+- ปรับ `ppit-sale/client/components/SaleDocPrintModal.jsx`: ย้ายตราประทับไปช่องผู้อนุมัติ, แสดงชื่อผู้จัดทำช่องกลาง, ซ่อนบัญชี/QR ใน QT, ซ่อนคอลัมน์ส่วนลดเมื่อไม่มีส่วนลด, ปรับโควตาตัดหน้า A4 ให้เต็มพื้นที่, ใช้ `@page { margin: 0; }` ตัด `about:blank`, แก้ `•` ห้อยท้ายหัวบริษัท, และจัดรูป Tax ID/อ้างอิงให้สะอาดขึ้น
+- ปรับ `handleCleanFormatSpec` ใน `ppit-sale/client/pages/ProductsPage.jsx` ไม่ให้ตัดตัวเลขสเปค (`1 x 16GB`, `512 GB`, `14 inch`)
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
 ## 2026-12-26 (20261226-r58) · รองรับ migration ถอด FK `employees` บน `sale_documents` ในโหมด `ppit-workspaces`
 
 - เพิ่ม `ensureSaleDocumentsEmployeeFkDropped(schema)` ใน `server/db.js` รองรับทั้ง `employees` และ `_ppit_ref_employees` บน `sale` schema (`ppit-sale.db`) เมื่อเปิดโหมด `WORKSPACE_DB_DIR`

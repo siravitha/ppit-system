@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-26 13:24 เวลาไทย · ปรับปรุงแบบพิมพ์เอกสาร Sale และตัวจัดรูปสเปคครบชุด (`20261226-r59`)
+
+- [x] ย้ายตราประทับไปช่องผู้อนุมัติ, แสดงชื่อผู้จัดทำช่องกลาง, ซ่อนบัญชี/QR ใน `QT`, และซ่อน `ส่วนลด` เมื่อเป็น 0 ใน `SaleDocPrintModal.jsx`
+- [x] ปรับโควตาตัดหน้า A4 (`172 mm`), ตัด `about:blank`, แก้ `•` ห้อยท้าย, และจัดรูป Tax ID/อ้างอิงใน `SaleDocPrintModal.jsx`
+- [x] แก้ `handleCleanFormatSpec` ใน `ProductsPage.jsx` ไม่ให้ตัดตัวเลขสเปค
+- [x] บิลด์และทดสอบบน VM `10.188.120.149` (`install-release.cjs --test` ผ่าน `36/36`)
+- [ ] รอผู้ใช้รันคำสั่ง `sudo` cutover รุ่น `20261226-r59` บน VM `10.188.120.149`
+
 ## 2026-12-26 13:06 เวลาไทย · แก้ไข migration `sale_documents` สำหรับโหมดแยกฐานข้อมูล `ppit-workspaces` (`20261226-r58`)
 
 - [x] เพิ่ม `ensureSaleDocumentsEmployeeFkDropped('sale')` รองรับ `_ppit_ref_employees` ใน `server/db.js`

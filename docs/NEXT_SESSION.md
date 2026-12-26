@@ -1,5 +1,13 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-26 13:24 เวลาไทย · Cutover รุ่น 20261226-r59
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261226-r59 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261226-r59/ && sudo ln -sfn /opt/ppit/releases/20261226-r59 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบสั่งพิมพ์ `PPIT-IV-690003` และ `PPIT-QT-690007` เทียบกับ PDF เดิมหลัง cutover
+
 ## 2026-12-26 13:06 เวลาไทย · Cutover รุ่น 20261226-r58
 
 1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
