@@ -13,8 +13,9 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   const [detail, setDetail] = useState(doc);
   const [settings, setSettings] = useState({});
   const [copyMode, setCopyMode] = useState('original'); // 'original' | 'copy' | 'both'
-  const [showBank, setShowBank] = useState(true);
-  const [showQr, setShowPromptPayQr] = useState(true);
+  const isQuoteOrCn = ['QT', 'CN'].includes(doc?.doc_type);
+  const [showBank, setShowBank] = useState(!isQuoteOrCn);
+  const [showQr, setShowPromptPayQr] = useState(!isQuoteOrCn);
   const [showStamp, setShowStamp] = useState(true);
   const [showApproval, setShowSignature] = useState(true);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -39,7 +40,9 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           const def = list.find((t) => Number(t.is_default) === 1 && t.doc_type === doc.doc_type) || list.find((t) => t.doc_type === doc.doc_type) || list[0];
           if (def) {
             setSelectedTplId(String(def.id));
-            setShowPromptPayQr(Number(def.show_qr_promptpay) !== 0);
+            const allowPay = !['QT', 'CN'].includes(doc.doc_type);
+            setShowBank(allowPay);
+            setShowPromptPayQr(allowPay && Number(def.show_qr_promptpay) !== 0);
             setShowSignature(Number(def.show_signature) !== 0);
           }
         })
@@ -209,18 +212,19 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         : 0);
     const lastPageBottomMm = Math.max(leftBottomMm, rightBottomMm) + extraBottomMm + 4;
 
+    const hasAnyDiscount = items.some((it) => Number(it.discount_amount || 0) > 0);
     const MAX_INTERMEDIATE_MM = Math.max(
       60,
-      (landscape ? (paper === 'A5' ? 60 : 96) : (paper === 'A5' ? 92 : 152)) - subjectAndFooterMm
+      (landscape ? (paper === 'A5' ? 68 : 108) : (paper === 'A5' ? 102 : 172)) - subjectAndFooterMm
     );
     const MAX_LAST_PAGE_MM = Math.max(
       40,
-      (landscape ? (paper === 'A5' ? 46 : 86) : (paper === 'A5' ? 76 : 156)) -
+      (landscape ? (paper === 'A5' ? 54 : 96) : (paper === 'A5' ? 86 : 172)) -
         subjectAndFooterMm -
         lastPageBottomMm
     );
 
-    const descWrapW = landscape ? 74 : 46;
+    const descWrapW = landscape ? (hasAnyDiscount ? 74 : 84) : (hasAnyDiscount ? 46 : 56);
     const descLineMm = (ln) => {
       const len = String(ln || '').trim().length;
       return Math.max(1, Math.ceil(len / descWrapW)) * 4.05;
@@ -371,7 +375,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         <td></td>
         <td></td>
         <td></td>
-        <td></td>
+        ${hasAnyDiscount ? '<td></td>' : ''}
         <td></td>
       </tr>`
               : `
@@ -384,11 +388,19 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         <td class="tr num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
         <td class="tc">${isContinuation ? '' : esc(it.unit || 'หน่วย')}</td>
         <td class="tr num">${isContinuation ? '' : formatCurrency(it.unit_price)}</td>
-        <td class="tr num">${isContinuation ? '' : (Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-')}</td>
+        ${hasAnyDiscount ? `<td class="tr num">${isContinuation ? '' : (Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-')}</td>` : ''}
         <td class="tr num fw">${isContinuation ? '' : formatCurrency(it.line_total)}</td>
       </tr>`
           )
           .join('');
+
+        const orgMetaParts = [
+          showTax ? `<span style="white-space:nowrap">เลขประจำตัวผู้เสียภาษี: <strong>${esc(taxId)}</strong> (${esc(branch)})</span>` : '',
+          settings.company_phone ? `<span style="white-space:nowrap">โทร: ${esc(settings.company_phone)}</span>` : '',
+          settings.company_email ? `<span style="white-space:nowrap">${esc(settings.company_email)}</span>` : ''
+        ].filter(Boolean);
+        const refParts = [d.source_doc_number, d.reference_no].filter((v, i, a) => v && a.indexOf(v) === i);
+        const middleSignerLabel = [activeTpl?.signer_label_1, d.salesperson_name].filter(Boolean).join(' · ');
 
         return `
     <div class="sheet" data-print-layout>
@@ -399,15 +411,11 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div data-print-block="company">
             <div class="org-name">${esc(orgName)}</div>
             <div class="org-sub">${esc(companyAddress || '')}</div>
-            <div class="org-sub">
-              ${showTax ? `เลขประจำตัวผู้เสียภาษี: <strong>${esc(taxId)}</strong> (${esc(branch)})` : ''}
-              ${settings.company_phone ? ` • โทร: ${esc(settings.company_phone)}` : ''}
-              ${settings.company_email ? ` • ${esc(settings.company_email)}` : ''}
-            </div>
+            <div class="org-sub">${orgMetaParts.join(' • ')}</div>
           </div>
         </div>
         <div class="doc-title-block" data-print-block="title">
-          <div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-bottom:3px;">
+          <div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-bottom:6px;">
             <div class="copy-pill" style="margin-bottom:0;">${esc(badgeLabel)}</div>
             ${totalPages > 1 ? `<div class="copy-pill" style="margin-bottom:0;border-color:#0284c7;color:#0284c7;">หน้า ${pageNo}/${totalPages}</div>` : ''}
           </div>
@@ -422,7 +430,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div class="cust-name">${esc(d.customer_name)}</div>
           <div class="cust-line">${esc(d.customer_address || '-')}</div>
           <div class="cust-line">
-            เลขผู้เสียภาษี: <strong>${esc(d.customer_tax_id || '-')}</strong> (${esc(d.customer_branch || 'สำนักงานใหญ่')})
+            เลขผู้เสียภาษี: <strong>${esc(d.customer_tax_id || '-')}</strong>${d.customer_tax_id && d.customer_tax_id !== '-' ? ` (${esc(d.customer_branch || 'สำนักงานใหญ่')})` : ''}
           </div>
           ${d.customer_contact || d.customer_phone ? `<div class="cust-line">ผู้ติดต่อ: ${esc(d.customer_contact || '-')} ${d.customer_phone ? `โทร: ${esc(d.customer_phone)}` : ''}</div>` : ''}
         </div>
@@ -431,7 +439,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
             <tr><td>เลขที่เอกสาร:</td><td class="tr fw mono">${esc(d.doc_number)}</td></tr>
             <tr><td>วันที่เอกสาร:</td><td class="tr">${esc(formatThaiDate(d.doc_date))}</td></tr>
             ${d.due_date ? `<tr><td>${d.doc_type === 'QT' ? 'ยืนราคาถึง:' : d.doc_type === 'BL' ? 'วันนัดชำระ:' : 'ครบกำหนด:'}</td><td class="tr">${esc(formatThaiDate(d.due_date))}</td></tr>` : ''}
-            ${d.reference_no ? `<tr><td>${['CN', 'DN'].includes(d.doc_type) ? 'อ้างอิงใบกำกับภาษีเดิม:' : 'อ้างอิง:'}</td><td class="tr">${esc(d.reference_no)}</td></tr>` : ''}
+            ${refParts.length ? `<tr><td>${['CN', 'DN'].includes(d.doc_type) ? 'อ้างอิงใบกำกับภาษีเดิม:' : 'อ้างอิง:'}</td><td class="tr">${esc(refParts.join(' • '))}</td></tr>` : ''}
             ${d.contract_no ? `<tr><td>เลขที่สัญญา:</td><td class="tr">${esc(d.contract_no)}</td></tr>` : ''}
             ${d.salesperson_name ? `<tr><td>ผู้ขาย/ผู้จัดทำ:</td><td class="tr">${esc(d.salesperson_name)}</td></tr>` : ''}
             ${d.doc_type === 'TX' && d.wht_cert_no ? `<tr><td>เลขที่ 50 ทวิ:</td><td class="tr"><strong>${esc(d.wht_cert_no)}</strong></td></tr>` : ''}
@@ -451,15 +459,15 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
               <th style="width:62px" class="tr">จำนวน</th>
               <th style="width:64px" class="tc">หน่วย</th>
               <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
-              <th style="width:74px" class="tr">ส่วนลด</th>
+              ${hasAnyDiscount ? '<th style="width:74px" class="tr">ส่วนลด</th>' : ''}
               <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
             </tr>
           </thead>
           <tbody>
             ${pageRowsHtml}
-            <tr class="filler-row"><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr class="filler-row"><td></td><td></td><td></td><td></td><td></td>${hasAnyDiscount ? '<td></td>' : ''}<td></td></tr>
           </tbody>
-          ${!isLastPage ? `<tfoot><tr><td colspan="7" class="tr" style="background:#f8fafc;color:#475569;font-weight:600;padding:4px 8px;">มีต่อหน้าถัดไป / Continued on next page (หน้า ${pageNo}/${totalPages})</td></tr></tfoot>` : ''}
+          ${!isLastPage ? `<tfoot><tr><td colspan="${hasAnyDiscount ? 7 : 6}" class="tr" style="background:#f8fafc;color:#475569;font-weight:600;padding:4px 8px;">มีต่อหน้าถัดไป / Continued on next page (หน้า ${pageNo}/${totalPages})</td></tr></tfoot>` : ''}
         </table>
       </div>
 
@@ -527,13 +535,13 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div class="sign-label">${esc(recipient)}</div>
           <div class="sign-date">วันที่ ....... / ....... / .............</div>
         </div>
-        <div class="sign-col"><div class="stamp-col">
-          ${showStamp && settings.company_stamp ? `<img class="stamp" src="${esc(settings.company_stamp)}" alt="Stamp" />` : '<div class="stamp-placeholder">ประทับตราบริษัท/ห้างฯ</div>'}
-          </div>
-          ${activeTpl?.signer_label_1 ? `<div class="sign-line"></div><div class="sign-label">${esc(activeTpl.signer_label_1)}</div><div class="sign-date">วันที่ ....... / ....... / .............</div>` : ''}
+        <div class="sign-col">
+          <div class="sign-space"></div>
+          ${middleSignerLabel ? `<div class="sign-line"></div><div class="sign-label">${esc(middleSignerLabel)}</div><div class="sign-date">วันที่ ....... / ....... / .............</div>` : ''}
         </div>
         <div class="sign-col">
-          <div class="sign-space">
+          <div class="sign-space" style="gap:8px;align-items:center;">
+            ${showStamp && settings.company_stamp ? `<img class="stamp" src="${esc(settings.company_stamp)}" alt="Stamp" />` : ''}
             ${showSignature && d.approver_signature ? `<img class="sig-img" src="${esc(d.approver_signature)}" alt="Signature" />` : ''}
           </div>
           <div class="sign-line"></div>
@@ -552,7 +560,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       copyMode === 'both'
         ? [buildCopyHtml('ต้นฉบับ / ORIGINAL'), buildCopyHtml('สำเนา / COPY')]
         : [buildCopyHtml(copyMode === 'copy' ? 'สำเนา / COPY' : 'ต้นฉบับ / ORIGINAL')];
-    const sheetH = landscape ? (paper === 'A5' ? 130 : 190) : (paper === 'A5' ? 190 : 274);
+    const sheetH = landscape ? (paper === 'A5' ? 148 : 210) : (paper === 'A5' ? 210 : 297);
 
     const html = `<!DOCTYPE html>
 <html lang="th">
@@ -561,10 +569,10 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   <title>${esc(detail?.doc_number || 'PPIT Sale')}</title>
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
-    @page { size: ${paper} ${landscape?'landscape':'portrait'}; margin: 9mm 10mm; }
+    @page { size: ${paper} ${landscape?'landscape':'portrait'}; margin: 0; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13px; line-height: 1.4; background: #fff; }
-    .sheet { position: relative; height: ${sheetH}mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
+    .sheet { position: relative; height: ${sheetH}mm; padding: 9mm 10mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
     .sheet:last-child { page-break-after: auto; }
     .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; overflow: hidden; }
     .items-table { width: 100%; border-collapse: collapse; flex: 1; }
@@ -1001,13 +1009,18 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                 <div className="font-semibold">{recipient}</div>
               </div>
               <div className="flex flex-col items-center justify-end">
-                {showStamp && settings.company_stamp && (
-                  <img src={settings.company_stamp} alt="Stamp" className="max-h-16 object-contain opacity-85" />
+                <div className="h-12" />
+                {(activeTpl?.signer_label_1 || detail?.salesperson_name) && (
+                  <div className="w-full border-t border-slate-400 font-semibold">
+                    {[activeTpl?.signer_label_1, detail?.salesperson_name].filter(Boolean).join(' · ')}
+                  </div>
                 )}
-                {activeTpl?.signer_label_1 && <div className="w-full border-t border-slate-400 font-semibold">{activeTpl.signer_label_1}</div>}
               </div>
               <div>
-                <div className="h-12 flex items-end justify-center">
+                <div className="h-12 flex items-center justify-center gap-2">
+                  {showStamp && settings.company_stamp && (
+                    <img src={settings.company_stamp} alt="Stamp" className="max-h-12 object-contain opacity-85" />
+                  )}
                   {showSignature && detail?.approver_signature && (
                     <img src={detail.approver_signature} alt="Signature" className="max-h-11 object-contain" />
                   )}

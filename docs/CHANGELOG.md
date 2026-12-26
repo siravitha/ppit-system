@@ -1,5 +1,23 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-26 (20261226-r58) · รองรับ migration ถอด FK `employees` บน `sale_documents` ในโหมด `ppit-workspaces`
+
+- เพิ่ม `ensureSaleDocumentsEmployeeFkDropped(schema)` ใน `server/db.js` รองรับทั้ง `employees` และ `_ppit_ref_employees` บน `sale` schema (`ppit-sale.db`) เมื่อเปิดโหมด `WORKSPACE_DB_DIR`
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-26 (20261226-r57) · แก้ไข `FOREIGN KEY constraint failed` เมื่อบันทึกเอกสาร Sale (`sale_documents`)
+
+- ถอด Foreign Key เดิมของ `salesperson_id` และ `approver_id` ที่อ้างอิง `employees(id)` ใน `server/db.js` พร้อมเพิ่ม migration rebuild ตาราง `sale_documents` สำหรับฐานข้อมูลเดิม เพื่อรองรับการเลือกพนักงานจาก `sale_employees`
+- อัปเดต `ppit-sale/server/routes/saleRoutes.js` ให้ query ชื่อ/ตำแหน่งของ `salesperson_id` และ `approver_id` จาก `sale_employees` ร่วมกับ `employees` (`COALESCE`)
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-26 (20261226-r56) · แก้ไขความผิดปกติใน Modal ทะเบียนพนักงาน (`EditableSelect`, `SignaturePad`, `EmployeesPage`)
+
+- ปรับ `client/src/components/EditableSelect.jsx` ใช้ `appearance-none pr-9` + ไอคอน `ChevronDown` ไม่ให้ลูกศร `<select>` ชิดขอบขวา และแก้ป๊อปอัป `+ เพิ่ม/ลบ` ไม่ให้ใช้ `<form>` ซ้อน `<form>`
+- ปรับ `client/src/components/SignaturePad.jsx` ใช้ `ResizeObserver` ซิงค์ความกว้าง canvas กับความกว้างจริงป้องกันภาพ/เส้นยืด และล้าง `e.target.value` หลังอัปโหลดรูปเพื่อให้อัปโหลดไฟล์เดิมซ้ำได้
+- ปรับ `ppit-doc/client/pages/EmployeesPage.jsx` ให้ label ของ `ตำแหน่ง` และ `แผนก / ฝ่าย` ใช้ `font-medium` เท่ากับช่องอื่น
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
 ## 2026-12-26 (20261226-r55) · ปรับหน้าต่างสร้าง/แก้ไขเอกสาร Sale (`SaleDocFormModal`)
 
 - ปรับข้อความหัว Modal จาก `เชื่อมฐานข้อมูลลูกค้ากลาง...` เป็น `เชื่อมฐานข้อมูลคู่ค้า/ลูกค้า PPIT Sale + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ` ใน `ppit-sale/client/components/SaleDocFormModal.jsx`

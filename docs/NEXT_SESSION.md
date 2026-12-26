@@ -1,5 +1,29 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-26 13:06 เวลาไทย · Cutover รุ่น 20261226-r58
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261226-r58 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261226-r58/ && sudo ln -sfn /opt/ppit/releases/20261226-r58 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบกดบันทึกใบเสนอราคาใหม่พร้อมเลือกพนักงานขาย/ผู้อนุมัติใน PPIT Sale หลัง cutover
+
+## 2026-12-26 13:02 เวลาไทย · Cutover รุ่น 20261226-r57
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261226-r57 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261226-r57/ && sudo ln -sfn /opt/ppit/releases/20261226-r57 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบกดบันทึกใบเสนอราคาใหม่พร้อมเลือกพนักงานขาย/ผู้อนุมัติใน PPIT Sale หลัง cutover
+
+## 2026-12-26 12:55 เวลาไทย · Cutover รุ่น 20261226-r56
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261226-r56 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261226-r56/ && sudo ln -sfn /opt/ppit/releases/20261226-r56 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบหน้าต่างแก้ไขข้อมูลพนักงาน (`EmployeesPage`), dropdown `ตำแหน่ง`/`แผนก`, ป๊อปอัป `+ เพิ่ม/ลบ`, และกรอบลายเซ็นหลัง cutover
+
 ## 2026-12-26 12:20 เวลาไทย · Cutover รุ่น 20261226-r55
 
 1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:

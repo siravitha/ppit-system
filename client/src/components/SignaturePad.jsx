@@ -3,7 +3,23 @@ import { Eraser, Upload, PenTool } from 'lucide-react';
 
 export default function SignaturePad({ value, onChange, height = 140 }) {
   const canvasRef = useRef(null);
+  const containerRef = useRef(null);
   const [drawing, setDrawing] = useState(false);
+  const [canvasWidth, setCanvasWidth] = useState(800);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncWidth = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setCanvasWidth((prev) => (prev !== w ? w : prev));
+    };
+    syncWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(syncWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -20,7 +36,7 @@ export default function SignaturePad({ value, onChange, height = 140 }) {
       };
       img.src = value;
     }
-  }, [value]);
+  }, [value, canvasWidth]);
 
   function getPos(e) {
     const canvas = canvasRef.current;
@@ -83,6 +99,7 @@ export default function SignaturePad({ value, onChange, height = 140 }) {
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   }
 
   return (
@@ -109,10 +126,10 @@ export default function SignaturePad({ value, onChange, height = 140 }) {
         </div>
       </div>
 
-      <div className="rounded-xl border-2 border-dashed border-slate-300 bg-white overflow-hidden relative">
+      <div ref={containerRef} className="rounded-xl border-2 border-dashed border-slate-300 bg-white overflow-hidden relative">
         <canvas
           ref={canvasRef}
-          width={560}
+          width={canvasWidth}
           height={height}
           onMouseDown={startDraw}
           onMouseMove={moveDraw}

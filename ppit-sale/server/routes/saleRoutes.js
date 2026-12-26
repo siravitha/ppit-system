@@ -503,8 +503,10 @@ function buildSaleDocumentDetail(id, user) {
               c.ref_no AS contract_ref_no, c.contract_no AS contract_no, c.title AS contract_title,
               ci.installment_no, ci.title AS installment_title, ci.amount AS installment_amount,
               COALESCE(slp.partner_code, p.partner_code) AS partner_code,
-              sp.full_name AS salesperson_name, sp.position AS salesperson_position,
-              ap.full_name AS approver_name, ap.position AS approver_position,
+              COALESCE(sp_sale.full_name, sp.full_name) AS salesperson_name,
+              COALESCE(sp_sale.position, sp.position) AS salesperson_position,
+              COALESCE(ap_sale.full_name, ap.full_name) AS approver_name,
+              COALESCE(ap_sale.position, ap.position) AS approver_position,
               src.doc_number AS source_doc_number, src.doc_type AS source_doc_type,
               u.full_name AS created_by_name
        FROM ${displayedDocuments(db)} s
@@ -512,7 +514,9 @@ function buildSaleDocumentDetail(id, user) {
        LEFT JOIN partners p ON s.partner_id = p.id
        LEFT JOIN contracts c ON s.contract_id = c.id
        LEFT JOIN contract_installments ci ON s.installment_id = ci.id
+       LEFT JOIN sale_employees sp_sale ON s.salesperson_id = sp_sale.id
        LEFT JOIN employees sp ON s.salesperson_id = sp.id
+       LEFT JOIN sale_employees ap_sale ON s.approver_id = ap_sale.id
        LEFT JOIN employees ap ON s.approver_id = ap.id
        LEFT JOIN sale_documents src ON s.source_doc_id = src.id
        LEFT JOIN users u ON s.created_by = u.id
@@ -1126,9 +1130,10 @@ function registerSaleRoutes(app) {
 
       const rows = db
         .prepare(
-          `SELECT s.*, c.contract_no, sp.full_name AS salesperson_name
+          `SELECT s.*, c.contract_no, COALESCE(sp_sale.full_name, sp.full_name) AS salesperson_name
            FROM ${displayedDocuments(db)} s
            LEFT JOIN contracts c ON s.contract_id = c.id
+           LEFT JOIN sale_employees sp_sale ON s.salesperson_id = sp_sale.id
            LEFT JOIN employees sp ON s.salesperson_id = sp.id
            ${where}
            ORDER BY s.doc_date DESC, s.id DESC`
@@ -1303,8 +1308,8 @@ function registerSaleRoutes(app) {
              p.partner_code, p.sector AS partner_sector,
              c.contract_no, c.ref_no AS contract_ref_no,
              ci.installment_no, ci.title AS installment_title,
-             sp.full_name AS salesperson_name,
-             ap.full_name AS approver_name,
+             COALESCE(sp_sale.full_name, sp.full_name) AS salesperson_name,
+             COALESCE(ap_sale.full_name, ap.full_name) AS approver_name,
              src.doc_number AS source_doc_number,
              (SELECT COUNT(*) FROM sale_document_items it WHERE it.doc_id = s.id) AS item_count,
              (SELECT COUNT(*) FROM sale_documents ch WHERE ch.source_doc_id = s.id AND ch.status != 'ยกเลิก') AS child_count,
@@ -1325,7 +1330,9 @@ function registerSaleRoutes(app) {
       LEFT JOIN partners p ON s.partner_id = p.id
       LEFT JOIN contracts c ON s.contract_id = c.id
       LEFT JOIN contract_installments ci ON s.installment_id = ci.id
+      LEFT JOIN sale_employees sp_sale ON s.salesperson_id = sp_sale.id
       LEFT JOIN employees sp ON s.salesperson_id = sp.id
+      LEFT JOIN sale_employees ap_sale ON s.approver_id = ap_sale.id
       LEFT JOIN employees ap ON s.approver_id = ap.id
       LEFT JOIN sale_documents src ON s.source_doc_id = src.id
       ${where}

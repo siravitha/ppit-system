@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X, ChevronDown } from 'lucide-react';
 import { apiRequest } from '../api';
 
 let cachedOptions = null;
@@ -129,27 +129,30 @@ export default function EditableSelect({
         </div>
       )}
 
-      <select
-        value={mode === 'preset' ? '' : value || ''}
-        onChange={(e) => {
-          const val = e.target.value;
-          if (mode === 'preset' && !val) return;
-          onChange?.(val);
-        }}
-        required={mode === 'select' ? required : false}
-        disabled={disabled}
-        className={className}
-      >
-        <option value="">{placeholder}</option>
-        {items.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-        {mode === 'select' && value && !items.includes(value) && (
-          <option value={value}>{value}</option>
-        )}
-      </select>
+      <div className="relative">
+        <select
+          value={mode === 'preset' ? '' : value || ''}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (mode === 'preset' && !val) return;
+            onChange?.(val);
+          }}
+          required={mode === 'select' ? required : false}
+          disabled={disabled}
+          className={`${className} appearance-none pr-9`}
+        >
+          <option value="">{placeholder}</option>
+          {items.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+          {mode === 'select' && value && !items.includes(value) && (
+            <option value={value}>{value}</option>
+          )}
+        </select>
+        <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      </div>
 
       {managerOpen && (
         <div
@@ -172,24 +175,31 @@ export default function EditableSelect({
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <form onSubmit={handleAdd} className="flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={newItem}
                   onChange={(e) => setNewItem(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAdd(e);
+                    }
+                  }}
                   placeholder="พิมพ์ชื่อรายการใหม่..."
                   className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300"
                   autoFocus
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={handleAdd}
                   disabled={saving}
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   เพิ่ม
                 </button>
-              </form>
+              </div>
 
               <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
                 {items.length === 0 ? (

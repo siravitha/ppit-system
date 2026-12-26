@@ -194,6 +194,7 @@ function ensureErpExtendedAndCommissionSchema(schema = 'main') {
 function initDatabase() {
   if (WORKSPACE_DB_DIR) {
     ensurePrintLayoutColumn('sale');
+    ensureSaleDocumentsEmployeeFkDropped('sale');
     ensureSaleScheduleSchema('sale');
     ensureMultiBranchSchema('sale');
     ensurePeriodicReportSchema('sale');
@@ -908,8 +909,6 @@ function initDatabase() {
       FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE SET NULL,
       FOREIGN KEY (installment_id) REFERENCES contract_installments(id) ON DELETE SET NULL,
       FOREIGN KEY (source_doc_id) REFERENCES sale_documents(id) ON DELETE SET NULL,
-      FOREIGN KEY (salesperson_id) REFERENCES employees(id) ON DELETE SET NULL,
-      FOREIGN KEY (approver_id) REFERENCES employees(id) ON DELETE SET NULL,
       FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
     );
 
@@ -2390,6 +2389,9 @@ function initProjectsAndDocumentTables() {
     }
   }
 
+  // 2b. Remove legacy REFERENCES employees(id) / _ppit_ref_employees(id) FK on sale_documents so sale_employees IDs save cleanly
+  ensureSaleDocumentsEmployeeFkDropped('main');
+
   ensureCols('sale_documents', [
     ['project_id', 'INTEGER NULL'],
     ['sales_order_id', 'INTEGER NULL'],
@@ -2776,6 +2778,59 @@ function initProjectsAndDocumentTables() {
   ensureMultiBranchSchema('main');
   ensurePeriodicReportSchema('main');
   ensureSalePartnersSchema('main');
+}
+
+function ensureSaleDocumentsEmployeeFkDropped(schema = 'main') {
+  const meta = db
+    .prepare(`SELECT sql FROM ${schema}.sqlite_schema WHERE type = 'table' AND name = 'sale_documents'`)
+    .get();
+  if (
+    !meta?.sql ||
+    !/FOREIGN\s+KEY\s*\(\s*(?:salesperson_id|approver_id)\s*\)\s+REFERENCES\s+["`]?(?:_ppit_ref_)?employees["`]?/i.test(
+      meta.sql
+    )
+  ) {
+    return;
+  }
+  db.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    withImmediateTx(() => {
+      const cleanedSql = meta.sql
+        .replace(
+          /CREATE TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(?:["`]?\w+["`]?\.)?["`]?sale_documents["`]?/i,
+          `CREATE TABLE ${schema}.sale_documents_new`
+        )
+        .replace(
+          /,\s*FOREIGN\s+KEY\s*\(\s*salesperson_id\s*\)\s+REFERENCES\s+["`]?(?:_ppit_ref_)?employees["`]?\s*\(\s*id\s*\)(?:\s+ON\s+DELETE\s+SET\s+NULL)?/gi,
+          ''
+        )
+        .replace(
+          /,\s*FOREIGN\s+KEY\s*\(\s*approver_id\s*\)\s+REFERENCES\s+["`]?(?:_ppit_ref_)?employees["`]?\s*\(\s*id\s*\)(?:\s+ON\s+DELETE\s+SET\s+NULL)?/gi,
+          ''
+        );
+      db.exec(cleanedSql);
+      const newCols = new Set(db.prepare(`PRAGMA ${schema}.table_info(sale_documents_new)`).all().map((c) => c.name));
+      const oldCols = db
+        .prepare(`PRAGMA ${schema}.table_info(sale_documents)`)
+        .all()
+        .map((c) => c.name)
+        .filter((c) => newCols.has(c));
+      const colList = oldCols.join(', ');
+      db.exec(`INSERT INTO ${schema}.sale_documents_new (${colList}) SELECT ${colList} FROM ${schema}.sale_documents;`);
+      db.exec(`DROP TABLE ${schema}.sale_documents; ALTER TABLE ${schema}.sale_documents_new RENAME TO sale_documents;`);
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_type ON sale_documents(doc_type);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_status ON sale_documents(status);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_date ON sale_documents(doc_date);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_due ON sale_documents(due_date);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_partner ON sale_documents(partner_id);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_contract ON sale_documents(contract_id);
+        CREATE INDEX IF NOT EXISTS ${schema}.idx_sale_docs_source ON sale_documents(source_doc_id);
+      `);
+    });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
 }
 
 function ensurePrintLayoutColumn(schema) {

@@ -1,5 +1,26 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-26 13:06 เวลาไทย · แก้ไข migration `sale_documents` สำหรับโหมดแยกฐานข้อมูล `ppit-workspaces` (`20261226-r58`)
+
+- [x] เพิ่ม `ensureSaleDocumentsEmployeeFkDropped('sale')` รองรับ `_ppit_ref_employees` ใน `server/db.js`
+- [x] บิลด์และทดสอบบน VM `10.188.120.149` (`install-release.cjs --test` ผ่าน `36/36`)
+- [ ] รอผู้ใช้รันคำสั่ง `sudo` cutover รุ่น `20261226-r58` บน VM `10.188.120.149`
+
+## 2026-12-26 13:02 เวลาไทย · แก้ไข `FOREIGN KEY constraint failed` เมื่อบันทึกเอกสาร Sale (`20261226-r57`)
+
+- [x] ถอด FK เก่า (`employees(id)`) ของ `salesperson_id` / `approver_id` และเพิ่ม migration ตาราง `sale_documents` ใน `server/db.js`
+- [x] อัปเดต `LEFT JOIN sale_employees` ใน `ppit-sale/server/routes/saleRoutes.js`
+- [x] บิลด์และทดสอบบน VM `10.188.120.149` (`install-release.cjs --test` ผ่าน `36/36`)
+- [ ] รอผู้ใช้รันคำสั่ง `sudo` cutover รุ่น `20261226-r57` บน VM `10.188.120.149`
+
+## 2026-12-26 12:55 เวลาไทย · แก้ไขความผิดปกติใน Modal ทะเบียนพนักงาน (`20261226-r56`)
+
+- [x] แก้ลูกศร `<select>` ชิดขอบขวาและ `<form>` ซ้อน `<form>` ใน `client/src/components/EditableSelect.jsx`
+- [x] แก้สัดส่วน canvas ของ `SignaturePad` ด้วย `ResizeObserver` และรีเซ็ต input file หลังอัปโหลด
+- [x] ปรับน้ำหนัก label ใน `ppit-doc/client/pages/EmployeesPage.jsx` ให้สม่ำเสมอ
+- [x] บิลด์และทดสอบบน VM `10.188.120.149` (`install-release.cjs --test` ผ่าน `36/36`)
+- [ ] รอผู้ใช้รันคำสั่ง `sudo` cutover รุ่น `20261226-r56` บน VM `10.188.120.149`
+
 ## 2026-12-26 12:20 เวลาไทย · ปรับหน้าต่างสร้าง/แก้ไขเอกสาร Sale (`20261226-r55`)
 
 - [x] ปรับคำอธิบายหัว Modal เป็นฐานข้อมูล PPIT Sale ใน `ppit-sale/client/components/SaleDocFormModal.jsx`

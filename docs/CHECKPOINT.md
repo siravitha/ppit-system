@@ -1,5 +1,50 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-26 13:06 เวลาไทย · แก้ไข migration `sale_documents` สำหรับโหมดแยกฐานข้อมูล `ppit-workspaces` (`20261226-r58`)
+
+- **สาเหตุที่ `r57` ยังติด `FOREIGN KEY constraint failed`**:
+  - ในโหมดแยกฐานข้อมูล (`WORKSPACE_DB_DIR` / `ppit-workspaces`) ฟังก์ชัน `initDatabase()` จะ return ออกก่อนช่วง migration ด้านล่าง และตาราง `sale_documents` อยู่ใน `sale` schema (`ppit-sale.db`) โดยอ้างอิง `_ppit_ref_employees(id)`
+- **ไฟล์ที่แก้ไข**:
+  - `server/db.js`:
+    - แยกฟังก์ชัน `ensureSaleDocumentsEmployeeFkDropped(schema = 'main')` เพื่อตรวจสอบ `schema.sqlite_schema` และถอดทั้ง `REFERENCES employees(id)` และ `REFERENCES "_ppit_ref_employees"(id)` ออกจาก `sale_documents`
+    - เรียก `ensureSaleDocumentsEmployeeFkDropped('sale')` ตั้งแต่ช่วงต้นของ `initDatabase()` เมื่อ `WORKSPACE_DB_DIR` เปิดใช้งาน และเรียก `ensureSaleDocumentsEmployeeFkDropped('main')` ในโหมดฐานข้อมูลเดียว
+- **ผลการบิลด์และทดสอบ**:
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.53s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `10576.28 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261226-r58`
+
+## 2026-12-26 13:02 เวลาไทย · แก้ไข `FOREIGN KEY constraint failed` เมื่อบันทึกเอกสาร Sale (`20261226-r57`)
+
+- **สาเหตุ**:
+  - ฟอร์มสร้าง/แก้ไขเอกสาร Sale (`SaleDocFormModal`) ดึงรายชื่อพนักงานขายและผู้อนุมัติจาก `sale_employees` (`/api/sale/employees`) แต่ตาราง `sale_documents` ยังมี `FOREIGN KEY (salesperson_id) REFERENCES employees(id)` และ `FOREIGN KEY (approver_id) REFERENCES employees(id)` ทำให้เมื่อเลือกพนักงานจาก `sale_employees` แล้วบันทึกเกิด `FOREIGN KEY constraint failed`
+- **ไฟล์ที่แก้ไข**:
+  - `server/db.js`:
+    - ถอด `FOREIGN KEY (salesperson_id) REFERENCES employees(id) ON DELETE SET NULL` และ `FOREIGN KEY (approver_id) REFERENCES employees(id) ON DELETE SET NULL` ออกจาก `CREATE TABLE IF NOT EXISTS sale_documents`
+    - เพิ่ม migration (2b) ตรวจสอบ `sqlite_master` ของ `sale_documents` เพื่อ rebuild ตารางถอด FK เก่าที่อ้างอิง `employees(id)` ออกโดยคงข้อมูลและ index เดิมทั้งหมด
+  - `ppit-sale/server/routes/saleRoutes.js`:
+    - อัปเดต query ดึงรายละเอียด/รายการ/export เอกสาร (`buildSaleDocumentDetail`, `GET /api/sale/documents/export`, `GET /api/sale/documents`) ให้ `LEFT JOIN sale_employees` ร่วมกับ `employees` ผ่าน `COALESCE(sp_sale.full_name, sp.full_name)` และ `COALESCE(ap_sale.full_name, ap.full_name)`
+- **ผลการบิลด์และทดสอบ**:
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.47s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `10620.63 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261226-r57`
+
+## 2026-12-26 12:55 เวลาไทย · แก้ไขความผิดปกติใน Modal ทะเบียนพนักงาน (`20261226-r56`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `client/src/components/EditableSelect.jsx`:
+    - ห่อ `<select>` ด้วย `relative` + `appearance-none pr-9` และไอคอน `ChevronDown` ด้านขวา ไม่ให้ลูกศร dropdown ชิดขอบกรอบ
+    - เปลี่ยนป๊อปอัป `+ เพิ่ม/ลบ` จาก `<form onSubmit={handleAdd}>` เป็น `div` + `onClick`/`onKeyDown` (`Enter`) เพื่อแก้ปัญหา `<form>` ซ้อน `<form>` เมื่อใช้งานใน Modal ที่มี `<form>` ครอบอยู่
+  - `client/src/components/SignaturePad.jsx`:
+    - เพิ่ม `ResizeObserver` ซิงค์ `canvasWidth` ตามความกว้างจริงของกล่อง ไม่ให้เส้นและรูปลายเซ็นยืดออกด้านข้าง
+    - รีเซ็ต `e.target.value = ''` ใน `handleUploadImage` เพื่อให้อัปโหลดรูปเดิมซ้ำหลังล้างลายเซ็นได้
+  - `ppit-doc/client/pages/EmployeesPage.jsx`:
+    - ส่ง `labelClassName="block text-xs font-medium text-slate-700"` ให้ `EditableSelect` (`ตำแหน่ง`, `แผนก / ฝ่าย`) เพื่อให้น้ำหนักฟอนต์ label สม่ำเสมอทั้ง Modal
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.63s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.76s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `10290.58 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261226-r56`
+
 ## 2026-12-26 12:20 เวลาไทย · ปรับหน้าต่างสร้าง/แก้ไขเอกสาร Sale (`SaleDocFormModal`) ให้ครบและใช้งานง่าย (`20261226-r55`)
 
 - **ไฟล์ที่แก้ไข**:

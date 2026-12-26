@@ -397,6 +397,7 @@ export default function EmployeesPage({ currentUser, notify, apiBase = '/api/emp
                   <EditableSelect
                     groupKey="employee_positions"
                     label="ตำแหน่ง"
+                    labelClassName="block text-xs font-medium text-slate-700"
                     value={form.position}
                     onChange={(val) => setForm({ ...form, position: val })}
                     className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white"
@@ -407,6 +408,7 @@ export default function EmployeesPage({ currentUser, notify, apiBase = '/api/emp
                   <EditableSelect
                     groupKey="employee_departments"
                     label="แผนก / ฝ่าย"
+                    labelClassName="block text-xs font-medium text-slate-700"
                     value={form.department}
                     onChange={(val) => setForm({ ...form, department: val })}
                     className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white"

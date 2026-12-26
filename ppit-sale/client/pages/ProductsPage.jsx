@@ -569,7 +569,7 @@ export default function ProductsPage({ currentUser, notify }) {
     const skipNoise = /^(?:Package Dimension|Gross Weight|Net Weight|Volume\s*\(|CardReader\s+None|Optical Disk Drive\s+None|Chipset\s+N\/A)/i;
     const lines = normalized
       .split('\n')
-      .map((l) => l.replace(/^[\s•\-*\d.)]+/, '').trim())
+      .map((l) => l.replace(/^[\s•\-*]+|^\s*\d+[.)]\s*/, '').trim())
       .filter((l) => l && !skipNoise.test(l) && !/^(?:None|N\/A|-)$/i.test(l));
 
     if (!lines.length) {
