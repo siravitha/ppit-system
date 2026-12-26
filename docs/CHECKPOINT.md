@@ -1,5 +1,19 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-26 12:20 เวลาไทย · ปรับหน้าต่างสร้าง/แก้ไขเอกสาร Sale (`SaleDocFormModal`) ให้ครบและใช้งานง่าย (`20261226-r55`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocFormModal.jsx`:
+    - อัปเดตคำอธิบายหัว Modal เป็น `เชื่อมฐานข้อมูลคู่ค้า/ลูกค้า PPIT Sale + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ`
+    - ย่อ placeholder ช่องบาร์โค้ดเป็น `สแกนบาร์โค้ด (Enter)` และขยายเป็น `w-44` ไม่ให้ข้อความถูกตัด
+    - ปรับ padding ฟอร์มเป็น `p-4 pb-8 space-y-3` และ sticky footer เป็น `-mx-4 -mb-8 py-2.5` เพื่อไม่ให้แถบบาร์ล่างบังยอด `จำนวนเงินรวมทั้งสิ้น`
+    - เพิ่มปุ่มเลื่อนแถวขึ้น/ลง (`ArrowUp`, `ArrowDown`) และคัดลอกแถว (`Copy`) ข้างปุ่มลบ (`Trash2`) ในแต่ละแถวรายการ
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.72s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.74s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261226-r55`
+
 ## 2026-12-25 12:48 เวลาไทย · ปรับจำนวนแถวต่อหน้าในตาราง GL ให้เต็มพื้นที่ถึงด้านล่าง (`20261225-r54`)
 - **ปัญหา:** หน้า `แยกประเภท (GL)` ใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx#L205-L210) ใช้ `rowHeight: 46` และ `maxRows: 24` ทำให้แสดงเพียง `14/หน้า` ทั้งที่พื้นที่ด้านล่างยังว่างอีกมาก
 - **การแก้ไข:** ปรับ `useAutoFitPageSize` ใน `AccountingPage.jsx` เป็น `rowHeight: tab === 'journals' ? 110 : tab === 'gl' ? 33 : 40`, `headerHeight: tab === 'coa' ? 86 : 36`, `maxRows: tab === 'journals' ? 12 : 45`

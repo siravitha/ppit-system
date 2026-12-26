@@ -1,5 +1,13 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-26 (20261226-r55) · ปรับหน้าต่างสร้าง/แก้ไขเอกสาร Sale (`SaleDocFormModal`)
+
+- ปรับข้อความหัว Modal จาก `เชื่อมฐานข้อมูลลูกค้ากลาง...` เป็น `เชื่อมฐานข้อมูลคู่ค้า/ลูกค้า PPIT Sale + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ` ใน `ppit-sale/client/components/SaleDocFormModal.jsx`
+- ย่อ placeholder ช่องสแกนบาร์โค้ดเป็น `สแกนบาร์โค้ด (Enter)` (`w-44`) ไม่ให้ข้อความขาด
+- เพิ่มระยะด้านล่างของฟอร์ม (`p-4 pb-8 space-y-3`) และปรับ sticky footer (`-mx-4 -mb-8 py-2.5`) ไม่ให้บังการ์ดสรุปยอดเงินรวมทั้งสิ้น
+- เพิ่มปุ่มเรียงลำดับแถว (`ArrowUp` / `ArrowDown`) และคัดลอกแถว (`Copy`) ในรายการสินค้า/บริการ
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
 ## 2026-12-25 (20261225-r54) · ปรับจำนวนแถวต่อหน้าในตาราง GL ให้เต็มพื้นที่ถึงด้านล่าง
 - ปรับ `useAutoFitPageSize` ใน `ppit-sale/client/pages/AccountingPage.jsx` (`rowHeight: 33` สำหรับ `GL`, `maxRows: 45`) เพื่อให้แสดงรายการเต็มความสูงหน้าจอก่อนตัดหน้าถัดไป
 - ทดสอบบน VM `10.188.120.149` ด้วย `install-release.cjs --test` ผ่าน `36/36`

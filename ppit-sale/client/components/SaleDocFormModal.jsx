@@ -15,7 +15,10 @@ import {
   Repeat,
   CalendarRange,
   Sparkles,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Copy,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { apiRequest } from '../../../client/src/api';
 import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format';
@@ -900,7 +903,7 @@ export default function SaleDocFormModal({
                   ? 'อ้างอิงใบกำกับภาษี/ใบแจ้งหนี้เดิม (IV/TX) พร้อมระบุเหตุผลตามข้อกำหนดกรมสรรพากร (ม.86/9–86/10)'
                   : isReceipt
                   ? 'บันทึกการรับชำระเงิน / ออกใบเสร็จรับเงิน'
-                  : 'เชื่อมฐานข้อมูลลูกค้ากลาง + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ'}
+                  : 'เชื่อมฐานข้อมูลคู่ค้า/ลูกค้า PPIT Sale + ทะเบียนสินค้า + สัญญา & งวดงานอัตโนมัติ'}
               </p>
             </div>
           </div>
@@ -931,7 +934,7 @@ export default function SaleDocFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={(e) => handleSubmit(e)} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form onSubmit={(e) => handleSubmit(e)} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
           {isPartiallyOrFullyPaid && (
             <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
@@ -1674,9 +1677,9 @@ export default function SaleDocFormModal({
                           handleBarcodeScan(barcodeInput);
                         }
                       }}
-                      placeholder="ยิงบาร์โค้ดเพิ่มรายการ (Enter)"
+                      placeholder="สแกนบาร์โค้ด (Enter)"
                       title="ยิงบาร์โค้ดด้วยเครื่องสแกน USB หรือพิมพ์ SKU แล้วกด Enter (ยิงซ้ำเพื่อ +1 จำนวน)"
-                      className="w-48 pl-8 pr-2.5 py-1 text-xs font-mono rounded-lg border border-violet-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      className="w-44 pl-8 pr-2.5 py-1 text-xs font-mono rounded-lg border border-violet-300 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
                 )}
@@ -2111,15 +2114,63 @@ export default function SaleDocFormModal({
                           </td>
                         )}
                         {!isPartiallyOrFullyPaid && (
-                          <td className="py-2 px-2 text-center pt-2.5">
-                            <button
-                              type="button"
-                              disabled={items.length <= 1}
-                              onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <td className="py-2 px-1.5 text-center pt-2.5 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  setItems((prev) => {
+                                    const next = [...prev];
+                                    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                    return next;
+                                  })
+                                }
+                                title="เลื่อนขึ้น"
+                                className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === items.length - 1}
+                                onClick={() =>
+                                  setItems((prev) => {
+                                    const next = [...prev];
+                                    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                    return next;
+                                  })
+                                }
+                                title="เลื่อนลง"
+                                className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 disabled:opacity-25 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setItems((prev) => {
+                                    const copy = { ...prev[idx] };
+                                    const next = [...prev];
+                                    next.splice(idx + 1, 0, copy);
+                                    return next;
+                                  })
+                                }
+                                title="คัดลอกแถวนี้"
+                                className="p-1 rounded text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={items.length <= 1}
+                                onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                                title="ลบแถว"
+                                className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -2630,7 +2681,7 @@ export default function SaleDocFormModal({
           </div>
 
           {/* Sticky Modal Footer inside form */}
-          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
+          <div className="sticky bottom-0 z-20 -mx-4 -mb-8 px-5 py-2.5 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <button type="button" onClick={onClose} className="btn-secondary">
                 ยกเลิก
