@@ -28,6 +28,7 @@ import PaginationBar, { useAutoFitPageSize } from '../../../client/src/component
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import SaleDocFormModal from '../components/SaleDocFormModal';
 import SaleDocPrintModal from '../components/SaleDocPrintModal';
+import SaleContractDraftModal from '../components/SaleContractDraftModal';
 import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 
 const GUARANTEE_TYPE_LABELS = {
@@ -55,6 +56,7 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
 
   const [formModal, setFormModal] = useState(null);
   const [printDoc, setPrintDoc] = useState(null);
+  const [contractDraftDoc, setContractDraftDoc] = useState(null);
 
   // Sub-forms
   const [msForm, setMsForm] = useState({ milestone_no: '1', title: '', due_date: '', planned_amount: '' });
@@ -578,6 +580,9 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
                   <button type="button" onClick={() => setPrintDoc(ws.order)} className="btn-secondary py-1! min-h-7!">
                     <Printer className="w-3.5 h-3.5" /> พิมพ์ SO
                   </button>
+                  <button type="button" onClick={() => setContractDraftDoc(ws.order)} className="btn-secondary py-1! min-h-7! text-indigo-700 border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100">
+                    <FileSignature className="w-3.5 h-3.5" /> ร่างสัญญา
+                  </button>
                   {canWrite && (
                     <>
                       <button type="button" onClick={() => setFormModal({ doc: ws.order, defaultDocType: 'SO' })} className="btn-secondary py-1! min-h-7!">
@@ -809,6 +814,12 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
         />
       )}
 
+      {contractDraftDoc && (
+        <SaleContractDraftModal
+          doc={contractDraftDoc}
+          onClose={() => setContractDraftDoc(null)}
+        />
+      )}
       {printDoc && (
         <SaleDocPrintModal
           doc={printDoc}

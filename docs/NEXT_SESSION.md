@@ -1,5 +1,88 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-28 13:55 เวลาไทย · Cutover รุ่น 20261228-r80
+- รุ่น `20261228-r80` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r80 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r80/ && sudo ln -sfn /opt/ppit/releases/20261228-r80 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r80" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-28 13:49 เวลาไทย · Cutover รุ่น 20261228-r79
+- รุ่น `20261228-r79` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r79 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r79/ && sudo ln -sfn /opt/ppit/releases/20261228-r79 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r79" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-28 13:41 เวลาไทย · Cutover รุ่น 20261228-r78
+- รุ่น `20261228-r78` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r78 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r78/ && sudo ln -sfn /opt/ppit/releases/20261228-r78 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r78" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-28 13:27 เวลาไทย · Cutover รุ่น 20261228-r77
+- รุ่น `20261228-r77` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r77 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r77/ && sudo ln -sfn /opt/ppit/releases/20261228-r77 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r77" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-28 13:23 เวลาไทย · Cutover รุ่น 20261228-r76
+- รุ่น `20261228-r76` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r76 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r76/ && sudo ln -sfn /opt/ppit/releases/20261228-r76 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r76" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-28 13:18 เวลาไทย · Cutover รุ่น 20261228-r75
+- รุ่น `20261228-r75` ถูกแตกไฟล์และผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่าเพื่อไม่ให้ disk เต็ม:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261228-r75 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r75/ && sudo ln -sfn /opt/ppit/releases/20261228-r75 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r75" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+- หลัง cutover แล้ว ให้ทดสอบพิมพ์ร่างสัญญา (SO) ที่มีหลายข้อ/หลายรายการ เพื่อตรวจดูหัวกระดาษ ท้ายลงนาม เลขหน้า `หน้า X/Y` และข้อความ `..... / ต่อ หน้าที่ ...` บนทุกหน้า
+
+## 2026-12-28 13:15 เวลาไทย · Cutover รุ่น 20261228-r74
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r74 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r74/ && sudo ln -sfn /opt/ppit/releases/20261228-r74 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r74" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบพิมพ์ร่างสัญญา `PPIT-SO-690004` ดูหัวกระดาษบริษัทและช่องลงนามส่วนท้ายหลัง cutover
+
+## 2026-12-28 13:12 เวลาไทย · Cutover รุ่น 20261228-r73
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r73 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r73/ && sudo ln -sfn /opt/ppit/releases/20261228-r73 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261228-r73" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบพิมพ์ร่างสัญญา `PPIT-SO-690004` ดูหัวกระดาษบริษัทหลัง cutover
+
+## 2026-12-28 13:08 เวลาไทย · Cutover รุ่น 20261228-r72
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r72 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r72/ && sudo ln -sfn /opt/ppit/releases/20261228-r72 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบพิมพ์ร่างสัญญา `PPIT-SO-690004` อีกครั้งหลัง cutover
+
+## 2026-12-28 13:02 เวลาไทย · Cutover รุ่น 20261228-r71
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r71 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r71/ && sudo ln -sfn /opt/ppit/releases/20261228-r71 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบเปิดปุ่ม `ร่างสัญญา` ในหน้า `SO` และสั่งพิมพ์ PDF ตรวจสอบข้อกฎหมายทั้ง 8 ข้อหลัง cutover
+
+## 2026-12-28 12:58 เวลาไทย · Cutover รุ่น 20261228-r70
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r70 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r70/ && sudo ln -sfn /opt/ppit/releases/20261228-r70 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบแปลง `QT → SO` และเปิดปุ่ม `ร่างสัญญา` ในหน้า `SO` หลัง cutover
+
 ## 2026-12-28 12:45 เวลาไทย · Cutover รุ่น 20261228-r69
 
 1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:

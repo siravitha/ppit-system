@@ -2771,16 +2771,12 @@ function registerSaleRoutes(app) {
       if (src.status === 'ยกเลิก') {
         return res.status(409).json({ error: 'เอกสารที่ยกเลิกแล้วไม่สามารถออกบิลรายงวดได้' });
       }
-      if (!['QT', 'SO'].includes(src.doc_type)) {
-        return res.status(400).json({ error: 'ออกบิลรายงวดได้เฉพาะจากใบเสนอราคา (QT) หรือสัญญาจ้าง/ใบสั่งขาย (SO)' });
-      }
-      if (src.doc_type === 'QT' && src.status === 'แปลงเอกสารแล้ว') {
-        return res.status(409).json({ error: 'ใบเสนอราคานี้ถูกแปลงเป็นสัญญา/ใบสั่งขาย (SO) แล้ว กรุณาออกบิลงวดจากเอกสาร SO แทน' });
-      }
-      if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
+      if (src.doc_type !== 'SO') {
         return res.status(409).json({
-          error: 'ใบเสนอราคา (QT) ต้องผ่านการอนุมัติ (Approved) ก่อนจึงจะออกบิลรายงวดได้',
-          requireApproval: true
+          error:
+            src.doc_type === 'QT'
+              ? 'กรุณาแปลงใบเสนอราคา (QT) เป็นสัญญาจ้าง / ใบสั่งขาย (SO) ก่อนออกบิลรายงวด'
+              : 'ออกบิลรายงวดได้เฉพาะจากสัญญาจ้าง / ใบสั่งขาย (SO) เท่านั้น'
         });
       }
 

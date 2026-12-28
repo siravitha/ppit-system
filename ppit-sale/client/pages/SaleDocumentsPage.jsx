@@ -1784,6 +1784,26 @@ export default function SaleDocumentsPage({
                   </div>
                 );
               })()}
+              {scheduleModalDoc.doc_type === 'QT' && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  <span>
+                    <strong>ขั้นตอนที่แนะนำ:</strong> ใบเสนอราคา (QT) ต้องแปลงเป็น <strong>สัญญาจ้าง / ใบสั่งขาย (SO)</strong> ก่อน จึงจะออกบิลรายงวด (BL / IV / TX) ได้
+                  </span>
+                  {canWrite && !['ร่าง', 'ยกเลิก', 'รออนุมัติ', 'ส่งกลับแก้ไข'].includes(scheduleModalDoc.status) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = scheduleModalDoc;
+                        setScheduleModalDoc(null);
+                        handleConvert(target, 'SO');
+                      }}
+                      className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold hover:bg-indigo-700 cursor-pointer shrink-0"
+                    >
+                      แปลงเป็น SO (สัญญาจ้าง/ใบสั่งขาย)
+                    </button>
+                  )}
+                </div>
+              )}
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -1808,11 +1828,8 @@ export default function SaleDocumentsPage({
                     const canBill =
                       canWrite &&
                       isPending &&
-                      scheduleModalDoc.status !== 'ยกเลิก' &&
-                      (scheduleModalDoc.doc_type !== 'QT' ||
-                        scheduleModalDoc.approval_status === 'approved' ||
-                        scheduleModalDoc.status === 'อนุมัติแล้ว' ||
-                        scheduleModalDoc.status === 'แปลงเอกสารแล้ว');
+                      scheduleModalDoc.doc_type !== 'QT' &&
+                      scheduleModalDoc.status !== 'ยกเลิก';
                     const billSchedule = async (targetType) => {
                       setScheduleBillingId(sc.id);
                       try {
