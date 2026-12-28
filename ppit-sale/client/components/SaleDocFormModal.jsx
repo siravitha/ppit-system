@@ -34,7 +34,8 @@ import {
   computeSaleTotals,
   generateRentalSchedules,
   isRentalBillingMode,
-  numberToThaiBahtText
+  numberToThaiBahtText,
+  round2
 } from '../utils/saleCalc';
 import {
   fetchSaleEmployees,
@@ -190,6 +191,7 @@ export default function SaleDocFormModal({
     return [];
   });
 
+  const [rentalPriceMode, setRentalPriceMode] = useState(doc?.id ? 'monthly' : 'divide_months');
   const isRentalMode = isRentalBillingMode(form.billing_mode);
 
   // Load master lists + next doc number + default terms
@@ -663,23 +665,26 @@ export default function SaleDocFormModal({
   }
 
   function pickProductForRow(idx, product) {
-    const unitPrice = resolveProductTierPrice(product);
+    const rawPrice = resolveProductTierPrice(product);
     setItems((prev) =>
-      prev.map((it, i) =>
-        i === idx
-          ? {
-              ...it,
-              product_id: product.id,
-              sku: product.sku || product.product_code || '',
-              item_name: product.name || '',
-              description: [product.brand, product.model, product.description].filter(Boolean).join(' ').trim(),
-              unit: product.unit || 'หน่วย',
-              unit_price: String(unitPrice),
-              cost_unit: canViewCost ? String(product.cost_price ?? 0) : it.cost_unit,
-              is_vat_exempt: product.vat_mode === 'exempt'
-            }
-          : it
-      )
+      prev.map((it, i) => {
+        if (i !== idx) return it;
+        const isRec = isRentalMode && it.charge_type !== 'one_time';
+        const months = isRec ? Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1) : 1;
+        const useDivide = isRec && rentalPriceMode === 'divide_months';
+        return {
+          ...it,
+          product_id: product.id,
+          sku: product.sku || product.product_code || '',
+          item_name: product.name || '',
+          description: [product.brand, product.model, product.description].filter(Boolean).join(' ').trim(),
+          unit: product.unit || 'หน่วย',
+          _total_price: useDivide ? String(rawPrice) : '',
+          unit_price: useDivide ? String(Number((rawPrice / months).toFixed(6))) : String(rawPrice),
+          cost_unit: canViewCost ? String(product.cost_price ?? 0) : it.cost_unit,
+          is_vat_exempt: product.vat_mode === 'exempt'
+        };
+      })
     );
     if (Number(product.default_wht_rate) > 0 && Number(form.wht_rate) === 0) {
       setForm((prev) => ({ ...prev, wht_rate: String(product.default_wht_rate) }));
@@ -1327,7 +1332,20 @@ export default function SaleDocFormModal({
                           rental_end_date: addMonthsToYmd(prev.rental_start_date || prev.doc_date, m)
                         }));
                         setItems((prev) =>
-                          prev.map((it) => (it.charge_type !== 'one_time' ? { ...it, period_count: String(m) } : it))
+                          prev.map((it) => {
+                            if (it.charge_type === 'one_time') return it;
+                            if (rentalPriceMode === 'divide_months') {
+                              const prevM = Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1);
+                              const tot = it._total_price !== undefined && it._total_price !== '' ? Number(it._total_price) || 0 : round2((Number(it.unit_price) || 0) * prevM);
+                              return {
+                                ...it,
+                                period_count: String(m),
+                                _total_price: String(tot),
+                                unit_price: String(Number((tot / m).toFixed(6)))
+                              };
+                            }
+                            return { ...it, period_count: String(m) };
+                          })
                         );
                       }}
                       className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
@@ -1371,6 +1389,45 @@ export default function SaleDocFormModal({
                       onChange={(e) => setForm((prev) => ({ ...prev, rental_end_date: e.target.value }))}
                       className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
                     />
+                  </div>
+                  <div className="col-span-2 sm:col-span-4 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-indigo-100/80">
+                    <span className="text-[11px] font-medium text-slate-600">วิธีกรอกราคาในตารางรายการ:</span>
+                    <div className="inline-flex rounded-lg border border-indigo-200 bg-white p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        disabled={isPartiallyOrFullyPaid}
+                        onClick={() => {
+                          setRentalPriceMode('divide_months');
+                          setItems((prev) =>
+                            prev.map((it) => {
+                              if (it.charge_type === 'one_time') return it;
+                              const m = Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1);
+                              const tot = it._total_price !== undefined && it._total_price !== '' ? it._total_price : String(round2((Number(it.unit_price) || 0) * m));
+                              return { ...it, _total_price: tot };
+                            })
+                          );
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                          rentalPriceMode === 'divide_months'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-600 hover:bg-indigo-50'
+                        }`}
+                      >
+                        กรอกราคาขายรวม (÷ เดือนอัตโนมัติ)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isPartiallyOrFullyPaid}
+                        onClick={() => setRentalPriceMode('monthly')}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                          rentalPriceMode === 'monthly'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-600 hover:bg-indigo-50'
+                        }`}
+                      >
+                        กรอกราคาเช่า/เดือน (× เดือน)
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1812,7 +1869,9 @@ export default function SaleDocFormModal({
                     {showCostMode && canViewCost && allowBoqCost && (
                       <th className="py-2 px-2 text-right w-26 bg-emerald-50/70 text-emerald-800">ทุน/หน่วย</th>
                     )}
-                    <th className="py-2 px-2 text-right w-28">ราคา/หน่วย</th>
+                    <th className="py-2 px-2 text-right w-28">
+                      {isRentalMode ? (rentalPriceMode === 'divide_months' ? 'ราคาขายรวม (÷ ด.)' : 'ราคา/เดือน') : 'ราคา/หน่วย'}
+                    </th>
                     <th className="py-2 px-2 text-right w-24">ส่วนลด</th>
                     <th className="py-2 px-2 text-center w-16">ยกเว้น VAT</th>
                     <th className="py-2 px-2.5 text-right w-28">รวมเงิน</th>
@@ -2034,10 +2093,19 @@ export default function SaleDocFormModal({
                                 value={it.charge_type || 'recurring'}
                                 onChange={(e) => {
                                   const ct = e.target.value;
-                                  updateItem(idx, {
-                                    charge_type: ct,
-                                    period_count: ct === 'one_time' ? '1' : String(form.contract_months || 1)
-                                  });
+                                  const m = Math.max(1, parseInt(form.contract_months, 10) || 1);
+                                  if (ct === 'one_time') {
+                                    const tot = it._total_price !== undefined && it._total_price !== '' ? it._total_price : String(round2((Number(it.unit_price) || 0) * Math.max(1, parseInt(it.period_count || m, 10) || 1)));
+                                    updateItem(idx, { charge_type: ct, period_count: '1', unit_price: tot, _total_price: tot });
+                                  } else {
+                                    const tot = it._total_price !== undefined && it._total_price !== '' ? Number(it._total_price) || 0 : Number(it.unit_price) || 0;
+                                    updateItem(idx, {
+                                      charge_type: ct,
+                                      period_count: String(m),
+                                      _total_price: String(tot),
+                                      unit_price: rentalPriceMode === 'divide_months' ? String(Number((tot / m).toFixed(6))) : String(tot)
+                                    });
+                                  }
                                 }}
                                 className="w-full px-1.5 py-1.5 text-[11px] rounded-lg border border-indigo-200 bg-indigo-50/40"
                               >
@@ -2051,7 +2119,17 @@ export default function SaleDocFormModal({
                                 min="1"
                                 disabled={isPartiallyOrFullyPaid || it.charge_type === 'one_time'}
                                 value={it.charge_type === 'one_time' ? '1' : it.period_count || form.contract_months}
-                                onChange={(e) => updateItem(idx, { period_count: e.target.value })}
+                                onChange={(e) => {
+                                  const nextP = e.target.value;
+                                  const pNum = Math.max(1, parseInt(nextP, 10) || 1);
+                                  if (rentalPriceMode === 'divide_months' && it.charge_type !== 'one_time') {
+                                    const prevP = Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1);
+                                    const tot = it._total_price !== undefined && it._total_price !== '' ? Number(it._total_price) || 0 : round2((Number(it.unit_price) || 0) * prevP);
+                                    updateItem(idx, { period_count: nextP, _total_price: String(tot), unit_price: String(Number((tot / pNum).toFixed(6))) });
+                                  } else {
+                                    updateItem(idx, { period_count: nextP });
+                                  }
+                                }}
                                 className="w-full px-1.5 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300 disabled:bg-slate-100"
                               />
                             </td>
@@ -2071,15 +2149,46 @@ export default function SaleDocFormModal({
                           </td>
                         )}
                         <td className="py-2 px-2">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            disabled={isPartiallyOrFullyPaid}
-                            value={it.unit_price}
-                            onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
-                            className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-slate-300"
-                          />
+                          {isRentalMode && rentalPriceMode === 'divide_months' && it.charge_type !== 'one_time' ? (
+                            <div>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={
+                                  it._total_price !== undefined
+                                    ? it._total_price
+                                    : Number(it.unit_price) > 0
+                                      ? String(round2(Number(it.unit_price) * Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1)))
+                                      : '0'
+                                }
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const m = Math.max(1, parseInt(it.period_count || form.contract_months, 10) || 1);
+                                  const num = Math.max(0, Number(v) || 0);
+                                  updateItem(idx, {
+                                    _total_price: v,
+                                    unit_price: v === '' ? '0' : String(Number((num / m).toFixed(6)))
+                                  });
+                                }}
+                                className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-indigo-300 bg-indigo-50/20"
+                              />
+                              <div className="text-[10px] text-indigo-700 font-mono text-right mt-0.5 whitespace-nowrap">
+                                = ฿{formatCurrency(Number(it.unit_price) || 0)}/ด.
+                              </div>
+                            </div>
+                          ) : (
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={it.unit_price}
+                              onChange={(e) => updateItem(idx, { unit_price: e.target.value })}
+                              className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums font-semibold rounded-lg border border-slate-300"
+                            />
+                          )}
                         </td>
                         <td className="py-2 px-2">
                           <input

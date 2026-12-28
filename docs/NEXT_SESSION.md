@@ -1,5 +1,85 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-28 12:45 เวลาไทย · Cutover รุ่น 20261228-r69
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r69 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r69/ && sudo ln -sfn /opt/ppit/releases/20261228-r69 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบ Modal ตารางงวดชำระ / ออกบิลรายงวดหลัง cutover
+
+## 2026-12-28 12:38 เวลาไทย · Cutover รุ่น 20261228-r68
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r68 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r68/ && sudo ln -sfn /opt/ppit/releases/20261228-r68 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบออกบิลจากงวดชำระ (`BL/IV/TX`) ในใบเสนอราคา/ใบสั่งขายเช่ารายเดือนหลัง cutover
+
+## 2026-12-28 12:25 เวลาไทย · Cutover รุ่น 20261228-r67
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r67 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r67/ && sudo ln -sfn /opt/ppit/releases/20261228-r67 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบแก้ไข/บันทึกใบเสนอราคาเช่า `12,900 ÷ 36` ให้ได้ยอดรวม `12,900.00` เป๊ะหลัง cutover
+
+## 2026-12-28 12:06 เวลาไทย · Cutover รุ่น 20261228-r66
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r66 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r66/ && sudo ln -sfn /opt/ppit/releases/20261228-r66 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบเปิดหน้าสร้าง/แก้ไขใบเสนอราคาเช่าและสั่งพิมพ์เอกสารแนบท้าย 2 ฝั่งหลัง cutover
+
+## 2026-12-28 12:02 เวลาไทย · Cutover รุ่น 20261228-r65
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r65 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r65/ && sudo ln -sfn /opt/ppit/releases/20261228-r65 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบเอกสารแนบท้าย 36 งวด (ฝั่งซ้าย 1–18 และฝั่งขวา 19–36 จบใน 1 แผ่น) หลัง cutover
+
+## 2026-12-28 11:56 เวลาไทย · Cutover รุ่น 20261228-r64
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r64 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r64/ && sudo ln -sfn /opt/ppit/releases/20261228-r64 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบหน้าเอกสารแนบท้าย 36 งวด (ควรแสดง 27 งวดในหน้า 1/2 และ 9 งวดในหน้า 2/2) หลัง cutover
+
+## 2026-12-28 11:50 เวลาไทย · Cutover รุ่น 20261228-r63
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r63 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r63/ && sudo ln -sfn /opt/ppit/releases/20261228-r63 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบสร้างใบเสนอราคาเช่า 12 เดือนด้วยโหมด "กรอกราคาขายรวม (÷ เดือนอัตโนมัติ)" และสั่งพิมพ์ดูเอกสารแนบท้ายหลัง cutover
+
+## 2026-12-28 11:40 เวลาไทย · Cutover รุ่น 20261228-r62
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r62 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r62/ && sudo ln -sfn /opt/ppit/releases/20261228-r62 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบสั่งพิมพ์เอกสารสัญญาเช่า/งวดงาน ดูหน้าเอกสารแนบท้ายตารางงวดชำระหลัง cutover
+
+## 2026-12-28 11:32 เวลาไทย · Cutover รุ่น 20261228-r61
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r61 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r61/ && sudo ln -sfn /opt/ppit/releases/20261228-r61 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบตำแหน่งตราประทับเหนือเส้นเซ็นในหน้าสั่งพิมพ์ `PPIT-QT-690007` หลัง cutover
+
+## 2026-12-28 11:25 เวลาไทย · Cutover รุ่น 20261228-r60
+
+1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261228-r60 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261228-r60/ && sudo ln -sfn /opt/ppit/releases/20261228-r60 /opt/ppit/current && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบสั่งพิมพ์ `PPIT-QT-690007` ดูจำนวนบรรทัดรายการที่ 3 ในหน้า 1 และบรรทัดหัวบริษัทหลัง cutover
+
 ## 2026-12-26 13:24 เวลาไทย · Cutover รุ่น 20261226-r59
 
 1. ผู้ใช้รันคำสั่งบน VM `10.188.120.149`:

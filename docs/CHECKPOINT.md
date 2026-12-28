@@ -1,5 +1,121 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-28 12:45 เวลาไทย · ปรับปรุง Modal ตารางงวดชำระ / ออกบิลรายงวด (`20261228-r69`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/pages/SaleDocumentsPage.jsx`:
+    - เพิ่มแถบสรุปยอดความคืบหน้า (`ออกบิลแล้ว X/Y งวด (฿...) • คงเหลือ ... งวด (฿...)`)
+    - เพิ่มปุ่มกรอง `ทั้งหมด` / `รอออกบิล` / `ออกบิลแล้ว` ในหน้าต่างตารางงวดชำระ
+    - ปรับป้ายเลขเอกสารที่ออกบิลแล้ว (`PPIT-BL-... (ออกบิลแล้ว)`) ให้เป็นปุ่มคลิกเปิดดู/พิมพ์เอกสารได้ทันที และแสดง 1 บรรทัดไม่ห่อ (`whitespace-nowrap`)
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.45s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.40s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9744.55 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r69`
+
+## 2026-12-28 12:38 เวลาไทย · ล็อกยอด `grand_total` ตอนออกบิลจากงวดชำระให้ตรงกับตารางงวด (`20261228-r68`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/server/routes/saleRoutes.js`:
+    - ตรวจสอบ `POST /api/sale/documents/:id/schedules/:scheduleId/bill` (พบว่ามี `carrySalePartner(newId, src)` อยู่แล้ว) และเพิ่ม guard ปรับ `totals.vat_amount` / `totals.grand_total` / `totals.net_receivable` ให้ตรงกับ `schedule.amount` เมื่อ `vatMode === 'exclusive'` เพื่อป้องกันคลาดเคลื่อน 1 สตางค์ตอนถอด VAT
+- **ผลการบิลด์และทดสอบ**:
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.47s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9639.22 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r68`
+
+## 2026-12-28 12:25 เวลาไทย · เก็บความละเอียด `unit_price` 6 ตำแหน่งในโหมดเช่ารายเดือน (`20261228-r67`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/utils/saleCalc.js` และ `ppit-sale/server/routes/saleRoutes.js`:
+    - ปรับ `computeSaleTotals` ให้เก็บ `unit_price` ที่ทศนิยม 6 ตำแหน่ง (`Number(unitPrice.toFixed(6))`) เมื่อ `isRental && chargeType === 'recurring'` เพื่อไม่ให้ยอดรวมตลอดสัญญาหายไป (เช่น `12,900 ÷ 36 = 358.333333 × 36 = 12,900.00` เป๊ะ ไม่กลายเป็น `12,899.88`)
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.45s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.50s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9725.37 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r67`
+
+## 2026-12-28 12:06 เวลาไทย · แก้ไข `round2 is not defined` ใน `SaleDocFormModal` (`20261228-r66`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocFormModal.jsx`: เพิ่ม `round2` ใน import จาก `../utils/saleCalc`
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.44s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.43s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9664.85 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r66`
+
+## 2026-12-28 12:02 เวลาไทย · แบ่งตารางเอกสารแนบท้ายเป็น 2 ฝั่งอัตโนมัติเมื่อมี 16 งวดขึ้นไป (`20261228-r65`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - เมื่อ `schedules.length >= 16` (เช่น สัญญา 18, 24, 36 เดือน) ให้แสดงตารางเอกสารแนบท้ายแบบ **2 ฝั่ง (ซ้าย–ขวา)** อัตโนมัติ (สูงสุด 48 งวด/หน้า A4 แนวตั้ง) เพื่อให้งวด 1–18 อยู่ฝั่งซ้าย และ 19–36 อยู่ฝั่งขวา จบครบในเอกสารแนบท้าย **1 แผ่นเดียว**
+    - กรณีน้อยกว่า 16 งวดยังคงแสดงแบบตารางเดี่ยวเต็มความกว้างเหมือนเดิม
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.62s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.38s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9500.47 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r65`
+
+## 2026-12-28 11:56 เวลาไทย · ปรับจำนวนงวดต่อหน้าในเอกสารแนบท้ายให้เต็มหน้ากระดาษ (`20261228-r64`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - ปรับ `rowsPerAttPage` ในหน้าเอกสารแนบท้ายเป็น **27 งวด/หน้า** สำหรับ A4 แนวตั้ง (15 งวดสำหรับ A4 แนวนอน, 14/10 งวดสำหรับ A5) จากเดิม 22 งวด เพื่อเติมพื้นที่ว่างด้านล่างของตารางให้พอดี
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.79s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.42s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9792.44 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r64`
+
+## 2026-12-28 11:50 เวลาไทย · เพิ่มโหมด "กรอกราคาขายรวม (÷ เดือนอัตโนมัติ)" สำหรับใบเสนอราคาเช่า (`20261228-r63`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocFormModal.jsx`:
+    - เพิ่ม `rentalPriceMode` (`'divide_months'` สำหรับเอกสารใหม่ / `'monthly'` สำหรับแก้ไขเอกสารเดิม) พร้อมปุ่มสลับ `กรอกราคาขายรวม (÷ เดือนอัตโนมัติ)` vs `กรอกราคาเช่า/เดือน (× เดือน)` ในแถบตั้งค่าเช่า
+    - ในโหมด `divide_months` เมื่อกรอกราคาขายรวมหรือดึงสินค้าจากคลังสินค้า ระบบจะหารด้วยจำนวนเดือน (`toFixed(6)`) เพื่อคำนวณ `unit_price` รายเดือนให้โดยอัตโนมัติ พร้อมแสดง `= ฿.../ด.` ใต้ช่องกรอก และเมื่อสร้างงวดรายเดือน (`generateRentalSchedules`) ระบบจะปรับเศษสตางค์ในงวดสุดท้ายให้ตรงกับราคาขายรวมพอดี
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - ในโหมดเช่า (`rental_equipment` / `rental_software`) ปรับหัวคอลัมน์เป็น `ราคา/เดือน` และแสดง `(N ด.)` ใต้ราคาต่อเดือนของรายการรายเดือน
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.40s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.xx s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9762.10 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r63`
+
+## 2026-12-28 11:40 เวลาไทย · แยกตารางงวดชำระ / สัญญาเช่ารายเดือนเป็น "เอกสารแนบท้าย" (`20261228-r62`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - ย้ายตาราง `schedules` (`billing_mode !== 'standard'`) ออกจากท้ายเอกสารหลัก ให้แสดงเป็นข้อความสรุปสั้น 1 กล่องบนเอกสารหลัก (คืนพื้นที่ตารางสินค้าหลักให้ไม่โดนบีบ)
+    - สร้างหน้า **เอกสารแนบท้ายตารางงวดชำระ (`PAYMENT SCHEDULE ATTACHMENT`)** ต่อท้ายเอกสารหลักอัตโนมัติ มีหัวบริษัท เลขที่เอกสารอ้างอิง ชื่อลูกค้า ระยะเวลาสัญญา ค่าบริการรายเดือน ตารางงวด (ตัดหน้าอัตโนมัติ 22 งวด/หน้า A4 แนวตั้ง) สรุปยอดรวมตัวอักษร และช่องลงนามพร้อมตราประทับ
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.75s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.40s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9580.48 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r62`
+
+## 2026-12-28 11:32 เวลาไทย · ขยับตราประทับบริษัทให้อยู่เหนือเส้นเซ็นในแบบพิมพ์ Sale (`20261228-r61`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - ปรับ `.sign-space` เป็น `height: 56px` พร้อม `align-items: flex-end; padding-bottom: 3px;` และลด `.stamp` เป็น `max-height: 52px; max-width: 96px;` (รวมถึงพรีวิว `embedded` เป็น `h-14 pb-1 items-end`) เพื่อไม่ให้ตราประทับทับเส้นสีดำใต้ช่องลงนาม
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.53s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.35s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `9775.01 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r61`
+
+## 2026-12-28 11:25 เวลาไทย · เพิ่มความจุหน้า 1 และแก้ตัวคั่น `•` หัวบริษัทในแบบพิมพ์ Sale (`20261228-r60`)
+
+- **ไฟล์ที่แก้ไข**:
+  - `ppit-sale/client/components/SaleDocPrintModal.jsx`:
+    - เพิ่ม `MAX_INTERMEDIATE_MM` (`184 mm`) และ `MAX_LAST_PAGE_MM` (`182 mm`) สำหรับ A4 แนวตั้ง พร้อมปรับ `descWrapW` (`64` ตัวอักษรเมื่อซ่อนคอลัมน์ส่วนลด) และ `nameLines` (`48` ตัวอักษร) เพื่อให้รายการที่ 3 แสดงรายละเอียดต่อในหน้า 1 ได้เต็มพื้นที่ยิ่งขึ้น
+    - ปรับบรรทัดข้อมูลบริษัท (Tax ID, โทร, อีเมล) ให้ใช้ `display:flex; flex-wrap:wrap; column-gap:12px;` แทน `' • '` เพื่อไม่ให้มีจุด `•` ห้อยท้ายบรรทัดก่อนอีเมล
+- **ผลการบิลด์และทดสอบ**:
+  - Local `vite build`: ผ่าน (`✓ built in 4.89s`)
+  - VM `10.188.120.149` (`install-release.cjs --test`): `vite build` ผ่าน (`✓ built in 2.54s`), `next build` ผ่าน, Integration Suite ผ่าน `36/36` (`fail 0`, `14324.92 ms`)
+- **สถานะแพ็กเกจ**:
+  - อัปโหลด `ppit-release.tar.gz` และแตกไฟล์ไว้ที่ `~/ppit-release-new/ppit-release` บน VM `10.188.120.149` พร้อม cutover เป็น `/opt/ppit/releases/20261228-r60`
+
 ## 2026-12-26 13:24 เวลาไทย · ปรับปรุงแบบพิมพ์เอกสาร Sale และตัวจัดรูปสเปคครบชุด (`20261226-r59`)
 
 - **ไฟล์ที่แก้ไข**:

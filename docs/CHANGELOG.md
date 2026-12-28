@@ -1,5 +1,56 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-28 (20261228-r69) · ปรับปรุงหน้าต่างตารางงวดชำระ / ออกบิลรายงวด (`SaleDocumentsPage`)
+
+- เพิ่มแถบสรุปยอดงวดที่ออกบิลแล้ว/คงเหลือ, ตัวกรอง `ทั้งหมด / รอออกบิล / ออกบิลแล้ว`, และปุ่มคลิกเปิดพิมพ์จากเลขเอกสารในคอลัมน์สถานะ (1 บรรทัดไม่ห่อ) ใน `ppit-sale/client/pages/SaleDocumentsPage.jsx`
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r68) · ล็อกยอด `grand_total` ตอนออกบิลจากงวดชำระให้ตรงกับ `schedule.amount` (`saleRoutes`)
+
+- เพิ่ม guard ปรับเศษ VAT 1 สตางค์ใน `POST /api/sale/documents/:id/schedules/:scheduleId/bill` (`ppit-sale/server/routes/saleRoutes.js`) เพื่อให้ยอดบิลรายงวดตรงกับ `schedule.amount` เสมอ
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r67) · เก็บความละเอียด `unit_price` 6 ตำแหน่งสำหรับรายการเช่ารายเดือน (`saleCalc`, `saleRoutes`)
+
+- ปรับ `computeSaleTotals` ใน `ppit-sale/client/utils/saleCalc.js` และ `ppit-sale/server/routes/saleRoutes.js` ให้เก็บ `unit_price` ที่ 6 ตำแหน่งเมื่อ `isRental && chargeType === 'recurring'` เพื่อให้ยอดรวมหลังหารเดือนตรงกับราคาขายรวมเดิม
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r66) · แก้ไข `round2 is not defined` ใน `SaleDocFormModal`
+
+- เพิ่ม import `round2` จาก `../utils/saleCalc` ใน `ppit-sale/client/components/SaleDocFormModal.jsx`
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r65) · แบ่งตารางเอกสารแนบท้ายเป็น 2 ฝั่งสำหรับสัญญา 16–36 งวด (`SaleDocPrintModal`)
+
+- ปรับ `ppit-sale/client/components/SaleDocPrintModal.jsx` แสดงตารางเอกสารแนบท้ายแบบ 2 ฝั่ง (ซ้าย–ขวา) อัตโนมัติเมื่อมี `16` งวดขึ้นไป ให้สัญญา 24 และ 36 เดือนจบครบในเอกสารแนบท้าย 1 แผ่น
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r64) · ปรับจำนวนงวดต่อหน้าเอกสารแนบท้ายเป็น 27 งวด/หน้า (`SaleDocPrintModal`)
+
+- ปรับ `rowsPerAttPage` ใน `ppit-sale/client/components/SaleDocPrintModal.jsx` จาก 22 เป็น 27 งวด/หน้า A4 แนวตั้ง เพื่อไม่ให้เหลือพื้นที่ว่างด้านล่างของหน้าแนบท้าย
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r63) · เพิ่มโหมดกรอกราคาขายรวมหารเดือนอัตโนมัติในใบเสนอราคาเช่า (`SaleDocFormModal`, `SaleDocPrintModal`)
+
+- เพิ่มตัวเลือก `กรอกราคาขายรวม (÷ เดือนอัตโนมัติ)` เป็นค่าเริ่มต้นเมื่อสร้างเอกสารเช่าใหม่ใน `ppit-sale/client/components/SaleDocFormModal.jsx` (รองรับทั้งกรอกเองและดึงราคาจากคลังสินค้า)
+- ปรับหัวคอลัมน์แบบพิมพ์เอกสารเช่าใน `ppit-sale/client/components/SaleDocPrintModal.jsx` เป็น `ราคา/เดือน` พร้อมระบุ `(N ด.)`
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r62) · แยกตารางงวดชำระ / สัญญาเช่ารายเดือนเป็นเอกสารแนบท้าย (`SaleDocPrintModal`)
+
+- ปรับ `ppit-sale/client/components/SaleDocPrintModal.jsx` แยก `schedules` (`billing_mode !== 'standard'`) ออกมาพิมพ์เป็นหน้าเอกสารแนบท้าย (`PAYMENT SCHEDULE ATTACHMENT`) พร้อมหัวเอกสารอ้างอิง ตารางงวดแบบตัดหน้าอัตโนมัติ สรุปยอดรวม และช่องลายเซ็น ส่วนเอกสารหลักแสดงสรุปย่ออ้างอิงถึงเอกสารแนบท้าย
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r61) · ขยับตราประทับบริษัทให้อยู่เหนือเส้นเซ็น (`SaleDocPrintModal`)
+
+- ปรับ `.sign-space` (`height: 56px; align-items: flex-end; padding-bottom: 3px;`) และ `.stamp` (`max-height: 52px; max-width: 96px;`) ใน `ppit-sale/client/components/SaleDocPrintModal.jsx` ไม่ให้ขอบล่างตราประทับทับเส้นเซ็นสีดำ
+- ทดสอบบน VM `10.188.120.149` (`install-release.cjs --test`): `vite build` + `next build` ผ่าน และ Integration Suite ผ่าน `36/36`
+
+## 2026-12-28 (20261228-r60) · เพิ่มความจุหน้า 1 และจัดระยะหัวบริษัทในแบบพิมพ์ Sale (`SaleDocPrintModal`)
+
+- เพิ่มโควตาความสูงต่อหน้า A4 (`184/182 mm`) และปรับความกว้างตัดบรรทัด (`descWrapW: 64`) ใน `ppit-sale/client/components/SaleDocPrintModal.jsx` เพื่อใส่รายละเอียดรายการที่ 3 ในหน้า 1 ได้มากขึ้นก่อนตัดขึ้นหน้า 2
+- ปรับบรรทัด Tax ID / โทร / อีเมล เป็น `flex-wrap` เว้นระยะอัตโนมัติแทนตัวคั่น `•` ไม่ให้จุดห้อยท้ายบรรทัด
+
 ## 2026-12-26 (20261226-r59) · ปรับปรุงแบบพิมพ์เอกสาร Sale และตัวจัดรูปสเปคครบชุด (`SaleDocPrintModal`, `ProductsPage`)
 
 - ปรับ `ppit-sale/client/components/SaleDocPrintModal.jsx`: ย้ายตราประทับไปช่องผู้อนุมัติ, แสดงชื่อผู้จัดทำช่องกลาง, ซ่อนบัญชี/QR ใน QT, ซ่อนคอลัมน์ส่วนลดเมื่อไม่มีส่วนลด, ปรับโควตาตัดหน้า A4 ให้เต็มพื้นที่, ใช้ `@page { margin: 0; }` ตัด `about:blank`, แก้ `•` ห้อยท้ายหัวบริษัท, และจัดรูป Tax ID/อ้างอิงให้สะอาดขึ้น

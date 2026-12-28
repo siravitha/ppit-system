@@ -162,7 +162,7 @@ function computeSaleTotals(header = {}, rawItems = []) {
       description: String(it.description || '').trim(),
       qty,
       unit: String(it.unit || 'หน่วย').trim() || 'หน่วย',
-      unit_price: round2(unitPrice),
+      unit_price: isRental && chargeType === 'recurring' ? Number(unitPrice.toFixed(6)) : round2(unitPrice),
       charge_type: chargeType,
       period_count: periodCount,
       discount_amount: lineDiscount,
@@ -2832,6 +2832,13 @@ function registerSaleRoutes(app) {
         },
         [itemLine]
       );
+      if (vatMode === 'exclusive' && vatRate > 0 && totals.grand_total !== schedGrand) {
+        totals.vat_amount = round2(Math.max(0, schedGrand - totals.price_before_vat));
+        totals.grand_total = schedGrand;
+        totals.net_receivable = round2(
+          Math.max(0, schedGrand - totals.wht_amount - totals.retention_amount - totals.penalty_amount)
+        );
+      }
 
       const status = targetType === 'RC' ? 'รับชำระครบแล้ว' : 'รอรับชำระ';
       const balanceDue = targetType === 'RC' ? 0 : totals.net_receivable;

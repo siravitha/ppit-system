@@ -183,7 +183,7 @@ export function computeSaleTotals(header = {}, rawItems = []) {
       ...it,
       line_no: idx + 1,
       qty,
-      unit_price: round2(unitPrice),
+      unit_price: isRental && chargeType === 'recurring' ? Number(unitPrice.toFixed(6)) : round2(unitPrice),
       charge_type: chargeType,
       period_count: periodCount,
       discount_amount: lineDiscount,

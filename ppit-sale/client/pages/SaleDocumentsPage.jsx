@@ -167,6 +167,7 @@ export default function SaleDocumentsPage({
 
   const [docs, setDocs] = useState([]);
   const [scheduleModalDoc, setScheduleModalDoc] = useState(null);
+  const [scheduleFilter, setScheduleFilter] = useState('all');
   const [scheduleBillingId, setScheduleBillingId] = useState(null);
   const [moreMenuDocId, setMoreMenuDocId] = useState(null);
   const [lastCreatedLink, setLastCreatedLink] = useState(null);
@@ -1744,7 +1745,45 @@ export default function SaleDocumentsPage({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 max-h-[70vh] overflow-y-auto">
+            <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3">
+              {(() => {
+                const allScheds = scheduleModalDoc.schedules || [];
+                const billedScheds = allScheds.filter((s) => s.billed_doc_id || s.status !== 'pending');
+                const pendingScheds = allScheds.filter((s) => !s.billed_doc_id && s.status === 'pending');
+                const billedAmt = billedScheds.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+                const pendingAmt = pendingScheds.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div className="text-slate-700">
+                      ออกบิลแล้ว <strong className="text-emerald-700">{billedScheds.length}/{allScheds.length} งวด</strong>{' '}
+                      <span className="font-mono text-emerald-700">(฿{formatCurrency(billedAmt)})</span>
+                      <span className="mx-1.5 text-slate-300">•</span>
+                      คงเหลือ <strong className="text-amber-700">{pendingScheds.length} งวด</strong>{' '}
+                      <span className="font-mono text-amber-700">(฿{formatCurrency(pendingAmt)})</span>
+                    </div>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+                      {[
+                        { key: 'all', label: `ทั้งหมด (${allScheds.length})` },
+                        { key: 'pending', label: `รอออกบิล (${pendingScheds.length})` },
+                        { key: 'billed', label: `ออกบิลแล้ว (${billedScheds.length})` }
+                      ].map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setScheduleFilter(tab.key)}
+                          className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                            scheduleFilter === tab.key
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
@@ -1752,12 +1791,19 @@ export default function SaleDocumentsPage({
                     <th className="py-2 px-2.5">รายละเอียดงวด</th>
                     <th className="py-2 px-2.5 w-28">ครบกำหนด</th>
                     <th className="py-2 px-2.5 text-right w-28">ยอดเงิน (รวม VAT)</th>
-                    <th className="py-2 px-2.5 text-center w-32">สถานะ</th>
+                    <th className="py-2 px-2.5 text-center w-44">สถานะ</th>
                     <th className="py-2 px-2.5 text-right w-48">ออกเอกสารงวดนี้</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(scheduleModalDoc.schedules || []).map((sc) => {
+                  {(scheduleModalDoc.schedules || [])
+                    .filter((sc) => {
+                      const isPend = sc.status === 'pending' && !sc.billed_doc_id;
+                      if (scheduleFilter === 'pending') return isPend;
+                      if (scheduleFilter === 'billed') return !isPend;
+                      return true;
+                    })
+                    .map((sc) => {
                     const isPending = sc.status === 'pending' && !sc.billed_doc_id;
                     const canBill =
                       canWrite &&
@@ -1792,13 +1838,18 @@ export default function SaleDocumentsPage({
                         <td className="py-2 px-2.5 text-right font-mono tabular-nums font-bold text-slate-900">
                           ฿{formatCurrency(sc.amount)}
                         </td>
-                        <td className="py-2 px-2.5 text-center">
+                        <td className="py-2 px-2.5 text-center whitespace-nowrap">
                           {sc.billed_doc_number ? (
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
+                            <button
+                              type="button"
+                              onClick={() => setPrintDoc({ id: sc.billed_doc_id, doc_number: sc.billed_doc_number })}
+                              title="คลิกเพื่อดู / พิมพ์เอกสาร"
+                              className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-mono whitespace-nowrap cursor-pointer"
+                            >
                               {sc.billed_doc_number} ({sc.status === 'paid' ? 'ชำระแล้ว' : 'ออกบิลแล้ว'})
-                            </span>
+                            </button>
                           ) : (
-                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                               รอออกบิล
                             </span>
                           )}

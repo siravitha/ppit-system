@@ -205,26 +205,26 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
       (Number(d.penalty_amount) > 0 ? 1 : 0) +
       (hasNetRow ? 1 : 0);
     const rightBottomMm = totalsRows * 7.2 + 6;
+    const hasSchedules = d.billing_mode && d.billing_mode !== 'standard' && Array.isArray(d.schedules) && d.schedules.length > 0;
     const extraBottomMm =
       extras.length * 6 +
-      (d.billing_mode && d.billing_mode !== 'standard'
-        ? 18 + (Array.isArray(d.schedules) ? d.schedules.length * 7 : 0)
-        : 0);
+      (d.billing_mode && d.billing_mode !== 'standard' ? 14 : 0);
     const lastPageBottomMm = Math.max(leftBottomMm, rightBottomMm) + extraBottomMm + 4;
 
+    const isRentalPrint = d.billing_mode === 'rental_equipment' || d.billing_mode === 'rental_software';
     const hasAnyDiscount = items.some((it) => Number(it.discount_amount || 0) > 0);
     const MAX_INTERMEDIATE_MM = Math.max(
       60,
-      (landscape ? (paper === 'A5' ? 68 : 108) : (paper === 'A5' ? 102 : 172)) - subjectAndFooterMm
+      (landscape ? (paper === 'A5' ? 72 : 114) : (paper === 'A5' ? 108 : 184)) - subjectAndFooterMm
     );
     const MAX_LAST_PAGE_MM = Math.max(
       40,
-      (landscape ? (paper === 'A5' ? 54 : 96) : (paper === 'A5' ? 86 : 172)) -
+      (landscape ? (paper === 'A5' ? 58 : 102) : (paper === 'A5' ? 92 : 182)) -
         subjectAndFooterMm -
         lastPageBottomMm
     );
 
-    const descWrapW = landscape ? (hasAnyDiscount ? 74 : 84) : (hasAnyDiscount ? 46 : 56);
+    const descWrapW = landscape ? (hasAnyDiscount ? 80 : 92) : (hasAnyDiscount ? 52 : 64);
     const descLineMm = (ln) => {
       const len = String(ln || '').trim().length;
       return Math.max(1, Math.ceil(len / descWrapW)) * 4.05;
@@ -237,7 +237,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     items.forEach((it, idx) => {
       const lineNo = idx + 1;
       const nameLen = String((it.sku ? `[${it.sku}] ` : '') + (it.item_name || '')).trim().length;
-      const nameLines = Math.max(1, Math.ceil(nameLen / (landscape ? 68 : 42)));
+      const nameLines = Math.max(1, Math.ceil(nameLen / (landscape ? 72 : (hasAnyDiscount ? 42 : 48))));
       const nameMm = 3.2 + nameLines * 4.6;
       const rawDesc = String(it.description || '').trim();
       const rawLines = rawDesc ? rawDesc.split(/\r?\n/) : [];
@@ -358,7 +358,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
 
     const totalPages = itemPages.length;
 
-    return itemPages
+    const itemPagesHtml = itemPages
       .map((pageItems, pIdx) => {
         const pageNo = pIdx + 1;
         const isLastPage = pageNo === totalPages;
@@ -387,7 +387,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         </td>
         <td class="tr num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
         <td class="tc">${isContinuation ? '' : esc(it.unit || 'หน่วย')}</td>
-        <td class="tr num">${isContinuation ? '' : formatCurrency(it.unit_price)}</td>
+        <td class="tr num">${isContinuation ? '' : `${formatCurrency(it.unit_price)}${isRentalPrint && it.charge_type !== 'one_time' ? `<div style="font-size:9.5px;color:#64748b;">(${esc(it.period_count || d.contract_months || 1)} ด.)</div>` : ''}`}</td>
         ${hasAnyDiscount ? `<td class="tr num">${isContinuation ? '' : (Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-')}</td>` : ''}
         <td class="tr num fw">${isContinuation ? '' : formatCurrency(it.line_total)}</td>
       </tr>`
@@ -411,7 +411,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div data-print-block="company">
             <div class="org-name">${esc(orgName)}</div>
             <div class="org-sub">${esc(companyAddress || '')}</div>
-            <div class="org-sub">${orgMetaParts.join(' • ')}</div>
+            <div class="org-sub" style="display:flex;flex-wrap:wrap;column-gap:12px;row-gap:1px;">${orgMetaParts.join('')}</div>
           </div>
         </div>
         <div class="doc-title-block" data-print-block="title">
@@ -458,7 +458,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
               <th>${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
               <th style="width:62px" class="tr">จำนวน</th>
               <th style="width:64px" class="tc">หน่วย</th>
-              <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : 'ราคา/หน่วย'}</th>
+              <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : isRentalPrint ? 'ราคา/เดือน' : 'ราคา/หน่วย'}</th>
               ${hasAnyDiscount ? '<th style="width:74px" class="tr">ส่วนลด</th>' : ''}
               <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
             </tr>
@@ -501,30 +501,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           ${(d.billing_mode === 'rental_equipment' || d.billing_mode === 'rental_software') ? `
             <div>ค่าบริการรายเดือน: <strong>${formatCurrency(d.monthly_subtotal || 0)} บาท/เดือน</strong>${Number(d.onetime_subtotal) > 0 ? ` • ค่าใช้จ่ายครั้งเดียว: <strong>${formatCurrency(d.onetime_subtotal)} บาท</strong>` : ''}${d.rental_start_date ? ` • ระยะเวลา: ${esc(formatThaiDate(d.rental_start_date))} - ${esc(formatThaiDate(d.rental_end_date || ''))}` : ''}</div>
           ` : ''}
-          ${Array.isArray(d.schedules) && d.schedules.length > 0 ? `
-            <table class="items-table" style="margin-top:6px;">
-              <thead>
-                <tr>
-                  <th class="tc" style="width:45px">งวด</th>
-                  <th>รายละเอียดงวดชำระ</th>
-                  <th class="tc" style="width:95px">ครบกำหนด</th>
-                  <th class="tr" style="width:60px">%</th>
-                  <th class="tr" style="width:110px">ยอดเงิน (รวม VAT)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${d.schedules.map((sc, i) => `
-                  <tr>
-                    <td class="tc">${esc(sc.seq_no || i + 1)}</td>
-                    <td>${esc(sc.title || '')}</td>
-                    <td class="tc">${sc.due_date ? esc(formatThaiDate(sc.due_date)) : '-'}</td>
-                    <td class="tr num">${Number(sc.percent || 0).toFixed(2)}%</td>
-                    <td class="tr num">${formatCurrency(sc.amount || 0)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          ` : ''}
+          ${hasSchedules ? `<div style="margin-top:2px;color:#475569;">รายละเอียดกำหนดการชำระเงินทั้งหมด <strong>${d.schedules.length} งวด</strong> แสดงใน <strong>เอกสารแนบท้าย</strong></div>` : ''}
         </div>
       ` : ''}
       ` : ''}
@@ -540,7 +517,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           ${middleSignerLabel ? `<div class="sign-line"></div><div class="sign-label">${esc(middleSignerLabel)}</div><div class="sign-date">วันที่ ....... / ....... / .............</div>` : ''}
         </div>
         <div class="sign-col">
-          <div class="sign-space" style="gap:8px;align-items:center;">
+          <div class="sign-space" style="gap:8px;align-items:flex-end;padding-bottom:3px;">
             ${showStamp && settings.company_stamp ? `<img class="stamp" src="${esc(settings.company_stamp)}" alt="Stamp" />` : ''}
             ${showSignature && d.approver_signature ? `<img class="sig-img" src="${esc(d.approver_signature)}" alt="Signature" />` : ''}
           </div>
@@ -553,6 +530,173 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     </div>`;
       })
       .join('');
+
+    let attachmentHtml = '';
+    if (hasSchedules) {
+      const scheds = d.schedules;
+      const useTwoCols = scheds.length >= 16;
+      const rowsPerAttPage = useTwoCols
+        ? (landscape ? 28 : (paper === 'A5' ? 24 : 48))
+        : (landscape ? (paper === 'A5' ? 10 : 15) : (paper === 'A5' ? 14 : 27));
+      const attPages = [];
+      for (let i = 0; i < scheds.length; i += rowsPerAttPage) {
+        attPages.push(scheds.slice(i, i + rowsPerAttPage));
+      }
+      const attTotalPages = attPages.length;
+      const totalSchedAmount = scheds.reduce((s, sc) => s + Number(sc.amount || 0), 0);
+      const orgMetaPartsAtt = [
+        showTax ? `<span style="white-space:nowrap">เลขประจำตัวผู้เสียภาษี: <strong>${esc(taxId)}</strong> (${esc(branch)})</span>` : '',
+        settings.company_phone ? `<span style="white-space:nowrap">โทร: ${esc(settings.company_phone)}</span>` : '',
+        settings.company_email ? `<span style="white-space:nowrap">${esc(settings.company_email)}</span>` : ''
+      ].filter(Boolean);
+      const middleSignerLabelAtt = [activeTpl?.signer_label_1, d.salesperson_name].filter(Boolean).join(' · ');
+
+      const renderTwoColTable = (list, offset) => `
+        <table class="items-table" style="margin-bottom:0;font-size:10.5px;">
+          <thead>
+            <tr>
+              <th class="tc" style="width:34px;padding:4px 3px;">งวด</th>
+              <th style="padding:4px 5px;">รายละเอียด</th>
+              <th class="tc" style="width:74px;padding:4px 3px;">ครบกำหนด</th>
+              <th class="tr" style="width:78px;padding:4px 5px;">ยอดเงิน</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list
+              .map(
+                (sc, idx) => `
+              <tr>
+                <td class="tc" style="padding:2.5px 3px;font-size:10.5px;">${esc(sc.seq_no || offset + idx + 1)}</td>
+                <td style="padding:2.5px 5px;font-size:10.5px;">${esc(sc.title || '')}</td>
+                <td class="tc" style="padding:2.5px 3px;font-size:10.5px;white-space:nowrap;">${sc.due_date ? esc(formatThaiDate(sc.due_date)) : '-'}</td>
+                <td class="tr num fw" style="padding:2.5px 5px;font-size:10.5px;">${formatCurrency(sc.amount || 0)}</td>
+              </tr>`
+              )
+              .join('')}
+            <tr class="filler-row"><td></td><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>`;
+
+      attachmentHtml = attPages
+        .map((pageScheds, aIdx) => {
+          const attPageNo = aIdx + 1;
+          const isLastAtt = attPageNo === attTotalPages;
+          const baseOffset = aIdx * rowsPerAttPage;
+          let tableContentHtml = '';
+          if (useTwoCols) {
+            const half = Math.ceil(pageScheds.length / 2);
+            const leftList = pageScheds.slice(0, half);
+            const rightList = pageScheds.slice(half);
+            tableContentHtml = `
+              <div class="items-wrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;">
+                ${renderTwoColTable(leftList, baseOffset)}
+                ${renderTwoColTable(rightList, baseOffset + half)}
+              </div>`;
+          } else {
+            const schedRowsHtml = pageScheds
+              .map(
+                (sc, idx) => `
+              <tr>
+                <td class="tc">${esc(sc.seq_no || baseOffset + idx + 1)}</td>
+                <td>${esc(sc.title || '')}</td>
+                <td class="tc">${sc.due_date ? esc(formatThaiDate(sc.due_date)) : '-'}</td>
+                <td class="tr num">${Number(sc.percent || 0).toFixed(2)}%</td>
+                <td class="tr num fw">${formatCurrency(sc.amount || 0)}</td>
+              </tr>`
+              )
+              .join('');
+            tableContentHtml = `
+              <div class="items-wrap">
+                <table class="items-table">
+                  <thead>
+                    <tr>
+                      <th class="tc" style="width:52px">งวดที่</th>
+                      <th>รายละเอียดงวดชำระ</th>
+                      <th class="tc" style="width:110px">ครบกำหนด</th>
+                      <th class="tr" style="width:76px">สัดส่วน (%)</th>
+                      <th class="tr" style="width:130px">ยอดเงิน (รวม VAT)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${schedRowsHtml}
+                    <tr class="filler-row"><td></td><td></td><td></td><td></td><td></td></tr>
+                  </tbody>
+                  ${!isLastAtt ? `<tfoot><tr><td colspan="5" class="tr" style="background:#f8fafc;color:#475569;font-weight:600;padding:4px 8px;">มีต่อเอกสารแนบท้ายหน้าถัดไป (หน้า ${attPageNo}/${attTotalPages})</td></tr></tfoot>` : ''}
+                </table>
+              </div>`;
+          }
+
+          return `
+    <div class="sheet" data-print-layout>
+      ${d.status === 'ยกเลิก' ? '<div class="void-watermark">ยกเลิก / VOID</div>' : ''}
+      <div class="top-band">
+        <div class="company-block">
+          ${showLogo && settings.company_logo ? `<div><img class="logo" src="${esc(settings.company_logo)}" alt="Logo" /></div>` : ''}
+          <div>
+            <div class="org-name">${esc(orgName)}</div>
+            <div class="org-sub">${esc(companyAddress || '')}</div>
+            <div class="org-sub" style="display:flex;flex-wrap:wrap;column-gap:12px;row-gap:1px;">${orgMetaPartsAtt.join('')}</div>
+          </div>
+        </div>
+        <div class="doc-title-block">
+          <div style="display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-bottom:6px;">
+            <div class="copy-pill" style="margin-bottom:0;">เอกสารแนบท้าย • ${esc(badgeLabel)}</div>
+            ${attTotalPages > 1 ? `<div class="copy-pill" style="margin-bottom:0;border-color:#0284c7;color:#0284c7;">หน้า ${attPageNo}/${attTotalPages}</div>` : ''}
+          </div>
+          <div class="doc-th">${d.billing_mode === 'milestone' ? 'ตารางงวดงานและการชำระเงิน' : `ตารางสัญญาเช่ารายเดือน (${esc(d.contract_months || scheds.length)} เดือน)`}</div>
+          <div class="doc-en">PAYMENT SCHEDULE ATTACHMENT</div>
+        </div>
+      </div>
+
+      <div class="subject-bar" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;">
+        <div><strong>อ้างอิง${esc(headerTitle.th)}:</strong> <span class="mono fw">${esc(d.doc_number)}</span> • <strong>วันที่:</strong> ${esc(formatThaiDate(d.doc_date))}</div>
+        <div><strong>ลูกค้า:</strong> ${esc(d.customer_name)}</div>
+        ${(d.billing_mode === 'rental_equipment' || d.billing_mode === 'rental_software') ? `
+          <div style="width:100%;font-size:11.5px;color:#334155;">
+            ค่าบริการรายเดือน: <strong>${formatCurrency(d.monthly_subtotal || 0)} บาท/เดือน</strong>
+            ${Number(d.onetime_subtotal) > 0 ? ` • ค่าใช้จ่ายครั้งเดียว: <strong>${formatCurrency(d.onetime_subtotal)} บาท</strong>` : ''}
+            ${d.rental_start_date ? ` • ระยะเวลาสัญญา: <strong>${esc(formatThaiDate(d.rental_start_date))} – ${esc(formatThaiDate(d.rental_end_date || ''))}</strong>` : ''}
+          </div>
+        ` : ''}
+        ${d.subject ? `<div style="width:100%;font-size:11.5px;color:#334155;"><strong>เรื่อง / โครงการ:</strong> ${esc(d.subject)}</div>` : ''}
+      </div>
+
+      ${tableContentHtml}
+
+      ${isLastAtt ? `
+        <div class="baht-text" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-shrink:0;">
+          <span>รวมทั้งหมด <strong>${scheds.length} งวด</strong> • ตัวอักษร: <strong>(${esc(numberToThaiBahtText(totalSchedAmount))})</strong></span>
+          <span class="num fw" style="font-size:13.5px;color:#065f46;">ยอดรวมทั้งสิ้น ${formatCurrency(totalSchedAmount)} บาท</span>
+        </div>
+      ` : ''}
+
+      <div class="sign-grid">
+        <div class="sign-col">
+          <div class="sign-space"></div>
+          <div class="sign-line"></div>
+          <div class="sign-label">${esc(recipient)}</div>
+          <div class="sign-date">วันที่ ....... / ....... / .............</div>
+        </div>
+        <div class="sign-col">
+          <div class="sign-space"></div>
+          ${middleSignerLabelAtt ? `<div class="sign-line"></div><div class="sign-label">${esc(middleSignerLabelAtt)}</div><div class="sign-date">วันที่ ....... / ....... / .............</div>` : ''}
+        </div>
+        <div class="sign-col">
+          <div class="sign-space" style="gap:8px;align-items:flex-end;padding-bottom:3px;">
+            ${showStamp && settings.company_stamp ? `<img class="stamp" src="${esc(settings.company_stamp)}" alt="Stamp" />` : ''}
+            ${showSignature && d.approver_signature ? `<img class="sig-img" src="${esc(d.approver_signature)}" alt="Signature" />` : ''}
+          </div>
+          <div class="sign-line"></div>
+          <div class="sign-label">${esc(approver)}</div>
+          <div class="sign-date">${esc(d.approver_position || orgName)}</div>
+        </div>
+      </div>
+    </div>`;
+        })
+        .join('');
+    }
+
+    return itemPagesHtml + attachmentHtml;
   }
 
   function buildPrintHtml(autoPrint = false) {
@@ -623,13 +767,13 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .net-row td { background: #eef2ff; font-weight: 700; color: #3730a3; }
     .sign-grid { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; page-break-inside: avoid; flex-shrink: 0; }
     .sign-col { flex: 1; text-align: center; }
-    .sign-space { height: 52px; display: flex; align-items: flex-end; justify-content: center; }
+    .sign-space { height: 56px; display: flex; align-items: flex-end; justify-content: center; }
     .sig-img { max-height: 48px; max-width: 150px; object-fit: contain; }
     .sign-line { border-bottom: 1px solid #334155; margin: 0 12px 4px; }
     .sign-label { font-size: 12px; font-weight: 600; }
     .sign-date { font-size: 11px; color: #475569; }
     .stamp-col { display: flex; justify-content: center; align-items: center; min-height: 68px; }
-    .stamp { max-height: 72px; max-width: 110px; opacity: 0.88; object-fit: contain; }
+    .stamp { max-height: 52px; max-width: 96px; opacity: 0.88; object-fit: contain; }
     .stamp-placeholder { width: 74px; height: 74px; border: 1px dashed #cbd5e1; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8; text-align: center; padding: 6px; }
   </style>
 </head>
@@ -1017,7 +1161,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                 )}
               </div>
               <div>
-                <div className="h-12 flex items-center justify-center gap-2">
+                <div className="h-14 pb-1 flex items-end justify-center gap-2">
                   {showStamp && settings.company_stamp && (
                     <img src={settings.company_stamp} alt="Stamp" className="max-h-12 object-contain opacity-85" />
                   )}
