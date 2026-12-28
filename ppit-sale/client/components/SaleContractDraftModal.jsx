@@ -479,12 +479,12 @@ export default function SaleContractDraftModal({ doc, onClose }) {
               <table class="tbl">
                 <thead>
                   <tr>
-                    <th class="tc" style="width:40px">ลำดับ</th>
-                    <th>รายการ / รายละเอียด</th>
-                    <th class="tr" style="width:55px">จำนวน</th>
-                    <th class="tc" style="width:55px">หน่วย</th>
-                    <th class="tr" style="width:90px">${isRentalAnnex ? 'ราคา/เดือน' : 'ราคา/หน่วย'}</th>
-                    <th class="tr" style="width:100px">รวมเงิน</th>
+                    <th class="tc" style="width:34px">ลำดับ</th>
+                    <th class="tc">รายการ / รายละเอียด</th>
+                    <th class="tc" style="width:46px">จำนวน</th>
+                    <th class="tc" style="width:48px">หน่วย</th>
+                    <th class="tc" style="width:88px">${isRentalAnnex ? 'ราคา/เดือน' : 'ราคา/หน่วย'}</th>
+                    <th class="tc" style="width:92px">รวมเงิน</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -509,7 +509,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
                             : ''
                         }
                       </td>
-                      <td class="tr num">${Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
+                      <td class="tc num">${Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
                       <td class="tc">${esc(it.unit || 'หน่วย')}</td>
                       <td class="tr num">${formatCurrency(it.unit_price)}${isRentalAnnex && it.charge_type !== 'one_time' ? `<div style="font-size:9px;color:#64748b;">(${esc(it.period_count || detail?.contract_months || 1)} ด.)</div>` : ''}</td>
                       <td class="tr num fw">${formatCurrency(it.line_total)}</td>

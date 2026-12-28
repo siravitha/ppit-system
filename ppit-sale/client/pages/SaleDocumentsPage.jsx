@@ -1046,6 +1046,7 @@ export default function SaleDocumentsPage({
                   const canDoApprove =
                     canApprove &&
                     d.status !== 'ยกเลิก' &&
+                    !(d.doc_type === 'RC' && (Number(d.source_doc_id) > 0 || d.status === 'รับชำระครบแล้ว')) &&
                     !d.approved_at &&
                     d.approval_status !== 'approved';
 

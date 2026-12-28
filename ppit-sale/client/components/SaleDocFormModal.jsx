@@ -79,6 +79,7 @@ export default function SaleDocFormModal({
   const isBillingNote = docType === 'BL';
   const isCreditOrDebitNote = ['CN', 'DN'].includes(docType);
   const isReceipt = docType === 'RC';
+  const isPullSupported = !isEdit && ['SO', 'IV', 'TX', 'RC'].includes(docType);
   const allowBoqCost = ['QT', 'SO'].includes(docType);
   const hideCreditDue = isReceipt || isCreditOrDebitNote;
   const hideWarehouseTools = isBillingNote || isCreditOrDebitNote || isReceipt;
@@ -94,6 +95,7 @@ export default function SaleDocFormModal({
   const [loadingUnpaid, setLoadingUnpaid] = useState(false);
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState([]);
   const [refInvoices, setRefInvoices] = useState([]);
+  const [refUpstreamDocs, setRefUpstreamDocs] = useState([]);
   const [productPickerRow, setProductPickerRow] = useState(null);
   const [productSearch, setProductSearch] = useState('');
   const [productHighlightIdx, setProductHighlightIdx] = useState(0);
@@ -265,6 +267,166 @@ export default function SaleDocFormModal({
       active = false;
     };
   }, [isCreditOrDebitNote, isEdit]);
+
+  // Load eligible upstream documents when creating SO / IV / TX / RC
+  useEffect(() => {
+    if (!isPullSupported) return undefined;
+    let active = true;
+    const PULL_ALLOWED = {
+      SO: ['QT'],
+      IV: ['SO', 'QT'],
+      TX: ['IV', 'SO', 'QT'],
+      RC: ['TX', 'IV', 'BL']
+    };
+    const allowed = new Set(PULL_ALLOWED[docType] || []);
+    apiRequest('/api/sale/documents?limit=250')
+      .then((res) => {
+        if (!active) return;
+        const docs = res?.data || [];
+        const txSourceIds = new Set(
+          docs.filter((d) => d.doc_type === 'TX' && d.status !== 'ยกเลิก' && Number(d.source_doc_id) > 0).map((d) => Number(d.source_doc_id))
+        );
+        const soSourceIds = new Set(
+          docs.filter((d) => d.doc_type === 'SO' && d.status !== 'ยกเลิก' && Number(d.source_doc_id) > 0).map((d) => Number(d.source_doc_id))
+        );
+        const billedRootIds = new Set(
+          docs
+            .filter((d) => ['BL', 'IV', 'TX', 'RC'].includes(d.doc_type) && d.status !== 'ยกเลิก' && Number(d.source_doc_id) > 0)
+            .map((d) => Number(d.source_doc_id))
+        );
+        const list = docs
+          .filter((d) => {
+            if (!allowed.has(d.doc_type)) return false;
+            if (['ร่าง', 'ยกเลิก'].includes(d.status)) return false;
+            if (d.doc_type === 'QT' && d.approval_status !== 'approved' && d.status !== 'อนุมัติแล้ว') return false;
+            if (docType === 'SO') {
+              return !soSourceIds.has(Number(d.id)) && d.status !== 'แปลงเอกสารแล้ว';
+            }
+            if (['IV', 'TX'].includes(docType) && ['QT', 'SO'].includes(d.doc_type)) {
+              if (d.status === 'แปลงเอกสารแล้ว' || billedRootIds.has(Number(d.id))) return false;
+              if (d.doc_type === 'QT' && soSourceIds.has(Number(d.id))) return false;
+              return true;
+            }
+            if (docType === 'TX' && d.doc_type === 'IV') {
+              return !txSourceIds.has(Number(d.id)) && d.status !== 'ออกใบกำกับภาษีแล้ว' && Number(d.balance_due || 0) > 0.009;
+            }
+            if (docType === 'RC') {
+              if (Number(d.balance_due || 0) <= 0.009) return false;
+              if (d.doc_type === 'IV' && (txSourceIds.has(Number(d.id)) || d.status === 'ออกใบกำกับภาษีแล้ว')) return false;
+              if (d.doc_type === 'BL' && (d.internal_notes === '[CONSOLIDATED_BL]' || d.status === 'ออกใบแจ้งหนี้แล้ว')) return false;
+              return true;
+            }
+            return true;
+          })
+          .sort((a, b) => Number(b.id) - Number(a.id));
+        setRefUpstreamDocs(list);
+      })
+      .catch(() => {
+        if (active) setRefUpstreamDocs([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isPullSupported, docType]);
+
+  async function handlePickUpstreamDoc(upstreamId) {
+    if (!upstreamId) {
+      setForm((prev) => ({ ...prev, source_doc_id: '' }));
+      return;
+    }
+    try {
+      const res = await apiRequest(`/api/sale/documents/${upstreamId}`);
+      const src = res?.data;
+      if (!src) return;
+      setForm((prev) => ({
+        ...prev,
+        source_doc_id: String(src.id),
+        reference_no: src.doc_number || prev.reference_no,
+        partner_id: src.partner_id ? String(src.partner_id) : prev.partner_id,
+        sale_partner_id: src.sale_partner_id ? String(src.sale_partner_id) : prev.sale_partner_id,
+        customer_name: src.customer_name || prev.customer_name,
+        customer_tax_id: src.customer_tax_id || prev.customer_tax_id,
+        customer_branch: src.customer_branch || prev.customer_branch,
+        customer_address: src.customer_address || prev.customer_address,
+        customer_contact: src.customer_contact || prev.customer_contact,
+        customer_phone: src.customer_phone || prev.customer_phone,
+        customer_email: src.customer_email || prev.customer_email,
+        contract_id: src.contract_id ? String(src.contract_id) : prev.contract_id,
+        installment_id: src.installment_id ? String(src.installment_id) : prev.installment_id,
+        project_id: src.project_id ? String(src.project_id) : prev.project_id,
+        sales_order_id:
+          src.doc_type === 'SO' ? String(src.id) : src.sales_order_id ? String(src.sales_order_id) : prev.sales_order_id,
+        vat_mode: src.vat_mode || prev.vat_mode,
+        vat_rate: String(src.vat_rate ?? prev.vat_rate),
+        discount_type: src.discount_type || prev.discount_type,
+        discount_value: String(src.discount_value ?? prev.discount_value),
+        wht_rate: String(src.wht_rate ?? prev.wht_rate),
+        retention_rate: String(src.retention_rate ?? prev.retention_rate),
+        billing_mode: src.billing_mode || prev.billing_mode,
+        contract_months: String(src.contract_months ?? prev.contract_months),
+        billing_cycle: src.billing_cycle || prev.billing_cycle,
+        rental_start_date: src.rental_start_date || prev.rental_start_date,
+        rental_end_date: src.rental_end_date || prev.rental_end_date,
+        salesperson_id: src.salesperson_id ? String(src.salesperson_id) : prev.salesperson_id,
+        subject: src.subject || prev.subject,
+        terms_text: src.terms_text || prev.terms_text,
+        notes: src.notes || prev.notes
+      }));
+      if (docType === 'RC' && Number(src.paid_amount || 0) > 0 && Number(src.balance_due || 0) > 0) {
+        setItems([
+          {
+            product_id: null,
+            sku: '',
+            item_name: `รับชำระยอดค้างอ้างอิง ${src.doc_number}`,
+            description: src.subject || '',
+            qty: '1',
+            unit: 'งวด',
+            unit_price: String(src.balance_due),
+            charge_type: 'one_time',
+            period_count: '1',
+            discount_amount: '0',
+            cost_unit: '0',
+            is_vat_exempt: true
+          }
+        ]);
+      } else if (Array.isArray(src.items) && src.items.length > 0) {
+        setItems(
+          src.items.map((it) => ({
+            product_id: it.product_id || null,
+            sku: it.sku || '',
+            item_name: it.item_name || '',
+            description: it.description || '',
+            qty: String(it.qty ?? 1),
+            unit: it.unit || 'หน่วย',
+            unit_price: String(it.unit_price ?? 0),
+            charge_type: it.charge_type || 'one_time',
+            period_count: String(it.period_count ?? 1),
+            discount_amount: String(it.discount_amount ?? 0),
+            cost_unit: String(it.cost_unit ?? 0),
+            is_vat_exempt: Boolean(it.is_vat_exempt)
+          }))
+        );
+      }
+      if (docType === 'SO' && Array.isArray(src.schedules) && src.schedules.length > 0) {
+        setSchedules(
+          src.schedules.map((sc, idx) => ({
+            id: null,
+            seq_no: sc.seq_no || idx + 1,
+            title: sc.title || `งวดที่ ${idx + 1}`,
+            due_date: sc.due_date || '',
+            percent: String(sc.percent ?? 0),
+            amount: String(sc.amount ?? 0),
+            wht_rate: String(sc.wht_rate ?? 0),
+            status: 'pending',
+            billed_doc_number: ''
+          }))
+        );
+      }
+      notify?.(`ดึงข้อมูลอ้างอิงจาก ${src.doc_number} เรียบร้อย`);
+    } catch (err) {
+      notify?.(err.message || 'ไม่สามารถดึงข้อมูลเอกสารต้นทางได้', 'error');
+    }
+  }
 
   async function handlePickRefInvoice(invId) {
     if (!invId) {
@@ -943,6 +1105,45 @@ export default function SaleDocFormModal({
           {isPartiallyOrFullyPaid && (
             <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
+            </div>
+          )}
+
+          {isPullSupported && (
+            <div className="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-7">
+                  <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
+                    ดึง / อ้างอิงข้อมูลจากเอกสารเดิม (
+                    {docType === 'SO'
+                      ? 'QT ที่อนุมัติแล้ว'
+                      : docType === 'IV'
+                        ? 'SO / QT'
+                        : docType === 'TX'
+                          ? 'IV / SO / QT'
+                          : 'TX / IV / BL ที่ค้างชำระ'}
+                    )
+                  </label>
+                  <select
+                    value={form.source_doc_id}
+                    onChange={(e) => handlePickUpstreamDoc(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-indigo-300 bg-white"
+                  >
+                    <option value="">— เลือกเอกสารเดิมเพื่อดึงรายการ (หรือกรอกใหม่เอง) —</option>
+                    {refUpstreamDocs
+                      .filter((d) => !form.customer_name.trim() || sameBlCustomer(d, form))
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          [{d.doc_type}] {d.doc_number} ({formatThaiDate(d.doc_date)}) — {d.customer_name} • ฿{formatCurrency(docType === 'RC' ? d.balance_due : d.grand_total)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="md:col-span-5 text-[11px] text-indigo-800/90 leading-relaxed">
+                  {docType === 'RC'
+                    ? 'เมื่อบันทึก ระบบจะตัดยอดลูกหนี้ (balance_due) ของบิลต้นทางและลงบัญชีรับเงินให้อัตโนมัติ'
+                    : 'ระบบจะดึงลูกค้า รายการ ราคา เงื่อนไข และเชื่อมสายบัญชี/ภาษีให้ตรงกับต้นทางอัตโนมัติ'}
+                </div>
+              </div>
             </div>
           )}
 

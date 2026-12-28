@@ -385,7 +385,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
           <div class="item-name">${it.sku ? `<span class="mono" style="color:#475569;font-size:10px">[${esc(it.sku)}]</span> ` : ''}${esc(it.item_name)}</div>
           ${descChunk ? `<div class="item-desc">${esc(descChunk)}</div>` : ''}
         </td>
-        <td class="tr num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
+        <td class="tc num">${isContinuation ? '' : Number(it.qty || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })}</td>
         <td class="tc">${isContinuation ? '' : esc(it.unit || 'หน่วย')}</td>
         <td class="tr num">${isContinuation ? '' : `${formatCurrency(it.unit_price)}${isRentalPrint && it.charge_type !== 'one_time' ? `<div style="font-size:9.5px;color:#64748b;">(${esc(it.period_count || d.contract_months || 1)} ด.)</div>` : ''}`}</td>
         ${hasAnyDiscount ? `<td class="tr num">${isContinuation ? '' : (Number(it.discount_amount) > 0 ? formatCurrency(it.discount_amount) : '-')}</td>` : ''}
@@ -454,13 +454,13 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
         <table class="items-table" data-print-block="items">
           <thead>
             <tr>
-              <th style="width:36px" class="tc">ลำดับ</th>
-              <th>${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
-              <th style="width:62px" class="tr">จำนวน</th>
-              <th style="width:64px" class="tc">หน่วย</th>
-              <th style="width:94px" class="tr">${isConsolidatedBl ? 'ยอดตามบิล' : isRentalPrint ? 'ราคา/เดือน' : 'ราคา/หน่วย'}</th>
-              ${hasAnyDiscount ? '<th style="width:74px" class="tr">ส่วนลด</th>' : ''}
-              <th style="width:104px" class="tr">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
+              <th style="width:34px" class="tc">ลำดับ</th>
+              <th class="tc">${isConsolidatedBl ? 'เลขที่ใบแจ้งหนี้ / รายละเอียดเอกสาร' : 'รายการ / รายละเอียด'}</th>
+              <th style="width:46px" class="tc">จำนวน</th>
+              <th style="width:48px" class="tc">หน่วย</th>
+              <th style="width:88px" class="tc">${isConsolidatedBl ? 'ยอดตามบิล' : isRentalPrint ? 'ราคา/เดือน' : 'ราคา/หน่วย'}</th>
+              ${hasAnyDiscount ? '<th style="width:74px" class="tc">ส่วนลด</th>' : ''}
+              <th style="width:92px" class="tc">${isConsolidatedBl ? 'ยอดวางบิล' : 'จำนวนเงิน'}</th>
             </tr>
           </thead>
           <tbody>

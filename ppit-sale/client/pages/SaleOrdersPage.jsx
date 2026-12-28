@@ -29,6 +29,7 @@ import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import SaleDocFormModal from '../components/SaleDocFormModal';
 import SaleDocPrintModal from '../components/SaleDocPrintModal';
 import SaleContractDraftModal from '../components/SaleContractDraftModal';
+import DeliveryOrderModal from '../components/DeliveryOrderModal';
 import { subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 
 const GUARANTEE_TYPE_LABELS = {
@@ -57,6 +58,9 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
   const [formModal, setFormModal] = useState(null);
   const [printDoc, setPrintDoc] = useState(null);
   const [contractDraftDoc, setContractDraftDoc] = useState(null);
+  const [doTarget, setDoTarget] = useState(null);
+  const [scheduleBillingId, setScheduleBillingId] = useState(null);
+  const [scheduleFilter, setScheduleFilter] = useState('all'); // 'all' | 'pending' | 'billed'
 
   // Sub-forms
   const [msForm, setMsForm] = useState({ milestone_no: '1', title: '', due_date: '', planned_amount: '' });
@@ -588,6 +592,9 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
                       <button type="button" onClick={() => setFormModal({ doc: ws.order, defaultDocType: 'SO' })} className="btn-secondary py-1! min-h-7!">
                         <Pencil className="w-3.5 h-3.5" /> แก้ไข
                       </button>
+                      <button type="button" onClick={() => setDoTarget(ws.order)} className="btn-secondary py-1! min-h-7! text-sky-700 border-sky-200 bg-sky-50/70 hover:bg-sky-100">
+                        <Send className="w-3.5 h-3.5" /> ออก DO
+                      </button>
                       <button type="button" onClick={() => handleConvertSo('IV')} className="btn-primary bg-emerald-600 hover:bg-emerald-700 py-1! min-h-7!">
                         <ArrowRightLeft className="w-3.5 h-3.5" /> ออก IV
                       </button>
@@ -599,7 +606,7 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
               {/* Tabs */}
               <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 flex flex-wrap gap-1 text-xs font-semibold">
                 {[
-                  { id: 'milestones', label: `งวดงาน & วางบิล (${ws.milestones?.length || 0})`, icon: CalendarDays },
+                  { id: 'milestones', label: `งวดงาน & วางบิล (${(ws.milestones?.length || 0) + (ws.order?.schedules?.length || 0)})`, icon: CalendarDays },
                   { id: 'guarantees', label: `หนังสือค้ำประกัน BG (${ws.guarantees?.length || 0})`, icon: FileSignature },
                   { id: 'vo', label: `งานเพิ่ม-ลด VO (${ws.change_orders?.length || 0})`, icon: GitPullRequest },
                   { id: 'retention', label: `เงินประกันผลงาน (฿${formatCurrency(ws.retention_summary?.balance || 0)})`, icon: Banknote }
@@ -624,6 +631,110 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
               <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3 text-xs">
                 {wsTab === 'milestones' && (
                   <>
+                    {(ws.order?.schedules || []).length > 0 && (
+                      <div className="border border-indigo-200 rounded-xl overflow-hidden bg-white">
+                        <div className="px-3 py-2 bg-indigo-50/70 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-bold text-indigo-900 text-xs">
+                            ตารางงวดชำระรายเดือน / เช่าซื้อ ({ws.order.schedules.length} งวด)
+                          </div>
+                          <div className="flex items-center gap-1 text-[10px]">
+                            {[
+                              { id: 'all', label: `ทั้งหมด (${ws.order.schedules.length})` },
+                              { id: 'pending', label: `รอออกบิล (${ws.order.schedules.filter((s) => !s.billed_doc_id).length})` },
+                              { id: 'billed', label: `ออกบิลแล้ว (${ws.order.schedules.filter((s) => !!s.billed_doc_id).length})` }
+                            ].map((f) => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => setScheduleFilter(f.id)}
+                                className={`px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
+                                  scheduleFilter === f.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                                }`}
+                              >
+                                {f.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="max-h-72 overflow-y-auto">
+                          <table className="w-full text-left border-collapse text-[11px]">
+                            <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-slate-500">
+                              <tr>
+                                <th className="py-1.5 px-2.5 text-center w-12">งวด</th>
+                                <th className="py-1.5 px-2.5">รายละเอียดงวด</th>
+                                <th className="py-1.5 px-2.5 w-24">ครบกำหนด</th>
+                                <th className="py-1.5 px-2.5 text-right w-24">ยอดเงิน</th>
+                                <th className="py-1.5 px-2.5 text-center">สถานะ / ออกบิล</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {ws.order.schedules
+                                .filter((sc) =>
+                                  scheduleFilter === 'pending'
+                                    ? !sc.billed_doc_id
+                                    : scheduleFilter === 'billed'
+                                      ? !!sc.billed_doc_id
+                                      : true
+                                )
+                                .map((sc) => {
+                                  const isPending = sc.status === 'pending' && !sc.billed_doc_id;
+                                  const billSchedule = async (targetType) => {
+                                    setScheduleBillingId(sc.id);
+                                    try {
+                                      const res = await apiRequest(`/api/sale/documents/${ws.order.id}/schedules/${sc.id}/bill`, {
+                                        method: 'POST',
+                                        body: { target_type: targetType }
+                                      });
+                                      notify?.(`ออก ${res.data.doc_number} สำหรับงวดที่ ${sc.seq_no} เรียบร้อย`);
+                                      loadWorkspace(ws.order.id);
+                                      loadOrders();
+                                    } catch (err) {
+                                      notify?.(err.message, 'error');
+                                    } finally {
+                                      setScheduleBillingId(null);
+                                    }
+                                  };
+                                  return (
+                                    <tr key={sc.id} className="hover:bg-slate-50/60">
+                                      <td className="py-1.5 px-2.5 text-center font-mono text-slate-500">{sc.seq_no}</td>
+                                      <td className="py-1.5 px-2.5 font-medium text-slate-900">{sc.title}</td>
+                                      <td className="py-1.5 px-2.5 text-slate-600 whitespace-nowrap">{sc.due_date ? formatThaiDate(sc.due_date) : '—'}</td>
+                                      <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900">฿{formatCurrency(sc.amount)}</td>
+                                      <td className="py-1.5 px-2.5 text-center whitespace-nowrap">
+                                        {sc.billed_doc_number ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => setPrintDoc({ id: sc.billed_doc_id, doc_number: sc.billed_doc_number })}
+                                            className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 font-mono cursor-pointer"
+                                          >
+                                            {sc.billed_doc_number} ({sc.status === 'paid' ? 'ชำระแล้ว' : 'ออกบิลแล้ว'})
+                                          </button>
+                                        ) : canWrite && isPending && ws.order.status !== 'ยกเลิก' ? (
+                                          <div className="inline-flex items-center gap-1">
+                                            {['BL', 'IV', 'TX'].map((tp) => (
+                                              <button
+                                                key={tp}
+                                                type="button"
+                                                disabled={scheduleBillingId === sc.id}
+                                                onClick={() => billSchedule(tp)}
+                                                className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 cursor-pointer"
+                                              >
+                                                ออก {tp}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        ) : (
+                                          <span className="text-[10px] text-amber-700 font-semibold">รอออกบิล</span>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                     {canWrite && (
                       <form onSubmit={handleAddMilestone} className="grid grid-cols-12 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                         <input type="number" min={1} placeholder="งวด" value={msForm.milestone_no} onChange={(e) => setMsForm({ ...msForm, milestone_no: e.target.value })} className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white" required />
@@ -818,6 +929,17 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
         <SaleContractDraftModal
           doc={contractDraftDoc}
           onClose={() => setContractDraftDoc(null)}
+        />
+      )}
+      {doTarget && (
+        <DeliveryOrderModal
+          initialSaleDoc={doTarget}
+          onClose={() => setDoTarget(null)}
+          onSaved={() => {
+            setDoTarget(null);
+            if (selectedId) loadWorkspace(selectedId);
+          }}
+          notify={notify}
         />
       )}
       {printDoc && (

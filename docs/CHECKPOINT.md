@@ -1,5 +1,37 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-28 15:34 เวลาไทย · ปรับความกว้างคอลัมน์และจัดกึ่งกลางหัวตารางรายการสินค้า A4 (`20261228-r84`)
+
+- **ไฟล์ที่แก้:**
+  - [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx): จัดหัวตาราง (`<th>`) ทุกคอลัมน์ให้อยู่กึ่งกลาง (`Center`), ปรับความกว้าง `ลำดับ: 34px`, `จำนวน: 46px` (ข้อมูลกึ่งกลาง), `หน่วย: 48px`, `ราคา/หน่วย: 88px`, `จำนวนเงิน: 92px` (รองรับตัวเลข 10 หลักรวม `.00`) เพื่อเพิ่มความกว้างคอลัมน์ `รายการ / รายละเอียด`
+  - [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx): ปรับสัดส่วนคอลัมน์และจัดกึ่งกลางหัวตารางภาคผนวก ก. ให้ตรงกัน (`34px / auto / 46px / 48px / 88px / 92px`)
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.78s`), แพ็กเกจ `C:\PPIT-Deploy-20261228-r84\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261228-r84`
+
+## 2026-12-28 15:25 เวลาไทย · ซ่อนปุ่มอนุมัติบนใบเสร็จรับเงินที่รับชำระครบแล้ว (`20261228-r83`)
+
+- **ไฟล์ที่แก้:**
+  - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx): ซ่อนปุ่ม `อนุมัติ` (`canDoApprove`) บนใบเสร็จรับเงิน (`RC`) ที่มี `source_doc_id` หรือสถานะเป็น `รับชำระครบแล้ว` เพื่อไม่ให้กดอนุมัติซ้ำแล้วติด error
+  - [saleRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/saleRoutes.js): ตั้ง `approval_status = 'approved'` ให้ใบเสร็จรับเงิน (`RC`) ที่สร้างจาก `POST /api/sale/payments/multi` โดยตรง
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.69s`), แพ็กเกจ `C:\PPIT-Deploy-20261228-r83\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261228-r83`
+
+## 2026-12-28 15:11 เวลาไทย · เพิ่มระบบดึง/อ้างอิงเอกสารต้นทางในฟอร์มสร้าง SO / IV / TX / RC พร้อมควบคุมบัญชีและการเงิน (`20261228-r82`)
+
+- **ไฟล์ที่แก้:**
+  - [saleRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/saleRoutes.js): ปลดล็อก `source_doc_id` ใน `POST /api/sale/documents` สำหรับ `SO ← QT`, `IV ← SO/QT`, `TX ← IV/SO/QT`, `RC ← TX/IV/BL` พร้อมตรวจสถานะอนุมัติ, กันออกซ้ำ, กันออกทั้งก้อนเมื่อมีตารางงวด, ผูก `sales_order_id`/`project_id`/`contract_id`, คัดลอก `schedules` (`QT→SO`), อัปเดตสถานะต้นทาง (`แปลงเอกสารแล้ว` / `ออกใบกำกับภาษีแล้ว`), และสำหรับ `RC` ที่อ้างอิง `TX/IV/BL` ตั้ง `is_cash_sale = 0` + บันทึก `sale_payments` + `recomputeDocPaymentState` + `autoPostSalePayment` เพื่อตัดลูกหนี้และลงบัญชีถูกต้องไม่ลงรายได้ซ้ำ
+  - [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx): เพิ่มกล่อง **"ดึง / อ้างอิงข้อมูลจากเอกสารเดิม"** ด้านบนสุดของฟอร์มเมื่อสร้าง `SO / IV / TX / RC` ดึงลูกค้า รายการ ราคา เงื่อนไขเช่า และตารางงวดเข้าฟอร์มให้ตรวจแก้ก่อนบันทึกได้ทันที (แบบ FlowAccount)
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.45s`), แพ็กเกจ `C:\PPIT-Deploy-20261228-r82\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261228-r82`
+
+## 2026-12-28 14:17 เวลาไทย · เพิ่มตารางงวดชำระรายเดือนและปุ่มออก DO ในหน้าใบสั่งขาย (SO) (`20261228-r81`)
+
+- **ไฟล์ที่แก้:** [SaleOrdersPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleOrdersPage.jsx)
+  - เพิ่มปุ่ม **`ออก DO`** ข้างปุ่ม **`ออก IV`** บนแถบเครื่องมือของ SO เพื่อเปิด `DeliveryOrderModal` ส่งมอบสินค้าและตัดสต็อกจากหน้า SO ได้ทันที
+  - ดึง **ตารางงวดชำระรายเดือน / เช่าซื้อ (`ws.order.schedules`)** มาแสดงในแท็บ **`งวดงาน & วางบิล`** พร้อมตัวกรอง `ทั้งหมด / รอออกบิล / ออกบิลแล้ว`, ปุ่ม **`ออก BL` / `ออก IV` / `ออก TX`** ทีละงวด, และคลิกเลขที่เอกสารที่ออกแล้วเพื่อดู/พิมพ์ได้ทันที
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.50s`), แพ็กเกจ `C:\PPIT-Deploy-20261228-r81\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261228-r81`
+
 ## 2026-12-28 13:55 เวลาไทย · ปรับระยะห่างบรรทัด การย่อหน้า และวรรคคำภาษาไทยในร่างสัญญา (`20261228-r80`)
 
 - **ไฟล์ที่แก้:** [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)

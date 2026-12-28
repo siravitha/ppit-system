@@ -1430,13 +1430,60 @@ function registerSaleRoutes(app) {
       const sourceDocId = b.source_doc_id ? parseInt(b.source_doc_id, 10) || null : null;
       const status = defaultStatusForDocType(docType, b.status);
       assertFinancialStatus(docType, status);
-      if (sourceDocId && !['CN', 'DN'].includes(docType)) conflict('กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร');
-      if (sourceDocId && ['CN', 'DN'].includes(docType)) {
-        const src = db.prepare(`SELECT id, doc_type, status FROM sale_documents WHERE id = ?`).get(sourceDocId);
-        if (!src || src.status === 'ยกเลิก' || !['IV', 'TX'].includes(src.doc_type)) {
-          return res.status(400).json({ error: 'เอกสารอ้างอิง (IV/TX) ไม่ถูกต้องหรือถูกยกเลิกแล้ว' });
+      const PULL_SOURCE_MAP = {
+        SO: new Set(['QT']),
+        IV: new Set(['SO', 'QT']),
+        TX: new Set(['IV', 'SO', 'QT']),
+        RC: new Set(['TX', 'IV', 'BL']),
+        CN: new Set(['IV', 'TX']),
+        DN: new Set(['IV', 'TX'])
+      };
+      let pullSourceDoc = null;
+      if (sourceDocId) {
+        const allowedSources = PULL_SOURCE_MAP[docType];
+        if (!allowedSources) conflict('กรุณาออกเอกสารอ้างอิงผ่านคำสั่งแปลงเอกสาร');
+        const src = db.prepare(`SELECT * FROM sale_documents WHERE id = ?`).get(sourceDocId);
+        if (!src || src.status === 'ยกเลิก' || src.status === 'ร่าง' || !allowedSources.has(src.doc_type)) {
+          return res.status(400).json({ error: 'เอกสารอ้างอิงต้นทางไม่ถูกต้อง ร่าง หรือถูกยกเลิกแล้ว' });
         }
+        if (src.doc_type === 'QT' && src.approval_status !== 'approved' && src.status !== 'อนุมัติแล้ว') {
+          conflict('ใบเสนอราคา (QT) ต้องผ่านการอนุมัติ (Approved) ก่อนจึงจะดึงไปออกเอกสารต่อได้');
+        }
+        if (docType === 'SO' && src.doc_type === 'QT') {
+          const existingSo = db
+            .prepare(`SELECT doc_number FROM sale_documents WHERE source_doc_id = ? AND doc_type = 'SO' AND status != 'ยกเลิก' LIMIT 1`)
+            .get(src.id);
+          if (existingSo) conflict(`ใบเสนอราคานี้ถูกออกสัญญา/ใบสั่งขาย (${existingSo.doc_number}) ไปแล้ว`);
+        }
+        if (['IV', 'TX'].includes(docType) && ['QT', 'SO'].includes(src.doc_type)) {
+          const hasSchedules = db.prepare(`SELECT 1 FROM sale_document_schedules WHERE doc_id = ? LIMIT 1`).get(src.id);
+          if (hasSchedules) {
+            conflict('เอกสารนี้มีการแบ่งงวดชำระ/รายเดือน กรุณาออกบิลทีละงวดผ่านตารางงวดชำระ');
+          }
+          const root = src.doc_type === 'QT' ? src.id : src.source_doc_id || src.id;
+          const billed = db.prepare(`SELECT 1 FROM sale_documents b
+            WHERE b.status!='ยกเลิก' AND b.doc_type IN ('BL','IV','TX','RC')
+            AND (b.source_doc_id=? OR b.sales_order_id=? OR b.source_doc_id IN
+              (SELECT id FROM sale_documents WHERE doc_type='SO' AND source_doc_id=? AND status!='ยกเลิก'))`).get(root, src.id, root);
+          if (billed) conflict('มีการออกบิลจากใบเสนอราคาหรือใบสั่งขายชุดนี้แล้ว');
+        }
+        if (docType === 'TX' && src.doc_type === 'IV') {
+          checkCollection(db, src);
+          if (Number(src.balance_due || 0) <= 0.009) conflict('ใบแจ้งหนี้นี้ปิดยอดแล้ว');
+        }
+        if (docType === 'RC' && ['TX', 'IV', 'BL'].includes(src.doc_type)) {
+          checkCollection(db, src);
+          if (Number(src.balance_due || 0) <= 0.009) conflict('เอกสารต้นทางปิดยอดชำระแล้ว');
+        }
+        pullSourceDoc = src;
       }
+
+      const effectiveContractId = contractId || pullSourceDoc?.contract_id || null;
+      const effectiveInstallmentId = installmentId || pullSourceDoc?.installment_id || null;
+      const effectiveProjectId = projectId || pullSourceDoc?.project_id || null;
+      const effectiveSalesOrderId =
+        salesOrderId ||
+        (pullSourceDoc?.doc_type === 'SO' ? pullSourceDoc.id : pullSourceDoc?.sales_order_id || null);
       const approvalStatus =
         docType === 'QT'
           ? status === 'รออนุมัติ'
@@ -1491,12 +1538,12 @@ function registerSaleRoutes(app) {
             String(b.customer_contact || '').trim(),
             String(b.customer_phone || '').trim(),
             String(b.customer_email || '').trim(),
-            contractId,
-            installmentId,
-            projectId,
-            salesOrderId,
+            effectiveContractId,
+            effectiveInstallmentId,
+            effectiveProjectId,
+            effectiveSalesOrderId,
             sourceDocId,
-            docType === 'RC' || b.is_cash_sale ? 1 : 0,
+            (docType === 'RC' && !pullSourceDoc) || b.is_cash_sale ? 1 : 0,
             String(b.reference_no || '').trim(),
             String(b.subject || '').trim(),
             totals.vat_mode,
@@ -1564,15 +1611,74 @@ function registerSaleRoutes(app) {
           );
         }
 
-        if (Array.isArray(b.schedules)) {
+        if (Array.isArray(b.schedules) && b.schedules.length > 0) {
           saveDocumentSchedules(newId, b.schedules);
+        } else if (docType === 'SO' && pullSourceDoc?.doc_type === 'QT') {
+          copyDocumentSchedules(pullSourceDoc.id, newId);
         }
 
-        if (['BL', 'IV', 'TX'].includes(docType) && status !== 'ร่าง' && (contractId || installmentId)) {
-          syncContractAndInstallment(contractId, installmentId, { billed: true });
+        if (pullSourceDoc && status !== 'ร่าง') {
+          if (docType === 'SO' && pullSourceDoc.doc_type === 'QT') {
+            db.prepare(
+              `UPDATE sale_documents SET status = 'แปลงเอกสารแล้ว', updated_at = datetime('now', 'localtime') WHERE id = ?`
+            ).run(pullSourceDoc.id);
+          } else if (['IV', 'TX'].includes(docType) && ['QT', 'SO'].includes(pullSourceDoc.doc_type)) {
+            db.prepare(
+              `UPDATE sale_documents SET status = 'แปลงเอกสารแล้ว', updated_at = datetime('now', 'localtime') WHERE id = ?`
+            ).run(pullSourceDoc.id);
+          } else if (docType === 'TX' && pullSourceDoc.doc_type === 'IV') {
+            db.prepare(
+              `UPDATE sale_documents SET status = 'ออกใบกำกับภาษีแล้ว', updated_at = datetime('now', 'localtime') WHERE id = ?`
+            ).run(pullSourceDoc.id);
+          } else if (docType === 'RC' && ['TX', 'IV', 'BL'].includes(pullSourceDoc.doc_type)) {
+            const settleAmount = round2(Math.min(Number(pullSourceDoc.balance_due || 0), Number(totals.net_receivable || 0)));
+            if (settleAmount > 0.009) {
+              const payIns = db.prepare(
+                `INSERT INTO sale_payments (
+                  doc_id, receipt_doc_id, payment_date, amount,
+                  wht_deducted, wht_cert_no, retention_deducted, penalty_deducted,
+                  payment_method, bank_name, reference_no, notes, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ).run(
+                pullSourceDoc.id,
+                newId,
+                docDate,
+                settleAmount,
+                0,
+                '',
+                0,
+                0,
+                'โอนเงินธนาคาร',
+                '',
+                docNumber,
+                `ออกใบเสร็จรับเงิน ${docNumber}`,
+                req.user.id
+              );
+              const payId = Number(payIns.lastInsertRowid);
+              const updatedSrc = recomputeDocPaymentState(pullSourceDoc.id);
+              if (updatedSrc && (updatedSrc.contract_id || updatedSrc.installment_id)) {
+                syncContractAndInstallment(updatedSrc.contract_id, updatedSrc.installment_id, {
+                  billed: true,
+                  paid: updatedSrc.balance_due <= 0.009,
+                  paymentDate: docDate
+                });
+              }
+              autoPostSalePayment(payId, req.user);
+            }
+          }
         }
-        if (['BL', 'IV', 'TX'].includes(docType) && status !== 'ร่าง' && projectId && totals.retention_amount > 0) {
-          recordProjectRetentionIfNeeded(projectId, newId, totals.retention_amount, docDate, `หักประกันผลงาน ${docNumber}`, req.user.id);
+
+        if (['BL', 'IV', 'TX'].includes(docType) && status !== 'ร่าง' && (effectiveContractId || effectiveInstallmentId)) {
+          syncContractAndInstallment(effectiveContractId, effectiveInstallmentId, { billed: true });
+        }
+        if (
+          !['IV', 'BL'].includes(pullSourceDoc?.doc_type) &&
+          ['BL', 'IV', 'TX'].includes(docType) &&
+          status !== 'ร่าง' &&
+          effectiveProjectId &&
+          totals.retention_amount > 0
+        ) {
+          recordProjectRetentionIfNeeded(effectiveProjectId, newId, totals.retention_amount, docDate, `หักประกันผลงาน ${docNumber}`, req.user.id);
         }
 
         if (b.warehouse_id) db.prepare('UPDATE sale_documents SET warehouse_id=? WHERE id=?').run(warehouse(db,b.warehouse_id),newId);
@@ -1984,7 +2090,7 @@ function registerSaleRoutes(app) {
             const rcIns = db
               .prepare(
                 `INSERT INTO sale_documents (
-                  doc_type, doc_number, doc_date, due_date, credit_days, status,
+                  doc_type, doc_number, doc_date, due_date, credit_days, status, approval_status,
                   partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
                   customer_contact, customer_phone, customer_email,
                   contract_id, installment_id, source_doc_id, reference_no, subject,
@@ -1993,7 +2099,7 @@ function registerSaleRoutes(app) {
                   wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
                   net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
                   salesperson_id, approver_id, terms_text, notes, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
               )
               .run(
                 'RC',
@@ -3017,7 +3123,7 @@ function registerSaleRoutes(app) {
             const rcIns = db
               .prepare(
                 `INSERT INTO sale_documents (
-                  doc_type, doc_number, doc_date, due_date, credit_days, status,
+                  doc_type, doc_number, doc_date, due_date, credit_days, status, approval_status,
                   partner_id, customer_name, customer_tax_id, customer_branch, customer_address,
                   customer_contact, customer_phone, customer_email,
                   contract_id, installment_id, source_doc_id, reference_no, subject,
@@ -3026,7 +3132,7 @@ function registerSaleRoutes(app) {
                   wht_rate, wht_amount, retention_rate, retention_amount, penalty_amount,
                   net_receivable, paid_amount, balance_due, total_cost, gross_profit, margin_percent,
                   salesperson_id, approver_id, terms_text, notes, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
               )
               .run(
                 'RC',
