@@ -62,10 +62,10 @@ export default function Wht50TawiPrintModal({ doc, onClose, notify, template: su
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13.5px; line-height: 1.45; }
+    body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13.5px; line-height: 1.52; }
     .box { border: 1.5px solid #0f172a; padding: 10px 14px; margin-bottom: 10px; border-radius: 4px; }
     .head { text-align: center; margin-bottom: 10px; }
-    .head h1 { font-size: 18px; margin: 0; }
+    .head h1 { font-size: 18px; line-height: 1.45; margin: 0; }
     .head .sub { font-size: 12.5px; color: #334155; }
     .row { display: flex; justify-content: space-between; gap: 12px; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; }

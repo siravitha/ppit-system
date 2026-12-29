@@ -158,6 +158,8 @@ export default function SaleContractDraftModal({ doc, onClose }) {
   const [includeSchedules, setIncludeSchedules] = useState(true);
   const [includeStamp, setIncludeStamp] = useState(true);
   const [includeDeliveryConfirm, setIncludeDeliveryConfirm] = useState(true);
+  const [includePrincipalAnnex, setIncludePrincipalAnnex] = useState(false);
+  const [principalRatio, setPrincipalRatio] = useState('89.29981');
   const [itemSerials, setItemSerials] = useState({});
 
   useEffect(() => {
@@ -286,7 +288,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
     const introMm = Math.max(2, Math.ceil(introPlainLen / CHARS_PER_LINE)) * LINE_MM + 3;
 
     // A4 = 297mm, padding 22mm -> 275mm inner. Header ~18mm, full footer (2-party + 2-witness) ~44mm -> ~213mm body.
-    const BODY_BUDGET_NORMAL = 198;
+    const BODY_BUDGET_NORMAL = 185;
 
     const contractPages = [];
     let curBlocks = [
@@ -346,7 +348,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
 
     // Annex A: Items (paginated)
     if (includeItems && items.length > 0) {
-      const ITEM_BUDGET_MM = 148;
+      const ITEM_BUDGET_MM = 135;
       const descWrapW = 54;
       let itemPageRows = [];
       let usedMm = 0;
@@ -380,6 +382,61 @@ export default function SaleContractDraftModal({ doc, onClose }) {
       }
       schedChunks.forEach((ch, idx) => {
         allPages.push({ kind: 'annexB', ...ch, isLastAnnexB: idx === schedChunks.length - 1 });
+      });
+    }
+
+    // Annex C: Principal / Interest / VAT schedule (for private hire-purchase / rental customers)
+    const r2 = (v) => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+    let annexCTotals = null;
+    if (includePrincipalAnnex) {
+      const monthsN = Math.max(1, Number(detail?.contract_months || scheds.length || 1));
+      const baseScheds =
+        scheds.length > 0
+          ? scheds
+          : Array.from({ length: monthsN }, (_, i) => ({
+              seq_no: i + 1,
+              amount: r2(Number(detail?.grand_total || 0) / monthsN)
+            }));
+      const vatRate = Number(detail?.vat_rate ?? 7);
+      const ratioPct = Number(principalRatio) > 0 ? Number(principalRatio) : 89.29981;
+      const totalContract = r2(baseScheds.reduce((s, sc) => s + Number(sc.amount || 0), 0));
+      let runningBal = totalContract;
+      let sumPay = 0;
+      let sumExVat = 0;
+      let sumPrincipal = 0;
+      let sumInterest = 0;
+      let sumVat = 0;
+      const cRows = baseScheds.map((sc, idx) => {
+        const pay = r2(sc.amount || 0);
+        const exVat = vatRate > 0 ? r2(pay - (pay * vatRate) / (100 + vatRate)) : pay;
+        const principal = r2((exVat * ratioPct) / 100);
+        const interest = r2(exVat - principal);
+        const vat = r2(pay - exVat);
+        runningBal = r2(Math.max(0, runningBal - pay));
+        sumPay = r2(sumPay + pay);
+        sumExVat = r2(sumExVat + exVat);
+        sumPrincipal = r2(sumPrincipal + principal);
+        sumInterest = r2(sumInterest + interest);
+        sumVat = r2(sumVat + vat);
+        return {
+          seq: sc.seq_no || idx + 1,
+          pay,
+          exVat,
+          principal,
+          interest,
+          vat,
+          balance: runningBal
+        };
+      });
+      annexCTotals = { sumPay, sumExVat, sumPrincipal, sumInterest, sumVat, count: cRows.length, totalContract, ratioPct };
+      const useTwoColsC = cRows.length >= 16;
+      const perPageC = useTwoColsC ? 36 : 18;
+      const cChunks = [];
+      for (let i = 0; i < cRows.length; i += perPageC) {
+        cChunks.push({ rows: cRows.slice(i, i + perPageC), useTwoCols: useTwoColsC });
+      }
+      cChunks.forEach((ch, idx) => {
+        allPages.push({ kind: 'annexC', ...ch, totals: annexCTotals, isLastAnnexC: idx === cChunks.length - 1 });
       });
     }
 
@@ -594,6 +651,72 @@ export default function SaleContractDraftModal({ doc, onClose }) {
               ${schedBody}
               ${!pg.isLastAnnexB ? `<div class="cont-next">..... / ต่อ ผนวก ข. หน้าที่ ${pageNo + 1}</div>` : ''}
             </div>`;
+        } else if (pg.kind === 'annexC') {
+          const ct = pg.totals;
+          const twoC = pg.useTwoCols;
+          const cellPad = twoC ? 'padding:1.5px 2.5px;' : 'padding:2.5px 5px;';
+          const renderAnnexCTbl = (list) => `
+            <table class="tbl" style="${twoC ? 'font-size:8.6px;line-height:1.25;' : 'font-size:10.5px;'}">
+              <thead>
+                <tr>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;width:24px;' : 'width:46px;'}">งวด</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:94px;'}">${twoC ? 'ชำระ/ด.' : 'ยอดชำระ/เดือน'}</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:98px;'}">${twoC ? 'ไม่รวมVAT' : 'เงินงวด (ไม่รวม VAT)'}</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:88px;'}">เงินต้น</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:84px;'}">ดอกเบี้ย</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:76px;'}">${twoC ? 'VAT' : 'ภาษี (VAT)'}</th>
+                  <th class="tc" style="${twoC ? 'padding:2px 2px;' : 'width:98px;'}">${twoC ? 'คงเหลือ' : 'ยอดเงินคงเหลือ'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list
+                  .map(
+                    (r) => `
+                  <tr>
+                    <td class="tc" style="${cellPad}">${r.seq}</td>
+                    <td class="tr num" style="${cellPad}">${formatCurrency(r.pay)}</td>
+                    <td class="tr num" style="${cellPad}">${formatCurrency(r.exVat)}</td>
+                    <td class="tr num" style="${cellPad}">${formatCurrency(r.principal)}</td>
+                    <td class="tr num" style="${cellPad}">${formatCurrency(r.interest)}</td>
+                    <td class="tr num" style="${cellPad}">${formatCurrency(r.vat)}</td>
+                    <td class="tr num fw" style="${cellPad}">${r.balance === 0 ? '-' : formatCurrency(r.balance)}</td>
+                  </tr>`
+                  )
+                  .join('')}
+              </tbody>
+            </table>`;
+
+          let annexCBody = '';
+          if (twoC) {
+            const half = Math.ceil(pg.rows.length / 2);
+            annexCBody = `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start;">
+                ${renderAnnexCTbl(pg.rows.slice(0, half))}
+                ${renderAnnexCTbl(pg.rows.slice(half))}
+              </div>`;
+          } else {
+            annexCBody = renderAnnexCTbl(pg.rows);
+          }
+
+          bodyHtml = `
+            <div class="annex-head">
+              <div class="annex-title">เอกสารแนบท้ายสัญญา (ผนวก ค.) : ตารางการคำนวณค่างวด เงินต้น ดอกเบี้ย และภาษีมูลค่าเพิ่ม (${ct.count} งวด)</div>
+              <div class="annex-sub">อ้างอิงสัญญาเลขที่ ${esc(form.contractNo)} • ${esc(form.party2Name)} • มูลค่ารวม ${formatCurrency(ct.totalContract)} บาท (สัดส่วนเงินต้น ${ct.ratioPct.toFixed(5)}%)</div>
+            </div>
+            <div class="body-flow">
+              ${annexCBody}
+              ${
+                pg.isLastAnnexC
+                  ? `<div style="margin-top:6px;padding:4px 8px;border:1px solid #94a3b8;border-radius:4px;background:#f1f5f9;font-size:10.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+                      <span><strong>รวมทั้งหมด (${ct.count} งวด):</strong> ฿${formatCurrency(ct.sumPay)}</span>
+                      <span><strong>ไม่รวม VAT:</strong> ฿${formatCurrency(ct.sumExVat)}</span>
+                      <span><strong>เงินต้นรวม:</strong> ฿${formatCurrency(ct.sumPrincipal)}</span>
+                      <span><strong>ดอกเบี้ยรวม:</strong> ฿${formatCurrency(ct.sumInterest)}</span>
+                      <span><strong>VAT รวม:</strong> ฿${formatCurrency(ct.sumVat)}</span>
+                    </div>`
+                  : `<div class="cont-next">..... / ต่อ ผนวก ค. หน้าที่ ${pageNo + 1}</div>`
+              }
+            </div>`;
         }
 
         return `
@@ -615,9 +738,9 @@ export default function SaleContractDraftModal({ doc, onClose }) {
     @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.56; background: #fff; }
-    .sheet { position: relative; height: 297mm; padding: 11mm 15mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
+    .sheet { position: relative; height: 297mm; padding: 24mm 15mm 11mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
     .sheet:last-child { page-break-after: auto; }
-    .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-top: 3px; }
     .body-flow { flex: 1; min-height: 0; }
     .company-band { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 2px solid #0f172a; flex-shrink: 0; }
     .company-logo { max-height: 44px; max-width: 84px; object-fit: contain; }
@@ -625,7 +748,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
     .company-sub { font-size: 11px; color: #334155; line-height: 1.48; }
     .page-pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border: 1px solid #0284c7; color: #0284c7; border-radius: 4px; }
     .contract-header { text-align: center; margin-bottom: 7px; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; }
-    .contract-title { font-size: 16.5px; font-weight: 700; margin-bottom: 2px; }
+    .contract-title { font-size: 16.5px; font-weight: 700; line-height: 1.5; padding-top: 2px; margin-bottom: 2px; }
     .contract-meta { font-size: 11.5px; color: #334155; display: flex; justify-content: space-between; margin-top: 3px; }
     .intro { text-indent: 24px; margin-bottom: 6px; text-align: justify; }
     .clause { margin-bottom: 5.5px; text-align: justify; }
@@ -641,7 +764,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
     .stamp { max-height: 46px; max-width: 86px; object-fit: contain; opacity: 0.88; }
     .sig-img { max-height: 42px; max-width: 130px; object-fit: contain; }
     .annex-head { border-bottom: 1.5px solid #0f172a; padding-bottom: 4px; margin-bottom: 8px; flex-shrink: 0; }
-    .annex-title { font-size: 14.5px; font-weight: 700; }
+    .annex-title { font-size: 14.5px; font-weight: 700; line-height: 1.48; padding-top: 2px; }
     .annex-sub { font-size: 11.5px; color: #475569; }
     .tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
     .tbl th { background: #f1f5f9; border: 1px solid #94a3b8; padding: 4px 6px; }
@@ -864,6 +987,22 @@ export default function SaleContractDraftModal({ doc, onClose }) {
                   <input type="checkbox" checked={includeSchedules} onChange={(e) => setIncludeSchedules(e.target.checked)} className="rounded text-indigo-600" />
                   แนบผนวก ข. ตารางงวดชำระ ({detail?.schedules?.length || 0} งวด)
                 </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-indigo-700">
+                  <input type="checkbox" checked={includePrincipalAnnex} onChange={(e) => setIncludePrincipalAnnex(e.target.checked)} className="rounded text-indigo-600" />
+                  แนบผนวก ค. ตารางแยกเงินต้น/ดอกเบี้ย/VAT (ลูกค้าเอกชน)
+                </label>
+                {includePrincipalAnnex && (
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>สัดส่วนเงินต้น (%):</span>
+                    <input
+                      type="number"
+                      step="0.00001"
+                      value={principalRatio}
+                      onChange={(e) => setPrincipalRatio(e.target.value)}
+                      className="w-24 px-2 py-0.5 rounded-lg border border-indigo-300 bg-white font-mono text-[11px]"
+                    />
+                  </label>
+                )}
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="checkbox" checked={includeStamp} onChange={(e) => setIncludeStamp(e.target.checked)} className="rounded text-indigo-600" />
                   แสดงตราประทับ & ลายเซ็นฝ่าย{form.party1Role}

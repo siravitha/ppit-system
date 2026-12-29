@@ -1,5 +1,43 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-29 13:12 เวลาไทย · ปรับผนวก ค. แบบ 2 ฝั่ง (36 งวดต่อหน้า A4) ในร่างสัญญา (`20261229-r88`)
+
+- **ไฟล์ที่แก้ไข:** [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)
+  - ปรับตารางเอกสารแนบท้ายสัญญา (ผนวก ค.) เมื่อมีจำนวนงวด `>= 16` งวด ให้แบ่งแสดงแบบ 2 ฝั่งคู่กัน (`useTwoColsC = cRows.length >= 16`, `perPageC = useTwoColsC ? 36 : 18`) ฝั่งซ้าย 18 งวด + ฝั่งขวา 18 งวด ภายในหน้า A4 เดียว และแสดงแถบสรุปยอดรวมทั้งหมด (Grand Total) ด้านล่าง
+  - ปรับขนาดตัวอักษรตาราง 2 ฝั่ง (`font-size:8.6px;line-height:1.25`) และหัวตารางแบบกระชับ (`งวด`, `ชำระ/ด.`, `ไม่รวมVAT`, `เงินต้น`, `ดอกเบี้ย`, `VAT`, `คงเหลือ`) เพื่อไม่ให้ล้นความกว้างหน้า A4
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.92s`)
+  - `node D:\ppit-system\scripts\prepare-release.cjs C:\PPIT-Deploy-20261229-r88` และอัปโหลด `ppit-release.tar.gz` ขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10239.053314`)
+- **งานค้าง:** รันคำสั่ง `sudo` cutover รุ่น `20261229-r88` บนเครื่องเซิร์ฟเวอร์จริง
+
+## 2026-12-29 13:09 เวลาไทย · เพิ่มผนวก ค. ตารางแยกเงินต้น/ดอกเบี้ย/VAT ในร่างสัญญาสำหรับลูกค้าเอกชน (`20261229-r87`)
+
+- **ไฟล์ที่แก้:** [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)
+  - เพิ่มตัวเลือก **`แนบผนวก ค. ตารางแยกเงินต้น/ดอกเบี้ย/VAT (ลูกค้าเอกชน)`** พร้อมช่องปรับ **สัดส่วนเงินต้น (%)** (ค่าเริ่มต้น **`89.29981%`** ตามตารางเช่าซื้อจริงของ PPIT)
+  - คำนวณรายงวดครบ 7 คอลัมน์: `งวดที่`, `ยอดชำระ/เดือน`, `เงินงวด (ไม่รวม VAT)`, `เงินต้น`, `ดอกเบี้ย`, `ภาษี (VAT)`, และ `ยอดเงินคงเหลือ` พร้อมแถวสรุปรวมท้ายตารางและแบ่งหน้า A4 (24 งวด/หน้า) พร้อมส่วนหัว-ส่วนท้าย-เลขหน้าครบทุกหน้า
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.55s`), แพ็กเกจ `C:\PPIT-Deploy-20261229-r87\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261229-r87`
+
+## 2026-12-29 12:41 เวลาไทย · เรียงปุ่มออกบิลรายงวดเป็น IV → BL → TX ตาม Workflow (`20261229-r86`)
+
+- **ไฟล์ที่แก้:**
+  - [SaleOrdersPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleOrdersPage.jsx): เรียงปุ่มออกบิลในตารางงวดชำระเป็น **`ออก IV` | `ออก BL` | `ออก TX`** พร้อมแยกสีตาม Workflow (`emerald` / `green` / `teal`)
+  - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx): เรียงปุ่มในหน้าต่างตารางงวดชำระเป็น **`ออก IV` | `ออก BL` | `ออก TX`** ให้ตรงกัน
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.85s`), แพ็กเกจ `C:\PPIT-Deploy-20261229-r86\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261229-r86`
+
+## 2026-12-29 12:34 เวลาไทย · แก้ปัญหาสระ/วรรณยุกต์ถูกตัดขอบบนและเพิ่มระยะห่างบรรทัดทุกฟอร์มพิมพ์ A4 (`20261229-r85`)
+
+- **ไฟล์ที่แก้:**
+  - [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx): เพิ่ม `padding-top: 3px` ใน `.sheet-body` และตั้ง `line-height: 1.5; padding-top: 2px` ให้ `.contract-title` กับ `.annex-title` เพื่อไม่ให้วรรณยุกต์ (`้`, `๊`, `๋`) บนสระบนถูกตัดขอบ
+  - [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx): ปรับ `body` `line-height: 1.5`, `.doc-th` `line-height: 1.45; padding-top: 2px`, `.org-name` `1.4`, `.org-sub` `1.42`, และ `.items-table td` `1.45`
+  - [PurchaseGrPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseGrPrintModal.jsx): เพิ่ม `body` `line-height: 1.48`, `.jv-title-th` `line-height: 1.42; padding-top: 2px`, และ `.contact-box` `1.5`
+  - [DoubleEntryPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/DoubleEntryPrintModal.jsx): ปรับ `body` `line-height: 1.5`
+  - [Wht50TawiPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/Wht50TawiPrintModal.jsx): ปรับ `body` `line-height: 1.52` และ `.head h1` `line-height: 1.45`
+- **ผลตรวจ:** `npm --prefix D:\ppit-system\client run build` ผ่าน (`4.92s`), แพ็กเกจ `C:\PPIT-Deploy-20261229-r85\ppit-release.tar.gz`, อัปโหลดและรัน `node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+- **งานค้าง:** รอผู้ใช้นำขึ้นระบบจริง (cutover) บน VM `10.188.120.149` ด้วยรุ่น `20261229-r85`
+
 ## 2026-12-28 15:34 เวลาไทย · ปรับความกว้างคอลัมน์และจัดกึ่งกลางหัวตารางรายการสินค้า A4 (`20261228-r84`)
 
 - **ไฟล์ที่แก้:**

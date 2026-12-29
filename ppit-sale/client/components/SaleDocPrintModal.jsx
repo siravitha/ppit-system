@@ -215,11 +215,11 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     const hasAnyDiscount = items.some((it) => Number(it.discount_amount || 0) > 0);
     const MAX_INTERMEDIATE_MM = Math.max(
       60,
-      (landscape ? (paper === 'A5' ? 72 : 114) : (paper === 'A5' ? 108 : 184)) - subjectAndFooterMm
+      (landscape ? (paper === 'A5' ? 59 : 101) : (paper === 'A5' ? 95 : 171)) - subjectAndFooterMm
     );
     const MAX_LAST_PAGE_MM = Math.max(
       40,
-      (landscape ? (paper === 'A5' ? 58 : 102) : (paper === 'A5' ? 92 : 182)) -
+      (landscape ? (paper === 'A5' ? 45 : 89) : (paper === 'A5' ? 79 : 169)) -
         subjectAndFooterMm -
         lastPageBottomMm
     );
@@ -715,8 +715,8 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
   <style>
     @page { size: ${paper} ${landscape?'landscape':'portrait'}; margin: 0; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13px; line-height: 1.4; background: #fff; }
-    .sheet { position: relative; height: ${sheetH}mm; padding: 9mm 10mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
+    body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13px; line-height: 1.5; background: #fff; }
+    .sheet { position: relative; height: ${sheetH}mm; padding: 22mm 10mm 9mm; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; }
     .sheet:last-child { page-break-after: auto; }
     .items-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 8px; overflow: hidden; }
     .items-table { width: 100%; border-collapse: collapse; flex: 1; }
@@ -727,11 +727,11 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .top-band { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
     .company-block { display: flex; align-items: flex-start; gap: 10px; flex: 1; }
     .logo { max-height: 54px; max-width: 96px; object-fit: contain; }
-    .org-name { font-size: 16px; font-weight: 700; color: #0f172a; }
-    .org-sub { font-size: 11.5px; color: #334155; }
+    .org-name { font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.4; }
+    .org-sub { font-size: 11.5px; color: #334155; line-height: 1.42; }
     .doc-title-block { text-align: right; min-width: 195px; }
     .copy-pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border: 1px solid #334155; border-radius: 4px; margin-bottom: 3px; }
-    .doc-th { font-size: 18px; font-weight: 700; color: ${accent}; line-height: 1.2; }
+    .doc-th { font-size: 18px; font-weight: 700; color: ${accent}; line-height: 1.45; padding-top: 2px; }
     .doc-en { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #475569; }
     .meta-grid { display: flex; gap: 10px; margin-bottom: 8px; }
     .cust-box { flex: 1.35; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; }
@@ -744,7 +744,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
     .subject-bar { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 10px; margin-bottom: 8px; font-size: 12.5px; }
     .items-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
     .items-table th { background: #f1f5f9; border: 1px solid #94a3b8; padding: 5px 6px; font-size: 11.5px; font-weight: 700; }
-    .items-table td { border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; border-top: none; border-bottom: none; padding: 4px 6px; vertical-align: top; font-size: 12px; }
+    .items-table td { border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; border-top: none; border-bottom: none; padding: 4px 6px; vertical-align: top; font-size: 12px; line-height: 1.45; }
     .items-table tfoot td { border: 1px solid #94a3b8; }
     .item-name { font-weight: 600; }
     .item-desc { font-size: 11px; color: #475569; margin-top: 1px; white-space: pre-wrap; }

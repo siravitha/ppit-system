@@ -1878,24 +1878,24 @@ export default function SaleDocumentsPage({
                               <button
                                 type="button"
                                 disabled={scheduleBillingId === sc.id}
-                                onClick={() => billSchedule('BL')}
-                                className="px-2 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
-                              >
-                                ออก BL
-                              </button>
-                              <button
-                                type="button"
-                                disabled={scheduleBillingId === sc.id}
                                 onClick={() => billSchedule('IV')}
-                                className="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 text-[11px] font-semibold cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold cursor-pointer"
                               >
                                 ออก IV
                               </button>
                               <button
                                 type="button"
                                 disabled={scheduleBillingId === sc.id}
+                                onClick={() => billSchedule('BL')}
+                                className="px-2 py-1 rounded-lg bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 text-[11px] font-semibold cursor-pointer"
+                              >
+                                ออก BL
+                              </button>
+                              <button
+                                type="button"
+                                disabled={scheduleBillingId === sc.id}
                                 onClick={() => billSchedule('TX')}
-                                className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-semibold cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 text-[11px] font-semibold cursor-pointer"
                               >
                                 ออก TX
                               </button>

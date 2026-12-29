@@ -711,13 +711,17 @@ export default function SaleOrdersPage({ currentUser, notify, onNavigate }) {
                                           </button>
                                         ) : canWrite && isPending && ws.order.status !== 'ยกเลิก' ? (
                                           <div className="inline-flex items-center gap-1">
-                                            {['BL', 'IV', 'TX'].map((tp) => (
+                                            {[
+                                              { tp: 'IV', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
+                                              { tp: 'BL', cls: 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' },
+                                              { tp: 'TX', cls: 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100' }
+                                            ].map(({ tp, cls }) => (
                                               <button
                                                 key={tp}
                                                 type="button"
                                                 disabled={scheduleBillingId === sc.id}
                                                 onClick={() => billSchedule(tp)}
-                                                className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 cursor-pointer"
+                                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border disabled:opacity-50 cursor-pointer ${cls}`}
                                               >
                                                 ออก {tp}
                                               </button>

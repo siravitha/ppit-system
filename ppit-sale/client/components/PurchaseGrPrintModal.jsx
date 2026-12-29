@@ -568,20 +568,20 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
   <style>
     @page { size: ${paper} portrait; margin: 9mm 10mm; }
     * { box-sizing: border-box; }
-    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; line-height: 1.48; margin: 0; }
     .page-wrap { height: 274mm; display: flex; flex-direction: column; overflow: hidden; }
     .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
     @media screen {
       body { background: #e2e8f0; padding: 12px; }
       .page-wrap { width: 210mm; margin: 0 auto 14px; background: #ffffff; padding: 9mm 10mm; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
     }
-    .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.15; }
+    .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.42; padding-top: 2px; }
     .jv-title-en { font-size: 13px; color: #0284c7; margin-bottom: 6px; }
     .top-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
     .meta-tbl { border-collapse: collapse; font-size: 11.5px; min-width: 240px; }
     .meta-tbl td { border: none; padding: 2px 4px; }
     .meta-lbl { color: #0284c7; width: 115px; }
-    .contact-box { margin-bottom: 8px; font-size: 11.5px; line-height: 1.4; }
+    .contact-box { margin-bottom: 8px; font-size: 11.5px; line-height: 1.5; }
     .desc-line { margin-bottom: 6px; font-size: 11.5px; }
     .jv-table-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #334155; overflow: hidden; }
     .jv-table { width: 100%; border-collapse: collapse; flex: 1; }
@@ -953,7 +953,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
   <style>
     @page { size: ${paper} portrait; margin: 9mm 10mm; }
     * { box-sizing: border-box; }
-    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; margin: 0; }
+    body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; line-height: 1.48; margin: 0; }
     .page-wrap { height: ${pageH}mm; display: flex; flex-direction: column; overflow: hidden; }
     .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
     .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${accentColor}; padding-bottom: 8px; margin-bottom: 10px; flex-shrink: 0; }

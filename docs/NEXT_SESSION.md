@@ -1,5 +1,33 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-29 13:12 เวลาไทย · Cutover รุ่น 20261229-r88
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261229-r88 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r88/ && sudo ln -sfn /opt/ppit/releases/20261229-r88 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r88" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบหน้าพิมพ์ร่างสัญญาที่มีผนวก ค. แบบ `>= 16` งวด (เช่น 24 หรือ 36 งวด) ว่าตารางแสดงผล 2 ฝั่งใน 1 หน้า A4 และแถบ Grand Total ด้านล่างครบถ้วนไม่ล้นขอบ
+
+## 2026-12-29 13:09 เวลาไทย · Cutover รุ่น 20261229-r87
+- รุ่น `20261229-r87` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261229-r87 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r87/ && sudo ln -sfn /opt/ppit/releases/20261229-r87 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r87" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-29 12:41 เวลาไทย · Cutover รุ่น 20261229-r86
+- รุ่น `20261229-r86` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261229-r86 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r86/ && sudo ln -sfn /opt/ppit/releases/20261229-r86 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r86" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
+## 2026-12-29 12:34 เวลาไทย · Cutover รุ่น 20261229-r85
+- รุ่น `20261229-r85` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
+- คำสั่ง cutover พร้อมลบรุ่นเก่า:
+  ```bash
+  sudo mkdir -p /opt/ppit/releases/20261229-r85 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r85/ && sudo ln -sfn /opt/ppit/releases/20261229-r85 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r85" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+  ```
+
 ## 2026-12-28 15:34 เวลาไทย · Cutover รุ่น 20261228-r84
 - รุ่น `20261228-r84` ผ่าน `install-release.cjs --test` (`36/36`) บน VM `10.188.120.149` แล้ว
 - คำสั่ง cutover พร้อมลบรุ่นเก่า:

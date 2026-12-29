@@ -1,5 +1,25 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-29 13:12 เวลาไทย · ปรับผนวก ค. แบบ 2 ฝั่ง (`20261229-r88`)
+- [x] แบ่งตารางผนวก ค. เป็น 2 ฝั่งเมื่อ `>= 16` งวด (`36` งวดต่อหน้า A4) + แถบ Grand Total ใน [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)
+- [x] Build ฝั่ง Client (`✓ built in 4.92s`), แพ็ก `C:\PPIT-Deploy-20261229-r88` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261229-r88` บน VM ด้วยคำสั่ง `sudo`
+
+## 2026-12-29 13:09 เวลาไทย · เพิ่มผนวก ค. ตารางแยกเงินต้น/ดอกเบี้ย/VAT (`20261229-r87`)
+- [x] เพิ่มตัวเลือก `แนบผนวก ค.` + ช่องปรับ `สัดส่วนเงินต้น (%)` (ค่าเริ่มต้น `89.29981%`) และการแบ่งหน้า A4 ใน `SaleContractDraftModal.jsx`
+- [x] Build client (`4.55s`), แพ็กเกจ `20261229-r87`, และทดสอบ `install-release.cjs --test` บน VM ผ่าน `36/36` (`fail 0`)
+- [ ] Cutover รุ่น `20261229-r87` ขึ้นระบบจริงบน VM `10.188.120.149`
+
+## 2026-12-29 12:41 เวลาไทย · เรียงปุ่มออกบิลรายงวดเป็น IV → BL → TX (`20261229-r86`)
+- [x] ปรับลำดับและสีปุ่มเป็น `ออก IV | ออก BL | ออก TX` ใน `SaleOrdersPage.jsx` และ `SaleDocumentsPage.jsx`
+- [x] Build client (`4.85s`), แพ็กเกจ `20261229-r86`, และทดสอบ `install-release.cjs --test` บน VM ผ่าน `36/36` (`fail 0`)
+- [ ] Cutover รุ่น `20261229-r86` ขึ้นระบบจริงบน VM `10.188.120.149`
+
+## 2026-12-29 12:34 เวลาไทย · แก้สระ/วรรณยุกต์ตัดขอบและปรับระยะห่างบรรทัดทุกฟอร์มพิมพ์ (`20261229-r85`)
+- [x] ตรวจสอบและปรับ `line-height` + `padding-top` ป้องกันวรรณยุกต์บนถูกตัดในฟอร์มพิมพ์ทั้ง 5 ไฟล์ (`SaleContractDraftModal`, `SaleDocPrintModal`, `PurchaseGrPrintModal`, `DoubleEntryPrintModal`, `Wht50TawiPrintModal`)
+- [x] Build client (`4.92s`), แพ็กเกจ `20261229-r85`, และทดสอบ `install-release.cjs --test` บน VM ผ่าน `36/36` (`fail 0`)
+- [ ] Cutover รุ่น `20261229-r85` ขึ้นระบบจริงบน VM `10.188.120.149`
+
 ## 2026-12-28 15:34 เวลาไทย · ปรับความกว้างและจัดกึ่งกลางหัวตารางรายการสินค้า A4 (`20261228-r84`)
 - [x] จัดหัวตาราง (`<th>`) ทุกคอลัมน์กึ่งกลาง + `จำนวน` กึ่งกลาง + ปรับความกว้างคอลัมน์ `34px / auto / 46px / 48px / 88px / 92px` ใน `SaleDocPrintModal.jsx` และ `SaleContractDraftModal.jsx`
 - [x] Build client (`4.78s`), แพ็กเกจ `20261228-r84`, และทดสอบ `install-release.cjs --test` บน VM ผ่าน `36/36` (`fail 0`)
