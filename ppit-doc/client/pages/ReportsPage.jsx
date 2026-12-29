@@ -123,7 +123,7 @@ export default function ReportsPage({
   <title>${tabMeta?.label || 'รายงาน'} - ${orgName}</title>
   <link rel="stylesheet" href="${window.location.origin}/fonts/fonts.css" />
   <style>
-    @page { size: A4 landscape; margin: 14mm 15mm; }
+    @page { size: A4 landscape; margin: 27mm 15mm 14mm; }
     body { font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 12pt; margin: 0; }
     .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 14px; }
     .hdr-left { display: flex; align-items: center; gap: 12px; }

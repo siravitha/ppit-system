@@ -396,7 +396,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       // Paginate JV items by estimated millimeter height, splitting long descriptions across pages
       const extraDescLines = Math.max(0, Math.ceil(String(detail?.description || '').trim().length / 78) - 1);
       const extraAddrLines = Math.max(0, Math.ceil(String(companyAddress || '').trim().length / 55) - 1);
-      const MAX_TBODY_MM = Math.max(120, 158 - extraDescLines * 4 - extraAddrLines * 4);
+      const MAX_TBODY_MM = Math.max(110, 145 - extraDescLines * 4 - extraAddrLines * 4);
       const pages = [];
       let curPage = [];
       let curMm = 0;
@@ -566,14 +566,14 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
   <meta charset="utf-8" />
   <title>${esc(jTitle.th)} - ${esc(docNo)}</title>
   <style>
-    @page { size: ${paper} portrait; margin: 9mm 10mm; }
+    @page { size: ${paper} portrait; margin: 22mm 10mm 9mm; }
     * { box-sizing: border-box; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; line-height: 1.48; margin: 0; }
-    .page-wrap { height: 274mm; display: flex; flex-direction: column; overflow: hidden; }
+    .page-wrap { height: 261mm; display: flex; flex-direction: column; overflow: hidden; }
     .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
     @media screen {
       body { background: #e2e8f0; padding: 12px; }
-      .page-wrap { width: 210mm; margin: 0 auto 14px; background: #ffffff; padding: 9mm 10mm; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
+      .page-wrap { width: 210mm; margin: 0 auto 14px; background: #ffffff; padding: 22mm 10mm 9mm; box-shadow: 0 2px 10px rgba(15,23,42,0.12); }
     }
     .jv-title-th { font-size: 20px; font-weight: 700; color: #0284c7; line-height: 1.42; padding-top: 2px; }
     .jv-title-en { font-size: 13px; color: #0284c7; margin-bottom: 6px; }
@@ -683,7 +683,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         ? 'สมุห์บัญชี / ผู้อนุมัติ'
         : 'ผู้อนุมัติสั่งซื้อ');
 
-    const pageH = paper === 'A5' ? 190 : 274;
+    const pageH = paper === 'A5' ? 177 : 261;
     const notesLines = detail?.notes ? String(detail.notes).split(/\r?\n/).length : 0;
     const termsLines = activeTpl?.terms_text ? String(activeTpl.terms_text).split(/\r?\n/).length : 0;
     const extraSumMm =
@@ -691,8 +691,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       (termsLines ? 4 + termsLines * 4 : 0) +
       (Number(detail?.wht_amount || 0) > 0 ? 6 : 0) +
       (Number(detail?.retention_amount || 0) > 0 ? 6 : 0);
-    const MAX_INTERMEDIATE_MM = paper === 'A5' ? 96 : 156;
-    const MAX_LAST_PAGE_MM = Math.max(46, (paper === 'A5' ? 76 : 140) - extraSumMm);
+    const MAX_INTERMEDIATE_MM = paper === 'A5' ? 83 : 143;
+    const MAX_LAST_PAGE_MM = Math.max(36, (paper === 'A5' ? 63 : 127) - extraSumMm);
     const docPages = [];
     let curRows = [];
     let curMm = 0;
@@ -951,7 +951,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
   <meta charset="utf-8" />
   <title>${esc(titleTh)} - ${esc(docNo)}</title>
   <style>
-    @page { size: ${paper} portrait; margin: 9mm 10mm; }
+    @page { size: ${paper} portrait; margin: 22mm 10mm 9mm; }
     * { box-sizing: border-box; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; line-height: 1.48; margin: 0; }
     .page-wrap { height: ${pageH}mm; display: flex; flex-direction: column; overflow: hidden; }

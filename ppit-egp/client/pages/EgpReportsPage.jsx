@@ -56,7 +56,7 @@ export default function EgpReportsPage({ currentUser, notify }) {
   <meta charset="utf-8" />
   <title>รายงานวิเคราะห์จัดซื้อจัดจ้างภาครัฐ PPIT e-GP</title>
   <style>
-    @page { size: A4 landscape; margin: 12mm; }
+    @page { size: A4 landscape; margin: 25mm 12mm 12mm; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; font-size: 11px; color: #0f172a; margin: 0; }
     .hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #c2410c; padding-bottom: 8px; margin-bottom: 12px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }

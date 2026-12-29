@@ -195,7 +195,7 @@ export default function ErpReportsPage({ section = 'aging', currentUser, notify 
   <meta charset="utf-8" />
   <title>${title} — PPIT Sale</title>
   <style>
-    @page { size: A4 landscape; margin: 9mm 10mm; }
+    @page { size: A4 landscape; margin: 22mm 10mm 9mm; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 11px; margin: 0; }
     .print-hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #065f46; padding-bottom: 8px; margin-bottom: 12px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }

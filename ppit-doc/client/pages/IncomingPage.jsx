@@ -65,7 +65,7 @@ export default function IncomingPage({ currentUser, onPreviewFile, onReplyIncomi
   <meta charset="utf-8" />
   <title>ใบรับหนังสือและบันทึกเกษียนสั่งการ - ${esc(item.doc_number)}</title>
   <style>
-    @page { size: A4 portrait; margin: 15mm; }
+    @page { size: A4 portrait; margin: 28mm 15mm 15mm; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 13px; margin: 0; }
     .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #312e81; padding-bottom: 10px; margin-bottom: 16px; }
     .stamp { border: 2px solid #312e81; border-radius: 8px; padding: 8px 14px; text-align: left; min-width: 210px; background: #eef2ff; }

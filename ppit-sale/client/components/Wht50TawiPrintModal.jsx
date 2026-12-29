@@ -60,7 +60,7 @@ export default function Wht50TawiPrintModal({ doc, onClose, notify, template: su
   <title>หนังสือรับรองการหักภาษี ณ ที่จ่าย 50 ทวิ - ${doc.wht_cert_no || doc.doc_number}</title>
   <link rel="stylesheet" href="/fonts/fonts.css" />
   <style>
-    @page { size: A4 portrait; margin: 12mm; }
+    @page { size: A4 portrait; margin: 25mm 12mm 12mm; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; color: #0f172a; font-size: 13.5px; line-height: 1.52; }
     .box { border: 1.5px solid #0f172a; padding: 10px 14px; margin-bottom: 10px; border-radius: 4px; }
