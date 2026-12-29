@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-29 13:18 เวลาไทย · เพิ่มระยะขอบบนหัวฟอร์มและแบบรายงาน +0.5 นิ้ว (`20261229-r89`)
+- [x] เพิ่มระยะขอบบน `+13mm` และปรับงบความสูงแบ่งหน้า `-13mm` ในฟอร์มและรายงานทั้ง 11 ไฟล์
+- [x] Build ฝั่ง Client (`✓ built in 5.84s`), แพ็ก `C:\PPIT-Deploy-20261229-r89` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261229-r89` บน VM ด้วยคำสั่ง `sudo`
+
 ## 2026-12-29 13:12 เวลาไทย · ปรับผนวก ค. แบบ 2 ฝั่ง (`20261229-r88`)
 - [x] แบ่งตารางผนวก ค. เป็น 2 ฝั่งเมื่อ `>= 16` งวด (`36` งวดต่อหน้า A4) + แถบ Grand Total ใน [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)
 - [x] Build ฝั่ง Client (`✓ built in 4.92s`), แพ็ก `C:\PPIT-Deploy-20261229-r88` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)

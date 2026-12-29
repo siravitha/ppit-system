@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-29 (20261229-r89) · เพิ่มระยะขอบบนหัวฟอร์มและแบบรายงานอีก 0.5 นิ้ว (+13 มม.)
+- เพิ่มระยะขอบบน (`+13mm`) ให้หัวฟอร์มเอกสาร PPIT Sale และแบบรายงานทุกหน้าพิมพ์: [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx), [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx), [PurchaseGrPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseGrPrintModal.jsx), [DoubleEntryPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/DoubleEntryPrintModal.jsx), [Wht50TawiPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/Wht50TawiPrintModal.jsx), [AccountingPaper.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPaper.jsx), [ErpReportsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpReportsPage.jsx), [PeriodicReportPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PeriodicReportPage.jsx), [ReportsPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/ReportsPage.jsx), [EgpReportsPage.jsx](file:///D:/ppit-system/ppit-egp/client/pages/EgpReportsPage.jsx), [IncomingPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/IncomingPage.jsx)
+- ลดความสูงหน้าและเกณฑ์แบ่งหน้าภายในลง `13mm` ในฟอร์มแบบล็อกความสูงหน้า (`SaleContractDraftModal`, `SaleDocPrintModal`, `PurchaseGrPrintModal`, `DoubleEntryPrintModal`, `AccountingPaper`) เพื่อไม่ให้ส่วนท้ายล้นหน้า
+- ทดสอบ build และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
 ## 2026-12-29 (20261229-r88) · ปรับผนวก ค. แบบ 2 ฝั่ง (36 งวด/หน้า) (`SaleContractDraftModal`)
 - ปรับตารางเอกสารแนบท้ายสัญญา (ผนวก ค.) ใน [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx) ให้แบ่งเป็น 2 ฝั่งคู่กัน (`grid-template-columns:1fr 1fr;gap:6px`) เมื่อจำนวนงวด `>= 16` งวด (`36` งวดต่อหน้า A4: ฝั่งซ้าย 18 งวด + ฝั่งขวา 18 งวด) พร้อมแถบสรุปยอดรวมทั้งหมดด้านล่าง
 - ปรับหัวตารางแบบกระชับ (`งวด`, `ชำระ/ด.`, `ไม่รวมVAT`, `เงินต้น`, `ดอกเบี้ย`, `VAT`, `คงเหลือ`) และฟอนต์ `8.6px` ให้พอดีหน้า A4 ไม่ล้นขอบ

@@ -1,5 +1,17 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-29 13:18 เวลาไทย · เพิ่มระยะขอบบนหัวฟอร์มและแบบรายงานอีก 0.5 นิ้ว (+13 มม.) (`20261229-r89`)
+
+- **ไฟล์ที่แก้ไข (11 ไฟล์):**
+  - ฟอร์มเอกสาร PPIT Sale: [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx) (`padding: 24mm 15mm 11mm`), [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx) (`padding: 22mm 10mm 9mm`), [PurchaseGrPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseGrPrintModal.jsx) (`margin: 22mm 10mm 9mm`), [DoubleEntryPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/DoubleEntryPrintModal.jsx) (`margin: 22mm 10mm 9mm`), [Wht50TawiPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/Wht50TawiPrintModal.jsx) (`margin: 25mm 12mm 12mm`)
+  - แบบรายงานและงบการเงิน: [AccountingPaper.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPaper.jsx) (`margin: 22mm 10mm 9mm`), [ErpReportsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpReportsPage.jsx) (`margin: 22mm 10mm 9mm`), [PeriodicReportPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PeriodicReportPage.jsx) (`margin: 22mm 10mm 9mm`), [ReportsPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/ReportsPage.jsx) (`margin: 27mm 15mm 14mm`), [EgpReportsPage.jsx](file:///D:/ppit-system/ppit-egp/client/pages/EgpReportsPage.jsx) (`margin: 25mm 12mm 12mm`), [IncomingPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/IncomingPage.jsx) (`margin: 28mm 15mm 15mm`)
+  - ปรับความสูงพื้นที่เนื้อหาและเกณฑ์แบ่งหน้า (budget `-13mm`) ให้สอดคล้องในทุกฟอร์มที่ล็อกความสูงหน้า เพื่อไม่ให้ส่วนท้ายหรือลายเซ็นตกขอบล่าง
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 5.84s`)
+  - `node D:\ppit-system\scripts\prepare-release.cjs C:\PPIT-Deploy-20261229-r89` และอัปโหลด `ppit-release.tar.gz` ขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10590.406825`)
+- **งานค้าง:** รันคำสั่ง `sudo` cutover รุ่น `20261229-r89` บนเครื่องเซิร์ฟเวอร์จริง
+
 ## 2026-12-29 13:12 เวลาไทย · ปรับผนวก ค. แบบ 2 ฝั่ง (36 งวดต่อหน้า A4) ในร่างสัญญา (`20261229-r88`)
 
 - **ไฟล์ที่แก้ไข:** [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)

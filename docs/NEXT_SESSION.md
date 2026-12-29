@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-29 13:18 เวลาไทย · Cutover รุ่น 20261229-r89
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261229-r89 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r89/ && sudo ln -sfn /opt/ppit/releases/20261229-r89 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r89" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบระยะขอบบนในหน้าพิมพ์ร่างสัญญา, เอกสารขาย/ซื้อ/บัญชี และแบบรายงานว่าเว้นลงมาพอดีและส่วนท้ายไม่ตกขอบ
+
 ## 2026-12-29 13:12 เวลาไทย · Cutover รุ่น 20261229-r88
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash
