@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-29 15:23 เวลาไทย · Cutover รุ่น 20261229-r90
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261229-r90 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261229-r90/ && sudo ln -sfn /opt/ppit/releases/20261229-r90 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261229-r90" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ทดสอบเปิดหน้า **ศูนย์แม่แบบการพิมพ์** (`PrintTemplatesManager`) เพื่อปรับขอบกระดาษ/ฟอนต์ และทดลองพิมพ์เอกสารจริง
+
 ## 2026-12-29 13:18 เวลาไทย · Cutover รุ่น 20261229-r89
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

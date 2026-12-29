@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-29 15:23 เวลาไทย · เพิ่มฟังก์ชันปรับแต่งขอบกระดาษ & ตัวอักษรในแม่แบบ (`20261229-r90`)
+- [x] เพิ่มแผงตั้งค่าขอบกระดาษ (บน/ล่าง/ซ้าย/ขวา), ฟอนต์, ระยะบรรทัด และ presets ใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx)
+- [x] เชื่อม `margins`/`typography` กับ server validation, print modals, `AccountingPaper`, `pagePrint` และการคำนวณแบ่งหน้าอัตโนมัติ
+- [x] Build ฝั่ง Client (`✓ built in 5.34s`), แพ็ก `C:\PPIT-Deploy-20261229-r90` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261229-r90` บน VM ด้วยคำสั่ง `sudo`
+
 ## 2026-12-29 13:18 เวลาไทย · เพิ่มระยะขอบบนหัวฟอร์มและแบบรายงาน +0.5 นิ้ว (`20261229-r89`)
 - [x] เพิ่มระยะขอบบน `+13mm` และปรับงบความสูงแบ่งหน้า `-13mm` ในฟอร์มและรายงานทั้ง 11 ไฟล์
 - [x] Build ฝั่ง Client (`✓ built in 5.84s`), แพ็ก `C:\PPIT-Deploy-20261229-r89` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)

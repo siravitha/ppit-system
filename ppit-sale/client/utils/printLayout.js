@@ -29,8 +29,22 @@ export function applyPrintLayout(html, layout, { preview = false, margin = 10 } 
   if (!layout && !preview) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const style = doc.createElement('style');
+  const m = layout?.margins;
+  const t = layout?.typography;
+  const hasSheet = Boolean(doc.querySelector('.sheet'));
+  const marginCss = m
+    ? hasSheet
+      ? `.sheet { padding: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm !important; }`
+      : `@page { margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm !important; }
+         @media screen { .page-wrap { padding: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm !important; } }`
+    : '';
+  const typoCss = t && (t.fontSize || t.lineHeight)
+    ? `body { ${t.fontSize ? `font-size: ${t.fontSize}px !important;` : ''} ${t.lineHeight ? `line-height: ${t.lineHeight} !important;` : ''} }`
+    : '';
   style.textContent = `
     ${preview ? `@media screen { body { box-sizing: border-box; padding: ${margin}mm; } }` : ''}
+    ${marginCss}
+    ${typoCss}
     .print-layout-row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
     .print-layout-row > [data-print-block] { box-sizing: border-box; flex: 0 0 calc((100% - 10px) / 2); min-width: 0; }
     .print-layout-row > [data-print-block]:only-child { flex-basis: 50%; }

@@ -213,15 +213,18 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
 
     const isRentalPrint = d.billing_mode === 'rental_equipment' || d.billing_mode === 'rental_software';
     const hasAnyDiscount = items.some((it) => Number(it.discount_amount || 0) > 0);
+    const customM = activeTpl?.layout?.margins;
+    const marginDeltaMm = customM ? (customM.top - 22) + (customM.bottom - 9) : 0;
     const MAX_INTERMEDIATE_MM = Math.max(
       60,
-      (landscape ? (paper === 'A5' ? 59 : 101) : (paper === 'A5' ? 95 : 171)) - subjectAndFooterMm
+      (landscape ? (paper === 'A5' ? 59 : 101) : (paper === 'A5' ? 95 : 171)) - subjectAndFooterMm - marginDeltaMm
     );
     const MAX_LAST_PAGE_MM = Math.max(
       40,
       (landscape ? (paper === 'A5' ? 45 : 89) : (paper === 'A5' ? 79 : 169)) -
         subjectAndFooterMm -
-        lastPageBottomMm
+        lastPageBottomMm -
+        marginDeltaMm
     );
 
     const descWrapW = landscape ? (hasAnyDiscount ? 80 : 92) : (hasAnyDiscount ? 52 : 64);

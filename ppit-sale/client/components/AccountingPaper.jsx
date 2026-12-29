@@ -19,6 +19,16 @@ export default function AccountingPaper({ frame, snapshot, id }) {
   const width = (landscape ? (a5 ? 210 : 297) : (a5 ? 148 : 210)) - 20;
   const label = type === 'FA-LBL';
   const layout = t.layout?.report;
+  const customMargins = t.layout?.margins;
+  const customTypo = t.layout?.typography;
+  const pageMarginTop = customMargins ? customMargins.top : 22;
+  const pageMarginBottom = customMargins ? customMargins.bottom : 9;
+  const pageMarginLeft = customMargins ? customMargins.left : 10;
+  const pageMarginRight = customMargins ? customMargins.right : 10;
+  const marginDeltaMm = (pageMarginTop - 22) + (pageMarginBottom - 9);
+  const pagedHeightMm = Math.max(100, (landscape ? (a5 ? 117 : 177) : (a5 ? 177 : 261)) - marginDeltaMm);
+  const fontSizeCss = customTypo?.fontSize ? `${customTypo.fontSize}px` : '12px';
+  const lineHeightCss = customTypo?.lineHeight ? String(customTypo.lineHeight) : '1.45';
   const left = layout?.titleSide === 'left';
   const top = layout?.fieldsAt === 'top';
   const padding = layout?.density === 'compact' ? 2 : layout?.density === 'roomy' ? 6 : 4;
@@ -38,10 +48,10 @@ export default function AccountingPaper({ frame, snapshot, id }) {
       onLoad={e => setBody(e.currentTarget.contentDocument.body)} className="w-full h-full border-0" />
     {body && createPortal(<>
       <style>{`
-        @page { size: ${size} ${landscape?'landscape':'portrait'}; margin:22mm 10mm 9mm }
-        *{box-sizing:border-box} body{margin:0;background:#e2e8f0;color:#172535;font:12px/1.45 Tahoma,sans-serif}
-        article{background:white;padding:21mm 8mm 8mm;margin:12px auto;width:${width+16}mm;max-width:100%;overflow-wrap:anywhere;display:flex;flex-direction:column}
-        article.paged{min-height:${landscape?(a5?117:177):(a5?177:261)}mm}
+        @page { size: ${size} ${landscape?'landscape':'portrait'}; margin:${pageMarginTop}mm ${pageMarginRight}mm ${pageMarginBottom}mm ${pageMarginLeft}mm }
+        *{box-sizing:border-box} body{margin:0;background:#e2e8f0;color:#172535;font:${fontSizeCss}/${lineHeightCss} Tahoma,sans-serif}
+        article{background:white;padding:${Math.max(4, pageMarginTop - 1)}mm ${Math.max(4, pageMarginRight - 2)}mm ${Math.max(4, pageMarginBottom - 1)}mm ${Math.max(4, pageMarginLeft - 2)}mm;margin:12px auto;width:${width+16}mm;max-width:100%;overflow-wrap:anywhere;display:flex;flex-direction:column}
+        article.paged{min-height:${pagedHeightMm}mm}
         article+article{break-before:page;page-break-before:always} header,.sign,footer{display:flex;justify-content:space-between;gap:10px;flex-shrink:0}
         header{align-items:center;border-bottom:2px solid ${color};padding-bottom:8px}header img{max-width:80px;max-height:54px}
         h2{margin:0;color:${color};font-size:18px} small{color:#536679} p{white-space:pre-wrap;margin:6px 0}
@@ -55,7 +65,7 @@ export default function AccountingPaper({ frame, snapshot, id }) {
         footer{color:#475569;border-top:1px solid #ddd;margin-top:10px;padding-top:4px;font-size:10px}
         .tag{border:1px dashed #64748b;width:95mm;display:flex;align-items:center;padding:4mm;gap:8px}
         .tag svg{display:block;width:50mm;height:14mm}.tag img{width:27mm}
-        @media print{body{background:white} article{width:100%;margin:0;padding:0} article.paged{height:${landscape?(a5?117:177):(a5?177:261)}mm;overflow:hidden} *{print-color-adjust:exact}}
+        @media print{body{background:white} article{width:100%;margin:0;padding:0} article.paged{height:${pagedHeightMm}mm;overflow:hidden} *{print-color-adjust:exact}}
       `}</style>
       {label ? <article><div className="tag"><img src={qr} alt="QR" /><div>
         <small>{c.company_name}</small><h2>{r.code}</h2>{r.name}

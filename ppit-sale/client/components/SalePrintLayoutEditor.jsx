@@ -45,7 +45,9 @@ export default function SalePrintLayoutEditor({ template, onChange, notify }) {
   const docType = template.doc_type;
   const isPurchase = printLayoutSchema.purchaseTypes.includes(docType);
   const columnLabels = layoutColumns(docType);
-  const layout = template.layout || defaultPrintLayout(docType);
+  const layout = template.layout?.blocks
+    ? template.layout
+    : { ...defaultPrintLayout(docType), ...(template.layout || {}), version: 1 };
   const [sample] = useState(() => makeSample(docType));
   const [sourceId, setSourceId] = useState('');
   const [sources, setSources] = useState([]);

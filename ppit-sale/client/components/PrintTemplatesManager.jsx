@@ -180,6 +180,30 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
     }
   }
 
+  const updateLayoutStyle = (patch) => {
+    setModal((current) => {
+      const prev = current.layout || {};
+      const next = { ...prev, ...patch };
+      if (!next.version) {
+        next.version = reportLayout ? 2 : 3;
+      }
+      if (reportLayout && !next.report) {
+        next.report = { orientation: 'auto', titleSide: 'right', fieldsAt: 'bottom', density: 'normal' };
+      }
+      return { ...current, layout: next };
+    });
+  };
+  const resetLayoutStyle = () => {
+    setModal((current) => {
+      if (!current.layout) return current;
+      const { margins: _m, typography: _t, ...rest } = current.layout;
+      if (rest.version === 3 && !rest.blocks && !rest.report) return { ...current, layout: null };
+      return { ...current, layout: Object.keys(rest).length > 1 ? rest : null };
+    });
+  };
+  const mCfg = modal?.layout?.margins || { top: 22, bottom: 9, left: 10, right: 10 };
+  const tCfg = modal?.layout?.typography || { fontSize: '', lineHeight: '' };
+
   return (
     <div className="p-4 space-y-3 text-xs flex-1 flex flex-col min-h-0">
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
@@ -367,6 +391,80 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
               </div>
 
               {pagePrintTypes[modal.doc_type] && <p className="text-indigo-700">หน้าพิมพ์เฉพาะใช้หัวเอกสารภาษาไทยและหมายเหตุท้ายกระดาษจากแม่แบบเริ่มต้น ส่วนตารางและขนาดกระดาษใช้ตามหน้าต้นทาง</p>}
+
+              <div className="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800">ระยะขอบกระดาษ & ตัวอักษร (กำหนดเอง)</span>
+                  <div className="flex flex-wrap gap-1.5 text-xs">
+                    <button type="button" onClick={() => updateLayoutStyle({ margins: { top: 22, bottom: 9, left: 10, right: 10 } })} className="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer">มาตรฐาน (+0.5" บน)</button>
+                    <button type="button" onClick={() => updateLayoutStyle({ margins: { top: 35, bottom: 12, left: 15, right: 15 } })} className="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer">หัวจดหมาย (+1" บน)</button>
+                    <button type="button" onClick={() => updateLayoutStyle({ margins: { top: 10, bottom: 8, left: 8, right: 8 } })} className="px-2 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer">ประหยัดพื้นที่</button>
+                    {(modal.layout?.margins || modal.layout?.typography) && (
+                      <button type="button" onClick={resetLayoutStyle} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer">ล้างค่ากำหนดเอง</button>
+                    )}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                  {[
+                    ['top', 'ขอบบน (mm)'],
+                    ['bottom', 'ขอบล่าง (mm)'],
+                    ['left', 'ขอบซ้าย (mm)'],
+                    ['right', 'ขอบขวา (mm)']
+                  ].map(([side, label]) => (
+                    <div key={side}>
+                      <label className="block font-semibold text-slate-600 mb-0.5">{label}</label>
+                      <input
+                        type="number" min="0" max="60" step="0.5"
+                        value={mCfg[side]}
+                        onChange={(e) => {
+                          const v = e.target.value === '' ? 0 : Math.max(0, Math.min(60, Number(e.target.value)));
+                          updateLayoutStyle({ margins: { ...mCfg, [side]: v } });
+                        }}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  ))}
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-0.5">ฟอนต์ (px)</label>
+                    <input
+                      type="number" min="8" max="22" step="0.5" placeholder="อัตโนมัติ"
+                      value={tCfg.fontSize ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const nextTypo = { ...tCfg, fontSize: raw === '' ? '' : Number(raw) };
+                        if (!nextTypo.fontSize && !nextTypo.lineHeight) {
+                          const next = { ...(modal.layout || {}) };
+                          delete next.typography;
+                          setModal({ ...modal, layout: Object.keys(next).length ? next : null });
+                        } else {
+                          updateLayoutStyle({ typography: nextTypo });
+                        }
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-0.5">ระยะบรรทัด</label>
+                    <input
+                      type="number" min="1.0" max="2.4" step="0.05" placeholder="อัตโนมัติ"
+                      value={tCfg.lineHeight ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const nextTypo = { ...tCfg, lineHeight: raw === '' ? '' : Number(raw) };
+                        if (!nextTypo.fontSize && !nextTypo.lineHeight) {
+                          const next = { ...(modal.layout || {}) };
+                          delete next.typography;
+                          setModal({ ...modal, layout: Object.keys(next).length ? next : null });
+                        } else {
+                          updateLayoutStyle({ typography: nextTypo });
+                        }
+                      }}
+                      className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {layoutSupported && (
                 <div className="space-y-3">
                   <button type="button" className="btn-secondary" aria-expanded={showLayout}

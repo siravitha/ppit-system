@@ -1,5 +1,19 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-29 15:23 เวลาไทย · เพิ่มระบบปรับแต่งขอบกระดาษ & ตัวอักษรในแม่แบบการพิมพ์ (`20261229-r90`)
+
+- **ไฟล์ที่แก้ไข (9 ไฟล์):**
+  - [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx): เพิ่มแผง **ระยะขอบกระดาษ & ตัวอักษร (กำหนดเอง)** ปรับขอบบน/ล่าง/ซ้าย/ขวา (`0–60 mm`), ขนาดฟอนต์ (`8–22 px`), ระยะห่างบรรทัด (`1.0–2.4`) พร้อมปุ่มค่าสำเร็จรูป (`มาตรฐาน +0.5" บน`, `หัวจดหมาย +1" บน`, `ประหยัดพื้นที่`) และปุ่มล้างค่ากำหนดเอง รองรับทั้งเอกสารขาย/ซื้อ/บัญชี, รายงาน และ `pagePrintTypes`
+  - [ppit-sale/server/printLayout.js](file:///D:/ppit-system/ppit-sale/server/printLayout.js): เพิ่มการตรวจสอบและจัดเก็บ `margins` และ `typography` ใน `normalizePrintLayout` พร้อมรองรับ `pageTypes` (`version: 3`) และอนุญาตให้บันทึกเฉพาะขอบกระดาษ/ตัวอักษรโดยไม่ต้องจัดบล็อกใหม่
+  - [ppit-sale/client/utils/printLayout.js](file:///D:/ppit-system/ppit-sale/client/utils/printLayout.js) และ [pagePrint.js](file:///D:/ppit-system/ppit-sale/client/utils/pagePrint.js): ฉีด CSS override ของ `margins` และ `typography` เข้าสู่เอกสารพิมพ์ทั้งแบบ `.sheet`, `@page/.page-wrap` และรายงาน `pagePrint.decorate`
+  - [AccountingPaper.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPaper.jsx), [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx), [PurchaseGrPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseGrPrintModal.jsx): ปรับความสูงหน้าและเกณฑ์แบ่งหน้าอัตโนมัติตามส่วนต่างของ `margins` ที่ผู้ใช้กำหนด
+  - [SalePrintLayoutEditor.jsx](file:///D:/ppit-system/ppit-sale/client/components/SalePrintLayoutEditor.jsx) และ [ReportLayoutEditor.jsx](file:///D:/ppit-system/ppit-sale/client/components/ReportLayoutEditor.jsx): รักษาค่า `margins`/`typography` เมื่อแก้ไขผังบล็อกหรือผังรายงาน
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 5.34s`)
+  - `node D:\ppit-system\scripts\prepare-release.cjs C:\PPIT-Deploy-20261229-r90` และอัปโหลด `ppit-release.tar.gz` ขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10250.965292`)
+- **งานค้าง:** รันคำสั่ง `sudo` cutover รุ่น `20261229-r90` บนเครื่องเซิร์ฟเวอร์จริง
+
 ## 2026-12-29 13:18 เวลาไทย · เพิ่มระยะขอบบนหัวฟอร์มและแบบรายงานอีก 0.5 นิ้ว (+13 มม.) (`20261229-r89`)
 
 - **ไฟล์ที่แก้ไข (11 ไฟล์):**

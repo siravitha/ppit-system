@@ -396,7 +396,10 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       // Paginate JV items by estimated millimeter height, splitting long descriptions across pages
       const extraDescLines = Math.max(0, Math.ceil(String(detail?.description || '').trim().length / 78) - 1);
       const extraAddrLines = Math.max(0, Math.ceil(String(companyAddress || '').trim().length / 55) - 1);
-      const MAX_TBODY_MM = Math.max(110, 145 - extraDescLines * 4 - extraAddrLines * 4);
+      const jvMarginDeltaMm = activeTpl?.layout?.margins
+        ? (activeTpl.layout.margins.top - 22) + (activeTpl.layout.margins.bottom - 9)
+        : 0;
+      const MAX_TBODY_MM = Math.max(90, 145 - extraDescLines * 4 - extraAddrLines * 4 - jvMarginDeltaMm);
       const pages = [];
       let curPage = [];
       let curMm = 0;
@@ -569,7 +572,7 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
     @page { size: ${paper} portrait; margin: 22mm 10mm 9mm; }
     * { box-sizing: border-box; }
     body { font-family: "Sarabun", "Tahoma", sans-serif; color: #0f172a; font-size: 12px; line-height: 1.48; margin: 0; }
-    .page-wrap { height: 261mm; display: flex; flex-direction: column; overflow: hidden; }
+    .page-wrap { height: ${Math.max(120, 261 - jvMarginDeltaMm)}mm; display: flex; flex-direction: column; overflow: hidden; }
     .page-wrap + .page-wrap { page-break-before: always; break-before: page; }
     @media screen {
       body { background: #e2e8f0; padding: 12px; }
@@ -683,7 +686,9 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
         ? 'สมุห์บัญชี / ผู้อนุมัติ'
         : 'ผู้อนุมัติสั่งซื้อ');
 
-    const pageH = paper === 'A5' ? 177 : 261;
+    const customM = activeTpl?.layout?.margins;
+    const marginDeltaMm = customM ? (customM.top - 22) + (customM.bottom - 9) : 0;
+    const pageH = Math.max(100, (paper === 'A5' ? 177 : 261) - marginDeltaMm);
     const notesLines = detail?.notes ? String(detail.notes).split(/\r?\n/).length : 0;
     const termsLines = activeTpl?.terms_text ? String(activeTpl.terms_text).split(/\r?\n/).length : 0;
     const extraSumMm =
@@ -691,8 +696,8 @@ export default function PurchaseGrPrintModal({ mode = 'PO', doc, onClose, notify
       (termsLines ? 4 + termsLines * 4 : 0) +
       (Number(detail?.wht_amount || 0) > 0 ? 6 : 0) +
       (Number(detail?.retention_amount || 0) > 0 ? 6 : 0);
-    const MAX_INTERMEDIATE_MM = paper === 'A5' ? 83 : 143;
-    const MAX_LAST_PAGE_MM = Math.max(36, (paper === 'A5' ? 63 : 127) - extraSumMm);
+    const MAX_INTERMEDIATE_MM = Math.max(40, (paper === 'A5' ? 83 : 143) - marginDeltaMm);
+    const MAX_LAST_PAGE_MM = Math.max(30, (paper === 'A5' ? 63 : 127) - extraSumMm - marginDeltaMm);
     const docPages = [];
     let curRows = [];
     let curMm = 0;

@@ -12,7 +12,9 @@ export default function ReportLayoutEditor({ template, onChange }) {
     orientation:'auto', titleSide:'right', fieldsAt:'bottom', density:'normal'
   };
   const change = (key,value) => {
-    const layout = template.doc_type === 'JV' ? template.layout || defaultPrintLayout('JV') : { version:2 };
+    const layout = template.doc_type === 'JV'
+      ? (template.layout?.blocks ? template.layout : { ...defaultPrintLayout('JV'), ...(template.layout || {}), version: 1 })
+      : { ...(template.layout || {}), version: 2 };
     onChange({ ...layout, report:{ ...config, [key]:value } });
   };
   const controls = [

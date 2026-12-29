@@ -30,8 +30,18 @@ export function usePagePrint(type) {
     return !template.failed || window.confirm('โหลดแม่แบบไม่ได้ ต้องการพิมพ์ด้วยรูปแบบเดิมหรือไม่');
   };
   function decorate(html) {
-    if (!header && !footer) return html;
-    return html.replace(/<body[^>]*>/i, tag => tag + '<strong>' + escapePrintHtml(header) + '</strong>')
+    let out = html;
+    const m = template?.layout?.margins;
+    const t = template?.layout?.typography;
+    if (m || t) {
+      const marginCss = m ? `@page { margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm !important; }` : '';
+      const typoCss = t && (t.fontSize || t.lineHeight)
+        ? `body { ${t.fontSize ? `font-size: ${t.fontSize}px !important;` : ''} ${t.lineHeight ? `line-height: ${t.lineHeight} !important;` : ''} }`
+        : '';
+      out = out.replace(/<\/head>/i, tag => `<style>${marginCss}${typoCss}</style>` + tag);
+    }
+    if (!header && !footer) return out;
+    return out.replace(/<body[^>]*>/i, tag => tag + '<strong>' + escapePrintHtml(header) + '</strong>')
       .replace(/<\/body>/i, tag => '<footer>' + escapePrintHtml(footer) + '</footer>' + tag);
   }
   return { header, footer, ready, decorate };
