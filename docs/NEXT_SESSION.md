@@ -1,5 +1,14 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 18:35 เวลาไทย · Cutover รุ่น 20261230-r101 (แทน r100 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r101 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r101/ && sudo ln -sfn /opt/ppit/releases/20261230-r101 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r101" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบ:
+   - หน้าสมุดรายวันใน Light Mode กลับเป็นพื้นขาวสว่างตัวหนังสือคมชัด (ไม่โดนสีเทาเข้มจาก Windows Dark Theme)
+   - กดปุ่มถังขยะ (`ยกเลิกใบสำคัญ`) ลบ `JV2026120001`–`JV2026120004` ที่สร้างทดสอบไว้ได้ทันที และยืนยันว่า `SV2026120005` กลับมากดปุ่ม `กลับรายการ` ได้ตามปกติ (ส่วนใบที่มีใบกลับรายการ `posted` แล้วจะแสดงป้าย `กลับรายการแล้ว (...)` และซ่อนปุ่มกลับรายการซ้ำ)
+
 ## 2026-12-30 18:30 เวลาไทย · Cutover รุ่น 20261230-r100 (แทน r99 — รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

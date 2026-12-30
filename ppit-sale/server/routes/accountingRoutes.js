@@ -850,7 +850,8 @@ function registerAccountingRoutes(app) {
 
     const entries = db
       .prepare(
-        `SELECT je.*, c.contract_no, u.full_name AS created_by_name
+        `SELECT je.*, c.contract_no, u.full_name AS created_by_name,
+                (SELECT rev.entry_no FROM journal_entries rev WHERE rev.source_type = 'reversal' AND rev.source_id = je.id AND rev.status = 'posted' ORDER BY rev.id DESC LIMIT 1) AS reversed_by_entry_no
          FROM journal_entries je
          LEFT JOIN contracts c ON je.contract_id = c.id
          LEFT JOIN users u ON je.created_by = u.id
@@ -874,7 +875,8 @@ function registerAccountingRoutes(app) {
     const id = parseInt(req.params.id, 10);
     const entry = db
       .prepare(
-        `SELECT je.*, c.contract_no, u.full_name AS created_by_name
+        `SELECT je.*, c.contract_no, u.full_name AS created_by_name,
+                (SELECT rev.entry_no FROM journal_entries rev WHERE rev.source_type = 'reversal' AND rev.source_id = je.id AND rev.status = 'posted' ORDER BY rev.id DESC LIMIT 1) AS reversed_by_entry_no
          FROM journal_entries je
          LEFT JOIN contracts c ON je.contract_id = c.id
          LEFT JOIN users u ON je.created_by = u.id
@@ -1003,7 +1005,7 @@ function registerAccountingRoutes(app) {
       const ex = db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(id);
       if (!ex) return res.status(404).json({ error: 'ไม่พบใบสำคัญลงบัญชี' });
       if (ex.status === 'void') return res.status(409).json({ error: 'สมุดรายวันนี้ถูกยกเลิกแล้ว' });
-      if (!['manual', 'opening_balance'].includes(ex.source_type)) {
+      if (!['manual', 'opening_balance', 'reversal'].includes(ex.source_type)) {
         return res.status(409).json({ error: 'กรุณายกเลิกผ่านเอกสารต้นทางเพื่อให้ยอดบัญชีตรงกัน' });
       }
       assertPeriodOpen(ex.entry_date);
@@ -1023,6 +1025,15 @@ function registerAccountingRoutes(app) {
       if (ex.status !== 'posted') {
         return res.status(409).json({ error: 'สามารถกลับรายการได้เฉพาะใบสำคัญที่มีสถานะ posted เท่านั้น' });
       }
+      if (ex.source_type === 'reversal') {
+        return res.status(409).json({ error: 'ใบสำคัญนี้เป็นรายการกลับบัญชีอยู่แล้ว หากต้องการยกเลิกให้กดยกเลิก (Void) แทน' });
+      }
+      const existingRev = db
+        .prepare(`SELECT entry_no FROM journal_entries WHERE source_type = 'reversal' AND source_id = ? AND status = 'posted' LIMIT 1`)
+        .get(id);
+      if (existingRev) {
+        return res.status(409).json({ error: `ใบสำคัญนี้ถูกกลับรายการไปแล้ว (${existingRev.entry_no}) ไม่สามารถกลับรายการซ้ำได้` });
+      }
       const origLines = db
         .prepare(`SELECT * FROM journal_lines WHERE entry_id = ? ORDER BY line_no ASC`)
         .all(id);
@@ -1032,14 +1043,16 @@ function registerAccountingRoutes(app) {
       const entryDate = String(req.body?.entry_date || new Date().toISOString().slice(0, 10)).trim();
       const description =
         String(req.body?.description || '').trim() || `กลับรายการ ${ex.entry_no}: ${ex.description}`;
-      const reversedLines = origLines.map((l) => ({
-        account_code: l.account_code,
-        description: l.description ? `กลับรายการ: ${l.description}` : `กลับรายการ ${ex.entry_no}`,
-        debit: Number(l.credit) || 0,
-        credit: Number(l.debit) || 0,
-        partner_id: l.partner_id || null,
-        contract_id: l.contract_id || ex.contract_id || null
-      }));
+      const reversedLines = origLines
+        .map((l) => ({
+          account_code: l.account_code,
+          description: l.description ? `กลับรายการ: ${l.description}` : `กลับรายการ ${ex.entry_no}`,
+          debit: Number(l.credit) || 0,
+          credit: Number(l.debit) || 0,
+          partner_id: l.partner_id || null,
+          contract_id: l.contract_id || ex.contract_id || null
+        }))
+        .sort((a, b) => (b.debit > 0 ? 1 : 0) - (a.debit > 0 ? 1 : 0));
       const newId = postJournalEntry({
         entryDate,
         journalType: 'JV',

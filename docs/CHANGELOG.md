@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r101) · แก้ Tailwind v4 `dark:` รั่วเข้า Light Mode + กันกลับรายการซ้ำ & เรียง Dr ก่อน Cr
+- เพิ่ม `@custom-variant dark (&:where(.dark, .dark *));` ใน [index.css](file:///D:/ppit-system/client/src/index.css) ให้คลาส `dark:*` ทำงานเฉพาะเมื่อเปิด Dark Mode ในแอป
+- ปรับ [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js) และ [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx) ให้ป้องกันการกลับรายการซ้ำ/ซ้อนใบ `reversal` (`409`), แสดงป้าย `กลับรายการแล้ว (...)`, เปิดปุ่ม `ยกเลิก (Void)` ให้ใบ `reversal` และเรียงบรรทัด `Dr` ขึ้นก่อน `Cr` ทั้งตอนบันทึกและพรีวิว
+- ทดสอบ `node --check`, `git diff --check`, Client build (`✓ built in 4.38s`), แพ็ก `20261230-r101` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10359.090192`)
+
 ## 2026-12-30 (20261230-r100) · ปรับปรุงตารางสมุดรายวันมาตรฐานบัญชี + API กลับรายการ (Reverse JV)
 - เพิ่ม `POST /api/accounting/journals/:id/reverse` ใน [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js) สร้างใบสำคัญกลับรายการ (`JV`, `source_type: 'reversal'`) พร้อมตรวจงวดบัญชีเปิดและสมดุล `Dr = Cr`
 - ปรับแท็บสมุดรายวันใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx) ให้ยอด `Dr`/`Cr` เรียงตรงคอลัมน์, เยื้องบรรทัด `Cr`, เพิ่มค้นหา/ย่อ-ขยาย/รวมยกเลิก/แถวสรุปยอดรวม และเพิ่ม Modal ดูรายละเอียด, กลับรายการ (`JV`) และ `ConfirmModal` ยกเลิกใบสำคัญ

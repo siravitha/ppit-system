@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 18:35 เวลาไทย · แก้ Tailwind `dark:` รั่ว & กันกลับรายการซ้ำ (`20261230-r101`)
+- [x] เพิ่ม `@custom-variant dark (&:where(.dark, .dark *));` ใน `client/src/index.css`
+- [x] กันกลับรายการซ้ำ/ซ้อน, เพิ่ม `reversed_by_entry_no`, เปิด `void` ให้ใบ `reversal` และเรียง `Dr` ก่อน `Cr`
+- [x] `node --check`, `git diff --check`, Build (`✓ built in 4.38s`), แพ็ก `C:\PPIT-Deploy-20261230-r101` และ VM `36/36` ผ่าน
+- [ ] Cutover รุ่น `20261230-r101` บน VM และกด `ยกเลิก (Void)` ใบทดสอบ `JV2026120001`–`JV2026120004`
+
 ## 2026-12-30 18:30 เวลาไทย · ตารางสมุดรายวันมาตรฐานบัญชี & กลับรายการ (`20261230-r100`)
 - [x] เพิ่ม endpoint `POST /api/accounting/journals/:id/reverse` ใน `accountingRoutes.js`
 - [x] ปรับตารางสมุดรายวัน (เยื้อง `Cr`, ยอดตรงคอลัมน์), ค้นหา, ย่อ-ขยาย, รวมยกเลิก และแถวสรุปยอดรวมใน `AccountingPage.jsx`

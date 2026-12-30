@@ -1130,8 +1130,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                       label: j.source_type || 'ทั่วไป',
                       cls: 'bg-slate-100 text-slate-600 border-slate-200'
                     };
-                    const canVoid = canWrite && !isVoid && ['manual', 'opening_balance'].includes(j.source_type);
-                    const canReverse = canWrite && !isVoid && j.status === 'posted';
+                    const canVoid = canWrite && !isVoid && ['manual', 'opening_balance', 'reversal'].includes(j.source_type);
+                    const canReverse = canWrite && !isVoid && j.status === 'posted' && j.source_type !== 'reversal' && !j.reversed_by_entry_no;
                     return (
                       <React.Fragment key={j.id}>
                         <tr
@@ -1166,6 +1166,11 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                               <span className={`inline-flex items-center px-1.5 py-0.2 rounded-full border text-[9px] font-semibold ${srcMeta.cls}`}>
                                 {srcMeta.label}
                               </span>
+                              {j.reversed_by_entry_no && (
+                                <span className="inline-flex items-center px-1.5 py-0.2 rounded-full border text-[9px] font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/60">
+                                  กลับรายการแล้ว ({j.reversed_by_entry_no})
+                                </span>
+                              )}
                               {isVoid && (
                                 <span className="inline-flex items-center px-1.5 py-0.2 rounded-full border text-[9px] font-semibold bg-rose-100 text-rose-700 border-rose-200 no-underline">
                                   ยกเลิก
@@ -2818,8 +2823,8 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
           label: d.source_type || 'ทั่วไป',
           cls: 'bg-slate-100 text-slate-600 border-slate-200'
         };
-        const canVoid = canWrite && !isVoid && ['manual', 'opening_balance'].includes(d.source_type);
-        const canReverse = canWrite && !isVoid && d.status === 'posted';
+        const canVoid = canWrite && !isVoid && ['manual', 'opening_balance', 'reversal'].includes(d.source_type);
+        const canReverse = canWrite && !isVoid && d.status === 'posted' && d.source_type !== 'reversal' && !d.reversed_by_entry_no;
         return (
           <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={`รายละเอียดใบสำคัญ ${d.entry_no || ''}`}>
             <div className="bg-white rounded-3xl shadow-2xl modal-panel-hd-lg flex flex-col overflow-hidden border border-slate-200">
@@ -2829,6 +2834,11 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${srcMeta.cls}`}>
                     {srcMeta.label}
                   </span>
+                  {d.reversed_by_entry_no && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/60">
+                      กลับรายการแล้ว ({d.reversed_by_entry_no})
+                    </span>
+                  )}
                   {isVoid && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold bg-rose-100 text-rose-700 border-rose-200">
                       ยกเลิกแล้ว
@@ -3000,7 +3010,9 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(reverseModal.entry?.lines || []).map((l) => {
+                    {[...(reverseModal.entry?.lines || [])]
+                      .sort((a, b) => (Number(b.credit) > 0 ? 1 : 0) - (Number(a.credit) > 0 ? 1 : 0))
+                      .map((l) => {
                       const newDr = Number(l.credit) || 0;
                       const newCr = Number(l.debit) || 0;
                       return (

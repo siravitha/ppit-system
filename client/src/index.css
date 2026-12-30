@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @source "../../ppit-sale/client";
 @source "../../ppit-egp/client";
 @source "../../ppit-doc/client";

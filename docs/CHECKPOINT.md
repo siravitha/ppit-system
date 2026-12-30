@@ -1,5 +1,23 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 18:35 เวลาไทย · แก้ Tailwind `dark:` รั่วเข้า Light Mode + กันกลับรายการซ้ำ (`20261230-r101`)
+
+- **สาเหตุที่พบจากภาพหน้าจอจริง (`r100`):**
+  1. Tailwind CSS v4 ใช้ `prefers-color-scheme: dark` เป็นค่าเริ่มต้นของ `dark:` ทำให้บน Windows ที่เปิด Dark OS Theme ตัวแปร `dark:bg-slate-800` / `dark:bg-slate-900` ซ้อนเข้ากับ Light Mode จนพื้นหลังสมุดรายวันกลายเป็นสีเทาเข้มและตัวหนังสือกลืน
+  2. `POST /api/accounting/journals/:id/reverse` ยังไม่กันการกลับรายการซ้ำหรือกลับรายการซ้อนใบ `reversal` (`JV2026120001`→`02/03/04`) และ `void` ยังไม่รองรับ `reversal`
+  3. บรรทัดในใบ `reversal` ยังเรียงตามลำดับเดิม (`Cr` ขึ้นก่อน `Dr`)
+- **ไฟล์ที่แก้ไข (3 ไฟล์โค้ด):**
+  - [index.css](file:///D:/ppit-system/client/src/index.css): เพิ่ม `@custom-variant dark (&:where(.dark, .dark *));` หลัง `@import "tailwindcss";`
+  - [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js): เพิ่ม `reversed_by_entry_no` ใน `GET /api/accounting/journals` และ `:id`, อนุญาต `void` สำหรับ `source_type === 'reversal'`, ปฏิเสธการ reverse ใบ `reversal` หรือใบที่ถูก reverse ไปแล้ว (`409`) และเรียงบรรทัด `Dr` ขึ้นก่อน `Cr`
+  - [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx): เปิดปุ่ม `ยกเลิก (Void)` สำหรับใบ `reversal`, ซ่อนปุ่ม `กลับรายการ` บนใบ `reversal` หรือใบที่มี `reversed_by_entry_no`, เพิ่มป้าย `กลับรายการแล้ว (...)` และเรียง `Dr` ขึ้นก่อน `Cr` ในพรีวิว `reverseModal`
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `node --check ppit-sale/server/routes/accountingRoutes.js` ผ่าน
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 3 ไฟล์ (`42 insertions(+), 16 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.38s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r101\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10359.090192`, client build บน VM `✓ built in 2.58s`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r101` บนเซิร์ฟเวอร์จริง จากนั้นสามารถกดปุ่มถังขยะ `ยกเลิก (Void)` ลบ `JV2026120001`–`JV2026120004` ที่ทดสอบไว้ได้ทันที
+
 ## 2026-12-30 18:30 เวลาไทย · ปรับปรุงตารางสมุดรายวันมาตรฐานบัญชี + API กลับรายการ (`20261230-r100`)
 
 - **ตรวจสอบตรรกะการลงบัญชี ([accountingEngine.js](file:///D:/ppit-system/server/accountingEngine.js)):**
