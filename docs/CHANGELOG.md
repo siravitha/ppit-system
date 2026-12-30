@@ -1,5 +1,11 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r102) · แยกโปรไฟล์ฟิลด์และหัวตารางตามประเภทเอกสารครบ 4 จุด
+- ปรับ [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx) (`QT/SO/IV/BL/TX/RC/CN/DN`) ให้ตัดฟิลด์ `QT` ที่ไม่เกี่ยวข้องออกจากเอกสารปลายน้ำ (ซ่อน `SKU`/ส่วนลด/เงื่อนไขยืนราคา/ประกันผลงาน/ค่าปรับตามประเภทเอกสาร และเปลี่ยนป้ายชื่อผู้จัดทำ/สรุปยอดให้ตรงบริบท)
+- ปรับ [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx) (`PR/PO/WO/EXP/EXP_CN`) แยกปุ่ม AI OCR, ภาษีซื้อ, หมวด GL, WHT/50 ทวิ, ชื่อปุ่มบันทึก และจำกัด `จ่ายเงินทันที/รับสต็อก` เฉพาะสร้าง `EXP`
+- ปรับหัวคอลัมน์และป้ายวันที่ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) และ Preview `BL` ใน [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx)
+- ทดสอบ `git diff --check`, Client build (`✓ built in 4.15s`), แพ็ก `20261230-r102` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10265.549425`)
+
 ## 2026-12-30 (20261230-r101) · แก้ Tailwind v4 `dark:` รั่วเข้า Light Mode + กันกลับรายการซ้ำ & เรียง Dr ก่อน Cr
 - เพิ่ม `@custom-variant dark (&:where(.dark, .dark *));` ใน [index.css](file:///D:/ppit-system/client/src/index.css) ให้คลาส `dark:*` ทำงานเฉพาะเมื่อเปิด Dark Mode ในแอป
 - ปรับ [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js) และ [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx) ให้ป้องกันการกลับรายการซ้ำ/ซ้อนใบ `reversal` (`409`), แสดงป้าย `กลับรายการแล้ว (...)`, เปิดปุ่ม `ยกเลิก (Void)` ให้ใบ `reversal` และเรียงบรรทัด `Dr` ขึ้นก่อน `Cr` ทั้งตอนบันทึกและพรีวิว

@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 18:52 เวลาไทย · แยกโปรไฟล์ฟิลด์/หัวตารางตามประเภทเอกสารครบ 4 จุด (`20261230-r102`)
+
+- **ไฟล์ที่แก้ไข (5 ไฟล์ frontend — คง API, DB Schema, คำนวณ, Dark Mode, `@media print` และ Unsaved Guard เดิมครบ):**
+  - [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx): แยกป้าย/การแสดงฟิลด์ตาม `docType` (`QT / SO / IV / BL / TX / RC / CN / DN`):
+    - ซ่อน `SKU` และ `ส่วนลด` รายแถว/ท้ายบิลใน `RC/CN/DN` (ยกเว้นเอกสารเดิมที่มีค่าอยู่แล้ว)
+    - เปลี่ยนป้าย `ยืนราคาถึง / วันนัดชำระ / ครบกำหนด`, `พนักงานขาย / ผู้วางบิล / ผู้รับเงิน / ผู้ออกเอกสาร`, `ผู้มีอำนาจลงนาม`, `เงื่อนไขเอกสาร` (ใช้ preset `sale_terms` เฉพาะ `QT/SO`, ซ่อนกล่องเงื่อนไขใน `RC/CN/DN` ถ้าไม่มีข้อความเดิม) และ `บันทึกภายใน`
+    - แยกหัวข้อสรุปยอด, ซ่อน WHT ใน `CN/DN` (หากไม่มีค่า) และซ่อน `ประกันผลงาน / ค่าปรับ` ใน `BL/RC/CN/DN` (หากไม่มีค่า)
+  - [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx): แยกโปรไฟล์ `PR / PO / WO / EXP / EXP_CN`:
+    - แสดงปุ่ม `AI OCR / ถ่ายรูปบิล`, `เลขใบกำกับภาษี`, `งวดภาษีซื้อ`, `50 ทวิ` เฉพาะ `EXP/EXP_CN` (และคง WHT/GL สำหรับ `WO`)
+    - แยกป้ายคำโปรย, เรื่อง/วัตถุประสงค์, ไฟล์แนบ, หัวข้อรายการ, หัวข้อสรุปยอด และปุ่มบันทึกตามประเภทเอกสาร
+    - **แก้บั๊กฟิลด์หลุด:** ย้าย `จ่ายเงินแล้วทันที` / `รับสินค้าเข้าสต็อกอัตโนมัติ` ให้แสดงเฉพาะสร้าง `EXP` และย้าย `auto_create_products` / `ชุด BOQ` ให้แสดงเฉพาะสร้าง `PO/EXP` (เพิ่มกล่อง `หมายเหตุ / เงื่อนไขการสั่งซื้อ` สำหรับ `PR/PO`)
+  - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx): ปรับหัวคอลัมน์ `ค้างรับ / สุทธิ` เป็น `ยอดสุทธิ` (`QT`), `รับชำระสุทธิ` (`RC`), `มูลค่าสุทธิ` (`CN/DN`) และแก้ป้ายวันที่ใต้เลขที่เอกสารเป็น `ยืนราคาถึง` (`QT`), `นัดชำระ` (`BL`), `ครบ` (`IV/TX`), ซ่อนใน `RC/CN/DN`
+  - [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx): ปรับหัวคอลัมน์แท็บ `PR/PO/WO` เป็น `สัญญา / โครงการ` และ `ยอดสุทธิ`
+  - [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx): ปรับป้าย Preview ของ `BL` เป็น `วันนัดชำระ:` ให้ตรงกับ HTML พิมพ์
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 5 ไฟล์ (`450 insertions(+), 262 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.15s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r102\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10265.549425`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r102` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 18:35 เวลาไทย · แก้ Tailwind `dark:` รั่วเข้า Light Mode + กันกลับรายการซ้ำ (`20261230-r101`)
 
 - **สาเหตุที่พบจากภาพหน้าจอจริง (`r100`):**

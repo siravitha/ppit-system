@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 18:52 เวลาไทย · Cutover รุ่น 20261230-r102 (แทน r101 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r102 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r102/ && sudo ln -sfn /opt/ppit/releases/20261230-r102 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r102" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบ:
+   - เปิดสร้างเอกสารฝั่งขายแยกตามเมนู (`QT`, `SO`, `IV`, `BL`, `TX`, `RC`, `CN`, `DN`) ยืนยันว่าป้ายชื่อและฟิลด์ที่ซ่อน/แสดงตรงกับประเภทเอกสาร
+   - เปิดสร้างฝั่งจัดซื้อแยกตามเมนู (`PR`, `PO`, `WO`, `EXP`, `EXP_CN`) ยืนยันว่า `PR/PO` ไม่มีปุ่ม AI OCR/ภาษีซื้อ/50 ทวิ/`จ่ายเงินทันที`/`รับสต็อก` และ `WO/EXP_CN` ไม่มี checkbox จ่ายเงินทันที/รับสต็อก
+   - ตรวจหัวตาราง `SaleDocumentsPage.jsx`, `PurchasePage.jsx` และป้าย `วันนัดชำระ:` ใน Preview `BL`
+
 ## 2026-12-30 18:35 เวลาไทย · Cutover รุ่น 20261230-r101 (แทน r100 — รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

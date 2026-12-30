@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 18:52 เวลาไทย · แยกโปรไฟล์ฟิลด์และหัวตารางตามประเภทเอกสาร (`20261230-r102`)
+- [x] แยกโปรไฟล์ `QT/SO/IV/BL/TX/RC/CN/DN` ใน `SaleDocFormModal.jsx`
+- [x] แยกโปรไฟล์ `PR/PO/WO/EXP/EXP_CN` และจำกัด `จ่ายเงินทันที/รับสต็อก` เฉพาะ `EXP` ใน `PurchaseFormModal.jsx`
+- [x] ปรับหัวคอลัมน์และป้ายวันที่ใน `SaleDocumentsPage.jsx`, `PurchasePage.jsx` และ `SaleDocPrintModal.jsx`
+- [x] `git diff --check`, Build (`✓ built in 4.15s`), แพ็ก `C:\PPIT-Deploy-20261230-r102` และ VM `36/36` ผ่าน
+- [ ] Cutover รุ่น `20261230-r102` บน VM (รอผู้ใช้ตรวจและรันเอง)
+
 ## 2026-12-30 18:35 เวลาไทย · แก้ Tailwind `dark:` รั่ว & กันกลับรายการซ้ำ (`20261230-r101`)
 - [x] เพิ่ม `@custom-variant dark (&:where(.dark, .dark *));` ใน `client/src/index.css`
 - [x] กันกลับรายการซ้ำ/ซ้อน, เพิ่ม `reversed_by_entry_no`, เปิด `void` ให้ใบ `reversal` และเรียง `Dr` ก่อน `Cr`
