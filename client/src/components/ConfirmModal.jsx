@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, HelpCircle, X } from 'lucide-react';
 
-export function useUnsavedGuard({ dirty, onSave, onClose, disabled = false }) {
+export function shouldMarkDirty(e) {
+  const target = e?.target;
+  if (!target) return false;
+  if (target.type === 'search') return false;
+  if (target.dataset?.ignoreDirty === 'true') return false;
+  if (typeof target.closest === 'function' && target.closest('[data-ignore-dirty="true"]')) return false;
+  return true;
+}
+
+export function useUnsavedGuard({ dirty, onSave, onClose, disabled = false, enableCtrlS = true }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const onSaveRef = useRef(onSave);
   const onCloseRef = useRef(onClose);
@@ -17,11 +26,16 @@ export function useUnsavedGuard({ dirty, onSave, onClose, disabled = false }) {
   useEffect(() => {
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!enableCtrlS || typeof onSaveRef.current !== 'function') return;
         e.preventDefault();
-        if (!disabled) onSaveRef.current?.();
+        if (!disabled) onSaveRef.current();
         return;
       }
       if (e.key === 'Escape' && !confirmOpen && !disabled) {
+        if (e.defaultPrevented) return;
+        if (e.target?.closest?.('[data-popover-open="true"]')) return;
+        if (document.querySelector('[data-popover-open="true"]')) return;
+        if (document.querySelectorAll('[role="dialog"]').length > 1) return;
         e.preventDefault();
         if (dirty) setConfirmOpen(true);
         else onCloseRef.current?.();
@@ -29,7 +43,7 @@ export function useUnsavedGuard({ dirty, onSave, onClose, disabled = false }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dirty, confirmOpen, disabled]);
+  }, [dirty, confirmOpen, disabled, enableCtrlS]);
 
   return {
     requestClose,

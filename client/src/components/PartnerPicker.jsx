@@ -235,7 +235,15 @@ export default function PartnerPicker({
         <input
           type="text"
           value={hideTextInput ? search : textValue}
+          data-ignore-dirty={hideTextInput ? 'true' : undefined}
           onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && open) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+            }
+          }}
           onChange={(e) => {
             const val = e.target.value;
             if (hideTextInput) {
@@ -261,7 +269,7 @@ export default function PartnerPicker({
         </button>
 
         {open && (
-          <div className="absolute left-0 right-0 mt-1 z-40 bg-white rounded-xl border border-slate-200 shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
+          <div data-popover-open="true" className="absolute left-0 right-0 mt-1 z-40 bg-white rounded-xl border border-slate-200 shadow-xl max-h-60 overflow-y-auto divide-y divide-slate-100">
             {filteredPartners.length === 0 ? (
               <div className="px-3 py-3 text-xs text-slate-400 text-center">
                 ไม่พบคู่ค้าที่ตรงกัน (สามารถพิมพ์ชื่อเองได้ทันที)

@@ -6,7 +6,7 @@ import { buildPartnerFullAddress } from '../../../client/src/components/PartnerP
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { numberToThaiBahtText } from '../utils/saleCalc';
 import { escapePrintHtml as esc } from '../utils/printLayout';
-import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
+import ConfirmModal, { useUnsavedGuard, shouldMarkDirty } from '../../../client/src/components/ConfirmModal';
 
 function detectDefaultContractMode(d) {
   if (!d) return 'sale';
@@ -791,8 +791,8 @@ export default function SaleContractDraftModal({ doc, onClose }) {
   const [dirty, setDirty] = useState(false);
   const { requestClose, confirmProps } = useUnsavedGuard({
     dirty,
-    onSave: () => { if (form) handlePrintContract(); },
-    onClose
+    onClose,
+    enableCtrlS: false
   });
 
   return (
@@ -842,7 +842,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
         {!form ? (
           <div className="p-8 text-center text-xs text-slate-400">กำลังเตรียมข้อมูลร่างสัญญา...</div>
         ) : (
-          <div onChangeCapture={() => setDirty(true)} className="p-5 overflow-y-auto space-y-4 text-xs">
+          <div onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="p-5 overflow-y-auto space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">ประเภทสัญญา</label>

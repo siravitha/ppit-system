@@ -43,7 +43,11 @@ export default function CommandPalette({ open, onClose, items = [], onSelect }) 
     const q = query.trim().toLowerCase();
     if (!q) {
       const recentMatched = recent
-        .map((r) => items.find((it) => it.id === r.id) || r)
+        .map(
+          (r) =>
+            items.find((it) => it.id === r.id && (!r.workspace || !it.workspace || it.workspace === r.workspace)) ||
+            items.find((it) => it.id === r.id)
+        )
         .filter(Boolean);
       const rest = items.filter((it) => !recentMatched.some((r) => r.id === it.id));
       return {

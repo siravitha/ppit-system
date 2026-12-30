@@ -697,7 +697,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                       notify(`ส่งขออนุมัติแล้ว ${okCount} ฉบับ`);
                       notifyCentralUpdate('SALE_DOCS');
                       bulk.clear();
-                      loadData();
+                      loadDocs();
                     }
                     if (failCount > 0) notify(`ส่งขออนุมัติไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
                   }}
@@ -731,7 +731,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                           notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
                           notifyCentralUpdate('SALE_DOCS');
                           bulk.clear();
-                          loadData();
+                          loadDocs();
                         }
                         if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
                       }
@@ -767,7 +767,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                           notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
                           notifyCentralUpdate('SALE_DOCS');
                           bulk.clear();
-                          loadData();
+                          loadDocs();
                         }
                         if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
                       }
@@ -1070,7 +1070,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right">
+                    <td className={`py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right ${moreMenuId === d.id ? 'z-30!' : ''}`}>
                       <div className="inline-flex items-center gap-1.5">
                         {canWrite && ['PR', 'PO', 'WO'].includes(d.doc_type) && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && (
                           <button

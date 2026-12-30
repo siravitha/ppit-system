@@ -486,13 +486,23 @@ html.dark header.sticky {
   background-color: rgba(15, 23, 42, 0.9);
   border-color: #1e293b;
 }
-html.dark .bg-white,
+html.dark .bg-white {
+  background-color: #111827 !important;
+  color: #e2e8f0;
+}
 html.dark .kpi-card,
 html.dark .toolbar-hd,
 html.dark .card-fit-hd {
   background-color: #111827 !important;
   color: #e2e8f0;
-  border-color: #1f2937 !important;
+  border-top-color: #1f2937 !important;
+  border-right-color: #1f2937 !important;
+  border-bottom-color: #1f2937 !important;
+}
+html.dark .kpi-card:not([class*="border-l-"]),
+html.dark .toolbar-hd:not([class*="border-l-"]),
+html.dark .card-fit-hd:not([class*="border-l-"]) {
+  border-left-color: #1f2937 !important;
 }
 html.dark .modal-header-hd,
 html.dark .modal-footer-hd {
@@ -549,7 +559,15 @@ html.dark .border-slate-200,
 html.dark .border-slate-200\/80,
 html.dark .border-slate-200\/90,
 html.dark .border-slate-100 {
-  border-color: #334155 !important;
+  border-top-color: #334155 !important;
+  border-right-color: #334155 !important;
+  border-bottom-color: #334155 !important;
+}
+html.dark .border-slate-200:not([class*="border-l-"]),
+html.dark .border-slate-200\/80:not([class*="border-l-"]),
+html.dark .border-slate-200\/90:not([class*="border-l-"]),
+html.dark .border-slate-100:not([class*="border-l-"]) {
+  border-left-color: #334155 !important;
 }
 html.dark .text-slate-900,
 html.dark .text-slate-800 {

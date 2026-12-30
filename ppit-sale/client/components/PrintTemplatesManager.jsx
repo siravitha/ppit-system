@@ -195,11 +195,17 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   const updateLayoutStyle = (patch) => {
     setModal((current) => {
       const prev = current.layout || {};
-      const next = { ...prev, ...patch };
-      if (!next.version) {
+      const isJv = current.doc_type === 'JV';
+      const base = isJv
+        ? (prev.blocks ? prev : { ...defaultPrintLayout('JV'), ...prev, version: 1 })
+        : prev;
+      const next = { ...base, ...patch };
+      if (isJv) {
+        next.version = 1;
+      } else if (!next.version) {
         next.version = reportLayout ? 2 : 3;
       }
-      if (reportLayout && !next.report) {
+      if (reportLayout && !isJv && !next.report) {
         next.report = { orientation: 'auto', titleSide: 'right', fieldsAt: 'bottom', density: 'normal' };
       }
       return { ...current, layout: next };

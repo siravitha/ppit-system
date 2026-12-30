@@ -921,7 +921,7 @@ export default function SaleDocumentsPage({
                         notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
                         notifyCentralUpdate('SALE_DOCS');
                         bulk.clear();
-                        loadData();
+                        loadDocs();
                       }
                       if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
                     }
@@ -957,7 +957,7 @@ export default function SaleDocumentsPage({
                         notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
                         notifyCentralUpdate('SALE_DOCS');
                         bulk.clear();
-                        loadData();
+                        loadDocs();
                       }
                       if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
                     }
@@ -1254,7 +1254,7 @@ export default function SaleDocumentsPage({
                         )}
                       </td>
 
-                      <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right">
+                      <td className={`py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right ${moreMenuDocId === d.id || convertMenuDocId === d.id ? 'z-30!' : ''}`}>
                         <div className="inline-flex items-center gap-1.5">
                           {canCompleteDraftRc && (
                             <button

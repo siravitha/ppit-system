@@ -6,7 +6,7 @@ import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/comp
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 import { fetchCentralProducts, notifyCentralUpdate } from '../../../client/src/utils/centralData';
-import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
+import ConfirmModal, { useUnsavedGuard, shouldMarkDirty } from '../../../client/src/components/ConfirmModal';
 
 function round2(n) {
   const num = Number(n);
@@ -575,7 +575,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} onChangeCapture={() => setDirty(true)} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form onSubmit={handleSubmit} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 overflow-y-auto p-5 space-y-4">
           {aiError && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />

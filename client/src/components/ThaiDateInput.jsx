@@ -132,16 +132,20 @@ export default function ThaiDateInput({
       setOpen(false);
     };
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
     const onReposition = () => updatePosition();
     document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('scroll', onReposition, true);
     window.addEventListener('resize', onReposition);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('scroll', onReposition, true);
       window.removeEventListener('resize', onReposition);
     };
@@ -232,6 +236,7 @@ export default function ThaiDateInput({
         createPortal(
           <div
             ref={popRef}
+            data-popover-open="true"
             style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
             className="fixed z-[120] w-[280px] rounded-2xl bg-white border border-slate-200 shadow-2xl p-3 text-xs select-none animate-modal-in print:hidden"
           >

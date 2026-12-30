@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
+import ConfirmModal, { useUnsavedGuard, shouldMarkDirty } from '../../../client/src/components/ConfirmModal';
 import {
   X,
   Plus,
@@ -1119,7 +1119,7 @@ export default function SaleDocFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={(e) => handleSubmit(e)} onChangeCapture={() => setDirty(true)} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
+        <form onSubmit={(e) => handleSubmit(e)} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
           {isPartiallyOrFullyPaid && (
             <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
@@ -2178,7 +2178,7 @@ export default function SaleDocFormModal({
                           />
 
                           {productPickerRow === idx && (
-                            <div className="mt-1 bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative">
+                            <div data-ignore-dirty="true" data-popover-open="true" className="mt-1 bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative">
                               <div className="flex items-center gap-1.5">
                                 <input
                                   type="text"
