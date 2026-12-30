@@ -1439,7 +1439,7 @@ export default function ContractsPage({
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="modal-backdrop-hd">
-          <div className="bg-[#f4f6fa] rounded-3xl shadow-2xl modal-panel-hd-lg animate-modal-in border border-slate-200/80">
+          <div className="bg-[#f8fafc] rounded-3xl shadow-2xl modal-panel-hd-lg animate-modal-in border border-slate-200/80">
             {/* Pinned Modal Header + Quick Section Jump Bar */}
             <div className="bg-white border-b border-slate-200 px-5 sm:px-6 pt-4 pb-3 shrink-0 space-y-3">
               <div className="flex items-start justify-between gap-3">

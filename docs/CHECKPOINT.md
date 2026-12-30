@@ -1,5 +1,19 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 12:49 เวลาไทย · ปรับปรุง Unified Enterprise UI/UX มาตรฐานกลางทั้งระบบ (`20261230-r91`)
+
+- **ไฟล์ที่แก้ไข (3 ไฟล์, เฉพาะ HTML/CSS styling — ไม่แตะ Logic/API/DB/Attributes):**
+  - [index.html](file:///D:/ppit-system/client/index.html) และ [App.jsx](file:///D:/ppit-system/client/src/App.jsx): ปรับพื้นหลังหลักเป็น `#F8FAFC` (`#f8fafc`) ให้เป็นมาตรฐาน Modern Enterprise SaaS เดียวกันทุกหน้า
+  - [index.css](file:///D:/ppit-system/client/src/index.css):
+    - ปรับพื้นหลัง `body` และ `.app-shell-hd` เป็น `#f8fafc` พร้อมลำดับฟอนต์ `'Plus Jakarta Sans', 'Noto Sans Thai', 'Sarabun', ...`
+    - เพิ่ม Focus Ring (`#6366f1`) และ Transition ที่สม่ำเสมอให้ `input`, `select`, `textarea` ทุกหน้า
+    - ปรับ `.card-fit-hd` ให้ใช้ขอบมน `0.875rem` และเงาบาง (`0 1px 3px ...`) และเพิ่ม Sticky Header + Row Hover Highlight ให้ `.table-fit-hd`
+- **ผล Build & สถานะการทดสอบ:**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 5.18s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r91\ppit-release.tar.gz` สร้างสำเร็จแล้ว
+  - **ติดขัดชั่วคราว:** `scp` ไปยัง VM `10.188.120.149` หมดเวลาเชื่อมต่อ (`Connection timed out` — คาดว่า VPN ยังไม่ได้เปิด) และ `tests/run-isolated.js` บน Windows ไม่สามารถสตาร์ตเซิร์ฟเวอร์ได้เนื่องจากไม่มี `server/node_modules` (`Cannot find module 'bcryptjs'`)
+- **งานค้าง:** ต่อ VPN แล้วอัปโหลด `C:\PPIT-Deploy-20261230-r91\ppit-release.tar.gz` ขึ้น VM รัน `install-release.cjs --test` และ cutover
+
 ## 2026-12-29 15:23 เวลาไทย · เพิ่มระบบปรับแต่งขอบกระดาษ & ตัวอักษรในแม่แบบการพิมพ์ (`20261229-r90`)
 
 - **ไฟล์ที่แก้ไข (9 ไฟล์):**

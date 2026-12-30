@@ -232,7 +232,7 @@ export default function LoginPage({ workspace = 'doc', onLoginSuccess }) {
   const canUsePasskey = passkeyStatus.supported && caps.supported;
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-[1920px] bg-[#f4f6fa] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <main className="mx-auto grid min-h-dvh w-full max-w-[1920px] bg-[#f8fafc] lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <aside className={`flex min-h-36 flex-col justify-center bg-gradient-to-br px-6 py-7 text-white sm:px-10 lg:min-h-dvh lg:px-12 ${background}`}>
         {brand.company_logo && (
           <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-white p-1.5">

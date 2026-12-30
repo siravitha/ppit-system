@@ -21,7 +21,7 @@ class RootErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] p-4">
+        <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] p-4">
           <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 shadow-lg p-6 text-center space-y-3">
             <div className="text-base font-bold text-slate-900">ไม่สามารถแสดงผลหน้านี้ได้ชั่วคราว</div>
             <p className="text-xs text-slate-600 break-words">{this.state.message}</p>

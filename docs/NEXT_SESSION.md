@@ -1,5 +1,16 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 12:49 เวลาไทย · อัปโหลด ทดสอบ และ Cutover รุ่น 20261230-r91
+1. เชื่อมต่อ VPN แล้วอัปโหลดแพ็กเกจและรันทดสอบบน VM `10.188.120.149`:
+   ```powershell
+   scp C:\PPIT-Deploy-20261230-r91\ppit-release.tar.gz siravith@10.188.120.149:~/
+   ssh siravith@10.188.120.149 "rm -rf ~/ppit-release-new && mkdir -p ~/ppit-release-new && tar -xzf ~/ppit-release.tar.gz -C ~/ppit-release-new && node ~/ppit-release-new/ppit-release/scripts/install-release.cjs --test"
+   ```
+2. เมื่อทดสอบผ่าน `36/36` ให้รันคำสั่ง cutover บน VM:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r91 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r91/ && sudo ln -sfn /opt/ppit/releases/20261230-r91 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r91" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+
 ## 2026-12-29 15:23 เวลาไทย · Cutover รุ่น 20261229-r90
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

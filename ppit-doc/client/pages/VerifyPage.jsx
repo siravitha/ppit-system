@@ -32,7 +32,7 @@ export default function VerifyPage({ onBackToApp }) {
   }, []);
 
   return (
-    <div className="min-h-dvh md:h-dvh md:overflow-hidden w-full max-w-[1920px] mx-auto bg-[#f4f6fa] flex items-center justify-center p-4 sm:p-5">
+    <div className="min-h-dvh md:h-dvh md:overflow-hidden w-full max-w-[1920px] mx-auto bg-[#f8fafc] flex items-center justify-center p-4 sm:p-5">
       <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl border border-slate-200 p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">

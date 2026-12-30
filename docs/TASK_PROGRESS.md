@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 12:49 เวลาไทย · ปรับปรุง Unified Enterprise UI/UX (`20261230-r91`)
+- [x] ปรับพื้นหลัง `#F8FAFC`, Focus Ring ของฟอร์ม, เงา/ขอบมนการ์ด และ Hover/Sticky Header ตารางใน [index.html](file:///D:/ppit-system/client/index.html), [App.jsx](file:///D:/ppit-system/client/src/App.jsx), [index.css](file:///D:/ppit-system/client/src/index.css)
+- [x] Build ฝั่ง Client (`✓ built in 5.18s`) และแพ็กเกจ `C:\PPIT-Deploy-20261230-r91\ppit-release.tar.gz`
+- [ ] ต่อ VPN แล้วอัปโหลดขึ้น VM `10.188.120.149` เพื่อรัน `install-release.cjs --test` และ Cutover
+
 ## 2026-12-29 15:23 เวลาไทย · เพิ่มฟังก์ชันปรับแต่งขอบกระดาษ & ตัวอักษรในแม่แบบ (`20261229-r90`)
 - [x] เพิ่มแผงตั้งค่าขอบกระดาษ (บน/ล่าง/ซ้าย/ขวา), ฟอนต์, ระยะบรรทัด และ presets ใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx)
 - [x] เชื่อม `margins`/`typography` กับ server validation, print modals, `AccountingPaper`, `pagePrint` และการคำนวณแบ่งหน้าอัตโนมัติ

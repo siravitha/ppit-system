@@ -790,7 +790,7 @@ export default function App() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f4f6fa] text-slate-500 text-sm">
+      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] text-slate-500 text-sm">
         กำลังตรวจสอบสิทธิ์การใช้งาน...
       </div>
     );
@@ -911,7 +911,7 @@ export default function App() {
 
   if (page === 'access_admin') {
     return (
-      <main className="min-h-screen bg-[#f4f6fa] p-4 sm:p-6">
+      <main className="min-h-screen bg-[#f8fafc] p-4 sm:p-6">
         <div className="mx-auto max-w-7xl">
           <header className="mb-4 flex items-center justify-between gap-3">
             <strong className="text-lg text-slate-900">PPIT-System</strong>

@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r91) · ปรับปรุง Unified Enterprise UI/UX มาตรฐานกลางทั้งระบบ
+- ปรับพื้นหลังมาตรฐานเป็น `#F8FAFC` (`#f8fafc`) ใน [index.html](file:///D:/ppit-system/client/index.html), [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [index.css](file:///D:/ppit-system/client/src/index.css)
+- เพิ่ม Focus Ring (`#6366f1`) สำหรับ Input/Select/Textarea ทั่วทั้งระบบ, ปรับเงา/ขอบมนของ `.card-fit-hd` และเพิ่ม Hover/Sticky Header ของ `.table-fit-hd` ใน [index.css](file:///D:/ppit-system/client/src/index.css) โดยไม่แก้ไข Logic, API, DB หรือ Attributes ใดๆ
+- Build ฝั่ง Client ผ่าน (`✓ built in 5.18s`) และแพ็กเกจ `C:\PPIT-Deploy-20261230-r91` แล้ว (รอเชื่อมต่อ VPN เพื่ออัปโหลดและรัน `install-release.cjs --test` บน VM `10.188.120.149`)
+
 ## 2026-12-29 (20261229-r90) · เพิ่มฟังก์ชันปรับแต่งระยะขอบกระดาษ & ตัวอักษรด้วยตัวเองในแม่แบบการพิมพ์
 - เพิ่มแผงตั้งค่า **ระยะขอบกระดาษ (บน/ล่าง/ซ้าย/ขวา mm) + ขนาดฟอนต์ (px) + ระยะห่างบรรทัด** พร้อมปุ่มค่าสำเร็จรูปใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx)
 - ขยาย schema ใน [server/printLayout.js](file:///D:/ppit-system/ppit-sale/server/printLayout.js) และตัวแสดงผลพิมพ์ใน [client/utils/printLayout.js](file:///D:/ppit-system/ppit-sale/client/utils/printLayout.js), [pagePrint.js](file:///D:/ppit-system/ppit-sale/client/utils/pagePrint.js), [AccountingPaper.jsx](file:///D:/ppit-system/ppit-sale/client/components/AccountingPaper.jsx), [SaleDocPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocPrintModal.jsx), [PurchaseGrPrintModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseGrPrintModal.jsx), [SalePrintLayoutEditor.jsx](file:///D:/ppit-system/ppit-sale/client/components/SalePrintLayoutEditor.jsx), [ReportLayoutEditor.jsx](file:///D:/ppit-system/ppit-sale/client/components/ReportLayoutEditor.jsx) ให้รองรับขอบกระดาษและฟอนต์แบบกำหนดเองพร้อมปรับงบแบ่งหน้าอัตโนมัติ
