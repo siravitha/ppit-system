@@ -40,11 +40,26 @@ class RootErrorBoundary extends React.Component {
   }
 }
 
+try {
+  document.documentElement.classList.toggle('dark', localStorage.getItem('ppit_theme') === 'dark');
+} catch {}
+
+function handleHubLoginSuccess() {
+  let target = '/';
+  try {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next === 'sale' || next === 'doc' || next === 'egp') {
+      target = `/${next}`;
+    }
+  } catch {}
+  window.location.replace(target);
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <RootErrorBoundary>
       {document.querySelector('meta[name="ppit-hub-login"]')
-        ? <LoginPage workspace="system" onLoginSuccess={() => window.location.replace('/')} />
+        ? <LoginPage workspace="system" onLoginSuccess={handleHubLoginSuccess} />
         : <App />}
     </RootErrorBoundary>
   </React.StrictMode>

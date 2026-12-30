@@ -69,7 +69,7 @@ for (const { key, name, origin } of workspaces) {
   test(`${name} sends visitors to PPIT-System and has no local login`, async () => {
     const home = await get(origin);
     assert.equal(home.status, 302);
-    assert.equal(home.headers.get('location'), hub + '/login');
+    assert.equal(home.headers.get('location'), `${hub}/login?next=${key}`);
     const old = await get(`${origin}/${key}/login`);
     assert.equal(old.status, 302);
     assert.equal(old.headers.get('location'), '/');

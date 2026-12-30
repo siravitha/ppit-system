@@ -35,8 +35,8 @@ export async function hubUser(): Promise<HubUser | null> {
   return (await response.json()).user;
 }
 
-export async function requireHubUser() {
+export async function requireHubUser(nextWorkspace?: 'sale' | 'doc' | 'egp') {
   const user = await hubUser();
-  if (!user) redirect('/login');
+  if (!user) redirect(nextWorkspace ? `/login?next=${nextWorkspace}` : '/login');
   return user;
 }

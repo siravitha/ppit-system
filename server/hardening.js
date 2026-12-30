@@ -161,7 +161,12 @@ module.exports = function registerHardening(app) {
     const lockedMs = Math.max(loginUserFails.lockedFor(key), loginIpFails.lockedFor(ipKey));
     if (lockedMs > 0) {
       const mins = Math.ceil(lockedMs / 60000);
-      return res.status(429).json({ error: `ใส่รหัสผ่านผิดหลายครั้ง ระบบล็อกชั่วคราว กรุณาลองใหม่ใน ${mins} นาที` });
+      const retryAfterSec = Math.max(1, Math.ceil(lockedMs / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        error: `ใส่รหัสผ่านผิดหลายครั้ง ระบบล็อกชั่วคราว กรุณาลองใหม่ใน ${mins} นาที`,
+        retryAfterSec
+      });
     }
 
     const user = db.prepare(`SELECT * FROM users WHERE username = ?`).get(String(username).trim());

@@ -2897,7 +2897,7 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
   }
 
   function sendWorkspaceHome(req, res, entry) {
-    if (!readHubCookie(req)) return res.redirect(new URL('/login', hubOrigin).href);
+    if (!readHubCookie(req)) return res.redirect(new URL(`/login?next=${entry.key}`, hubOrigin).href);
     return sendWorkspaceClient(res, entry, { onPort: true });
   }
 

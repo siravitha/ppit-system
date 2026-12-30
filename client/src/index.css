@@ -547,10 +547,19 @@ html.dark tbody tr:hover .sticky-col-right {
   background-color: #1e293b !important;
 }
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/95 {
   background-color: #1e293b !important;
+}
+html.dark .bg-indigo-50\/30,
+html.dark .bg-indigo-50\/40 {
+  background-color: rgba(49, 46, 129, 0.28) !important;
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
+html.dark .shadow-slate-200\/70 {
+  --tw-shadow-color: rgba(2, 6, 23, 0.65) !important;
 }
 html.dark .bg-slate-100 {
   background-color: #1e293b !important;

@@ -51,7 +51,11 @@ import {
   Trash2,
   Cpu,
   SlidersHorizontal,
-  Search
+  Search,
+  Eye,
+  EyeOff,
+  Lock,
+  AlertTriangle
 } from 'lucide-react';
 import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
@@ -411,6 +415,8 @@ export default function App() {
   const [forcePwd, setForcePwd] = useState({ current_password: '', new_password: '', confirm_password: '' });
   const [forcePwdError, setForcePwdError] = useState('');
   const [forcePwdSaving, setForcePwdSaving] = useState(false);
+  const [showForcePwd, setShowForcePwd] = useState({ current: false, next: false, confirm: false });
+  const [forceCapsLock, setForceCapsLock] = useState(false);
 
   const notify = useCallback((message, type = 'success') => {
     setToast({ message, type });
@@ -422,7 +428,10 @@ export default function App() {
   useEffect(() => {
     const onUnauthorized = () => {
       setUser(null);
-      if (usesHubSession()) window.location.replace(hubHref('/login'));
+      if (usesHubSession()) {
+        const nextKey = entryMode === 'docs' ? 'doc' : entryMode === 'sale' || entryMode === 'egp' ? entryMode : '';
+        window.location.replace(hubHref(nextKey ? `/login?next=${nextKey}` : '/login'));
+      }
     };
     window.addEventListener('ppit-unauthorized', onUnauthorized);
 
@@ -812,12 +821,30 @@ export default function App() {
 
   if (!user) {
     if (usesHubSession()) {
+      const nextKey = entryMode === 'docs' ? 'doc' : entryMode === 'sale' || entryMode === 'egp' ? entryMode : '';
       return (
-        <main className="mx-auto max-w-xl px-5 py-12">
-          <h1 className="text-xl font-bold">
-            {workspaceDenied ? 'บัญชีนี้ไม่มีสิทธิ์เข้าระบบนี้' : 'กรุณาเข้าสู่ระบบที่ PPIT-System'}
-          </h1>
-          <a className="btn-secondary mt-4" href={hubHref(workspaceDenied ? '/' : '/login')}>กลับไป PPIT-System</a>
+        <main className="min-h-dvh flex items-center justify-center bg-[#f8fafc] p-4">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-6 text-center space-y-4">
+            <div className="mx-auto grid size-12 place-items-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
+              {workspaceDenied ? <AlertTriangle className="size-6" aria-hidden="true" /> : <Lock className="size-6" aria-hidden="true" />}
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900">
+                {workspaceDenied ? 'บัญชีนี้ไม่มีสิทธิ์เข้าระบบนี้' : 'กรุณาเข้าสู่ระบบที่ PPIT-System'}
+              </h1>
+              <p className="mt-1 text-xs text-slate-500">
+                {workspaceDenied
+                  ? 'กรุณาติดต่อผู้ดูแลระบบเพื่อขอเปิดสิทธิ์เข้าใช้งานระบบงานนี้'
+                  : 'เซสชันหมดอายุหรือยังไม่ได้ลงชื่อเข้าใช้ผ่านหน้าเข้าสู่ระบบกลาง'}
+              </p>
+            </div>
+            <a
+              className="btn-primary w-full justify-center"
+              href={hubHref(workspaceDenied ? '/' : nextKey ? `/login?next=${nextKey}` : '/login')}
+            >
+              กลับไป PPIT-System
+            </a>
+          </div>
         </main>
       );
     }
@@ -830,6 +857,26 @@ export default function App() {
   }
 
   if (user.must_change_password) {
+    const weakList = new Set(['admin1234', 'staff1234', '12345678', '123456789', 'password', '11111111', 'qwertyui']);
+    const pwdRules = [
+      { ok: forcePwd.new_password.length >= 8, label: 'อย่างน้อย 8 ตัวอักษร' },
+      {
+        ok: Boolean(forcePwd.new_password) && forcePwd.new_password !== forcePwd.current_password,
+        label: 'ไม่ซ้ำรหัสผ่านเดิม'
+      },
+      {
+        ok: forcePwd.new_password.length >= 8 && !weakList.has(forcePwd.new_password.toLowerCase()),
+        label: 'ไม่ใช้รหัสผ่านที่คาดเดาง่าย'
+      },
+      {
+        ok: Boolean(forcePwd.confirm_password) && forcePwd.new_password === forcePwd.confirm_password,
+        label: 'ยืนยันรหัสผ่านตรงกัน'
+      }
+    ];
+    const handleForceCaps = (e) => {
+      if (typeof e.getModifierState === 'function') setForceCapsLock(e.getModifierState('CapsLock'));
+    };
+
     const submitForcePwd = async (e) => {
       e.preventDefault();
       setForcePwdError('');
@@ -856,50 +903,115 @@ export default function App() {
     };
 
     return (
-      <div className="min-h-dvh w-full max-w-[1920px] mx-auto flex items-center justify-center bg-gradient-to-br from-[#0b132b] via-[#132043] to-[#1d2d50] p-4">
-        <div className="bg-white rounded-3xl shadow-2xl modal-panel-hd-sm p-8 border border-slate-200 animate-modal-in">
-          <h2 className="text-xl font-bold text-slate-900">กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน</h2>
-          <p className="text-xs text-slate-500 mt-1 mb-5">
-            เพื่อความปลอดภัย บัญชี <strong>{user.username}</strong> ต้องเปลี่ยนจากรหัสผ่านเริ่มต้น (อย่างน้อย 8 ตัวอักษร)
-          </p>
+      <div className="relative min-h-dvh w-full max-w-[1920px] mx-auto flex items-center justify-center bg-gradient-to-br from-[#0b132b] via-[#132043] to-[#1d2d50] p-4">
+        <button
+          type="button"
+          onClick={toggleDarkMode}
+          aria-label={darkMode ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
+          className="absolute right-4 top-4 inline-flex items-center justify-center rounded-xl border border-white/20 bg-white/10 p-2 text-white hover:bg-white/20 cursor-pointer"
+        >
+          {darkMode ? <Sun className="size-4 text-amber-300" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />}
+        </button>
+        <div className="bg-white rounded-3xl shadow-2xl modal-panel-hd-sm p-6 sm:p-7 border border-slate-200 animate-modal-in">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน</h2>
+              <p className="text-xs text-slate-500 mt-1 mb-4">
+                เพื่อความปลอดภัย บัญชี <strong>{user.username}</strong> ต้องเปลี่ยนจากรหัสผ่านเริ่มต้น
+              </p>
+            </div>
+            {forceCapsLock && (
+              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                Caps Lock
+              </span>
+            )}
+          </div>
           {forcePwdError && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div role="alert" className="mb-3.5 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
               {forcePwdError}
             </div>
           )}
-          <form onSubmit={submitForcePwd} className="space-y-3.5">
+          <form onSubmit={submitForcePwd} className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านเดิม</label>
-              <input
-                type="password"
-                value={forcePwd.current_password}
-                onChange={(e) => setForcePwd({ ...forcePwd, current_password: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300"
-                required
-                autoFocus
-              />
+              <div className="relative">
+                <input
+                  type={showForcePwd.current ? 'text' : 'password'}
+                  value={forcePwd.current_password}
+                  onChange={(e) => setForcePwd({ ...forcePwd, current_password: e.target.value })}
+                  onKeyDown={handleForceCaps}
+                  onKeyUp={handleForceCaps}
+                  className="w-full px-3.5 pr-10 py-2 text-sm rounded-xl border border-slate-300"
+                  required
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowForcePwd((p) => ({ ...p, current: !p.current }))}
+                  aria-label={showForcePwd.current ? 'ซ่อนรหัสผ่านเดิม' : 'แสดงรหัสผ่านเดิม'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showForcePwd.current ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</label>
-              <input
-                type="password"
-                value={forcePwd.new_password}
-                onChange={(e) => setForcePwd({ ...forcePwd, new_password: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300"
-                minLength={8}
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showForcePwd.next ? 'text' : 'password'}
+                  value={forcePwd.new_password}
+                  onChange={(e) => setForcePwd({ ...forcePwd, new_password: e.target.value })}
+                  onKeyDown={handleForceCaps}
+                  onKeyUp={handleForceCaps}
+                  className="w-full px-3.5 pr-10 py-2 text-sm rounded-xl border border-slate-300"
+                  minLength={8}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowForcePwd((p) => ({ ...p, next: !p.next }))}
+                  aria-label={showForcePwd.next ? 'ซ่อนรหัสผ่านใหม่' : 'แสดงรหัสผ่านใหม่'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showForcePwd.next ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
-              <input
-                type="password"
-                value={forcePwd.confirm_password}
-                onChange={(e) => setForcePwd({ ...forcePwd, confirm_password: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300"
-                minLength={8}
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showForcePwd.confirm ? 'text' : 'password'}
+                  value={forcePwd.confirm_password}
+                  onChange={(e) => setForcePwd({ ...forcePwd, confirm_password: e.target.value })}
+                  onKeyDown={handleForceCaps}
+                  onKeyUp={handleForceCaps}
+                  className="w-full px-3.5 pr-10 py-2 text-sm rounded-xl border border-slate-300"
+                  minLength={8}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowForcePwd((p) => ({ ...p, confirm: !p.confirm }))}
+                  aria-label={showForcePwd.confirm ? 'ซ่อนยืนยันรหัสผ่านใหม่' : 'แสดงยืนยันรหัสผ่านใหม่'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showForcePwd.confirm ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px]">
+              {pwdRules.map((rule) => (
+                <div
+                  key={rule.label}
+                  className={`flex items-center gap-1.5 ${rule.ok ? 'text-emerald-700 dark:text-emerald-300 font-medium' : 'text-slate-500'}`}
+                >
+                  <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${rule.ok ? 'text-emerald-600' : 'text-slate-300'}`} aria-hidden="true" />
+                  <span>{rule.label}</span>
+                </div>
+              ))}
             </div>
             <div className="flex items-center justify-between gap-2 pt-2">
               <button
@@ -953,14 +1065,22 @@ export default function App() {
   const workspaceKey = workspaceMode === 'docs' ? 'workspace_doc' : `workspace_${workspaceMode}`;
   if (['docs', 'sale', 'egp'].includes(workspaceMode) && !hasPerm(user, workspaceKey) && page !== 'settings') {
     return (
-      <main className="mx-auto max-w-xl px-5 py-12">
-        <h1 className="text-xl font-bold">บัญชีนี้ไม่มีสิทธิ์เข้าระบบนี้</h1>
-        <nav aria-label="ระบบที่เข้าได้" className="mt-4 flex flex-wrap gap-2">
-          {hasPerm(user, 'workspace_sale') && <a className="btn-secondary" href={workspaceHref('sale')}>PPIT Sale</a>}
-          {hasPerm(user, 'workspace_egp') && <a className="btn-secondary" href={workspaceHref('egp')}>PPIT e-GP</a>}
-          {hasPerm(user, 'workspace_doc') && <a className="btn-secondary" href={workspaceHref('docs')}>PPIT Doc</a>}
-          <button type="button" className="btn-secondary" onClick={handleLogout}>ออกจากระบบ</button>
-        </nav>
+      <main className="min-h-dvh flex items-center justify-center bg-[#f8fafc] p-4">
+        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-6 text-center space-y-4">
+          <div className="mx-auto grid size-12 place-items-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+            <AlertTriangle className="size-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900">บัญชีนี้ไม่มีสิทธิ์เข้าระบบนี้</h1>
+            <p className="mt-1 text-xs text-slate-500">เลือกเปิดระบบอื่นที่บัญชีของคุณมีสิทธิ์ หรือติดต่อผู้ดูแลระบบ</p>
+          </div>
+          <nav aria-label="ระบบที่เข้าได้" className="flex flex-wrap justify-center gap-2">
+            {hasPerm(user, 'workspace_sale') && <a className="btn-secondary" href={workspaceHref('sale')}>PPIT Sale</a>}
+            {hasPerm(user, 'workspace_egp') && <a className="btn-secondary" href={workspaceHref('egp')}>PPIT e-GP</a>}
+            {hasPerm(user, 'workspace_doc') && <a className="btn-secondary" href={workspaceHref('docs')}>PPIT Doc</a>}
+            <button type="button" className="btn-secondary" onClick={handleLogout}>ออกจากระบบ</button>
+          </nav>
+        </div>
       </main>
     );
   }
