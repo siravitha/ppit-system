@@ -245,7 +245,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
   return (
     <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ใบส่งสินค้า (Delivery Order)">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-xl animate-modal-in">
-        <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-sky-50/70 shrink-0">
+        <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-sky-50/70 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
               <Truck className="w-5 h-5" />
@@ -260,8 +260,9 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-200">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
+          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-2 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200">
             <div className="lg:col-span-4">
               <label className="block text-[11px] font-semibold text-indigo-700 mb-1">อ้างอิงเอกสารขาย (QT / BL / IV / TX)</label>
               <select
@@ -363,8 +364,8 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+          <div className="flex-1 min-h-[140px] flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="shrink-0 px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
               <span>รายการสินค้าที่ส่งมอบ ({items.length})</span>
               <div className="flex items-center gap-2">
                 <div className="relative">
@@ -393,7 +394,7 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
@@ -503,8 +504,9 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
               </table>
             </div>
           </div>
+          </div>
 
-          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex items-center justify-between text-xs">
+          <div className="shrink-0 px-4 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>จำนวนส่งมอบรวม: <strong className="font-mono tabular-nums text-sky-700">{totalQty} หน่วย</strong></span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className="btn-secondary">ยกเลิก</button>

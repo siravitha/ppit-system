@@ -1,5 +1,11 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 17:49 เวลาไทย · กระชับและจัดเรียงหน้าฟอร์ม Modal หลัก (`20261230-r97`)
+- [x] ปรับขนาดกรอบและระยะห่าง Modal กลางใน `client/src/index.css`
+- [x] จัดเรียงและกระชับ `PurchaseFormModal.jsx`, `SaleDocFormModal.jsx`, `GoodsReceiptModal.jsx`, `DeliveryOrderModal.jsx`, `StockIssueModal.jsx`, `SalePaymentModal.jsx`, `SaleContractDraftModal.jsx`
+- [x] `git diff --check`, Build (`✓ built in 3.78s`), แพ็ก `C:\PPIT-Deploy-20261230-r97` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261230-r97` บน VM (รอผู้ใช้ตรวจและรันเอง)
+
 ## 2026-12-30 17:40 เวลาไทย · แก้ข้อตรวจทาน H1, H2, M1, M2, M3 & CommandPalette (`20261230-r96`)
 - [x] H1: เปลี่ยน `loadData()` เป็น `loadDocs()` ใน `SaleDocumentsPage.jsx` และ `PurchasePage.jsx`
 - [x] H2: ยก `z-30!` ให้ `td.sticky-col-right` ขณะเปิดเมนูใน `SaleDocumentsPage.jsx` และ `PurchasePage.jsx`

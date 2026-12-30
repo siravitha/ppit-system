@@ -842,8 +842,8 @@ export default function SaleContractDraftModal({ doc, onClose }) {
         {!form ? (
           <div className="p-8 text-center text-xs text-slate-400">กำลังเตรียมข้อมูลร่างสัญญา...</div>
         ) : (
-          <div onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="p-5 overflow-y-auto space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+          <div onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 overflow-y-auto lg:overflow-hidden text-xs">
+            <div className="shrink-0 grid grid-cols-1 sm:grid-cols-4 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">ประเภทสัญญา</label>
                 <select
@@ -1023,8 +1023,9 @@ export default function SaleContractDraftModal({ doc, onClose }) {
               </div>
             </div>
 
+            <div className="flex-1 min-h-0 lg:overflow-y-auto space-y-2.5 pr-0.5">
             {includeItems && Array.isArray(detail?.items) && detail.items.length > 0 && (
-              <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200/70 space-y-2">
+              <div className="p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-200/70 space-y-2">
                 <div className="text-[11px] font-semibold text-indigo-900">ระบุหมายเลขเครื่อง (Serial Number / S/N) สำหรับผนวก ก. (คั่นด้วยลูกน้ำหรือขึ้นบรรทัดใหม่)</div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {detail.items.map((it, idx) => (
@@ -1067,6 +1068,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
                   />
                 </div>
               ))}
+            </div>
             </div>
           </div>
         )}

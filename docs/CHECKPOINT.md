@@ -1,5 +1,21 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 17:49 เวลาไทย · กระชับและจัดเรียงหน้าฟอร์ม Modal หลักให้พอดีหน้าจอ (`20261230-r97`)
+
+- **ไฟล์ที่แก้ไข (8 ไฟล์ frontend/CSS — คง Business Logic, API, DB, คำนวณ, Dark Mode, `@media print` และ Unsaved Guard เดิมครบ):**
+  - [index.css](file:///D:/ppit-system/client/src/index.css): ลด padding ของ `.modal-header-hd`, `.modal-footer-hd`, `.modal-backdrop-hd` และขยายเพดานความสูง/กว้างของ `.modal-panel-hd-md/lg/xl`
+  - [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx): จัดเป็น fixed-frame desktop (`lg:overflow-hidden`) แยก scroll เฉพาะตารางรายการ, ยุบแถบ GR/EXP_CN และจัดการ์ดขวาเป็น 3 แถว, จัดแถว VAT เป็น `grid-cols-2`, ตรึง Footer ด้านล่าง
+  - [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx): ตรึง Footer ด้านล่าง (`shrink-0`), กระชับแถบดึงเอกสาร, ส่วนลูกค้า/เอกสาร, Billing Mode และสรุปยอด
+  - [GoodsReceiptModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/GoodsReceiptModal.jsx), [DeliveryOrderModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/DeliveryOrderModal.jsx), [StockIssueModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/StockIssueModal.jsx): ปรับเป็น fixed-frame desktop (`lg:overflow-hidden`), scroll เฉพาะตารางรายการ, ตรึง Footer ด้านล่าง
+  - [SalePaymentModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SalePaymentModal.jsx): กระชับ Header/Padding/การ์ด KPI 4 ใบ และจำกัดความสูงตารางบิลรวม (`max-h-52`)
+  - [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx): ปรับเป็น fixed-frame desktop แยก scroll เฉพาะส่วน Serial Numbers และข้อสัญญา
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 8 ไฟล์ (`208 insertions(+), 206 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 3.78s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r97\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10244.61156`, client build บน VM `✓ built in 2.68s`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r97` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 17:40 เวลาไทย · แก้ไขข้อตรวจทาน H1, H2, M1, M2, M3 และ CommandPalette (`20261230-r96`)
 
 - **ไฟล์ที่แก้ไข (11 ไฟล์ frontend เท่านั้น — ไม่แตะ server/DB/RBAC และไม่แก้รายการ Low):**

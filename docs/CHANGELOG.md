@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r97) · กระชับและจัดเรียงหน้าฟอร์ม Modal หลักให้พอดีหน้าจอ
+- ปรับระยะห่างและเพดานความสูง/กว้างของ `.modal-header-hd`, `.modal-footer-hd`, `.modal-backdrop-hd`, `.modal-panel-hd-md/lg/xl` ใน [index.css](file:///D:/ppit-system/client/src/index.css)
+- ปรับ 7 Modal หลักเป็นโครงกระชับพอดีหน้าจอ Desktop (scroll เฉพาะส่วนรายการ/ข้อสัญญา และตรึง Footer ด้านล่าง คง scroll มือถือ `< 1024px`): [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx), [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx), [GoodsReceiptModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/GoodsReceiptModal.jsx), [DeliveryOrderModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/DeliveryOrderModal.jsx), [StockIssueModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/StockIssueModal.jsx), [SalePaymentModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SalePaymentModal.jsx), [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx)
+- ทดสอบ `git diff --check` ผ่าน, `npm --prefix client run build` ผ่าน (`✓ built in 3.78s`), แพ็ก `20261230-r97` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10244.61156`)
+
 ## 2026-12-30 (20261230-r96) · แก้ไขข้อตรวจทาน H1, H2, M1, M2, M3 และ CommandPalette
 - **H1:** เปลี่ยน `loadData()` เป็น `loadDocs()` ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (bulk Void/Delete) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (bulk request-approval/Void/Delete)
 - **H2:** เพิ่ม `z-30!` บน `td.sticky-col-right` ขณะเปิดเมนู "จัดการ"/"ออกต่อ" ใน `SaleDocumentsPage.jsx` และ `PurchasePage.jsx`

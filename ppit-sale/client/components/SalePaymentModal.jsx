@@ -443,7 +443,7 @@ export default function SalePaymentModal({
   return (
     <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="บันทึกรับชำระเงิน">
       <div className={`bg-white rounded-3xl shadow-2xl border border-slate-200 ${multiMode ? 'modal-panel-hd-lg' : 'modal-panel-hd-md'} animate-modal-in`}>
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-emerald-50/60 shrink-0">
+        <div className="px-5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-emerald-50/60 shrink-0">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Banknote className="w-5 h-5 text-emerald-600" />
@@ -487,30 +487,30 @@ export default function SalePaymentModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
           {!multiMode && (
             <>
               {/* Summary Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
                   <div className="text-[11px] text-slate-500">ยอดรวมเอกสาร</div>
                   <div className="text-sm font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                     ฿{formatCurrency(detail?.grand_total || 0)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
                   <div className="text-[11px] text-slate-500">ยอดที่ต้องรับสุทธิ</div>
                   <div className="text-sm font-bold text-indigo-700 font-mono tabular-nums mt-0.5">
                     ฿{formatCurrency(detail?.net_receivable || 0)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
                   <div className="text-[11px] text-emerald-700">รับชำระแล้ว</div>
                   <div className="text-sm font-bold text-emerald-700 font-mono tabular-nums mt-0.5">
                     ฿{formatCurrency(detail?.paid_amount || 0)}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
                   <div className="text-[11px] text-amber-800">ยอดคงเหลือ</div>
                   <div className="text-sm font-bold text-amber-800 font-mono tabular-nums mt-0.5">
                     ฿{formatCurrency(remaining)}
@@ -579,7 +579,7 @@ export default function SalePaymentModal({
                     </div>
                   </div>
 
-                  <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white max-h-64 overflow-y-auto">
+                  <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white max-h-52 overflow-y-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 sticky top-0">
                         <tr>

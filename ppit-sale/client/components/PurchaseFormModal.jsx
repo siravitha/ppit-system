@@ -575,9 +575,10 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form onSubmit={handleSubmit} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
           {aiError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 flex items-start gap-2">
+            <div className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-800 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <span className="font-semibold">AI อ่านบิลไม่สำเร็จ / เชื่อมต่อไม่ได้:</span> {aiError} (สามารถคีย์ข้อมูลด้วยตนเองต่อได้ทันที)
@@ -601,30 +602,28 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           )}
 
           {!isEdit && docType === 'EXP' && (
-            <div className="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-3.5 space-y-2">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="md:col-span-8">
-                  <label className="block text-[11px] font-semibold text-indigo-800 mb-1 flex items-center gap-1">
-                    <Package className="w-3.5 h-3.5" /> อ้างอิงใบรับสินค้า (GR ที่รอตั้งหนี้)
-                  </label>
-                  <select
-                    value={form.source_gr_id}
-                    onChange={(e) => handleSelectGr(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-indigo-300 bg-white"
-                  >
-                    <option value="">— ไม่ได้อ้างอิง GR (คีย์ค่าใช้จ่ายตรง / อ่านบิลด้วย AI) —</option>
-                    {pendingGrs.map((gr) => (
-                      <option key={gr.id} value={gr.id}>
-                        {gr.gr_number} ({gr.received_date}) | {gr.vendor_name || 'ไม่ระบุผู้ขาย'}
-                        {gr.po_number ? ` | PO ${gr.po_number}` : ''}
-                        {gr.contract_no ? ` | ${gr.contract_no}` : ''} — คงเหลือตั้งหนี้ ฿{formatCurrency(gr.remaining_amount ?? gr.total_cost)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+            <div className="shrink-0 bg-indigo-50/70 rounded-xl border border-indigo-200 px-3 py-1.5 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="text-[11px] font-semibold text-indigo-800 flex items-center gap-1 whitespace-nowrap">
+                  <Package className="w-3.5 h-3.5" /> อ้างอิงใบรับสินค้า (GR):
+                </label>
+                <select
+                  value={form.source_gr_id}
+                  onChange={(e) => handleSelectGr(e.target.value)}
+                  className="flex-1 min-w-[240px] px-2.5 py-1 text-xs rounded-lg border border-indigo-300 bg-white"
+                >
+                  <option value="">— ไม่ได้อ้างอิง GR (คีย์ค่าใช้จ่ายตรง / อ่านบิลด้วย AI) —</option>
+                  {pendingGrs.map((gr) => (
+                    <option key={gr.id} value={gr.id}>
+                      {gr.gr_number} ({gr.received_date}) | {gr.vendor_name || 'ไม่ระบุผู้ขาย'}
+                      {gr.po_number ? ` | PO ${gr.po_number}` : ''}
+                      {gr.contract_no ? ` | ${gr.contract_no}` : ''} — คงเหลือตั้งหนี้ ฿{formatCurrency(gr.remaining_amount ?? gr.total_cost)}
+                    </option>
+                  ))}
+                </select>
                 {selectedGr && (
-                  <div className="md:col-span-4 text-xs bg-white rounded-xl border border-indigo-200 px-3 py-2 flex items-center justify-between">
-                    <span className="text-slate-600">ยอดคงเหลือ GR:</span>
+                  <div className="text-xs bg-white rounded-lg border border-indigo-200 px-2.5 py-1 flex items-center gap-2 whitespace-nowrap">
+                    <span className="text-slate-600">คงเหลือ GR:</span>
                     <span className="font-mono font-bold text-indigo-700">฿{formatCurrency(grRemaining)}</span>
                   </div>
                 )}
@@ -648,7 +647,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           )}
 
           {docType === 'EXP_CN' && (
-            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 space-y-2.5">
+            <div className="shrink-0 bg-rose-50/70 rounded-xl border border-rose-200 p-2.5 space-y-1.5">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 {!isEdit && (
                   <div className="md:col-span-5">
@@ -706,8 +705,8 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+            <div className="lg:col-span-7 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-2">
               <PartnerPicker
                 apiBase="/api/sale/partners"
                 selectedPartnerId={form.sale_partner_id || ''}
@@ -720,16 +719,16 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เลขผู้เสียภาษี 13 หลัก</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">เลขผู้เสียภาษี 13 หลัก</label>
                   <input
                     type="text"
                     value={form.vendor_tax_id}
                     onChange={(e) => setForm({ ...form, vendor_tax_id: e.target.value })}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
                     เลขที่ใบกำกับภาษี (ผู้ขาย){' '}
                     {['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none' && (
                       <span className="text-rose-600">*</span>
@@ -741,56 +740,56 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                     onChange={(e) => setForm({ ...form, tax_invoice_no: e.target.value })}
                     placeholder="TAX-xxxx"
                     required={['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none'}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">งวดภาษีซื้อ (พ.ศ.)</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">งวดภาษีซื้อ (พ.ศ.)</label>
                   <ThaiMonthInput
                     value={form.tax_period}
                     onChange={(e) => setForm({ ...form, tax_period: e.target.value })}
-                    className="w-full justify-between px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full justify-between px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">ที่อยู่ผู้ขาย (สำหรับออก 50 ทวิ)</label>
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">ที่อยู่ผู้ขาย (สำหรับออก 50 ทวิ)</label>
                 <input
                   type="text"
                   value={form.vendor_address}
                   onChange={(e) => setForm({ ...form, vendor_address: e.target.value })}
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                 />
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <div className="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">เลขที่เอกสาร *</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">เลขที่เอกสาร *</label>
                   <input
                     type="text"
                     value={form.doc_number}
                     disabled={isEdit}
                     onChange={(e) => setForm({ ...form, doc_number: e.target.value.toUpperCase() })}
-                    className="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1 text-xs font-mono font-bold rounded-lg border border-slate-300 bg-white"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">วันที่เอกสาร *</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">วันที่เอกสาร *</label>
                   <ThaiDateInput
                     value={form.doc_date}
                     onChange={(e) => setForm({ ...form, doc_date: e.target.value, tax_period: e.target.value.slice(0, 7) })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                     required
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-indigo-700 mb-1 flex items-center gap-1">
-                    <FileSignature className="w-3 h-3" /> โครงการ / ดึงงบ BOQ
+                  <label className="block text-[11px] font-medium text-indigo-700 mb-0.5 flex items-center gap-1 truncate">
+                    <FileSignature className="w-3 h-3 shrink-0" /> โครงการ / BOQ
                   </label>
                   <div className="flex gap-1">
                     <select
@@ -804,9 +803,9 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                           contract_id: proj?.registry_contract_id ? String(proj.registry_contract_id) : prev.contract_id
                         }));
                       }}
-                      className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                      className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white min-w-0"
                     >
-                      <option value="">— ไม่ระบุโครงการ —</option>
+                      <option value="">— ไม่ระบุ —</option>
                       {projects.map((pr) => (
                         <option key={pr.id} value={pr.id}>
                           {pr.project_code} — {pr.project_name}
@@ -819,23 +818,23 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                         onClick={handlePullBoqItems}
                         disabled={!form.project_id || boqBusy}
                         title="ดึงรายการจาก BOQ โครงการ"
-                        className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold whitespace-nowrap disabled:opacity-40 cursor-pointer"
+                        className="px-1.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-semibold whitespace-nowrap disabled:opacity-40 cursor-pointer"
                       >
-                        {boqBusy ? '...' : 'ดึง BOQ'}
+                        {boqBusy ? '...' : 'BOQ'}
                       </button>
                     )}
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-indigo-700 mb-1 flex items-center gap-1">
-                    <FileSignature className="w-3 h-3" /> ผูกต้นทุนเข้าสัญญา
+                  <label className="block text-[11px] font-medium text-indigo-700 mb-0.5 flex items-center gap-1 truncate">
+                    <FileSignature className="w-3 h-3 shrink-0" /> ผูกสัญญา
                   </label>
                   <select
                     value={form.contract_id}
                     onChange={(e) => setForm({ ...form, contract_id: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   >
-                    <option value="">— ค่าใช้จ่ายบริษัททั่วไป —</option>
+                    <option value="">— ทั่วไป —</option>
                     {contracts.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.contract_no} ({c.agency})
@@ -843,14 +842,12 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                     ))}
                   </select>
                 </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">หมวดบัญชีค่าใช้จ่าย (GL)</label>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-0.5 truncate">หมวดบัญชี (GL)</label>
                   <select
                     value={form.account_code}
                     onChange={(e) => setForm({ ...form, account_code: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   >
                     {accounts.length === 0 ? (
                       <option value="5101">5101 - ต้นทุนขายสินค้า / อุปกรณ์โครงการ</option>
@@ -863,9 +860,29 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                     )}
                   </select>
                 </div>
-                {docType === 'WO' ? (
+              </div>
+              <div className={`grid ${docType === 'WO' ? 'grid-cols-3' : 'grid-cols-2'} gap-2 items-end`}>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">เรื่อง / รายละเอียดบิล</label>
+                  <input
+                    type="text"
+                    value={form.subject}
+                    onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                    placeholder="เช่น ซื้ออุปกรณ์ส่งมอบโครงการ..."
+                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">แนบไฟล์บิล/สลิป</label>
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs cursor-pointer w-full truncate">
+                    <Upload className="w-3.5 h-3.5 shrink-0 text-slate-500" />
+                    <span className="truncate">{billFile?.name || form.attachment_name || 'เลือกไฟล์บิล PDF/รูป'}</span>
+                    <input type="file" accept=".pdf,image/*" onChange={(e) => setBillFile(e.target.files?.[0] || null)} className="hidden" />
+                  </label>
+                </div>
+                {docType === 'WO' && (
                   <div>
-                    <label className="block text-[11px] font-medium text-amber-700 mb-1">หักประกันผลงานผู้รับเหมาช่วง (%)</label>
+                    <label className="block text-[11px] font-medium text-amber-700 mb-0.5">หักประกันผลงาน (%)</label>
                     <input
                       type="number"
                       step="0.5"
@@ -873,39 +890,17 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                       max="50"
                       value={form.retention_rate}
                       onChange={(e) => setForm({ ...form, retention_rate: e.target.value })}
-                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-amber-300 bg-white"
+                      className="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-amber-300 bg-white"
                     />
                   </div>
-                ) : (
-                  <div />
                 )}
-              </div>
-              <div className="grid grid-cols-2 gap-2 items-center">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">เรื่อง / รายละเอียดบิล</label>
-                  <input
-                    type="text"
-                    value={form.subject}
-                    onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                    placeholder="เช่น ซื้ออุปกรณ์ส่งมอบโครงการ..."
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">แนบไฟล์บิล/สลิป</label>
-                  <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs cursor-pointer w-full truncate">
-                    <Upload className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                    <span className="truncate">{billFile?.name || form.attachment_name || 'เลือกไฟล์บิล PDF/รูป'}</span>
-                    <input type="file" accept=".pdf,image/*" onChange={(e) => setBillFile(e.target.files?.[0] || null)} className="hidden" />
-                  </label>
-                </div>
               </div>
             </div>
           </div>
 
           {/* Line Items */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+          <div className="flex-1 min-h-[120px] flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="shrink-0 px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
               <span className="flex items-center gap-1.5">
                 <Package className="w-4 h-4 text-indigo-600" /> รายการซื้อ / ค่าใช้จ่าย ({items.length})
               </span>
@@ -938,7 +933,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                 </button>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
@@ -1102,7 +1097,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
               </table>
             </div>
             {!isEdit && docType !== 'EXP_CN' && (
-              <div className="px-4 py-2.5 bg-indigo-50/50 border-t border-indigo-100 flex flex-wrap items-center gap-4 text-xs">
+              <div className="shrink-0 px-3 py-1.5 bg-indigo-50/50 border-t border-indigo-100 flex flex-wrap items-center gap-4 text-xs">
                 <label className="inline-flex items-center gap-1.5 font-semibold text-indigo-900 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1147,15 +1142,15 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           </div>
 
           {/* Summary & WHT */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-            <div className="lg:col-span-6 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5 text-xs">
+            <div className="lg:col-span-6 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-1.5">
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">แบบยื่น WHT</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">แบบยื่น WHT</label>
                   <select
                     value={form.wht_form_type}
                     onChange={(e) => setForm({ ...form, wht_form_type: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   >
                     <option value="">เลือกอัตโนมัติ</option>
                     <option value="PND53">ภ.ง.ด. 53 (นิติบุคคล)</option>
@@ -1163,11 +1158,11 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">หัก ณ ที่จ่าย (%)</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">หัก ณ ที่จ่าย (%)</label>
                   <select
                     value={form.wht_rate}
                     onChange={(e) => setForm({ ...form, wht_rate: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   >
                     <option value="0">ไม่หัก (0%)</option>
                     <option value="1">1%</option>
@@ -1177,18 +1172,18 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ประเภทเงินได้ (50 ทวิ)</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">ประเภทเงินได้ (50 ทวิ)</label>
                   <input
                     type="text"
                     value={form.wht_income_type}
                     onChange={(e) => setForm({ ...form, wht_income_type: e.target.value })}
-                    className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
               </div>
 
               {!isEdit && docType !== 'PO' && (
-                <div className="flex flex-wrap gap-4 pt-1">
+                <div className="flex flex-wrap gap-3 pt-0.5">
                   <label className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1209,45 +1204,48 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
               )}
             </div>
 
-            <div className="lg:col-span-6 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
+            <div className="lg:col-span-6 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-1">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-700 flex items-center gap-1">
                   <Calculator className="w-3.5 h-3.5 text-indigo-600" /> สรุปยอดซื้อ & ภาษีซื้อ
                 </span>
                 <select
                   value={form.vat_mode}
                   onChange={(e) => setForm({ ...form, vat_mode: e.target.value })}
-                  className="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold"
+                  className="px-2 py-0.5 text-xs rounded-lg border border-slate-300 bg-white font-semibold"
                 >
                   <option value="exclusive">ราคาไม่รวม VAT (+7%)</option>
                   <option value="inclusive">ราคารวม VAT 7%</option>
                   <option value="none">ไม่มี VAT</option>
                 </select>
               </div>
-              <div className="flex justify-between">
-                <span>มูลค่าก่อน VAT</span>
-                <span className="font-mono font-semibold">฿{formatCurrency(totals.price_before_vat)}</span>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">ก่อน VAT</span>
+                  <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.price_before_vat)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">ภาษีซื้อ (VAT)</span>
+                  <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.vat_amount)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-slate-900">
+                  <span>รวมทั้งสิ้น</span>
+                  <span className="font-mono text-indigo-700 tabular-nums">฿{formatCurrency(totals.grand_total)}</span>
+                </div>
+                <div className="flex justify-between text-amber-800">
+                  <span>หัก ณ ที่จ่าย ({form.wht_rate}%)</span>
+                  <span className="font-mono tabular-nums">-฿{formatCurrency(totals.wht_amount)}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span>ภาษีซื้อ (Input VAT)</span>
-                <span className="font-mono font-semibold">฿{formatCurrency(totals.vat_amount)}</span>
-              </div>
-              <div className="flex justify-between font-bold text-slate-900 text-sm border-t border-slate-200 pt-1">
-                <span>ยอดรวมทั้งสิ้น</span>
-                <span className="font-mono text-indigo-700">฿{formatCurrency(totals.grand_total)}</span>
-              </div>
-              <div className="flex justify-between text-amber-800">
-                <span>หัก ณ ที่จ่าย ({form.wht_rate}%)</span>
-                <span className="font-mono">-฿{formatCurrency(totals.wht_amount)}</span>
-              </div>
-              <div className="flex justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-900">
+              <div className="flex justify-between px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-900">
                 <span>ยอดจ่ายสุทธิ (Net Payable)</span>
-                <span className="font-mono">฿{formatCurrency(totals.net_payable)}</span>
+                <span className="font-mono tabular-nums">฿{formatCurrency(totals.net_payable)}</span>
               </div>
             </div>
           </div>
+          </div>
 
-          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex justify-between items-center gap-2">
+          <div className="shrink-0 px-4 py-2 bg-white border-t border-slate-200 flex justify-between items-center gap-2">
             <button type="button" onClick={requestClose} className="btn-secondary">
               ยกเลิก
             </button>

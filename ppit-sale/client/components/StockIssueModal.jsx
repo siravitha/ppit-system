@@ -111,7 +111,7 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
   return (
     <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={isAdjust ? 'ปรับยอดสต๊อค' : 'เบิกสินค้าออกคลัง'}>
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-lg animate-modal-in">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80 shrink-0">
+        <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80 shrink-0">
           <div className="flex items-center gap-2">
             <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-white ${isAdjust ? 'bg-amber-600' : 'bg-rose-600'}`}>
               <ArrowUpRight className="w-4 h-4" />
@@ -130,8 +130,9 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden text-xs">
+          <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
+          <div className="shrink-0 grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">เลขที่ใบเบิก / เอกสารอ้างอิง</label>
               <input
@@ -186,8 +187,8 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 font-bold">
+          <div className="flex-1 min-h-[140px] flex flex-col border border-slate-200 rounded-xl overflow-hidden">
+            <div className="shrink-0 px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 font-bold">
               <span>รายการสินค้า ({rows.length})</span>
               <div className="flex items-center gap-2">
                 <div className="relative">
@@ -216,7 +217,7 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
@@ -293,8 +294,9 @@ export default function StockIssueModal({ mode = 'OUT', initialProduct = null, o
             </table>
             </div>
           </div>
+          </div>
 
-          <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex justify-end gap-2">
+          <div className="shrink-0 px-4 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center justify-end gap-2 text-xs">
             <button type="button" onClick={onClose} className="btn-secondary">ยกเลิก</button>
             <button type="submit" disabled={saving} className={`btn-primary ${isAdjust ? 'bg-amber-600 hover:bg-amber-700' : 'bg-rose-600 hover:bg-rose-700'}`}>
               <CheckCircle2 className="w-4 h-4" />

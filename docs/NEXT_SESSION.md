@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 17:49 เวลาไทย · Cutover รุ่น 20261230-r97 (แทน r96 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r97 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r97/ && sudo ln -sfn /opt/ppit/releases/20261230-r97 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r97" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบความพอดีหน้าจอ Desktop (ไม่มีสไลด์บาร์นอกกรอบสำหรับ 1–3 รายการ) และ scroll ภายในตารางเมื่อมีหลายรายการ ใน Modal ทั้ง 7 ฟอร์ม รวมถึง Dark Mode, มือถือ `< 1024px` และ Unsaved Guard (`Esc`/`Ctrl+S`)
+
 ## 2026-12-30 17:40 เวลาไทย · Cutover รุ่น 20261230-r96 (รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

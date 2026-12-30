@@ -1119,54 +1119,49 @@ export default function SaleDocFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={(e) => handleSubmit(e)} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
+        <form onSubmit={(e) => handleSubmit(e)} onChangeCapture={(e) => { if (shouldMarkDirty(e)) setDirty(true); }} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5">
           {isPartiallyOrFullyPaid && (
-            <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
             </div>
           )}
 
           {isPullSupported && (
-            <div className="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-3.5">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="md:col-span-7">
-                  <label className="block text-[11px] font-semibold text-indigo-900 mb-1">
-                    ดึง / อ้างอิงข้อมูลจากเอกสารเดิม (
-                    {docType === 'SO'
-                      ? 'QT ที่อนุมัติแล้ว'
-                      : docType === 'IV'
-                        ? 'SO / QT'
-                        : docType === 'TX'
-                          ? 'IV / SO / QT'
-                          : 'TX / IV / BL ที่ค้างชำระ'}
-                    )
-                  </label>
-                  <select
-                    value={form.source_doc_id}
-                    onChange={(e) => handlePickUpstreamDoc(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-indigo-300 bg-white"
-                  >
-                    <option value="">— เลือกเอกสารเดิมเพื่อดึงรายการ (หรือกรอกใหม่เอง) —</option>
-                    {refUpstreamDocs
-                      .filter((d) => !form.customer_name.trim() || sameBlCustomer(d, form))
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          [{d.doc_type}] {d.doc_number} ({formatThaiDate(d.doc_date)}) — {d.customer_name} • ฿{formatCurrency(docType === 'RC' ? d.balance_due : d.grand_total)}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div className="md:col-span-5 text-[11px] text-indigo-800/90 leading-relaxed">
-                  {docType === 'RC'
-                    ? 'เมื่อบันทึก ระบบจะตัดยอดลูกหนี้ (balance_due) ของบิลต้นทางและลงบัญชีรับเงินให้อัตโนมัติ'
-                    : 'ระบบจะดึงลูกค้า รายการ ราคา เงื่อนไข และเชื่อมสายบัญชี/ภาษีให้ตรงกับต้นทางอัตโนมัติ'}
-                </div>
-              </div>
+            <div className="bg-indigo-50/70 rounded-xl border border-indigo-200 px-3 py-1.5 flex flex-wrap items-center gap-2">
+              <label className="text-[11px] font-semibold text-indigo-900 whitespace-nowrap">
+                ดึงจาก (
+                {docType === 'SO'
+                  ? 'QT อนุมัติแล้ว'
+                  : docType === 'IV'
+                    ? 'SO / QT'
+                    : docType === 'TX'
+                      ? 'IV / SO / QT'
+                      : 'TX / IV / BL'}
+                ):
+              </label>
+              <select
+                value={form.source_doc_id}
+                onChange={(e) => handlePickUpstreamDoc(e.target.value)}
+                className="flex-1 min-w-[240px] px-2.5 py-1 text-xs rounded-lg border border-indigo-300 bg-white"
+              >
+                <option value="">— เลือกเอกสารเดิมเพื่อดึงรายการ (หรือกรอกใหม่เอง) —</option>
+                {refUpstreamDocs
+                  .filter((d) => !form.customer_name.trim() || sameBlCustomer(d, form))
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      [{d.doc_type}] {d.doc_number} ({formatThaiDate(d.doc_date)}) — {d.customer_name} • ฿{formatCurrency(docType === 'RC' ? d.balance_due : d.grand_total)}
+                    </option>
+                  ))}
+              </select>
+              <span className="hidden xl:inline text-[11px] text-indigo-800/90 whitespace-nowrap">
+                {docType === 'RC' ? 'ตัดยอดลูกหนี้ & ลงบัญชีอัตโนมัติ' : 'ดึงลูกค้า/รายการ/ราคา/ภาษีอัตโนมัติ'}
+              </span>
             </div>
           )}
 
           {isCreditOrDebitNote && (
-            <div className="bg-rose-50/70 rounded-2xl border border-rose-200 p-3.5 space-y-2.5">
+            <div className="bg-rose-50/70 rounded-xl border border-rose-200 p-2.5 space-y-1.5">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 {!isEdit && (
                   <div className="md:col-span-5">
@@ -1241,9 +1236,9 @@ export default function SaleDocFormModal({
           )}
 
           {/* Section 1: Customer + Document Meta */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
             {/* Customer Block */}
-            <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="lg:col-span-7 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-2">
               <PartnerPicker
                 apiBase="/api/sale/partners"
                 selectedPartnerId={form.sale_partner_id || ''}
@@ -1320,7 +1315,7 @@ export default function SaleDocFormModal({
             </div>
 
             {/* Meta + Contract Block */}
-            <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <div className="lg:col-span-5 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">เลขที่เอกสาร *</label>
@@ -1470,7 +1465,7 @@ export default function SaleDocFormModal({
 
           {/* Section 1.5: Billing Mode (Rental / Milestone) for QT / SO */}
           {['QT', 'SO'].includes(docType) && (
-            <div className="bg-indigo-50/50 rounded-2xl border border-indigo-200/80 p-4 space-y-3">
+            <div className="bg-indigo-50/50 rounded-xl border border-indigo-200/80 p-2.5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-bold text-indigo-950 flex items-center gap-2">
                   <Repeat className="w-4 h-4 text-indigo-600" />
@@ -2731,9 +2726,9 @@ export default function SaleDocFormModal({
           )}
 
           {/* Section 3: Terms/Signatures + Live Tax/Margin Summary */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
             {/* Left: People, Terms & Notes */}
-            <div className="lg:col-span-6 space-y-3 bg-slate-50/70 rounded-2xl border border-slate-200 p-4">
+            <div className="lg:col-span-6 space-y-2 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">พนักงานขาย / ผู้จัดทำ</label>
@@ -2789,39 +2784,39 @@ export default function SaleDocFormModal({
                   />
                 </div>
                 <textarea
-                  rows={2}
+                  rows={1}
                   value={form.terms_text}
                   onChange={(e) => setForm({ ...form, terms_text: e.target.value })}
                   placeholder="เงื่อนไขการชำระเงิน / ยืนราคา / การรับประกัน..."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                  className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">หมายเหตุลูกค้า (พิมพ์บนเอกสาร)</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">หมายเหตุลูกค้า (พิมพ์บนเอกสาร)</label>
                   <textarea
-                    rows={2}
+                    rows={1}
                     value={form.notes}
                     onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
+                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-amber-800 mb-1">บันทึกภายใน (ไม่พิมพ์ส่งลูกค้า)</label>
+                  <label className="block text-[11px] font-medium text-amber-800 mb-0.5">บันทึกภายใน (ไม่พิมพ์ส่งลูกค้า)</label>
                   <textarea
-                    rows={2}
+                    rows={1}
                     value={form.internal_notes}
                     onChange={(e) => setForm({ ...form, internal_notes: e.target.value })}
                     placeholder="โน้ตต้นทุน ซัพพลายเออร์ หรือทีมขาย..."
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-amber-200 bg-amber-50/40"
+                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-amber-200 bg-amber-50/40"
                   />
                 </div>
               </div>
             </div>
 
             {/* Right: Tax, WHT, Retention, Penalty & Net Receivable Calculator */}
-            <div className="lg:col-span-6 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+            <div className="lg:col-span-6 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5 space-y-1 text-xs">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
                 <span className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Calculator className="w-4 h-4 text-indigo-600" />
@@ -3007,9 +3002,10 @@ export default function SaleDocFormModal({
               )}
             </div>
           </div>
+          </div>
 
           {/* Sticky Modal Footer inside form */}
-          <div className="sticky bottom-0 z-20 -mx-4 -mb-8 px-5 py-2.5 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 px-4 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <button type="button" onClick={requestClose} className="btn-secondary">
                 ยกเลิก
