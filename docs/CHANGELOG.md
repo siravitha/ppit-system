@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r100) · ปรับปรุงตารางสมุดรายวันมาตรฐานบัญชี + API กลับรายการ (Reverse JV)
+- เพิ่ม `POST /api/accounting/journals/:id/reverse` ใน [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js) สร้างใบสำคัญกลับรายการ (`JV`, `source_type: 'reversal'`) พร้อมตรวจงวดบัญชีเปิดและสมดุล `Dr = Cr`
+- ปรับแท็บสมุดรายวันใน [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx) ให้ยอด `Dr`/`Cr` เรียงตรงคอลัมน์, เยื้องบรรทัด `Cr`, เพิ่มค้นหา/ย่อ-ขยาย/รวมยกเลิก/แถวสรุปยอดรวม และเพิ่ม Modal ดูรายละเอียด, กลับรายการ (`JV`) และ `ConfirmModal` ยกเลิกใบสำคัญ
+- ทดสอบ `node --check`, `git diff --check`, Client build (`✓ built in 4.25s`), แพ็ก `20261230-r100` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10275.240748`)
+
 ## 2026-12-30 (20261230-r99) · ยกระดับระบบ Login, Security, MFA/Card/Passkey UX และ 4-Port SSO
 - **4-Port SSO Return-To (`?next=sale|doc|egp`):** ปรับ [server/index.js](file:///D:/ppit-system/server/index.js), [hub-session.ts](file:///D:/ppit-system/hub/lib/hub-session.ts), [`hub/app/[workspace]/page.tsx`](file:///D:/ppit-system/hub/app/[workspace]/page.tsx), [hub/app/login/route.ts](file:///D:/ppit-system/hub/app/login/route.ts), [main.jsx](file:///D:/ppit-system/client/src/main.jsx), [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [local-stack.smoke.js](file:///D:/ppit-system/tests/local-stack.smoke.js)
 - **Hub Portal:** ปรับพื้นหลัง `#f8fafc` ใน [hub/app/layout.tsx](file:///D:/ppit-system/hub/app/layout.tsx), เพิ่มป้ายบทบาทและแจ้งเตือน `must_change_password` ใน [hub/app/page.tsx](file:///D:/ppit-system/hub/app/page.tsx)

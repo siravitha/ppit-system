@@ -1,5 +1,26 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 18:30 เวลาไทย · ปรับปรุงตารางสมุดรายวันมาตรฐานบัญชี + API กลับรายการ (`20261230-r100`)
+
+- **ตรวจสอบตรรกะการลงบัญชี ([accountingEngine.js](file:///D:/ppit-system/server/accountingEngine.js)):**
+  - `IV` → `Dr 11301` ลูกหนี้ / `Cr 41101` (หรือ `revenue_account_code`) + `Cr 27103` ภาษีขายยังไม่ถึงกำหนด
+  - `TX` จาก `IV` → โอนล้าง `Dr 27103` → `Cr 27101` ภาษีขาย โดยไม่ลงรายได้ซ้ำ (และลง `Dr 51111` / `Cr 11501` ต้นทุนขายถ้ามีการตัดสต็อก)
+  - `RC` (รับชำระ) → `Dr 11101`/`11120` + `Dr 17102` (WHT) + `Dr 11310` (ประกันผลงาน) + `Dr 53151` (ค่าปรับ) / `Cr 11301` (หรือ `41101` กรณี `BL`)
+  - `RC` ขายสด → ลงรายได้/ภาษีขาย `27101`/เงินรับ/COGS ในใบเดียว (`RV`)
+- **ไฟล์ที่แก้ไข (2 ไฟล์โค้ด):**
+  - [accountingRoutes.js](file:///D:/ppit-system/ppit-sale/server/routes/accountingRoutes.js): เพิ่ม `POST /api/accounting/journals/:id/reverse` สร้างใบสำคัญกลับรายการ (`JV`, `source_type: 'reversal'`) โดยสลับ `debit ↔ credit`, ตรวจงวดบัญชีเปิด (`assertPeriodOpen`) และบันทึก `activity_logs` (`REVERSE`)
+  - [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx):
+    - ปรับตารางแท็บสมุดรายวันให้ยอด `Dr`/`Cr` ของแต่ละบรรทัดเรียงตรงใต้คอลัมน์ `เดบิต (Dr)` / `เครดิต (Cr)` พร้อมเยื้องบรรทัด `Cr` (`pl-9`) และป้ายสีแยก `Dr`/`Cr` และ `source_type`
+    - เพิ่มช่องค้นหา (เลขที่/คำอธิบาย/สัญญา/รหัส-ชื่อบัญชี), ปุ่ม `ย่อคู่บัญชี / ขยายคู่บัญชี` (รายใบและทั้งหมด), ตัวเลือก `รวมยกเลิก` และแถว `<tfoot>` สรุปยอดรวมพร้อมป้าย `สมดุล Dr = Cr`
+    - เพิ่มปุ่มจัดการ (`ดูรายละเอียด`, `พิมพ์ A4`, `กลับรายการ`, `ยกเลิก`) พร้อม Modal รายละเอียดใบสำคัญ (`GET /api/accounting/journals/:id`), Modal กลับรายการพร้อมพรีวิวคู่บัญชีสลับข้าง และ `ConfirmModal` สำหรับยกเลิกใบสำคัญ `manual`/`opening_balance`
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `node --check ppit-sale/server/routes/accountingRoutes.js` ผ่าน
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 2 ไฟล์ (`698 insertions(+), 66 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.25s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r100\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10275.240748`, client build บน VM `✓ built in 2.64s`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r100` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 18:11 เวลาไทย · ยกระดับระบบ Login, Security, MFA/Card/Passkey UX และ 4-Port SSO (`20261230-r99`)
 
 - **ไฟล์ที่แก้ไข (13 ไฟล์ — ฝั่ง server, hub, client และ smoke test):**

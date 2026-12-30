@@ -29,7 +29,9 @@ import {
   ChevronRight,
   ChevronDown,
   ListTree,
-  Table2
+  Table2,
+  Eye,
+  RotateCcw
 } from 'lucide-react';
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
@@ -95,6 +97,17 @@ const SUB_TYPE_OPTIONS = [
   { value: 'cogs', label: 'ต้นทุนขาย / ต้นทุนโครงการ / จ้างเหมาช่วง (COGS)', types: ['expense'] },
   { value: 'opex', label: 'ค่าใช้จ่ายในการขายและบริหาร (OPEX)', types: ['expense'] }
 ];
+
+const JOURNAL_SOURCE_META = {
+  sale_document: { label: 'ขายอัตโนมัติ', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/70' },
+  sale_payment: { label: 'รับชำระเงิน', cls: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-200 dark:border-teal-800/70' },
+  purchase_document: { label: 'จัดซื้ออัตโนมัติ', cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800/70' },
+  purchase_payment: { label: 'จ่ายชำระเงิน', cls: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-800/70' },
+  payment_voucher: { label: 'ใบสำคัญจ่าย', cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800/70' },
+  opening_balance: { label: 'ยอดยกมา', cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/70' },
+  reversal: { label: 'กลับรายการ', cls: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-200 dark:border-violet-800/70' },
+  manual: { label: 'ลงเอง (JV)', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-200 dark:border-indigo-800/70' }
+};
 
 const SUB_TYPE_LABEL_MAP = Object.fromEntries(SUB_TYPE_OPTIONS.map((o) => [o.value, o.label]));
 
@@ -181,6 +194,14 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
 
   const [glAccount, setGlAccount] = useState('');
   const [journalTypeFilter, setJournalTypeFilter] = useState('ALL'); // 'ALL' | 'JV' | 'PJ' | 'SJ' | 'PV' | 'RV'
+  const [journalSearch, setJournalSearch] = useState('');
+  const [includeVoidJournals, setIncludeVoidJournals] = useState(false);
+  const [collapsedJournalIds, setCollapsedJournalIds] = useState(() => new Set());
+  const [journalsCollapsedAll, setJournalsCollapsedAll] = useState(false);
+  const [jvDetailModal, setJvDetailModal] = useState(null); // { loading, data }
+  const [reverseModal, setReverseModal] = useState(null); // { entry, entry_date, description, saving }
+  const [voidJournalTarget, setVoidJournalTarget] = useState(null);
+  const [voidJournalBusy, setVoidJournalBusy] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
@@ -250,6 +271,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       setCoaSummary(accRes.summary || {});
 
       if (tab === 'journals') {
+        if (includeVoidJournals) qs.set('include_void', '1');
         const res = await apiRequest(`/api/accounting/journals?${qs.toString()}`);
         setJournals(res.data || []);
       } else if (tab === 'gl') {
@@ -279,7 +301,7 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
     } finally {
       setLoading(false);
     }
-  }, [tab, glAccount, dateFrom, dateTo, notify]);
+  }, [tab, glAccount, dateFrom, dateTo, includeVoidJournals, notify]);
 
   useEffect(() => {
     loadData();
@@ -316,6 +338,84 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       loadData();
     } catch (err) {
       notify?.(err.message, 'error');
+    }
+  }
+
+  function toggleJournalCollapse(id) {
+    setCollapsedJournalIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllJournalsCollapse() {
+    if (journalsCollapsedAll) {
+      setCollapsedJournalIds(new Set());
+      setJournalsCollapsedAll(false);
+    } else {
+      setCollapsedJournalIds(new Set(journals.map((j) => j.id)));
+      setJournalsCollapsedAll(true);
+    }
+  }
+
+  async function openJournalDetail(entry) {
+    setJvDetailModal({ loading: true, data: entry });
+    try {
+      const res = await apiRequest(`/api/accounting/journals/${entry.id}`);
+      if (res?.data) setJvDetailModal({ loading: false, data: res.data });
+      else setJvDetailModal({ loading: false, data: entry });
+    } catch (err) {
+      notify?.(err.message, 'error');
+      setJvDetailModal({ loading: false, data: entry });
+    }
+  }
+
+  function openReverseModal(entry) {
+    setReverseModal({
+      entry,
+      entry_date: new Date().toISOString().slice(0, 10),
+      description: `กลับรายการ ${entry.entry_no}: ${entry.description}`,
+      saving: false
+    });
+  }
+
+  async function handleConfirmReverse(e) {
+    e.preventDefault();
+    if (!reverseModal?.entry) return;
+    setReverseModal((prev) => (prev ? { ...prev, saving: true } : prev));
+    try {
+      const res = await apiRequest(`/api/accounting/journals/${reverseModal.entry.id}/reverse`, {
+        method: 'POST',
+        body: {
+          entry_date: reverseModal.entry_date,
+          description: reverseModal.description
+        }
+      });
+      notify?.(`สร้างใบสำคัญกลับรายการ ${res?.data?.entry_no || ''} เรียบร้อยแล้ว`);
+      setReverseModal(null);
+      setJvDetailModal(null);
+      loadData();
+    } catch (err) {
+      notify?.(err.message, 'error');
+      setReverseModal((prev) => (prev ? { ...prev, saving: false } : prev));
+    }
+  }
+
+  async function handleConfirmVoidJournal() {
+    if (!voidJournalTarget) return;
+    setVoidJournalBusy(true);
+    try {
+      await apiRequest(`/api/accounting/journals/${voidJournalTarget.id}/void`, { method: 'POST', body: {} });
+      notify?.(`ยกเลิกใบสำคัญ ${voidJournalTarget.entry_no} เรียบร้อยแล้ว`);
+      setVoidJournalTarget(null);
+      setJvDetailModal(null);
+      loadData();
+    } catch (err) {
+      notify?.(err.message, 'error');
+    } finally {
+      setVoidJournalBusy(false);
     }
   }
 
@@ -705,9 +805,38 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
   const jvSumCr = useMemo(() => jvForm.lines.reduce((s, l) => s + (Number(l.credit) || 0), 0), [jvForm.lines]);
 
   const filteredJournals = useMemo(() => {
-    if (journalTypeFilter === 'ALL') return journals;
-    return journals.filter((j) => String(j.journal_type || '').toUpperCase() === journalTypeFilter);
-  }, [journals, journalTypeFilter]);
+    const q = journalSearch.trim().toLowerCase();
+    return journals.filter((j) => {
+      if (journalTypeFilter !== 'ALL' && String(j.journal_type || '').toUpperCase() !== journalTypeFilter) {
+        return false;
+      }
+      if (q) {
+        const lineText = (j.lines || [])
+          .map((l) => `${l.account_code || ''} ${l.account_name || ''} ${l.description || ''}`)
+          .join(' ');
+        const hay = `${j.entry_no || ''} ${j.description || ''} ${j.contract_no || ''} ${lineText}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [journals, journalTypeFilter, journalSearch]);
+
+  const journalSummaryTotals = useMemo(() => {
+    let debit = 0;
+    let credit = 0;
+    let postedCount = 0;
+    let voidCount = 0;
+    for (const j of filteredJournals) {
+      if (j.status === 'void') {
+        voidCount += 1;
+      } else {
+        postedCount += 1;
+        debit += Number(j.total_debit) || 0;
+        credit += Number(j.total_credit) || 0;
+      }
+    }
+    return { debit, credit, postedCount, voidCount, balanced: Math.abs(debit - credit) < 0.01 };
+  }, [filteredJournals]);
 
   const journalBookCounts = useMemo(() => {
     const counts = { ALL: journals.length, JV: 0, PJ: 0, SJ: 0, PV: 0, RV: 0 };
@@ -858,31 +987,78 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
             ) : null}
 
             {tab === 'journals' && (
-              <div className="inline-flex flex-wrap items-center bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
-                {[
-                  { id: 'ALL', label: 'ทุกเล่ม' },
-                  { id: 'JV', label: 'สมุดรายวันทั่วไป (JV)' },
-                  { id: 'PJ', label: 'สมุดรายวันซื้อ (UV)' },
-                  { id: 'SJ', label: 'สมุดรายวันขาย (SV)' },
-                  { id: 'PV', label: 'สมุดรายวันจ่าย (PV)' },
-                  { id: 'RV', label: 'สมุดรายวันรับ (RV)' }
-                ].map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setJournalTypeFilter(b.id);
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex flex-wrap items-center bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold gap-0.5">
+                  {[
+                    { id: 'ALL', label: 'ทุกเล่ม' },
+                    { id: 'JV', label: 'สมุดรายวันทั่วไป (JV)' },
+                    { id: 'PJ', label: 'สมุดรายวันซื้อ (UV)' },
+                    { id: 'SJ', label: 'สมุดรายวันขาย (SV)' },
+                    { id: 'PV', label: 'สมุดรายวันจ่าย (PV)' },
+                    { id: 'RV', label: 'สมุดรายวันรับ (RV)' }
+                  ].map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setJournalTypeFilter(b.id);
+                        setPage(1);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                        journalTypeFilter === b.id
+                          ? 'bg-indigo-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {b.label} ({journalBookCounts[b.id] || 0})
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={journalSearch}
+                    onChange={(e) => {
+                      setJournalSearch(e.target.value);
                       setPage(1);
                     }}
-                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
-                      journalTypeFilter === b.id
-                        ? 'bg-indigo-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {b.label} ({journalBookCounts[b.id] || 0})
-                  </button>
-                ))}
+                    placeholder="ค้นหาเลขที่ / คำอธิบาย / รหัสบัญชี..."
+                    className="pl-8 pr-7 py-1 text-xs rounded-xl border border-slate-200 bg-white w-56 focus:outline-none focus:border-indigo-400"
+                  />
+                  {journalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJournalSearch('');
+                        setPage(1);
+                      }}
+                      aria-label="ล้างคำค้นหา"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleAllJournalsCollapse}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  {journalsCollapsedAll ? 'ขยายคู่บัญชี' : 'ย่อคู่บัญชี'}
+                </button>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none px-1">
+                  <input
+                    type="checkbox"
+                    checked={includeVoidJournals}
+                    onChange={(e) => {
+                      setIncludeVoidJournals(e.target.checked);
+                      setPage(1);
+                    }}
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600"
+                  />
+                  <span>รวมยกเลิก</span>
+                </label>
               </div>
             )}
 
@@ -930,56 +1106,221 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
-                  <th className="py-2 px-3 w-32">เลขที่ / วันที่</th>
-                  <th className="py-2 px-3">คำอธิบายรายการ & คู่บัญชี (Dr / Cr)</th>
-                  <th className="py-2 px-3 text-right w-28">เดบิต (Dr)</th>
-                  <th className="py-2 px-3 text-right w-28">เครดิต (Cr)</th>
-                  <th className="py-2 px-3 text-right w-16">พิมพ์ A4</th>
+                  <th className="py-2 px-3 w-40">เลขที่ / วันที่</th>
+                  <th className="py-2 px-3 min-w-[300px]">รายการ / ผังบัญชี</th>
+                  <th className="py-2 px-3 text-right w-32">เดบิต (Dr)</th>
+                  <th className="py-2 px-3 text-right w-32">เครดิต (Cr)</th>
+                  <th className="py-2 px-3 text-right w-32">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {activeRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">ยังไม่มีรายการสมุดรายวัน (กด "ลงบัญชีย้อนหลัง" เพื่อสร้างจากเอกสารเดิม)</td>
+                    <td colSpan={5} className="py-8 text-center text-slate-400">
+                      {journalSearch || journalTypeFilter !== 'ALL'
+                        ? 'ไม่พบรายการสมุดรายวันตามเงื่อนไขที่ค้นหา'
+                        : 'ยังไม่มีรายการสมุดรายวัน (กด "ลงบัญชีย้อนหลัง" เพื่อสร้างจากเอกสารเดิม)'}
+                    </td>
                   </tr>
                 ) : (
-                  activeRows.map((j) => (
-                    <tr key={j.id} className="align-top hover:bg-slate-50/60">
-                      <td className="py-2 px-3 whitespace-nowrap">
-                        <div className="font-mono font-bold text-emerald-700">{j.entry_no}</div>
-                        <div className="text-[10px] text-slate-400">{formatThaiDate(j.entry_date)}</div>
-                      </td>
-                      <td className="py-2 px-3">
-                        <div className="font-semibold text-slate-900">{j.description}</div>
-                        <div className="mt-1 space-y-0.5 text-[11px] text-slate-600">
-                          {(j.lines || []).map((l) => (
-                            <div key={l.id} className="flex justify-between gap-4 border-b border-dashed border-slate-100 pb-0.5">
-                              <span>
-                                <span className="font-mono font-semibold text-indigo-700">{l.account_code}</span> {l.account_name}
-                              </span>
-                              <span className="font-mono tabular-nums">
-                                {Number(l.debit) > 0 ? `Dr ${formatCurrency(l.debit)}` : `Cr ${formatCurrency(l.credit)}`}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(j.total_debit)}</td>
-                      <td className="py-2 px-3 text-right font-mono tabular-nums font-bold">฿{formatCurrency(j.total_credit)}</td>
-                      <td className="py-2 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setPrintJvDoc(j)}
-                          title="พิมพ์ใบสำคัญการลงบัญชี (Journal Voucher) A4"
-                          className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                  activeRows.map((j) => {
+                    const isVoid = j.status === 'void';
+                    const isCollapsed = collapsedJournalIds.has(j.id);
+                    const srcMeta = JOURNAL_SOURCE_META[j.source_type] || {
+                      label: j.source_type || 'ทั่วไป',
+                      cls: 'bg-slate-100 text-slate-600 border-slate-200'
+                    };
+                    const canVoid = canWrite && !isVoid && ['manual', 'opening_balance'].includes(j.source_type);
+                    const canReverse = canWrite && !isVoid && j.status === 'posted';
+                    return (
+                      <React.Fragment key={j.id}>
+                        <tr
+                          className={`align-top border-t-2 border-slate-200/80 transition ${
+                            isVoid
+                              ? 'bg-rose-50/40 text-slate-400 line-through dark:bg-rose-950/20'
+                              : 'bg-slate-50/70 hover:bg-indigo-50/30 dark:bg-slate-800/50 dark:hover:bg-slate-800'
+                          }`}
                         >
-                          <Printer className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => toggleJournalCollapse(j.id)}
+                                aria-label={isCollapsed ? 'ขยายคู่บัญชี' : 'ย่อคู่บัญชี'}
+                                className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                              >
+                                {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openJournalDetail(j)}
+                                className={`font-mono font-bold hover:underline cursor-pointer ${
+                                  isVoid ? 'text-slate-400' : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {j.entry_no}
+                              </button>
+                            </div>
+                            <div className="pl-5 text-[10px] text-slate-400">{formatThaiDate(j.entry_date)}</div>
+                            <div className="pl-5 mt-1 flex flex-wrap gap-1">
+                              <span className={`inline-flex items-center px-1.5 py-0.2 rounded-full border text-[9px] font-semibold ${srcMeta.cls}`}>
+                                {srcMeta.label}
+                              </span>
+                              {isVoid && (
+                                <span className="inline-flex items-center px-1.5 py-0.2 rounded-full border text-[9px] font-semibold bg-rose-100 text-rose-700 border-rose-200 no-underline">
+                                  ยกเลิก
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className={`font-semibold ${isVoid ? 'text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                              {j.description}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
+                              <span className="px-1.5 py-0.2 rounded bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-700">
+                                {(j.lines || []).length} รายการย่อย
+                              </span>
+                              {j.contract_no && (
+                                <span className="px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono">
+                                  สัญญา {j.contract_no}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                            ฿{formatCurrency(j.total_debit)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                            ฿{formatCurrency(j.total_credit)}
+                          </td>
+                          <td className="py-2 px-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openJournalDetail(j)}
+                                title="ดูรายละเอียด / เอกสารต้นทาง"
+                                className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPrintJvDoc(j)}
+                                title="พิมพ์ใบสำคัญการลงบัญชี (Journal Voucher) A4"
+                                className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                              {canReverse && (
+                                <button
+                                  type="button"
+                                  onClick={() => openReverseModal(j)}
+                                  title="กลับรายการ (สร้างใบสำคัญ JV กลับด้าน Dr/Cr)"
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {canVoid && (
+                                <button
+                                  type="button"
+                                  onClick={() => setVoidJournalTarget(j)}
+                                  title="ยกเลิกใบสำคัญ (Void)"
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {!isCollapsed &&
+                          (j.lines || []).map((l) => {
+                            const isDr = Number(l.debit) > 0;
+                            const showLineDesc = l.description && l.description.trim() && l.description.trim() !== String(j.description || '').trim();
+                            return (
+                              <tr
+                                key={`${j.id}-${l.id}`}
+                                className={`text-[11px] ${
+                                  isVoid ? 'text-slate-400 line-through bg-rose-50/15' : 'bg-white hover:bg-slate-50/60 dark:bg-slate-900/40 dark:hover:bg-slate-800/40'
+                                }`}
+                              >
+                                <td className="py-1 px-3" />
+                                <td className={`py-1 px-3 ${isDr ? 'pl-3' : 'pl-9'}`}>
+                                  <div className="flex items-start gap-1.5">
+                                    <span
+                                      className={`shrink-0 mt-0.5 inline-flex items-center justify-center w-6 px-1 py-0.2 rounded text-[9px] font-bold ${
+                                        isDr
+                                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-700/60'
+                                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-700/60'
+                                      }`}
+                                    >
+                                      {isDr ? 'Dr' : 'Cr'}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <span
+                                        className={`font-mono font-semibold mr-1.5 ${
+                                          isDr ? 'text-indigo-700 dark:text-indigo-300' : 'text-emerald-700 dark:text-emerald-300'
+                                        }`}
+                                      >
+                                        {l.account_code}
+                                      </span>
+                                      <span className={isVoid ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}>
+                                        {l.account_name}
+                                      </span>
+                                      {showLineDesc && (
+                                        <span className="ml-2 text-[10px] text-slate-400">· {l.description}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-1 px-3 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                                  {isDr ? formatCurrency(l.debit) : ''}
+                                </td>
+                                <td className="py-1 px-3 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                                  {!isDr && Number(l.credit) > 0 ? formatCurrency(l.credit) : ''}
+                                </td>
+                                <td className="py-1 px-3" />
+                              </tr>
+                            );
+                          })}
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </tbody>
+              {filteredJournals.length > 0 && (
+                <tfoot>
+                  <tr className="border-t-2 border-slate-300 bg-slate-100/80 dark:bg-slate-800 text-xs font-bold">
+                    <td className="py-2 px-3 text-slate-700 dark:text-slate-200">รวมทั้งหมด</td>
+                    <td className="py-2 px-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-slate-700 dark:text-slate-200">
+                          {journalSummaryTotals.postedCount} รายการที่ลงบัญชี
+                          {journalSummaryTotals.voidCount > 0 ? ` (ยกเลิก ${journalSummaryTotals.voidCount})` : ''}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            journalSummaryTotals.balanced
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-700/60'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {journalSummaryTotals.balanced ? 'สมดุล Dr = Cr' : 'ไม่สมดุล'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                      ฿{formatCurrency(journalSummaryTotals.debit)}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                      ฿{formatCurrency(journalSummaryTotals.credit)}
+                    </td>
+                    <td className="py-2 px-3" />
+                  </tr>
+                </tfoot>
+              )}
             </table>
           ) : tab === 'gl' ? (
             <table className="w-full text-left border-collapse text-xs">
@@ -2469,10 +2810,246 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
         </div>
       )}
 
+      {/* Journal Voucher Detail Modal */}
+      {jvDetailModal && (() => {
+        const d = jvDetailModal.data || {};
+        const isVoid = d.status === 'void';
+        const srcMeta = JOURNAL_SOURCE_META[d.source_type] || {
+          label: d.source_type || 'ทั่วไป',
+          cls: 'bg-slate-100 text-slate-600 border-slate-200'
+        };
+        const canVoid = canWrite && !isVoid && ['manual', 'opening_balance'].includes(d.source_type);
+        const canReverse = canWrite && !isVoid && d.status === 'posted';
+        return (
+          <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={`รายละเอียดใบสำคัญ ${d.entry_no || ''}`}>
+            <div className="bg-white rounded-3xl shadow-2xl modal-panel-hd-lg flex flex-col overflow-hidden border border-slate-200">
+              <div className="modal-header-hd flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono font-bold text-emerald-700 text-sm">{d.entry_no}</span>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${srcMeta.cls}`}>
+                    {srcMeta.label}
+                  </span>
+                  {isVoid && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold bg-rose-100 text-rose-700 border-rose-200">
+                      ยกเลิกแล้ว
+                    </span>
+                  )}
+                </div>
+                <button type="button" onClick={() => setJvDetailModal(null)} className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <div>
+                    <div className="text-[10px] text-slate-500">วันที่ลงบัญชี</div>
+                    <div className="font-semibold text-slate-900">{formatThaiDate(d.entry_date)}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500">เลขที่อ้างอิงเอกสารต้นทาง</div>
+                    <div className="font-mono font-semibold text-indigo-700">{d.reference_no || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500">คู่ค้า / หน่วยงาน</div>
+                    <div className="font-semibold text-slate-900 truncate" title={d.contact_name || ''}>{d.contact_name || '-'}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-500">ผู้บันทึก</div>
+                    <div className="font-semibold text-slate-900">{d.created_by_name || '-'}</div>
+                  </div>
+                  <div className="col-span-2 sm:col-span-4 border-t border-slate-200 pt-2">
+                    <div className="text-[10px] text-slate-500">คำอธิบายรายการ</div>
+                    <div className="font-semibold text-slate-900">{d.description}</div>
+                    {d.contract_no && (
+                      <div className="mt-1 text-[11px] text-indigo-700 font-mono">ผูกสัญญา: {d.contract_no}</div>
+                    )}
+                    {d.contact_tax_id && (
+                      <div className="mt-0.5 text-[11px] text-slate-500 font-mono">เลขประจำตัวผู้เสียภาษี: {d.contact_tax_id}</div>
+                    )}
+                  </div>
+                </div>
+                {jvDetailModal.loading && (
+                  <div className="text-[11px] text-slate-400">กำลังโหลดข้อมูลเอกสารอ้างอิง...</div>
+                )}
+                <div className="rounded-xl border border-slate-200 overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="py-2 px-3">ผังบัญชี / คำอธิบาย</th>
+                        <th className="py-2 px-3 text-right w-32">เดบิต (Dr)</th>
+                        <th className="py-2 px-3 text-right w-32">เครดิต (Cr)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(d.lines || []).map((l) => {
+                        const isDr = Number(l.debit) > 0;
+                        return (
+                          <tr key={l.id || `${l.account_code}-${l.line_no}`}>
+                            <td className={`py-1.5 px-3 ${isDr ? 'pl-3' : 'pl-8'}`}>
+                              <span className={`font-mono font-semibold mr-1.5 ${isDr ? 'text-indigo-700' : 'text-emerald-700'}`}>
+                                {l.account_code}
+                              </span>
+                              <span className="text-slate-800">{l.account_name}</span>
+                              {l.description && <div className="text-[10px] text-slate-400">{l.description}</div>}
+                            </td>
+                            <td className="py-1.5 px-3 text-right font-mono tabular-nums">{isDr ? formatCurrency(l.debit) : ''}</td>
+                            <td className="py-1.5 px-3 text-right font-mono tabular-nums">{!isDr && Number(l.credit) > 0 ? formatCurrency(l.credit) : ''}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t border-slate-200 bg-slate-50 font-bold">
+                        <td className="py-2 px-3">รวม</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(d.total_debit)}</td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">฿{formatCurrency(d.total_credit)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+              <div className="modal-footer-hd flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPrintJvDoc(d)}
+                    className="btn-secondary py-1.5! min-h-8! text-xs"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> พิมพ์ A4
+                  </button>
+                  {canReverse && (
+                    <button
+                      type="button"
+                      onClick={() => openReverseModal(d)}
+                      className="btn-secondary py-1.5! min-h-8! text-xs border-violet-200 text-violet-700 hover:bg-violet-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> กลับรายการ (JV)
+                    </button>
+                  )}
+                  {canVoid && (
+                    <button
+                      type="button"
+                      onClick={() => setVoidJournalTarget(d)}
+                      className="btn-secondary py-1.5! min-h-8! text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> ยกเลิกใบสำคัญ
+                    </button>
+                  )}
+                </div>
+                <button type="button" onClick={() => setJvDetailModal(null)} className="btn-secondary py-1.5! min-h-8! text-xs">
+                  ปิด
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Reverse Journal Modal */}
+      {reverseModal && (
+        <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={`กลับรายการ ${reverseModal.entry?.entry_no || ''}`}>
+          <form
+            onSubmit={handleConfirmReverse}
+            className="bg-white rounded-3xl shadow-2xl modal-panel-hd-lg flex flex-col overflow-hidden border border-slate-200"
+          >
+            <div className="modal-header-hd flex items-center justify-between gap-2 border-b border-slate-200 bg-violet-50/70">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  กลับรายการสมุดรายวัน ({reverseModal.entry?.entry_no})
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  ระบบจะสร้างใบสำคัญทั่วไป (JV) ใบใหม่โดยสลับข้าง เดบิต ↔ เครดิต โดยไม่ลบหรือแก้ไขใบเดิม
+                </p>
+              </div>
+              <button type="button" onClick={() => setReverseModal(null)} className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">วันที่กลับรายการ *</label>
+                  <ThaiDateInput
+                    value={reverseModal.entry_date}
+                    onChange={(e) => setReverseModal((p) => ({ ...p, entry_date: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white"
+                    required
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">คำอธิบายรายการกลับ *</label>
+                  <input
+                    type="text"
+                    value={reverseModal.description}
+                    onChange={(e) => setReverseModal((p) => ({ ...p, description: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <div className="bg-slate-50 px-3 py-1.5 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                  ตัวอย่างคู่บัญชีหลังกลับข้าง (Dr ↔ Cr)
+                </div>
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50/70 border-b border-slate-200 text-[11px] text-slate-500">
+                      <th className="py-1.5 px-3">บัญชี</th>
+                      <th className="py-1.5 px-3 text-right w-32">เดบิตใหม่ (Dr)</th>
+                      <th className="py-1.5 px-3 text-right w-32">เครดิตใหม่ (Cr)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(reverseModal.entry?.lines || []).map((l) => {
+                      const newDr = Number(l.credit) || 0;
+                      const newCr = Number(l.debit) || 0;
+                      return (
+                        <tr key={l.id || `${l.account_code}-${l.line_no}`}>
+                          <td className={`py-1.5 px-3 ${newDr > 0 ? 'pl-3' : 'pl-8'}`}>
+                            <span className="font-mono font-semibold text-violet-700 mr-1.5">{l.account_code}</span>
+                            <span>{l.account_name}</span>
+                          </td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums">{newDr > 0 ? formatCurrency(newDr) : ''}</td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums">{newCr > 0 ? formatCurrency(newCr) : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="modal-footer-hd flex justify-end gap-2 border-t border-slate-200 bg-white">
+              <button type="button" onClick={() => setReverseModal(null)} className="btn-secondary">ยกเลิก</button>
+              <button
+                type="submit"
+                disabled={reverseModal.saving}
+                className="btn-primary bg-violet-600 hover:bg-violet-700 disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {reverseModal.saving ? 'กำลังสร้างใบสำคัญกลับรายการ...' : 'ยืนยันกลับรายการ (สร้าง JV)'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Journal Voucher A4 Print Modal (Direct 5-book A4 Voucher) */}
       {printJvDoc && (
         <PurchaseGrPrintModal mode="JV" doc={printJvDoc} docId={printJvDoc.id} onClose={() => setPrintJvDoc(null)} notify={notify} />
       )}
+      <ConfirmModal
+        open={Boolean(voidJournalTarget)}
+        title="ยืนยันการยกเลิกใบสำคัญสมุดรายวัน"
+        targetLabel={voidJournalTarget?.entry_no}
+        message={`ต้องการยกเลิกใบสำคัญ "${voidJournalTarget?.entry_no || ''} — ${voidJournalTarget?.description || ''}" ใช่หรือไม่?`}
+        impact="สถานะใบสำคัญจะเปลี่ยนเป็นยกเลิก (void) และไม่ถูกนำไปคำนวณในงบทดลอง งบกำไรขาดทุน หรือยอดคงเหลือแยกประเภท"
+        confirmLabel={voidJournalBusy ? 'กำลังยกเลิก...' : 'ยืนยันยกเลิกใบสำคัญ'}
+        tone="danger"
+        onConfirm={handleConfirmVoidJournal}
+        onCancel={() => {
+          if (!voidJournalBusy) setVoidJournalTarget(null);
+        }}
+      />
       <ConfirmModal
         open={Boolean(confirmDialog)}
         title={confirmDialog?.title}

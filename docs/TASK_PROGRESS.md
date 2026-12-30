@@ -1,5 +1,12 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 18:30 เวลาไทย · ตารางสมุดรายวันมาตรฐานบัญชี & กลับรายการ (`20261230-r100`)
+- [x] เพิ่ม endpoint `POST /api/accounting/journals/:id/reverse` ใน `accountingRoutes.js`
+- [x] ปรับตารางสมุดรายวัน (เยื้อง `Cr`, ยอดตรงคอลัมน์), ค้นหา, ย่อ-ขยาย, รวมยกเลิก และแถวสรุปยอดรวมใน `AccountingPage.jsx`
+- [x] เพิ่ม Modal ดูรายละเอียดใบสำคัญ, Modal กลับรายการ (`JV`) และ `ConfirmModal` ยกเลิกใบสำคัญ
+- [x] `node --check`, `git diff --check`, Build (`✓ built in 4.25s`), แพ็ก `C:\PPIT-Deploy-20261230-r100` และ VM `36/36` ผ่าน
+- [ ] Cutover รุ่น `20261230-r100` บน VM (รอผู้ใช้ตรวจและรันเอง)
+
 ## 2026-12-30 18:11 เวลาไทย · ยกระดับระบบ Login, Security, MFA และ 4-Port SSO (`20261230-r99`)
 - [x] เพิ่ม `Retry-After` / `retryAfterSec` และ `?next=sale|doc|egp` ในฝั่ง server & smoke test
 - [x] อัปเดต Hub SSO return-to, พื้นหลัง `#f8fafc`, ป้ายบทบาท และแจ้งเตือน `must_change_password`

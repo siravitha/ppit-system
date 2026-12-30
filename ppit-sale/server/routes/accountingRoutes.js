@@ -1015,6 +1015,61 @@ function registerAccountingRoutes(app) {
     }
   });
 
+  app.post('/api/accounting/journals/:id/reverse', ...requireWrite, (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const ex = db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(id);
+      if (!ex) return res.status(404).json({ error: 'ไม่พบใบสำคัญลงบัญชี' });
+      if (ex.status !== 'posted') {
+        return res.status(409).json({ error: 'สามารถกลับรายการได้เฉพาะใบสำคัญที่มีสถานะ posted เท่านั้น' });
+      }
+      const origLines = db
+        .prepare(`SELECT * FROM journal_lines WHERE entry_id = ? ORDER BY line_no ASC`)
+        .all(id);
+      if (origLines.length < 2) {
+        return res.status(400).json({ error: 'รายการสมุดรายวันต้นฉบับมีบรรทัดไม่ครบสำหรับกลับรายการ' });
+      }
+      const entryDate = String(req.body?.entry_date || new Date().toISOString().slice(0, 10)).trim();
+      const description =
+        String(req.body?.description || '').trim() || `กลับรายการ ${ex.entry_no}: ${ex.description}`;
+      const reversedLines = origLines.map((l) => ({
+        account_code: l.account_code,
+        description: l.description ? `กลับรายการ: ${l.description}` : `กลับรายการ ${ex.entry_no}`,
+        debit: Number(l.credit) || 0,
+        credit: Number(l.debit) || 0,
+        partner_id: l.partner_id || null,
+        contract_id: l.contract_id || ex.contract_id || null
+      }));
+      const newId = postJournalEntry({
+        entryDate,
+        journalType: 'JV',
+        description,
+        sourceType: 'reversal',
+        sourceId: ex.id,
+        contractId: ex.contract_id,
+        lines: reversedLines,
+        user: req.user
+      });
+      const created = db.prepare(`SELECT * FROM journal_entries WHERE id = ?`).get(newId);
+      const lines = db
+        .prepare(
+          `SELECT jl.*, coa.name AS account_name FROM journal_lines jl LEFT JOIN chart_of_accounts coa ON jl.account_code = coa.code WHERE jl.entry_id = ? ORDER BY jl.line_no ASC`
+        )
+        .all(newId);
+      logActivity(
+        req.user,
+        'REVERSE',
+        'journal_entries',
+        newId,
+        `กลับรายการสมุดรายวัน ${ex.entry_no} -> ${created.entry_no}`,
+        req
+      );
+      res.status(201).json({ data: { ...created, lines } });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ error: err.message });
+    }
+  });
+
   // Backfill GL entries for existing Phase 1 / Phase 2 docs that lack posted journals
   app.post('/api/accounting/backfill', authenticate, requireAdmin, (req, res) => {
     let posted = 0;

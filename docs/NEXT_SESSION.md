@@ -1,5 +1,14 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 18:30 เวลาไทย · Cutover รุ่น 20261230-r100 (แทน r99 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r100 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r100/ && sudo ln -sfn /opt/ppit/releases/20261230-r100 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r100" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบแท็บ **สมุดรายวัน** ในหน้าบัญชี:
+   - ยอด `Dr`/`Cr` ของแต่ละบรรทัดเรียงตรงคอลัมน์ `เดบิต (Dr)` / `เครดิต (Cr)` และบรรทัด `Cr` เยื้องอ่านง่าย
+   - ทดสอบค้นหา, ปุ่ม `ย่อคู่บัญชี / ขยายคู่บัญชี`, ตัวเลือก `รวมยกเลิก`, แถว `รวมทั้งหมด` ด้านล่าง และปุ่ม `ดูรายละเอียด` / `พิมพ์ A4` / `กลับรายการ` / `ยกเลิก`
+
 ## 2026-12-30 18:11 เวลาไทย · Cutover รุ่น 20261230-r99 (แทน r98 — รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash
