@@ -50,7 +50,8 @@ import {
   Hash,
   Trash2,
   Cpu,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Search
 } from 'lucide-react';
 import { apiRequest, getToken, setToken, usesHubSession } from './api';
 import { formatCurrency, formatThaiDate } from './utils/format';
@@ -74,6 +75,7 @@ import {
 import { useAppLang, setAppLang, syncServerAppLang, tr, getTodayLabel } from './utils/i18n';
 import LoginPage from './pages/LoginPage';
 import LandingPage from './pages/LandingPage';
+import CommandPalette, { recordRecentPage } from './components/CommandPalette';
 
 const DocumentCenterPage = lazy(() => import('../../ppit-sale/client/pages/DocumentCenterPage'));
 const CommissionPage = lazy(() => import('../../ppit-sale/client/pages/CommissionPage'));
@@ -365,6 +367,18 @@ export default function App() {
       return false;
     }
   });
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const toggleDarkMode = () => {
     setDarkMode((prev) => {
       const next = !prev;
@@ -1147,6 +1161,18 @@ export default function App() {
   );
   const filteredEgpGroups = filterGroups(egpNavGroups);
 
+  const commandPaletteItems = [
+    ...filteredSaleGroups.flatMap((g) =>
+      g.items.map((it) => ({ id: it.id, label: it.label, group: g.label, workspace: 'sale' }))
+    ),
+    ...filteredDocsGroups.flatMap((g) =>
+      g.items.map((it) => ({ id: it.id, label: it.label, group: `PPIT Doc · ${g.label}`, workspace: 'docs' }))
+    ),
+    ...filteredEgpGroups.flatMap((g) =>
+      g.items.map((it) => ({ id: it.id, label: it.label, group: `PPIT e-GP · ${g.label}`, workspace: 'egp' }))
+    )
+  ];
+
   const navGroups =
     workspaceMode === 'central'
       ? filteredSaleGroups
@@ -1630,6 +1656,24 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              title="ค้นหาเมนูรวดเร็ว (Ctrl+K)"
+              className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 hover:text-indigo-700 hover:bg-white transition cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>ค้นหาเมนู</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-white border border-slate-200 rounded text-slate-500">Ctrl+K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              aria-label="ค้นหาเมนู (Ctrl+K)"
+              className="sm:hidden min-h-10 min-w-10 inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-indigo-700 cursor-pointer"
+            >
+              <Search className="w-4 h-4" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={toggleDarkMode}
@@ -2426,6 +2470,16 @@ export default function App() {
           hideFloatingTrigger={true}
         />
       </Suspense>
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        items={commandPaletteItems}
+        onSelect={(item) => {
+          recordRecentPage(item);
+          navigateToPage(item.id, { forceWorkspace: item.workspace });
+        }}
+      />
 
       {/* Toast Notification */}
       {toast && (

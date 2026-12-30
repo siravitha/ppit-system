@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, buildSecureDownloadUrl } from '../../../client/src/api';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 import { formatCurrency, formatThaiDate, formatThaiMonthYear } from '../../../client/src/utils/format';
 import { hasPerm } from '../../../client/src/utils/permissions';
 import PaginationBar, { useAutoFitPageSize } from '../../../client/src/components/PaginationBar';
@@ -153,6 +154,21 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
     if (defaultTab) setTab(normalizeAccountingTab(defaultTab));
   }, [defaultTab]);
   const [accounts, setAccounts] = useState([]);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [compactMode, setCompactMode] = useState(() => {
+    try {
+      return localStorage.getItem('ppit_table_compact_accounting') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleCompactMode = () => {
+    setCompactMode((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('ppit_table_compact_accounting', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
   const [coaSummary, setCoaSummary] = useState({});
   const [journals, setJournals] = useState([]);
   const [glRows, setGlRows] = useState([]);
@@ -303,19 +319,29 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
     }
   }
 
-  async function handleTogglePeriod(p) {
+  function handleTogglePeriod(p) {
     const label = formatThaiMonthYear(p.period_key);
-    if (!window.confirm(`${p.is_closed ? 'เปิดงวดบัญชี' : 'ปิดล็อกงวดบัญชี'} ${label} หรือไม่?`)) return;
-    try {
-      await apiRequest('/api/accounting/periods/toggle', {
-        method: 'POST',
-        body: { period_key: p.period_key, close: !p.is_closed }
-      });
-      notify?.(`${p.is_closed ? 'เปิดงวด' : 'ปิดงวด'} ${label} เรียบร้อย`);
-      loadData();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+    setConfirmDialog({
+      title: p.is_closed ? 'ยืนยันเปิดงวดบัญชี' : 'ยืนยันปิดล็อกงวดบัญชี',
+      targetLabel: label,
+      message: `${p.is_closed ? 'เปิดงวดบัญชี' : 'ปิดล็อกงวดบัญชี'} ${label} ใช่หรือไม่?`,
+      impact: p.is_closed ? 'หลังเปิดงวด จะสามารถลงรายการบัญชีในงวดนี้ได้อีกครั้ง' : 'หลังปิดล็อก จะไม่สามารถแก้ไขหรือลงรายการย้อนหลังในงวดนี้ได้',
+      confirmLabel: p.is_closed ? 'เปิดงวด' : 'ปิดล็อกงวด',
+      tone: p.is_closed ? 'primary' : 'warning',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await apiRequest('/api/accounting/periods/toggle', {
+            method: 'POST',
+            body: { period_key: p.period_key, close: !p.is_closed }
+          });
+          notify?.(`${p.is_closed ? 'เปิดงวด' : 'ปิดงวด'} ${label} เรียบร้อย`);
+          loadData();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
+      }
+    });
   }
 
   const accountByCode = useMemo(() => {
@@ -455,43 +481,56 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
     }
   }
 
-  async function handleToggleAccountActive(acc) {
+  function handleToggleAccountActive(acc) {
     if (acc.is_system) return;
     const nextState = !acc.is_active;
-    if (
-      !window.confirm(
-        `${nextState ? 'เปิดใช้งาน' : 'ปิดการใช้งาน'}รหัสบัญชี "${acc.code} - ${acc.name}" หรือไม่?`
-      )
-    ) {
-      return;
-    }
-    try {
-      await apiRequest(`/api/accounting/accounts/${acc.id}`, {
-        method: 'PUT',
-        body: { is_active: nextState }
-      });
-      notify?.(`${nextState ? 'เปิดใช้งาน' : 'ปิดการใช้งาน'}รหัสบัญชี ${acc.code} เรียบร้อย`);
-      loadData();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+    setConfirmDialog({
+      title: nextState ? 'ยืนยันเปิดใช้งานรหัสบัญชี' : 'ยืนยันปิดการใช้งานรหัสบัญชี',
+      targetLabel: `${acc.code} - ${acc.name}`,
+      message: `${nextState ? 'เปิดใช้งาน' : 'ปิดการใช้งาน'}รหัสบัญชี "${acc.code} - ${acc.name}" ใช่หรือไม่?`,
+      confirmLabel: nextState ? 'เปิดใช้งาน' : 'ปิดใช้งาน',
+      tone: nextState ? 'primary' : 'warning',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await apiRequest(`/api/accounting/accounts/${acc.id}`, {
+            method: 'PUT',
+            body: { is_active: nextState }
+          });
+          notify?.(`${nextState ? 'เปิดใช้งาน' : 'ปิดการใช้งาน'}รหัสบัญชี ${acc.code} เรียบร้อย`);
+          loadData();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
+      }
+    });
   }
 
-  async function handleDeleteAccount(acc) {
+  function handleDeleteAccount(acc) {
     if (acc.is_system) return;
-    if (!window.confirm(`ยืนยันการลบรหัสบัญชี "${acc.code} - ${acc.name}" ออกจากระบบหรือไม่?`)) return;
-    try {
-      const fallbackParent = acc.parent_code || '10000';
-      await apiRequest(`/api/accounting/accounts/${acc.id}`, { method: 'DELETE' });
-      notify?.(`ลบรหัสบัญชี ${acc.code} เรียบร้อยแล้ว`);
-      if (selectedCode === acc.code) {
-        setSelectedCode(fallbackParent);
-        setInspectorMode('edit');
+    setConfirmDialog({
+      title: 'ยืนยันลบรหัสบัญชี',
+      targetLabel: `${acc.code} - ${acc.name}`,
+      message: `ยืนยันการลบรหัสบัญชี "${acc.code} - ${acc.name}" ออกจากระบบหรือไม่?`,
+      impact: 'การลบรหัสบัญชีไม่สามารถกู้คืนได้',
+      confirmLabel: 'ลบรหัสบัญชี',
+      tone: 'danger',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          const fallbackParent = acc.parent_code || '10000';
+          await apiRequest(`/api/accounting/accounts/${acc.id}`, { method: 'DELETE' });
+          notify?.(`ลบรหัสบัญชี ${acc.code} เรียบร้อยแล้ว`);
+          if (selectedCode === acc.code) {
+            setSelectedCode(fallbackParent);
+            setInspectorMode('edit');
+          }
+          loadData();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
       }
-      loadData();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+    });
   }
 
   async function handleExportCoaExcel() {
@@ -866,12 +905,22 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
                 <Printer className="w-3.5 h-3.5" /> พิมพ์งบการเงิน
               </button>
             )}
+            <button
+              type="button"
+              onClick={toggleCompactMode}
+              title="สลับความหนาแน่นตาราง"
+              className={`ml-auto px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition ${
+                compactMode ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {compactMode ? 'กระชับ' : 'ปกติ'}
+            </button>
           </div>
         )}
 
         <div
           ref={tableRef}
-          className={`table-fit-hd p-3 ${
+          className={`table-fit-hd p-3 ${compactMode ? 'table-compact' : ''} ${
             (tab === 'coa' && coaViewMode === 'tree') || tab === 'statements' || tab === 'periods' ? 'overflow-y-auto!' : ''
           }`}
         >
@@ -2424,6 +2473,17 @@ export default function AccountingPage({ defaultTab = '', currentUser, notify })
       {printJvDoc && (
         <PurchaseGrPrintModal mode="JV" doc={printJvDoc} docId={printJvDoc.id} onClose={() => setPrintJvDoc(null)} notify={notify} />
       )}
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

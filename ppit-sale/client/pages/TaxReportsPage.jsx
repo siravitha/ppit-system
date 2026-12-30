@@ -125,15 +125,15 @@ export default function TaxReportsPage({ defaultTab = '', rdPrep = false, curren
 
       {/* 4 Tax KPIs */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-indigo-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">ภาษีขาย (Output VAT)</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(pp30.output_vat || 0)}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-emerald-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">ภาษีซื้อ (Input VAT)</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">฿{formatCurrency(pp30.input_vat || 0)}</div>
         </div>
-        <div className={`bg-white rounded-2xl border border-slate-200 border-l-4 px-3.5 py-2.5 shadow-2xs ${pp30.net_vat >= 0 ? 'border-l-rose-500' : 'border-l-emerald-500'}`}>
+        <div className={`kpi-card border-l-4 px-3.5 py-2.5 ${pp30.net_vat >= 0 ? 'border-l-rose-500' : 'border-l-emerald-500'}`}>
           <div className="text-[11px] font-semibold text-slate-500">
             {pp30.net_vat >= 0 ? 'ภ.พ.30 ต้องชำระเพิ่ม' : 'เครดิตภาษีซื้อชำระเกิน'}
           </div>
@@ -141,14 +141,14 @@ export default function TaxReportsPage({ defaultTab = '', rdPrep = false, curren
             ฿{formatCurrency(Math.abs(pp30.net_vat || 0))}
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-amber-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">หัก ณ ที่จ่าย ภ.ง.ด. 3 / 53</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">฿{formatCurrency(whtSum.total_wht || 0)}</div>
         </div>
       </div>
 
       <div className="card-fit-hd">
-        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="toolbar-hd rounded-none border-0 border-b border-slate-200 bg-slate-50/70 px-3.5 py-2 shadow-none">
           <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
             {[
               { id: 'pp30', label: 'สรุปแบบ ภ.พ.30' },

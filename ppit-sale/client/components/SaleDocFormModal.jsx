@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
 import {
   X,
   Plus,
@@ -1041,6 +1042,7 @@ export default function SaleDocFormModal({
         : await apiRequest('/api/sale/documents', { method: 'POST', body: payload });
 
       notify?.(isEdit ? `บันทึก ${res.data.doc_number} เรียบร้อย` : `สร้าง ${res.data.doc_number} เรียบร้อย`);
+      setDirty(false);
       notifyCentralUpdate('SALE_DOCS');
       onSaved?.(res.data);
     } catch (err) {
@@ -1050,11 +1052,27 @@ export default function SaleDocFormModal({
     }
   }
 
+  const [dirty, setDirty] = useState(false);
+  const { requestClose, confirmProps } = useUnsavedGuard({
+    dirty,
+    onSave: () => handleSubmit(null),
+    onClose,
+    disabled: saving
+  });
+
   return (
-    <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label={typeMeta.label}>
+    <div
+      className="modal-backdrop-hd"
+      role="dialog"
+      aria-modal="true"
+      aria-label={typeMeta.label}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
+    >
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-xl animate-modal-in">
         {/* Top Modal Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 shrink-0">
+        <div className="modal-header-hd flex-wrap gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className={`px-2.5 py-1 rounded-xl text-xs font-bold text-white ${typeMeta.accentBg}`}>
               {docType}
@@ -1092,7 +1110,7 @@ export default function SaleDocFormModal({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -1101,7 +1119,7 @@ export default function SaleDocFormModal({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={(e) => handleSubmit(e)} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
+        <form onSubmit={(e) => handleSubmit(e)} onChangeCapture={() => setDirty(true)} className="flex-1 overflow-y-auto p-4 pb-8 space-y-3">
           {isPartiallyOrFullyPaid && (
             <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
               เอกสารนี้มีการรับชำระเงินแล้ว (<strong>฿{formatCurrency(doc.paid_amount)}</strong>) เพื่อความถูกต้องทางบัญชี สามารถแก้ไขได้เฉพาะเงื่อนไขและหมายเหตุเท่านั้น
@@ -2993,7 +3011,7 @@ export default function SaleDocFormModal({
           {/* Sticky Modal Footer inside form */}
           <div className="sticky bottom-0 z-20 -mx-4 -mb-8 px-5 py-2.5 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <button type="button" onClick={onClose} className="btn-secondary">
+              <button type="button" onClick={requestClose} className="btn-secondary">
                 ยกเลิก
               </button>
               <div className="hidden sm:flex items-center gap-2 text-xs text-slate-600">
@@ -3026,6 +3044,7 @@ export default function SaleDocFormModal({
           </div>
         </form>
       </div>
+      <ConfirmModal {...confirmProps} />
     </div>
   );
 }

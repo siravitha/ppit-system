@@ -1,5 +1,6 @@
 import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileText,
@@ -177,6 +178,21 @@ export default function SaleDocumentsPage({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [compactMode, setCompactMode] = useState(() => {
+    try {
+      return localStorage.getItem('ppit_table_compact_sale') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleCompactMode = () => {
+    setCompactMode((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('ppit_table_compact_sale', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
   const bulk = useBulkSelection(docs);
 
   const [subType, setSubType] = useState('all');
@@ -447,36 +463,55 @@ export default function SaleDocumentsPage({
     }
   }
 
-  async function handleApprove(doc) {
+  function handleApprove(doc) {
     if (saving) return;
-    if (!window.confirm(`ยืนยันอนุมัติเอกสาร ${doc.doc_number} หรือไม่?`)) return;
-    setSaving(true);
-    try {
-      await apiRequest(`/api/sale/documents/${doc.id}/approve`, { method: 'POST', body: {} });
-      notify?.(`อนุมัติเอกสาร ${doc.doc_number} เรียบร้อยแล้ว`);
-      notifyCentralUpdate('SALE_DOCS');
-      loadDocs();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+    setConfirmDialog({
+      title: 'ยืนยันอนุมัติเอกสาร',
+      targetLabel: doc.doc_number,
+      message: `ต้องการอนุมัติเอกสาร ${doc.doc_number} ใช่หรือไม่?`,
+      confirmLabel: 'ยืนยันอนุมัติ',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setSaving(true);
+        try {
+          await apiRequest(`/api/sale/documents/${doc.id}/approve`, { method: 'POST', body: {} });
+          notify?.(`อนุมัติเอกสาร ${doc.doc_number} เรียบร้อยแล้ว`);
+          notifyCentralUpdate('SALE_DOCS');
+          loadDocs();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   }
 
-  async function handleDeleteDraft(doc) {
+  function handleDeleteDraft(doc) {
     if (saving) return;
-    if (!window.confirm(`ต้องการลบร่างเอกสาร ${doc.doc_number} ถาวรใช่หรือไม่?`)) return;
-    setSaving(true);
-    try {
-      await apiRequest(`/api/sale/documents/${doc.id}`, { method: 'DELETE' });
-      notify?.(`ลบร่างเอกสาร ${doc.doc_number} เรียบร้อย`);
-      notifyCentralUpdate('SALE_DOCS');
-      loadDocs();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+    setConfirmDialog({
+      title: 'ยืนยันลบร่างเอกสาร',
+      targetLabel: doc.doc_number,
+      message: `ต้องการลบร่างเอกสาร ${doc.doc_number} ถาวรใช่หรือไม่?`,
+      impact: 'การลบเอกสารร่างไม่สามารถกู้คืนได้',
+      confirmLabel: 'ลบถาวร',
+      tone: 'danger',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setSaving(true);
+        try {
+          await apiRequest(`/api/sale/documents/${doc.id}`, { method: 'DELETE' });
+          notify?.(`ลบร่างเอกสาร ${doc.doc_number} เรียบร้อย`);
+          notifyCentralUpdate('SALE_DOCS');
+          loadDocs();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   }
 
   async function handleGenerateFollowUpDraft(doc) {
@@ -652,23 +687,23 @@ export default function SaleDocumentsPage({
 
       {/* Compact 4-KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-slate-400 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">จำนวนเอกสารทั้งหมด</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total_count || 0} ฉบับ</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-indigo-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">มูลค่ารวม (ไม่รวมยกเลิก)</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_grand_total || 0)}
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-emerald-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">รับชำระแล้ว</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_paid_amount || 0)}
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-amber-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">ยอดค้างรับ / เกินกำหนด</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_balance_due || 0)}{' '}
@@ -746,8 +781,19 @@ export default function SaleDocumentsPage({
 
       {/* Table Card */}
       <div className="card-fit-hd">
-        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="toolbar-hd rounded-none border-0 border-b border-slate-200/80 bg-slate-50/70 px-3.5 py-2 shadow-none">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative min-w-[220px] flex-1 max-w-sm">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาเลขที่เอกสาร, ลูกค้า, เลขผู้เสียภาษี, สัญญา..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
             {cfg.docTypes.length > 1 && (
               <div className="inline-flex bg-white p-0.5 rounded-xl border border-slate-200 text-xs font-semibold">
                 <button
@@ -798,18 +844,34 @@ export default function SaleDocumentsPage({
                 เฉพาะเกินกำหนด
               </label>
             )}
-
           </div>
 
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาเลขที่เอกสาร, ลูกค้า, เลขผู้เสียภาษี, สัญญา..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
+          <div className="flex items-center gap-2 shrink-0 text-xs">
+            <span className="text-slate-500 tabular-nums">พบ {docs.length} รายการ</span>
+            {(search || statusFilter || overdueOnly || subType !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('');
+                  setOverdueOnly(false);
+                  setSubType('all');
+                }}
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleCompactMode}
+              title="สลับความหนาแน่นตาราง"
+              className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition ${
+                compactMode ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {compactMode ? 'กระชับ' : 'ปกติ'}
+            </button>
           </div>
         </div>
 
@@ -838,22 +900,32 @@ export default function SaleDocumentsPage({
               <button
                 type="button"
                 disabled={bulkBusy}
-                onClick={async () => {
+                onClick={() => {
                   const targets = docs.filter((d) => bulk.selectedSet.has(d.id) && d.status !== 'ยกเลิก');
                   if (!targets.length) return notify('ไม่มีรายการที่สามารถยกเลิกได้', 'error');
-                  if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
-                  setBulkBusy(true);
-                  const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                    apiRequest(`/api/sale/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
-                  );
-                  setBulkBusy(false);
-                  if (okCount > 0) {
-                    notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
-                    notifyCentralUpdate('SALE_DOCS');
-                    bulk.clear();
-                    loadData();
-                  }
-                  if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                  setConfirmDialog({
+                    title: 'ยืนยันยกเลิกเอกสาร (Void)',
+                    targetLabel: `${targets.length} ฉบับ`,
+                    message: `ยืนยันยกเลิกเอกสารที่เลือก ${targets.length} ฉบับ?`,
+                    impact: 'เอกสารที่ถูกยกเลิกจะเปลี่ยนสถานะเป็น "ยกเลิก" และไม่นับรวมในยอดขาย/ลูกหนี้',
+                    confirmLabel: 'ยืนยันยกเลิก',
+                    tone: 'danger',
+                    onConfirm: async () => {
+                      setConfirmDialog(null);
+                      setBulkBusy(true);
+                      const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                        apiRequest(`/api/sale/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
+                      );
+                      setBulkBusy(false);
+                      if (okCount > 0) {
+                        notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
+                        notifyCentralUpdate('SALE_DOCS');
+                        bulk.clear();
+                        loadData();
+                      }
+                      if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                    }
+                  });
                 }}
                 className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
               >
@@ -864,22 +936,32 @@ export default function SaleDocumentsPage({
               <button
                 type="button"
                 disabled={bulkBusy}
-                onClick={async () => {
+                onClick={() => {
                   const targets = docs.filter((d) => bulk.selectedSet.has(d.id));
                   if (!targets.length) return;
-                  if (!window.confirm(`ยืนยันการลบเอกสารขายที่เลือก ${targets.length} ฉบับ ?`)) return;
-                  setBulkBusy(true);
-                  const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                    apiRequest(`/api/sale/documents/${d.id}`, { method: 'DELETE' })
-                  );
-                  setBulkBusy(false);
-                  if (okCount > 0) {
-                    notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
-                    notifyCentralUpdate('SALE_DOCS');
-                    bulk.clear();
-                    loadData();
-                  }
-                  if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                  setConfirmDialog({
+                    title: 'ยืนยันลบเอกสารขายถาวร',
+                    targetLabel: `${targets.length} ฉบับ`,
+                    message: `ยืนยันการลบเอกสารขายที่เลือก ${targets.length} ฉบับ?`,
+                    impact: 'การลบข้อมูลออกจากฐานข้อมูลไม่สามารถกู้คืนได้',
+                    confirmLabel: 'ลบถาวร',
+                    tone: 'danger',
+                    onConfirm: async () => {
+                      setConfirmDialog(null);
+                      setBulkBusy(true);
+                      const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                        apiRequest(`/api/sale/documents/${d.id}`, { method: 'DELETE' })
+                      );
+                      setBulkBusy(false);
+                      if (okCount > 0) {
+                        notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
+                        notifyCentralUpdate('SALE_DOCS');
+                        bulk.clear();
+                        loadData();
+                      }
+                      if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                    }
+                  });
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
               >
@@ -977,7 +1059,7 @@ export default function SaleDocumentsPage({
             )}
           </div>
 
-          <table className="hidden sm:table w-full text-left border-collapse">
+          <table className={`hidden sm:table w-full text-left border-collapse ${compactMode ? 'table-compact' : ''}`}>
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <th className="py-2.5 px-2.5 w-10 text-center">
@@ -989,7 +1071,7 @@ export default function SaleDocumentsPage({
                     className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
                   />
                 </th>
-                <th className="py-2.5 px-3.5 w-40">เลขที่ / วันที่</th>
+                <th className="py-2.5 px-3.5 w-40 sticky-col-left">เลขที่ / วันที่</th>
                 <th className="py-2.5 px-3">ลูกค้า / หน่วยงาน & เรื่อง</th>
                 <th className="py-2.5 px-3 w-32">สัญญา / อ้างอิง</th>
                 <th className="py-2.5 px-3 text-right w-32">รวมทั้งสิ้น</th>
@@ -998,7 +1080,7 @@ export default function SaleDocumentsPage({
                   <th className="py-2.5 px-3 text-right w-20">กำไร</th>
                 )}
                 <th className="py-2.5 px-3 text-center w-28">สถานะ</th>
-                <th className="py-2.5 px-3.5 text-right w-44">จัดการ</th>
+                <th className="py-2.5 px-3.5 text-right w-44 sticky-col-right">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -1010,8 +1092,33 @@ export default function SaleDocumentsPage({
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={section === 'quotations' && canViewCost ? 9 : 8} className="py-10 text-center text-slate-400">
-                    ไม่พบรายการเอกสารในหมวดนี้ กดปุ่ม "{cfg.createLabel}" เพื่อสร้างรายการแรก
+                  <td colSpan={section === 'quotations' && canViewCost ? 9 : 8} className="py-12 text-center">
+                    {search || statusFilter || overdueOnly || subType !== 'all' ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">ไม่พบข้อมูลตามเงื่อนไขที่กรอง</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch('');
+                            setStatusFilter('');
+                            setOverdueOnly(false);
+                            setSubType('all');
+                          }}
+                          className="btn-secondary"
+                        >
+                          ล้างตัวกรอง
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">ยังไม่มีรายการเลย</p>
+                        {canWrite && (
+                          <button type="button" onClick={openCreateModal} className="btn-primary">
+                            <Plus className="w-4 h-4" /> สร้างรายการแรก
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -1061,7 +1168,7 @@ export default function SaleDocumentsPage({
                           className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
                         />
                       </td>
-                      <td className="py-2 px-3.5 align-middle whitespace-nowrap">
+                      <td className="py-2 px-3.5 align-middle whitespace-nowrap sticky-col-left">
                         <div className="flex items-center gap-1.5">
                           <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
                             {d.doc_type}
@@ -1147,7 +1254,7 @@ export default function SaleDocumentsPage({
                         )}
                       </td>
 
-                      <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
+                      <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right">
                         <div className="inline-flex items-center gap-1.5">
                           {canCompleteDraftRc && (
                             <button
@@ -1915,6 +2022,17 @@ export default function SaleDocumentsPage({
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

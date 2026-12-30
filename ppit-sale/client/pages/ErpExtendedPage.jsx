@@ -18,6 +18,7 @@ import { formatCurrency, formatThaiDate } from '../../../client/src/utils/format
 import { hasPerm } from '../../../client/src/utils/permissions';
 import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 
 const RMA_STATUSES = [
   { id: 'received', label: 'รับเครื่องแล้ว', cls: 'bg-slate-100 text-slate-700' },
@@ -168,21 +169,33 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
     }
   }
 
-  async function handleApproveTake() {
+  const [confirmDialog, setConfirmDialog] = useState(null);
+
+  function handleApproveTake() {
     if (!activeTake) return;
-    if (!window.confirm(`ยืนยันอนุมัติใบตรวจนับ ${activeTake.doc_no} และปรับยอดสต็อกจริง?`)) return;
-    try {
-      await apiRequest(`/api/erp/stock-takes/${activeTake.id}/items`, {
-        method: 'PUT',
-        body: { items: activeTake.items }
-      });
-      await apiRequest(`/api/erp/stock-takes/${activeTake.id}/approve`, { method: 'POST' });
-      notify?.('อนุมัติและปรับปรุงยอดสต็อกเรียบร้อย');
-      setActiveTake(null);
-      loadSection();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+    setConfirmDialog({
+      title: 'ยืนยันอนุมัติใบตรวจนับสต็อก',
+      targetLabel: activeTake.doc_no,
+      message: `ยืนยันอนุมัติใบตรวจนับ ${activeTake.doc_no} และปรับยอดสต็อกจริง?`,
+      impact: 'ระบบจะปรับปรุงยอดคงเหลือในคลังสินค้าตามผลตรวจนับทันที',
+      confirmLabel: 'อนุมัติและปรับสต็อก',
+      tone: 'warning',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await apiRequest(`/api/erp/stock-takes/${activeTake.id}/items`, {
+            method: 'PUT',
+            body: { items: activeTake.items }
+          });
+          await apiRequest(`/api/erp/stock-takes/${activeTake.id}/approve`, { method: 'POST' });
+          notify?.('อนุมัติและปรับปรุงยอดสต็อกเรียบร้อย');
+          setActiveTake(null);
+          loadSection();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
+      }
+    });
   }
 
   async function handleCreateReturn(e) {
@@ -263,18 +276,28 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
     }
   }
 
-  async function handleCloseYear() {
-    if (!window.confirm(`ยืนยันปิดบัญชีสิ้นปี พ.ศ. ${Number(closeYear) + 543} (${closeYear})?\nระบบจะสร้างรายการปิดรายได้-ค่าใช้จ่ายเข้ากำไรสะสม และปิดล็อกงวดทั้ง 12 เดือน`)) return;
-    setClosingBusy(true);
-    try {
-      await apiRequest('/api/erp/year-end/close', { method: 'POST', body: { year: closeYear } });
-      notify?.(`ปิดบัญชีสิ้นปี ${Number(closeYear) + 543} เรียบร้อยแล้ว`);
-      loadSection();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setClosingBusy(false);
-    }
+  function handleCloseYear() {
+    setConfirmDialog({
+      title: 'ยืนยันปิดบัญชีสิ้นปี',
+      targetLabel: `พ.ศ. ${Number(closeYear) + 543} (${closeYear})`,
+      message: `ยืนยันปิดบัญชีสิ้นปี พ.ศ. ${Number(closeYear) + 543} (${closeYear})?`,
+      impact: 'ระบบจะสร้างรายการปิดรายได้-ค่าใช้จ่ายเข้ากำไรสะสม และปิดล็อกงวดทั้ง 12 เดือน',
+      confirmLabel: 'ยืนยันปิดบัญชีสิ้นปี',
+      tone: 'danger',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setClosingBusy(true);
+        try {
+          await apiRequest('/api/erp/year-end/close', { method: 'POST', body: { year: closeYear } });
+          notify?.(`ปิดบัญชีสิ้นปี ${Number(closeYear) + 543} เรียบร้อยแล้ว`);
+          loadSection();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setClosingBusy(false);
+        }
+      }
+    });
   }
 
   const meta = {
@@ -868,6 +891,17 @@ export default function ErpExtendedPage({ section = 'stock_take', currentUser, n
           </form>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

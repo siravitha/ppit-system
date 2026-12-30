@@ -1,5 +1,6 @@
 import HeaderActionsDropdown from '../../../client/src/components/HeaderActionsDropdown';
 import SaleWorkflowStepper from '../components/SaleWorkflowStepper';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingCart,
@@ -99,6 +100,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState('');
   const [moreMenuId, setMoreMenuId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   const docTypeQuery = tab === 'PR' ? 'PR' : tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : 'EXP,AP,EXP_CN';
 
@@ -299,42 +301,60 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
     }
   }
 
-  async function handleConvertPr(pr, targetType) {
+  function handleConvertPr(pr, targetType) {
     if (saving) return;
     const label = targetType === 'WO' ? 'ใบสั่งจ้างเหมาช่วง (WO)' : 'ใบสั่งซื้อ (PO)';
-    if (!window.confirm(`ต้องการแปลงใบขอซื้อ ${pr.doc_number} เป็น ${label} หรือไม่?`)) return;
-    setSaving(true);
-    try {
-      const res = await apiRequest(`/api/purchase/documents/${pr.id}/convert`, {
-        method: 'POST',
-        body: { target_type: targetType }
-      });
-      notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย (สถานะร่าง รอส่งขออนุมัติ)`);
-      if (onNavigate) onNavigate(targetType === 'WO' ? 'sale_wo' : 'sale_po');
-      else setTab(targetType === 'WO' ? 'WO' : 'PO');
-      notifyCentralUpdate('SALE_DOCS');
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+    setConfirmDialog({
+      title: 'ยืนยันการแปลงเอกสาร',
+      targetLabel: pr.doc_number,
+      message: `ต้องการแปลงใบขอซื้อ ${pr.doc_number} เป็น ${label} หรือไม่?`,
+      confirmLabel: 'แปลงเอกสาร',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setSaving(true);
+        try {
+          const res = await apiRequest(`/api/purchase/documents/${pr.id}/convert`, {
+            method: 'POST',
+            body: { target_type: targetType }
+          });
+          notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย (สถานะร่าง รอส่งขออนุมัติ)`);
+          if (onNavigate) onNavigate(targetType === 'WO' ? 'sale_wo' : 'sale_po');
+          else setTab(targetType === 'WO' ? 'WO' : 'PO');
+          notifyCentralUpdate('SALE_DOCS');
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   }
 
-  async function handleConvertPoToExp(po) {
+  function handleConvertPoToExp(po) {
     if (saving) return;
-    if (!window.confirm(`ต้องการแปลงใบสั่งซื้อ ${po.doc_number} เป็นบิลค่าใช้จ่าย (EXP) พร้อมลงบัญชีและภาษีซื้อหรือไม่?`)) return;
-    setSaving(true);
-    try {
-      const res = await apiRequest(`/api/purchase/documents/${po.id}/convert`, { method: 'POST', body: { target_type: 'EXP' } });
-      notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย`);
-      if (onNavigate) onNavigate('sale_purchases');
-      else setTab('EXP');
-      notifyCentralUpdate('SALE_DOCS');
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+    setConfirmDialog({
+      title: 'ยืนยันแปลงเป็นบิลค่าใช้จ่าย (EXP)',
+      targetLabel: po.doc_number,
+      message: `ต้องการแปลงใบสั่งซื้อ ${po.doc_number} เป็นบิลค่าใช้จ่าย (EXP) พร้อมลงบัญชีและภาษีซื้อหรือไม่?`,
+      confirmLabel: 'ยืนยันแปลงเป็น EXP',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setSaving(true);
+        try {
+          const res = await apiRequest(`/api/purchase/documents/${po.id}/convert`, { method: 'POST', body: { target_type: 'EXP' } });
+          notify?.(`สร้าง ${res.data.doc_number} เรียบร้อย`);
+          if (onNavigate) onNavigate('sale_purchases');
+          else setTab('EXP');
+          notifyCentralUpdate('SALE_DOCS');
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   }
 
   const pagePrint = usePagePrint('CHEQUE-PAGE');
@@ -426,15 +446,25 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
     }
   }
 
-  async function handleDeleteDoc(d) {
-    if (!window.confirm(`ต้องการลบ ${d.doc_number} ใช่หรือไม่?`)) return;
-    try {
-      await apiRequest(`/api/purchase/documents/${d.id}`, { method: 'DELETE' });
-      notify?.('ลบเอกสารเรียบร้อยแล้ว');
-      loadDocs();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+  function handleDeleteDoc(d) {
+    setConfirmDialog({
+      title: 'ยืนยันลบเอกสารจัดซื้อ',
+      targetLabel: d.doc_number,
+      message: `ต้องการลบเอกสาร ${d.doc_number} ใช่หรือไม่?`,
+      impact: 'การลบเอกสารออกจากระบบไม่สามารถกู้คืนได้',
+      confirmLabel: 'ลบเอกสาร',
+      tone: 'danger',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await apiRequest(`/api/purchase/documents/${d.id}`, { method: 'DELETE' });
+          notify?.('ลบเอกสารเรียบร้อยแล้ว');
+          loadDocs();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
+      }
+    });
   }
 
   return (
@@ -539,21 +569,21 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
 
       {/* 4 KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-slate-400 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">จำนวนเอกสาร</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">{summary.total_count || 0} ฉบับ</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-indigo-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">ยอดซื้อ/ค่าใช้จ่ายรวม</div>
           <div className="text-lg font-bold text-indigo-700 font-mono tabular-nums">฿{formatCurrency(summary.sum_grand_total || 0)}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-emerald-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">ภาษีซื้อ / หัก ณ ที่จ่าย</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             ฿{formatCurrency(summary.sum_vat || 0)} <span className="text-xs text-amber-700">/ ฿{formatCurrency(summary.sum_wht || 0)}</span>
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-rose-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-rose-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">เจ้าหนี้ค้างจ่าย (AP)</div>
           <div className="text-lg font-bold text-rose-700 font-mono tabular-nums">฿{formatCurrency(summary.sum_balance_due || 0)}</div>
         </div>
@@ -561,7 +591,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
 
       {/* Card */}
       <div className="card-fit-hd">
-        <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div className="toolbar-hd rounded-none border-0 border-b border-slate-200 bg-slate-50/70 px-3.5 py-2 shadow-none">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
               {tab === 'PR' ? 'รายการใบขอซื้อ / ขอจ้าง (PR)' : tab === 'PO' ? 'รายการใบสั่งซื้อ (PO)' : tab === 'WO' ? 'รายการใบสั่งจ้างเหมา (WO)' : tab === 'PV' ? 'รายการใบสำคัญจ่าย (PV)' : 'รายการบิลซื้อ / ค่าใช้จ่าย (EXP)'}
@@ -616,15 +646,30 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
               <option value="ยกเลิก">ยกเลิก</option>
             </select>
           </div>
-          <div className="relative min-w-[220px] flex-1 max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาเลขที่เอกสาร, ผู้ขาย, เลขผู้เสียภาษี, สัญญา..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white"
-            />
+          <div className="flex items-center gap-2 shrink-0 text-xs">
+            <div className="relative min-w-[220px] flex-1 max-w-sm">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาเลขที่เอกสาร, ผู้ขาย, เลขผู้เสียภาษี, สัญญา..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white"
+              />
+            </div>
+            <span className="text-slate-500 tabular-nums">พบ {activeList.length} รายการ</span>
+            {(search || statusFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setStatusFilter('');
+                }}
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
           </div>
         </div>
 
@@ -665,22 +710,32 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 <button
                   type="button"
                   disabled={bulkBusy}
-                  onClick={async () => {
+                  onClick={() => {
                     const targets = docs.filter((d) => bulk.selectedSet.has(d.id) && d.status !== 'ยกเลิก');
                     if (!targets.length) return notify('ไม่มีรายการที่สามารถยกเลิกได้', 'error');
-                    if (!window.confirm(`ยืนยันยกเลิกเอกสาร (Void) ที่เลือก ${targets.length} ฉบับ ?`)) return;
-                    setBulkBusy(true);
-                    const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                      apiRequest(`/api/purchase/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
-                    );
-                    setBulkBusy(false);
-                    if (okCount > 0) {
-                      notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
-                      notifyCentralUpdate('SALE_DOCS');
-                      bulk.clear();
-                      loadData();
-                    }
-                    if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                    setConfirmDialog({
+                      title: 'ยืนยันยกเลิกเอกสาร (Void)',
+                      targetLabel: `${targets.length} ฉบับ`,
+                      message: `ยืนยันยกเลิกเอกสารที่เลือก ${targets.length} ฉบับ?`,
+                      impact: 'เอกสารที่ถูกยกเลิกจะเปลี่ยนสถานะเป็น "ยกเลิก"',
+                      confirmLabel: 'ยืนยันยกเลิก',
+                      tone: 'danger',
+                      onConfirm: async () => {
+                        setConfirmDialog(null);
+                        setBulkBusy(true);
+                        const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                          apiRequest(`/api/purchase/documents/${d.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
+                        );
+                        setBulkBusy(false);
+                        if (okCount > 0) {
+                          notify(`ยกเลิกเอกสารแล้ว ${okCount} ฉบับ`);
+                          notifyCentralUpdate('SALE_DOCS');
+                          bulk.clear();
+                          loadData();
+                        }
+                        if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                      }
+                    });
                   }}
                   className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
                 >
@@ -691,22 +746,32 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 <button
                   type="button"
                   disabled={bulkBusy}
-                  onClick={async () => {
+                  onClick={() => {
                     const targets = docs.filter((d) => bulk.selectedSet.has(d.id));
                     if (!targets.length) return;
-                    if (!window.confirm(`ยืนยันการลบเอกสารที่เลือก ${targets.length} ฉบับ ?`)) return;
-                    setBulkBusy(true);
-                    const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
-                      apiRequest(`/api/purchase/documents/${d.id}`, { method: 'DELETE' })
-                    );
-                    setBulkBusy(false);
-                    if (okCount > 0) {
-                      notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
-                      notifyCentralUpdate('SALE_DOCS');
-                      bulk.clear();
-                      loadData();
-                    }
-                    if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                    setConfirmDialog({
+                      title: 'ยืนยันลบเอกสารจัดซื้อถาวร',
+                      targetLabel: `${targets.length} ฉบับ`,
+                      message: `ยืนยันการลบเอกสารที่เลือก ${targets.length} ฉบับ?`,
+                      impact: 'การลบข้อมูลออกจากฐานข้อมูลไม่สามารถกู้คืนได้',
+                      confirmLabel: 'ลบถาวร',
+                      tone: 'danger',
+                      onConfirm: async () => {
+                        setConfirmDialog(null);
+                        setBulkBusy(true);
+                        const { okCount, failCount, firstError } = await runBulkActions(targets, (d) =>
+                          apiRequest(`/api/purchase/documents/${d.id}`, { method: 'DELETE' })
+                        );
+                        setBulkBusy(false);
+                        if (okCount > 0) {
+                          notify(`ลบเอกสารแล้ว ${okCount} ฉบับ`);
+                          notifyCentralUpdate('SALE_DOCS');
+                          bulk.clear();
+                          loadData();
+                        }
+                        if (failCount > 0) notify(`ลบไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                      }
+                    });
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
                 >
@@ -830,28 +895,53 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                     />
                   </th>
                 )}
-                <th className="py-2 px-3.5 w-38">เลขที่ / วันที่</th>
+                <th className="py-2 px-3.5 w-38 sticky-col-left">เลขที่ / วันที่</th>
                 <th className="py-2 px-3">ผู้ขาย / รายละเอียด</th>
                 <th className="py-2 px-3 w-32">สัญญา / ใบกำกับ</th>
                 <th className="py-2 px-3 text-right w-28">รวมทั้งสิ้น</th>
                 <th className="py-2 px-3 text-right w-28">จ่ายสุทธิ / ค้าง</th>
                 <th className="py-2 px-3 text-center w-26">สถานะ</th>
-                <th className="py-2 px-3.5 text-right w-40">จัดการ</th>
+                <th className="py-2 px-3.5 text-right w-40 sticky-col-right">จัดการ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">กำลังโหลด...</td>
+                  <td colSpan={8} className="py-10 text-center text-slate-400">กำลังโหลด...</td>
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">ยังไม่มีรายการเอกสารในหมวดนี้</td>
+                  <td colSpan={8} className="py-12 text-center">
+                    {search || statusFilter ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">ไม่พบข้อมูลตามเงื่อนไขที่กรอง</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch('');
+                            setStatusFilter('');
+                          }}
+                          className="btn-secondary"
+                        >
+                          ล้างตัวกรอง
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold text-slate-700">ยังไม่มีรายการเลย</p>
+                        {canWrite && tab !== 'PV' && (
+                          <button type="button" onClick={() => setFormTarget({ doc_type: tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : tab === 'PR' ? 'PR' : 'EXP' })} className="btn-primary">
+                            <Plus className="w-4 h-4" /> สร้างรายการแรก
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
                 </tr>
               ) : tab === 'PV' ? (
                 pagedRows.map((pv) => (
                   <tr key={pv.id} className="hover:bg-emerald-50/35 transition">
-                    <td className="py-2 px-3.5 align-middle whitespace-nowrap">
+                    <td className="py-2 px-3.5 align-middle whitespace-nowrap sticky-col-left">
                       <div className="font-mono font-bold text-slate-900">{pv.pv_number}</div>
                       <div className="text-[10px] text-slate-400">{formatThaiDate(pv.pv_date)}</div>
                     </td>
@@ -880,7 +970,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                         {pv.status}
                       </span>
                     </td>
-                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap">
+                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
@@ -937,7 +1027,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                         />
                       </td>
                     )}
-                    <td className="py-2 px-3.5 align-middle whitespace-nowrap">
+                    <td className="py-2 px-3.5 align-middle whitespace-nowrap sticky-col-left">
                       <div className="font-mono font-bold text-slate-900">{d.doc_number}</div>
                       <div className="text-[10px] text-slate-400">{formatThaiDate(d.doc_date)}</div>
                     </td>
@@ -980,7 +1070,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                         </div>
                       )}
                     </td>
-                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap relative">
+                    <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap sticky-col-right">
                       <div className="inline-flex items-center gap-1.5">
                         {canWrite && ['PR', 'PO', 'WO'].includes(d.doc_type) && ['ร่าง', 'ส่งกลับแก้ไข'].includes(d.status) && (
                           <button
@@ -1609,6 +1699,17 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

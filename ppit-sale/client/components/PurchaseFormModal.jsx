@@ -6,6 +6,7 @@ import PartnerPicker, { buildPartnerFullAddress } from '../../../client/src/comp
 import ThaiDateInput from '../../../client/src/components/ThaiDateInput';
 import ThaiMonthInput from '../../../client/src/components/ThaiMonthInput';
 import { fetchCentralProducts, notifyCentralUpdate } from '../../../client/src/utils/centralData';
+import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
 
 function round2(n) {
   const num = Number(n);
@@ -448,7 +449,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
   }
 
   async function handleSubmit(e) {
-    e.preventDefault();
+    e?.preventDefault();
     if (docType !== 'PR' && !form.vendor_name.trim()) return notify?.('กรุณาระบุชื่อผู้ขาย / ซัพพลายเออร์', 'error');
     if (['EXP', 'EXP_CN'].includes(docType) && form.vat_mode !== 'none' && !form.tax_invoice_no.trim()) {
       return notify?.('กรุณาระบุเลขที่ใบกำกับภาษี (ผู้ขาย) เพื่อใช้บันทึกภาษีซื้อ', 'error');
@@ -499,6 +500,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           ? `บันทึก ${res.data.doc_number} (${extraParts.join(' + ')}) เรียบร้อยแล้ว`
           : `บันทึก ${res.data.doc_number} เรียบร้อยแล้ว`
       );
+      setDirty(false);
       notifyCentralUpdate('SALE_DOCS');
       onSaved?.(res.data);
     } catch (err) {
@@ -520,10 +522,26 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
     }
   }
 
+  const [dirty, setDirty] = useState(false);
+  const { requestClose, confirmProps } = useUnsavedGuard({
+    dirty,
+    onSave: () => handleSubmit(null),
+    onClose,
+    disabled: saving
+  });
+
   return (
-    <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="บันทึกเอกสารซื้อ / ค่าใช้จ่าย">
+    <div
+      className="modal-backdrop-hd"
+      role="dialog"
+      aria-modal="true"
+      aria-label="บันทึกเอกสารซื้อ / ค่าใช้จ่าย"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
+    >
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-xl animate-modal-in">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 shrink-0">
+        <div className="modal-header-hd flex-wrap gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900">
               {isEdit
@@ -551,13 +569,13 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
               {aiBusy ? 'AI กำลังอ่านบิล...' : 'AI อ่านบิล / ใบกำกับภาษี (OCR)'}
               <input type="file" accept=".pdf,image/*" onChange={handleAiOcrUpload} disabled={aiBusy} className="hidden" />
             </label>
-            <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+            <button type="button" onClick={requestClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form onSubmit={handleSubmit} onChangeCapture={() => setDirty(true)} className="flex-1 overflow-y-auto p-5 space-y-4">
           {aiError && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -1230,7 +1248,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           </div>
 
           <div className="sticky bottom-0 z-20 -mx-5 -mb-5 px-5 py-3 bg-white/95 backdrop-blur-xs border-t border-slate-200 shadow-[0_-4px_12px_-4px_rgba(15,23,42,0.08)] flex justify-between items-center gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary">
+            <button type="button" onClick={requestClose} className="btn-secondary">
               ยกเลิก
             </button>
             <div className="flex items-center gap-3">
@@ -1245,6 +1263,7 @@ export default function PurchaseFormModal({ doc = null, defaultDocType = 'EXP', 
           </div>
         </form>
       </div>
+      <ConfirmModal {...confirmProps} />
     </div>
   );
 }

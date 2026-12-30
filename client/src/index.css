@@ -242,12 +242,72 @@
     }
   }
 
+  .table-compact th,
+  .table-compact td {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+    font-size: 11px !important;
+  }
+  .sticky-col-left {
+    position: sticky;
+    left: 0;
+    z-index: 6;
+    background-color: #ffffff;
+    box-shadow: inset -1px 0 0 #e2e8f0;
+  }
+  .sticky-col-right {
+    position: sticky;
+    right: 0;
+    z-index: 6;
+    background-color: #ffffff;
+    box-shadow: inset 1px 0 0 #e2e8f0;
+  }
+  thead .sticky-col-left,
+  thead .sticky-col-right {
+    z-index: 12;
+    background-color: #f8fafc;
+  }
+  tbody tr:hover .sticky-col-left,
+  tbody tr:hover .sticky-col-right {
+    background-color: #f8fafc;
+  }
+
   .print-only {
     display: none;
   }
 
   @media print {
-    .print-only {
+    .table-compact th,
+  .table-compact td {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+    font-size: 11px !important;
+  }
+  .sticky-col-left {
+    position: sticky;
+    left: 0;
+    z-index: 6;
+    background-color: #ffffff;
+    box-shadow: inset -1px 0 0 #e2e8f0;
+  }
+  .sticky-col-right {
+    position: sticky;
+    right: 0;
+    z-index: 6;
+    background-color: #ffffff;
+    box-shadow: inset 1px 0 0 #e2e8f0;
+  }
+  thead .sticky-col-left,
+  thead .sticky-col-right {
+    z-index: 12;
+    background-color: #f8fafc;
+  }
+  tbody tr:hover .sticky-col-left,
+  tbody tr:hover .sticky-col-right {
+    background-color: #f8fafc;
+  }
+
+  .print-only {
       display: block !important;
     }
     .app-shell-hd,
@@ -417,17 +477,64 @@
 
 /* Dark Mode (Enterprise Night Mode) — Print remains pure light */
 html.dark body,
-html.dark .app-shell-hd {
-  background-color: #0b1120;
+html.dark .app-shell-hd,
+html.dark .bg-\[\#f8fafc\] {
+  background-color: #0b1120 !important;
   color: #e2e8f0;
 }
 html.dark header.sticky {
   background-color: rgba(15, 23, 42, 0.9);
   border-color: #1e293b;
 }
-html.dark .bg-white {
+html.dark .bg-white,
+html.dark .kpi-card,
+html.dark .toolbar-hd,
+html.dark .card-fit-hd {
   background-color: #111827 !important;
   color: #e2e8f0;
+  border-color: #1f2937 !important;
+}
+html.dark .modal-header-hd,
+html.dark .modal-footer-hd {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+html.dark .form-label-hd {
+  color: #cbd5e1 !important;
+}
+html.dark .form-input-hd {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+html.dark .btn-secondary {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+html.dark .badge-neutral {
+  background-color: #1e293b !important;
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+html.dark .table-fit-hd > table > thead,
+html.dark thead .sticky-col-left,
+html.dark thead .sticky-col-right {
+  background-color: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+html.dark .sticky-col-left,
+html.dark .sticky-col-right {
+  background-color: #111827 !important;
+  box-shadow: inset -1px 0 0 #334155;
+}
+html.dark .sticky-col-right {
+  box-shadow: inset 1px 0 0 #334155;
+}
+html.dark .table-fit-hd > table > tbody > tr:hover,
+html.dark tbody tr:hover .sticky-col-left,
+html.dark tbody tr:hover .sticky-col-right {
+  background-color: #1e293b !important;
 }
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/80,

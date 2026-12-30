@@ -7,6 +7,7 @@ import { pagePrintTypes } from '../utils/pagePrint';
 import ReportLayoutEditor from './ReportLayoutEditor';
 import SalePrintLayoutEditor from './SalePrintLayoutEditor';
 import { defaultPrintLayout, printLayoutSchema } from '../utils/printLayout';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 
 const BASE_TYPES = [
   { id: 'QT', label: 'QT — ใบเสนอราคา' },
@@ -74,6 +75,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
   const pageOnly = Boolean(pagePrintTypes[modal?.doc_type]);
   const [saving, setSaving] = useState(false);
   const [showLayout, setShowLayout] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
   const reportLayout = printLayoutSchema.reportTypes.includes(modal?.doc_type);
   const layoutSupported = ['A4', 'A5'].includes(modal?.paper_size) &&
     (reportLayout || printLayoutSchema.saleTypes.includes(modal?.doc_type) || printLayoutSchema.purchaseTypes.includes(modal?.doc_type));
@@ -169,15 +171,25 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
     }
   }
 
-  async function handleDelete(t) {
-    if (!window.confirm(`ต้องการลบแบบพิมพ์ "${t.template_name}" (${t.template_code}) ใช่หรือไม่?`)) return;
-    try {
-      await apiRequest(`/api/erp/print-templates/${t.id}`, { method: 'DELETE' });
-      notify?.('ลบแบบพิมพ์เรียบร้อยแล้ว');
-      loadTemplates();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    }
+  function handleDelete(t) {
+    setConfirmDialog({
+      title: 'ยืนยันลบแบบพิมพ์',
+      targetLabel: `${t.template_code} · ${t.template_name}`,
+      message: `ต้องการลบแบบพิมพ์ "${t.template_name}" (${t.template_code}) ใช่หรือไม่?`,
+      impact: 'การลบแบบพิมพ์ออกจากระบบไม่สามารถกู้คืนได้',
+      confirmLabel: 'ลบแบบพิมพ์',
+      tone: 'danger',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        try {
+          await apiRequest(`/api/erp/print-templates/${t.id}`, { method: 'DELETE' });
+          notify?.('ลบแบบพิมพ์เรียบร้อยแล้ว');
+          loadTemplates();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        }
+      }
+    });
   }
 
   const updateLayoutStyle = (patch) => {
@@ -404,64 +416,113 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
                     )}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-                  {[
-                    ['top', 'ขอบบน (mm)'],
-                    ['bottom', 'ขอบล่าง (mm)'],
-                    ['left', 'ขอบซ้าย (mm)'],
-                    ['right', 'ขอบขวา (mm)']
-                  ].map(([side, label]) => (
-                    <div key={side}>
-                      <label className="block font-semibold text-slate-600 mb-0.5">{label}</label>
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_180px] gap-3 items-start">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                    {[
+                      ['top', 'ขอบบน (mm)'],
+                      ['bottom', 'ขอบล่าง (mm)'],
+                      ['left', 'ขอบซ้าย (mm)'],
+                      ['right', 'ขอบขวา (mm)']
+                    ].map(([side, label]) => (
+                      <div key={side}>
+                        <label className="form-label-hd mb-0.5">{label}</label>
+                        <input
+                          type="number" min="0" max="60" step="0.5"
+                          value={mCfg[side]}
+                          onChange={(e) => {
+                            const v = e.target.value === '' ? 0 : Math.max(0, Math.min(60, Number(e.target.value)));
+                            updateLayoutStyle({ margins: { ...mCfg, [side]: v } });
+                          }}
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                        />
+                      </div>
+                    ))}
+                    <div>
+                      <label className="form-label-hd mb-0.5">ฟอนต์ (px)</label>
                       <input
-                        type="number" min="0" max="60" step="0.5"
-                        value={mCfg[side]}
+                        type="number" min="8" max="22" step="0.5" placeholder="อัตโนมัติ"
+                        value={tCfg.fontSize ?? ''}
                         onChange={(e) => {
-                          const v = e.target.value === '' ? 0 : Math.max(0, Math.min(60, Number(e.target.value)));
-                          updateLayoutStyle({ margins: { ...mCfg, [side]: v } });
+                          const raw = e.target.value;
+                          const nextTypo = { ...tCfg, fontSize: raw === '' ? '' : Number(raw) };
+                          if (!nextTypo.fontSize && !nextTypo.lineHeight) {
+                            const next = { ...(modal.layout || {}) };
+                            delete next.typography;
+                            setModal({ ...modal, layout: Object.keys(next).length ? next : null });
+                          } else {
+                            updateLayoutStyle({ typography: nextTypo });
+                          }
                         }}
                         className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
                       />
                     </div>
-                  ))}
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-0.5">ฟอนต์ (px)</label>
-                    <input
-                      type="number" min="8" max="22" step="0.5" placeholder="อัตโนมัติ"
-                      value={tCfg.fontSize ?? ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const nextTypo = { ...tCfg, fontSize: raw === '' ? '' : Number(raw) };
-                        if (!nextTypo.fontSize && !nextTypo.lineHeight) {
-                          const next = { ...(modal.layout || {}) };
-                          delete next.typography;
-                          setModal({ ...modal, layout: Object.keys(next).length ? next : null });
-                        } else {
-                          updateLayoutStyle({ typography: nextTypo });
-                        }
-                      }}
-                      className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
-                    />
+                    <div>
+                      <label className="form-label-hd mb-0.5">ระยะบรรทัด</label>
+                      <input
+                        type="number" min="1.0" max="2.4" step="0.05" placeholder="อัตโนมัติ"
+                        value={tCfg.lineHeight ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const nextTypo = { ...tCfg, lineHeight: raw === '' ? '' : Number(raw) };
+                          if (!nextTypo.fontSize && !nextTypo.lineHeight) {
+                            const next = { ...(modal.layout || {}) };
+                            delete next.typography;
+                            setModal({ ...modal, layout: Object.keys(next).length ? next : null });
+                          } else {
+                            updateLayoutStyle({ typography: nextTypo });
+                          }
+                        }}
+                        className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block font-semibold text-slate-600 mb-0.5">ระยะบรรทัด</label>
-                    <input
-                      type="number" min="1.0" max="2.4" step="0.05" placeholder="อัตโนมัติ"
-                      value={tCfg.lineHeight ?? ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const nextTypo = { ...tCfg, lineHeight: raw === '' ? '' : Number(raw) };
-                        if (!nextTypo.fontSize && !nextTypo.lineHeight) {
-                          const next = { ...(modal.layout || {}) };
-                          delete next.typography;
-                          setModal({ ...modal, layout: Object.keys(next).length ? next : null });
-                        } else {
-                          updateLayoutStyle({ typography: nextTypo });
-                        }
-                      }}
-                      className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white"
-                    />
-                  </div>
+
+                  {/* Live Mini-Preview A4/A5 */}
+                  {(() => {
+                    const isA5 = modal.paper_size === 'A5';
+                    const paperW = isA5 ? 148 : 210;
+                    const paperH = isA5 ? 210 : 297;
+                    const scale = 128 / paperW;
+                    const previewFont = Math.max(5.5, (Number(tCfg.fontSize) || 12) * scale * 0.9);
+                    const previewLH = Number(tCfg.lineHeight) || 1.5;
+                    return (
+                      <div className="flex flex-col items-center gap-1 bg-white border border-slate-200 rounded-xl p-2">
+                        <div className="text-[10px] font-bold text-slate-500">
+                          Live Mini-Preview ({modal.paper_size || 'A4'})
+                        </div>
+                        <div
+                          className="relative bg-white border border-slate-300 shadow-xs overflow-hidden"
+                          style={{
+                            width: `${Math.round(paperW * scale)}px`,
+                            height: `${Math.round(paperH * scale)}px`,
+                            paddingTop: `${mCfg.top * scale}px`,
+                            paddingBottom: `${mCfg.bottom * scale}px`,
+                            paddingLeft: `${mCfg.left * scale}px`,
+                            paddingRight: `${mCfg.right * scale}px`
+                          }}
+                        >
+                          <div
+                            className="w-full h-full border border-dashed border-indigo-400/80 bg-indigo-50/30 p-1 overflow-hidden flex flex-col justify-between"
+                            style={{ fontSize: `${previewFont}px`, lineHeight: previewLH, color: '#0f172a' }}
+                          >
+                            <div>
+                              <div className="font-bold truncate border-b border-slate-300 pb-0.5 mb-0.5" style={{ color: modal.accent_color || '#4f46e5' }}>
+                                {modal.header_title_th || 'หัวเอกสารตัวอย่าง'}
+                              </div>
+                              <div className="text-slate-600">รายการสินค้า / บริการ</div>
+                              <div className="text-slate-500">ตัวอย่างระยะบรรทัดภาษาไทย</div>
+                            </div>
+                            <div className="border-t border-slate-200 pt-0.5 text-right text-slate-400">
+                              ท้ายกระดาษ
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-[9px] font-mono text-slate-400">
+                          บน {mCfg.top} · ล่าง {mCfg.bottom} · ซ้าย {mCfg.left} · ขวา {mCfg.right} mm
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -663,7 +724,7 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
               </div>
 
             </form>
-            <div className="flex shrink-0 justify-end gap-2 border-t border-slate-200 px-5 py-3">
+            <div className="modal-footer-hd">
               <button type="button" onClick={() => setModal(null)} className="btn-secondary">ยกเลิก</button>
               <button type="submit" form="sale-print-template-form" disabled={saving} className="btn-primary bg-indigo-600 hover:bg-indigo-700">
                 {saving ? 'กำลังบันทึก...' : modal.id ? 'บันทึกการแก้ไข' : 'สร้างแบบพิมพ์ / ฟอร์ม'}
@@ -672,6 +733,18 @@ export default function PrintTemplatesManager({ currentUser, notify }) {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

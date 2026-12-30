@@ -248,19 +248,19 @@ export default function CommissionPage({ currentUser, notify }) {
 
       {/* 4 KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-slate-400 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">คอมฯ คำนวณรวมทั้งเดือน</div>
           <div className="text-lg font-bold text-slate-900 font-mono tabular-nums">฿{formatCurrency(summary.total_commission || 0)}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-amber-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-amber-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">รอลูกค้าชำระ (Pending)</div>
           <div className="text-lg font-bold text-amber-700 font-mono tabular-nums">฿{formatCurrency(summary.pending_amount || 0)}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-sky-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-sky-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">รับเงินแล้วพร้อมจ่าย (Eligible)</div>
           <div className="text-lg font-bold text-sky-700 font-mono tabular-nums">฿{formatCurrency(summary.eligible_amount || 0)}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-emerald-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">อนุมัติ / จ่าย PV แล้ว</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             ฿{formatCurrency((summary.approved_amount || 0) + (summary.paid_amount || 0))}

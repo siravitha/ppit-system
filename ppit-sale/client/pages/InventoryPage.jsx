@@ -28,6 +28,7 @@ import StockIssueModal from '../components/StockIssueModal';
 import PurchaseGrPrintModal from '../components/PurchaseGrPrintModal';
 import PurchaseFormModal from '../components/PurchaseFormModal';
 import DeliveryOrderModal from '../components/DeliveryOrderModal';
+import ConfirmModal from '../../../client/src/components/ConfirmModal';
 import { notifyCentralUpdate, subscribeCentralUpdate } from '../../../client/src/utils/centralData';
 
 export default function InventoryPage({ defaultTab = '', currentUser, notify, onNavigate }) {
@@ -37,6 +38,7 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
 
   const [tab, setTab] = useState(defaultTab || 'stock'); // 'stock' | 'receipts' | 'deliveries' | 'movements' | 'serials'
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   useEffect(() => {
     if (defaultTab) setTab(defaultTab);
@@ -182,20 +184,29 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
     }
   }
 
-  async function handleCreateExpenseFromGr(gr) {
+  function handleCreateExpenseFromGr(gr) {
     if (saving) return;
-    if (!window.confirm(`สร้าง ใบสำคัญบันทึกค่าใช้จ่าย (EXP) จาก ใบรับสินค้า ${gr.gr_number} ใช่หรือไม่?`)) return;
-    setSaving(true);
-    try {
-      const res = await apiRequest(`/api/inventory/receipts/${gr.id}/create-expense`, { method: 'POST', body: {} });
-      notify?.(`สร้าง ${res.data.doc_number} เรียบร้อยแล้ว`);
-      notifyCentralUpdate('SALE_DOCS');
-      loadData();
-    } catch (err) {
-      notify?.(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+    setConfirmDialog({
+      title: 'ยืนยันสร้างบิลค่าใช้จ่าย (EXP)',
+      targetLabel: gr.gr_number,
+      message: `สร้าง ใบสำคัญบันทึกค่าใช้จ่าย (EXP) จาก ใบรับสินค้า ${gr.gr_number} ใช่หรือไม่?`,
+      confirmLabel: 'สร้าง EXP',
+      tone: 'primary',
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        setSaving(true);
+        try {
+          const res = await apiRequest(`/api/inventory/receipts/${gr.id}/create-expense`, { method: 'POST', body: {} });
+          notify?.(`สร้าง ${res.data.doc_number} เรียบร้อยแล้ว`);
+          notifyCentralUpdate('SALE_DOCS');
+          loadData();
+        } catch (err) {
+          notify?.(err.message, 'error');
+        } finally {
+          setSaving(false);
+        }
+      }
+    });
   }
 
   function handleReorderPo(item) {
@@ -336,13 +347,13 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
 
       {/* 4 KPI Strip */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-slate-400 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-slate-400 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">รายการสินค้า / สต็อกนับ</div>
           <div className="text-lg font-bold text-slate-900 tabular-nums">
             {summary.tracked_skus || 0} <span className="text-xs font-medium text-slate-500">รายการ ({summary.total_units || 0} หน่วย)</span>
           </div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-emerald-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">{canViewCost ? 'มูลค่าสต็อกรวม' : 'Serial คงเหลือ/ครบกำหนด'}</div>
           <div className="text-lg font-bold text-emerald-700 font-mono tabular-nums">
             {canViewCost ? `฿${formatCurrency(summary.total_stock_value || 0)}` : `${summary.in_stock_serials || 0} รายการ`}
@@ -354,8 +365,8 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
             setTab('stock');
             setLowStockOnly((v) => !v);
           }}
-          className={`text-left rounded-2xl border border-l-4 border-l-rose-500 px-3.5 py-2.5 shadow-2xs transition cursor-pointer ${
-            lowStockOnly ? 'bg-rose-50 border-rose-300' : 'bg-white border-slate-200 hover:border-rose-200'
+          className={`kpi-card text-left border-l-4 border-l-rose-500 px-3.5 py-2.5 cursor-pointer ${
+            lowStockOnly ? 'bg-rose-50 border-rose-300' : 'hover:border-rose-200'
           }`}
         >
           <div className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
@@ -365,7 +376,7 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
             {summary.low_stock_count || 0} <span className="text-xs font-medium text-slate-500">(หมดสต็อก {summary.out_of_stock_count || 0})</span>
           </div>
         </button>
-        <div className="bg-white rounded-2xl border border-slate-200 border-l-4 border-l-indigo-500 px-3.5 py-2.5 shadow-2xs">
+        <div className="kpi-card border-l-4 border-l-indigo-500 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold text-slate-500">PO รอรับ / GR เดือนนี้</div>
           <div className="text-lg font-bold text-indigo-700 tabular-nums">
             {summary.pending_po_count || 0} <span className="text-xs font-medium text-slate-500">PO / {summary.gr_count_month || 0} GR</span>
@@ -518,23 +529,33 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
                   <button
                     type="button"
                     disabled={bulkBusy}
-                    onClick={async () => {
+                    onClick={() => {
                       const targets = activeList.filter((r) => bulk.selectedSet.has(r.id) && r.status !== 'ยกเลิก');
                       if (!targets.length) return notify('กรุณาเลือกเอกสารที่ยังไม่ได้ยกเลิก', 'error');
-                      if (!window.confirm(`ยืนยันยกเลิก (Void) เอกสารที่เลือก ${targets.length} ฉบับ ?`)) return;
-                      setBulkBusy(true);
-                      const endpointBase = tab === 'receipts' ? '/api/inventory/receipts' : '/api/inventory/deliveries';
-                      const { okCount, failCount, firstError } = await runBulkActions(targets, (r) =>
-                        apiRequest(`${endpointBase}/${r.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
-                      );
-                      setBulkBusy(false);
-                      if (okCount > 0) {
-                        notify(`ยกเลิกเรียบร้อย ${okCount} ฉบับ`);
-                        notifyCentralUpdate('SALE_DOCS');
-                        bulk.clear();
-                        loadData();
-                      }
-                      if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                      setConfirmDialog({
+                        title: 'ยืนยันยกเลิกเอกสาร (Void)',
+                        targetLabel: `${targets.length} ฉบับ`,
+                        message: `ยืนยันยกเลิก (Void) เอกสารที่เลือก ${targets.length} ฉบับ?`,
+                        impact: 'เอกสารที่ถูกยกเลิกจะคืนยอดสต็อกที่เกี่ยวข้องและเปลี่ยนสถานะเป็น "ยกเลิก"',
+                        confirmLabel: 'ยืนยันยกเลิก',
+                        tone: 'danger',
+                        onConfirm: async () => {
+                          setConfirmDialog(null);
+                          setBulkBusy(true);
+                          const endpointBase = tab === 'receipts' ? '/api/inventory/receipts' : '/api/inventory/deliveries';
+                          const { okCount, failCount, firstError } = await runBulkActions(targets, (r) =>
+                            apiRequest(`${endpointBase}/${r.id}/void`, { method: 'POST', body: { reason_text: 'ยกเลิกหลายรายการ' } })
+                          );
+                          setBulkBusy(false);
+                          if (okCount > 0) {
+                            notify(`ยกเลิกเรียบร้อย ${okCount} ฉบับ`);
+                            notifyCentralUpdate('SALE_DOCS');
+                            bulk.clear();
+                            loadData();
+                          }
+                          if (failCount > 0) notify(`ยกเลิกไม่สำเร็จ ${failCount} ฉบับ: ${firstError}`, 'error');
+                        }
+                      });
                     }}
                     className="btn-secondary py-1! px-2.5! min-h-7! text-amber-700 border-amber-200 hover:bg-amber-50"
                   >
@@ -1071,6 +1092,17 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
           notify={notify}
         />
       )}
+      <ConfirmModal
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title}
+        targetLabel={confirmDialog?.targetLabel}
+        message={confirmDialog?.message}
+        impact={confirmDialog?.impact}
+        confirmLabel={confirmDialog?.confirmLabel}
+        tone={confirmDialog?.tone}
+        onConfirm={() => confirmDialog?.onConfirm?.()}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

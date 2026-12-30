@@ -6,6 +6,7 @@ import { buildPartnerFullAddress } from '../../../client/src/components/PartnerP
 import { fetchSaleSettings } from '../../../client/src/utils/centralData';
 import { numberToThaiBahtText } from '../utils/saleCalc';
 import { escapePrintHtml as esc } from '../utils/printLayout';
+import ConfirmModal, { useUnsavedGuard } from '../../../client/src/components/ConfirmModal';
 
 function detectDefaultContractMode(d) {
   if (!d) return 'sale';
@@ -787,10 +788,22 @@ export default function SaleContractDraftModal({ doc, onClose }) {
     w.document.close();
   }
 
+  const [dirty, setDirty] = useState(false);
+  const { requestClose, confirmProps } = useUnsavedGuard({
+    dirty,
+    onSave: () => { if (form) handlePrintContract(); },
+    onClose
+  });
+
   return (
-    <div className="modal-backdrop-hd z-[70]">
+    <div
+      className="modal-backdrop-hd z-[70]"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
+    >
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-lg animate-modal-in">
-        <div className="shrink-0 px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+        <div className="modal-header-hd">
           <div>
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileSignature className="w-4 h-4 text-indigo-600" />
@@ -818,7 +831,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -829,7 +842,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
         {!form ? (
           <div className="p-8 text-center text-xs text-slate-400">กำลังเตรียมข้อมูลร่างสัญญา...</div>
         ) : (
-          <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          <div onChangeCapture={() => setDirty(true)} className="p-5 overflow-y-auto space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">ประเภทสัญญา</label>
@@ -1058,6 +1071,7 @@ export default function SaleContractDraftModal({ doc, onClose }) {
           </div>
         )}
       </div>
+      <ConfirmModal {...confirmProps} />
     </div>
   );
 }
