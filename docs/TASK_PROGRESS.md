@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 17:53 เวลาไทย · แก้การล้นขอบแนวนอนของ Product Picker (`20261230-r98`)
+- [x] เพิ่ม `contain: inline-size`, `w-0 min-w-full overflow-hidden`, `min-w-0`, `shrink-0`, `overflow-x-hidden`, `title` ใน `SaleDocFormModal.jsx`
+- [x] `git diff --check`, Build (`✓ built in 3.85s`), แพ็ก `C:\PPIT-Deploy-20261230-r98` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261230-r98` บน VM (รอผู้ใช้ตรวจและรันเอง)
+
 ## 2026-12-30 17:49 เวลาไทย · กระชับและจัดเรียงหน้าฟอร์ม Modal หลัก (`20261230-r97`)
 - [x] ปรับขนาดกรอบและระยะห่าง Modal กลางใน `client/src/index.css`
 - [x] จัดเรียงและกระชับ `PurchaseFormModal.jsx`, `SaleDocFormModal.jsx`, `GoodsReceiptModal.jsx`, `DeliveryOrderModal.jsx`, `StockIssueModal.jsx`, `SalePaymentModal.jsx`, `SaleContractDraftModal.jsx`

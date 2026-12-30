@@ -1,5 +1,17 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 17:53 เวลาไทย · แก้การล้นขอบแนวนอนของ Product Picker ใน `SaleDocFormModal` (`20261230-r98`)
+
+- **สาเหตุ:** ใน [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx) กล่อง dropdown รายการสินค้า (`productPickerRow === idx`) แสดงแบบ in-flow (`relative`) ภายใน `<td>` ของตาราง `table-layout: auto` ทำให้ข้อความสเปกยาวๆ (`truncate` / `whitespace-nowrap`) ขยายความกว้าง `<td>` และดันตัวกรองหมวดหมู่ ปุ่มปิด และราคา `฿` หลุดขอบขวา
+- **ไฟล์ที่แก้ไข (1 ไฟล์ frontend — ไม่แก้ event handler, keyboard nav, `data-ignore-dirty`, `data-popover-open` หรือ Business Logic):**
+  - [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx): เพิ่ม `w-0 min-w-full overflow-hidden` และ `style={{ contain: 'inline-size' }}` บน wrapper ของ Product Picker, เพิ่ม `min-w-0` ให้แถบค้นหา/ช่องพิมพ์, `shrink-0` ให้ `<select>` หมวดหมู่และปุ่ม `ปิด`, `overflow-x-hidden` ให้รายการ scroll, `min-w-0` / `overflow-hidden` ในแต่ละแถวสินค้า และ `max-w-full` + `title` บนบรรทัดสเปกเพื่อให้ตัด `...` และดูข้อความเต็มเมื่อ hover
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 1 ไฟล์ (`17 insertions(+), 9 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 3.85s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r98\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10311.888908`, client build บน VM `✓ built in 2.60s`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r98` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 17:49 เวลาไทย · กระชับและจัดเรียงหน้าฟอร์ม Modal หลักให้พอดีหน้าจอ (`20261230-r97`)
 
 - **ไฟล์ที่แก้ไข (8 ไฟล์ frontend/CSS — คง Business Logic, API, DB, คำนวณ, Dark Mode, `@media print` และ Unsaved Guard เดิมครบ):**

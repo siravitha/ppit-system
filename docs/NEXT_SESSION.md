@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 17:53 เวลาไทย · Cutover รุ่น 20261230-r98 (แทน r97 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r98 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r98/ && sudo ln -sfn /opt/ppit/releases/20261230-r98 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r98" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วเปิดฟอร์มเอกสารขาย (`QT/SO/IV/TX/RC`) กดปุ่ม `คลังสินค้า` หรือพิมพ์ค้นหาสินค้าที่มีสเปกยาว ตรวจว่าเห็นช่องหมวดหมู่ ปุ่ม `ปิด` และราคา `฿` ครบโดยไม่ดันตารางล้นแนวนอน และ hover ที่สเปกเพื่อดูข้อความเต็มได้
+
 ## 2026-12-30 17:49 เวลาไทย · Cutover รุ่น 20261230-r97 (แทน r96 — รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash
