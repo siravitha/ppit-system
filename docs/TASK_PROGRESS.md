@@ -1,5 +1,10 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 12:53 เวลาไทย · Unified Enterprise UI/UX ครบ 4 เฟส (`20261230-r92`)
+- [x] Phase 1–4: เพิ่ม Enterprise UI Primitives กลาง, มาตรฐานตาราง/ตัวกรอง/Modal และปรับ `#f8fafc` ครบทุกหน้า
+- [x] Build ฝั่ง Client (`✓ built in 4.72s`), แพ็ก `C:\PPIT-Deploy-20261230-r92` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261230-r92` บน VM ด้วยคำสั่ง `sudo`
+
 ## 2026-12-30 12:49 เวลาไทย · ปรับปรุง Unified Enterprise UI/UX (`20261230-r91`)
 - [x] ปรับพื้นหลัง `#F8FAFC`, Focus Ring ของฟอร์ม, เงา/ขอบมนการ์ด และ Hover/Sticky Header ตารางใน [index.html](file:///D:/ppit-system/client/index.html), [App.jsx](file:///D:/ppit-system/client/src/App.jsx), [index.css](file:///D:/ppit-system/client/src/index.css)
 - [x] Build ฝั่ง Client (`✓ built in 5.18s`) และแพ็กเกจ `C:\PPIT-Deploy-20261230-r91\ppit-release.tar.gz`

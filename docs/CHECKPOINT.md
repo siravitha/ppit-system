@@ -1,5 +1,16 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 12:53 เวลาไทย · ดำเนินการตามแผน Unified Enterprise UI/UX ครบทั้ง 4 เฟส (`20261230-r92`)
+
+- **ไฟล์ที่แก้ไข (เฉพาะ HTML/CSS styling — คง Logic/API/DB/Attributes เดิม 100%):**
+  - [index.css](file:///D:/ppit-system/client/src/index.css): เพิ่มคลาส Enterprise SaaS กลาง (`.kpi-card`, `.toolbar-hd`, `.badge-pill`, `.badge-success/warning/danger/info/neutral`, `.modal-header-hd`, `.modal-footer-hd`, `.form-label-hd`, `.form-input-hd`) และปรับมาตรฐานหัวตาราง/แถว Hover (`.table-fit-hd`, `.card-fit-hd`)
+  - [LoginPage.jsx](file:///D:/ppit-system/client/src/pages/LoginPage.jsx), [main.jsx](file:///D:/ppit-system/client/src/main.jsx), [VerifyPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/VerifyPage.jsx), [ContractsPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/ContractsPage.jsx): เปลี่ยนพื้นหลังที่เหลือทั้งหมดเป็น `#F8FAFC` (`#f8fafc`)
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.72s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r92\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10328.189945`)
+- **งานค้าง:** รันคำสั่ง `sudo` cutover รุ่น `20261230-r92` บนเครื่องเซิร์ฟเวอร์จริง
+
 ## 2026-12-30 12:49 เวลาไทย · ปรับปรุง Unified Enterprise UI/UX มาตรฐานกลางทั้งระบบ (`20261230-r91`)
 
 - **ไฟล์ที่แก้ไข (3 ไฟล์, เฉพาะ HTML/CSS styling — ไม่แตะ Logic/API/DB/Attributes):**

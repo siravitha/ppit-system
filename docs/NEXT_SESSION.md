@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 12:53 เวลาไทย · Cutover รุ่น 20261230-r92
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r92 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r92/ && sudo ln -sfn /opt/ppit/releases/20261230-r92 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r92" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบหน้า Dashboard, ตารางข้อมูล, Modal และปฏิทินบนเบราว์เซอร์จริง
+
 ## 2026-12-30 12:49 เวลาไทย · อัปโหลด ทดสอบ และ Cutover รุ่น 20261230-r91
 1. เชื่อมต่อ VPN แล้วอัปโหลดแพ็กเกจและรันทดสอบบน VM `10.188.120.149`:
    ```powershell

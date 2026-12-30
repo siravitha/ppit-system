@@ -1,5 +1,10 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r92) · Unified Enterprise UI/UX ครบ 4 เฟส
+- เพิ่ม Utility Primitives มาตรฐานกลางใน [index.css](file:///D:/ppit-system/client/src/index.css) (`.kpi-card`, `.toolbar-hd`, `.badge-pill`, `.modal-header-hd`, `.modal-footer-hd`, `.form-label-hd`, `.form-input-hd`) และปรับตารางใน `.table-fit-hd` / `.card-fit-hd` ให้มีหัวตารางเด่นชัดและ Hover Highlight สม่ำเสมอทุกหน้า
+- ปรับพื้นหลัง `#f8fafc` ให้ครบทุกหน้าที่เหลือใน [LoginPage.jsx](file:///D:/ppit-system/client/src/pages/LoginPage.jsx), [main.jsx](file:///D:/ppit-system/client/src/main.jsx), [VerifyPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/VerifyPage.jsx) และ [ContractsPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/ContractsPage.jsx)
+- ทดสอบ build (`✓ built in 4.72s`) และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
 ## 2026-12-30 (20261230-r91) · ปรับปรุง Unified Enterprise UI/UX มาตรฐานกลางทั้งระบบ
 - ปรับพื้นหลังมาตรฐานเป็น `#F8FAFC` (`#f8fafc`) ใน [index.html](file:///D:/ppit-system/client/index.html), [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [index.css](file:///D:/ppit-system/client/src/index.css)
 - เพิ่ม Focus Ring (`#6366f1`) สำหรับ Input/Select/Textarea ทั่วทั้งระบบ, ปรับเงา/ขอบมนของ `.card-fit-hd` และเพิ่ม Hover/Sticky Header ของ `.table-fit-hd` ใน [index.css](file:///D:/ppit-system/client/src/index.css) โดยไม่แก้ไข Logic, API, DB หรือ Attributes ใดๆ
