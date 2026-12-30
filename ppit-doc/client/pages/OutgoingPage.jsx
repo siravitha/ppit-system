@@ -562,12 +562,12 @@ export default function OutgoingPage({
                     className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
                   />
                 </th>
-                <th className="py-2.5 px-3 whitespace-nowrap">เลขที่เอกสาร</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">วันที่</th>
-                <th className="py-2.5 px-3">ประเภท / เรื่อง</th>
-                <th className="py-2.5 px-3">เรียน / ผู้รับ</th>
-                <th className="py-2.5 px-3 whitespace-nowrap">การลงนาม / สถานะ</th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap sticky right-0 z-10 bg-slate-50/95 shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)]">
+                <th className="py-2 px-2 sm:py-2.5 sm:px-3 whitespace-nowrap">เลขที่เอกสาร</th>
+                <th className="hidden md:table-cell py-2.5 px-3 whitespace-nowrap">วันที่</th>
+                <th className="py-2 px-2 sm:py-2.5 sm:px-3">ประเภท / เรื่อง</th>
+                <th className="hidden sm:table-cell py-2.5 px-3">เรียน / ผู้รับ</th>
+                <th className="py-2 px-2 sm:py-2.5 sm:px-3 whitespace-nowrap">การลงนาม / สถานะ</th>
+                <th className="py-2 px-2 sm:py-2.5 sm:px-3 text-right whitespace-nowrap md:sticky md:right-0 md:z-10 bg-slate-50/95 md:shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)]">
                   จัดการ
                 </th>
               </tr>

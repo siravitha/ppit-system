@@ -463,8 +463,8 @@ export default function DashboardPage({ onNavigate, user }) {
       <div className="md:flex-1 md:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
         {/* Left Panel (7/12): Chart | Top Agencies & Years | Recent Activity */}
         <div className="lg:col-span-7 card-fit-hd">
-          <div className="shrink-0 px-4 py-2 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex bg-slate-200/70 p-0.5 rounded-xl text-xs font-semibold">
+          <div className="shrink-0 px-3 sm:px-4 py-2 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap max-w-full bg-slate-200/70 p-0.5 rounded-xl text-[11px] sm:text-xs font-semibold">
               {[
                 { id: 'chart', label: 'สรุปตามประเภทสัญญา' },
                 { id: 'agencies', label: 'คู่สัญญา & ปีงบฯ' },
@@ -474,7 +474,7 @@ export default function DashboardPage({ onNavigate, user }) {
                   key={t.id}
                   type="button"
                   onClick={() => setLeftTab(t.id)}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg transition cursor-pointer ${
                     leftTab === t.id ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -731,7 +731,7 @@ export default function DashboardPage({ onNavigate, user }) {
                   type="button"
                   onClick={prevMonth}
                   aria-label="เดือนก่อนหน้า"
-                  className="p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer"
+                  className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-2 sm:p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -742,7 +742,7 @@ export default function DashboardPage({ onNavigate, user }) {
                   type="button"
                   onClick={nextMonth}
                   aria-label="เดือนถัดไป"
-                  className="p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer"
+                  className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-2 sm:p-1 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -769,7 +769,7 @@ export default function DashboardPage({ onNavigate, user }) {
                   </div>
                   <div className="grid grid-cols-7 gap-1 text-center text-xs">
                     {Array.from({ length: firstDayOfMonth }).map((_, idx) => (
-                      <div key={`empty-${idx}`} className="h-7 sm:h-8" />
+                      <div key={`empty-${idx}`} className="h-10 sm:h-8" />
                     ))}
                     {Array.from({ length: daysInMonth }).map((_, idx) => {
                       const dayNum = idx + 1;
@@ -786,7 +786,7 @@ export default function DashboardPage({ onNavigate, user }) {
                           type="button"
                           onClick={() => setSelectedDate(iso)}
                           aria-pressed={isSelected}
-                          className={`h-7 sm:h-8 rounded-lg flex flex-col items-center justify-center transition cursor-pointer tabular-nums ${
+                          className={`h-10 sm:h-8 rounded-lg flex flex-col items-center justify-center transition cursor-pointer tabular-nums ${
                             isSelected
                               ? 'bg-indigo-600 text-white font-bold shadow-xs'
                               : isToday

@@ -203,7 +203,7 @@ export default function ContractDetailModal({
     <div className="modal-backdrop-hd">
       <div className="bg-white rounded-2xl shadow-2xl modal-panel-hd-xl border border-slate-200 animate-modal-in">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50">
+        <div className="flex items-start justify-between gap-2 sm:gap-3 px-3.5 py-3 sm:px-6 sm:py-4 border-b border-slate-200 bg-slate-50 shrink-0">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {contract?.ref_no && (
@@ -241,7 +241,7 @@ export default function ContractDetailModal({
             )}
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800 cursor-pointer"
+              className="btn-icon text-slate-500 hover:bg-slate-200 hover:text-slate-800"
             >
               <X className="w-5 h-5" />
             </button>
@@ -249,7 +249,7 @@ export default function ContractDetailModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-1 px-6 pt-3 border-b border-slate-200 bg-white overflow-x-auto">
+        <div className="flex items-center gap-1 px-3.5 sm:px-6 pt-2 sm:pt-3 border-b border-slate-200 bg-white overflow-x-auto shrink-0">
           {[
             { id: 'overview', label: 'ข้อมูลสัญญา & หลักประกัน', icon: ShieldCheck },
             { id: 'installments', label: `งวดงาน / ค่าเช่า (${installments.length})`, icon: CalendarDays },

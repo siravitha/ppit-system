@@ -240,7 +240,7 @@ export default function ThaiDateInput({
               <button
                 type="button"
                 onClick={prevMonth}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
+                className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-2 sm:p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
                 aria-label="เดือนก่อนหน้า"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -272,7 +272,7 @@ export default function ThaiDateInput({
               <button
                 type="button"
                 onClick={nextMonth}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
+                className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-2 sm:p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
                 aria-label="เดือนถัดไป"
               >
                 <ChevronRight className="w-4 h-4" />

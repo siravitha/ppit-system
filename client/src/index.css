@@ -135,6 +135,11 @@
     background-color: #f8fafc;
     color: #0f172a;
   }
+  @media (max-width: 767px) {
+    .app-shell-hd {
+      overflow-x: hidden;
+    }
+  }
   @media (min-width: 768px) {
     .app-shell-hd {
       height: 100dvh;

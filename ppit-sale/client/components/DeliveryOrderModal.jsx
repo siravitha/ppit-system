@@ -245,17 +245,17 @@ export default function DeliveryOrderModal({ initialSaleDoc = null, onClose, onS
   return (
     <div className="modal-backdrop-hd" role="dialog" aria-modal="true" aria-label="ใบส่งสินค้า (Delivery Order)">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 modal-panel-hd-xl animate-modal-in">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-sky-50/70 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center">
+        <div className="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-sky-50/70 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
               <Truck className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">ออกใบส่งสินค้า (Delivery Order — DO)</h2>
-              <p className="text-[11px] text-slate-500">ตัดสต๊อคอัตโนมัติ ผูก Serial Number เริ่มนับประกันลูกค้า และลงบัญชีต้นทุนขาย (COGS Dr 5101 / Cr 1140)</p>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">ออกใบส่งสินค้า (Delivery Order — DO)</h2>
+              <p className="hidden sm:block text-[11px] text-slate-500 truncate">ตัดสต๊อคอัตโนมัติ ผูก Serial Number เริ่มนับประกันลูกค้า และลงบัญชีต้นทุนขาย (COGS Dr 5101 / Cr 1140)</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button type="button" onClick={onClose} className="btn-icon text-slate-400 hover:text-slate-700 shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>

@@ -1303,7 +1303,7 @@ export default function SaleDocFormModal({
 
             {/* Meta + Contract Block */}
             <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">เลขที่เอกสาร *</label>
                   <input
@@ -1332,7 +1332,7 @@ export default function SaleDocFormModal({
                 </div>
               </div>
 
-              <div className={`grid ${hideCreditDue ? 'grid-cols-1' : 'grid-cols-3'} gap-2`}>
+              <div className={`grid ${hideCreditDue ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'} gap-2`}>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">วันที่เอกสาร *</label>
                   <ThaiDateInput
@@ -1423,7 +1423,7 @@ export default function SaleDocFormModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 mb-1">ชื่อเรื่อง / โครงการ</label>
                   <input

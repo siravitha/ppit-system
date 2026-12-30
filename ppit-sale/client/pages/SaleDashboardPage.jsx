@@ -161,7 +161,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             <span>ยอดขายเดือนนี้</span>
             <Receipt className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+          <div className="text-base sm:text-xl font-bold text-slate-900 font-mono tabular-nums mt-1 truncate">
             ฿{formatCurrency(kpis.month_sales || 0)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
@@ -180,7 +180,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             <span>ใบเสนอราคารอปิดการขาย</span>
             <FileText className="w-4 h-4 text-indigo-600" />
           </div>
-          <div className="text-xl font-bold text-indigo-700 font-mono tabular-nums mt-1">
+          <div className="text-base sm:text-xl font-bold text-indigo-700 font-mono tabular-nums mt-1 truncate">
             ฿{formatCurrency(kpis.open_qt_total || 0)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">จำนวน {kpis.open_qt_count || 0} ฉบับ (คลิกเพื่อแปลงบิล)</div>
@@ -194,7 +194,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             <span>ลูกหนี้ค้างรับทั้งหมด (AR)</span>
             <Clock className="w-4 h-4 text-sky-600" />
           </div>
-          <div className="text-xl font-bold text-sky-700 font-mono tabular-nums mt-1">
+          <div className="text-base sm:text-xl font-bold text-sky-700 font-mono tabular-nums mt-1 truncate">
             ฿{formatCurrency(kpis.ar_balance || 0)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">{kpis.ar_count || 0} รายการรอรับชำระ</div>
@@ -212,7 +212,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
             <span>เกินกำหนดชำระ (Overdue)</span>
             <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="text-xl font-bold text-rose-700 font-mono tabular-nums mt-1">
+          <div className="text-base sm:text-xl font-bold text-rose-700 font-mono tabular-nums mt-1 truncate">
             ฿{formatCurrency(kpis.overdue_balance || 0)}
           </div>
           <div className="text-[11px] text-rose-600 mt-0.5">{kpis.overdue_count || 0} ฉบับเกินกำหนด</div>
@@ -278,28 +278,30 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
               </div>
             </div>
 
-            <div className="flex-1 min-h-[120px] grid grid-cols-6 gap-2 items-end pt-2">
-              {monthlyTrend.map((m) => {
-                const hBilled = Math.round((m.billed / maxTrendVal) * 100);
-                const hRec = Math.round((m.received / maxTrendVal) * 100);
-                return (
-                  <div key={m.month} className="h-full flex flex-col items-center justify-end gap-1">
-                    <div className="w-full flex-1 flex items-end justify-center gap-1">
-                      <div
-                        title={`ยอดขาย ${m.label}: ฿${formatCurrency(m.billed)}`}
-                        className="w-3 sm:w-3.5 rounded-t bg-indigo-500/90 transition-all"
-                        style={{ height: `${Math.max(m.billed > 0 ? 6 : 2, hBilled)}%` }}
-                      />
-                      <div
-                        title={`รับเงิน ${m.label}: ฿${formatCurrency(m.received)}`}
-                        className="w-3 sm:w-3.5 rounded-t bg-emerald-500/90 transition-all"
-                        style={{ height: `${Math.max(m.received > 0 ? 6 : 2, hRec)}%` }}
-                      />
+            <div className="flex-1 min-h-[120px] overflow-x-auto">
+              <div className="h-full min-w-[280px] grid grid-cols-6 gap-1 sm:gap-2 items-end pt-2">
+                {monthlyTrend.map((m) => {
+                  const hBilled = Math.round((m.billed / maxTrendVal) * 100);
+                  const hRec = Math.round((m.received / maxTrendVal) * 100);
+                  return (
+                    <div key={m.month} className="h-full flex flex-col items-center justify-end gap-1">
+                      <div className="w-full flex-1 flex items-end justify-center gap-1">
+                        <div
+                          title={`ยอดขาย ${m.label}: ฿${formatCurrency(m.billed)}`}
+                          className="w-3 sm:w-3.5 rounded-t bg-indigo-500/90 transition-all"
+                          style={{ height: `${Math.max(m.billed > 0 ? 6 : 2, hBilled)}%` }}
+                        />
+                        <div
+                          title={`รับเงิน ${m.label}: ฿${formatCurrency(m.received)}`}
+                          className="w-3 sm:w-3.5 rounded-t bg-emerald-500/90 transition-all"
+                          style={{ height: `${Math.max(m.received > 0 ? 6 : 2, hRec)}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">{m.label}</span>
                     </div>
-                    <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">{m.label}</span>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -399,7 +401,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
                                 type="button"
                                 onClick={() => setPayDoc(r)}
                                 title="บันทึกรับชำระเงิน"
-                                className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer"
+                                className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 cursor-pointer"
                               >
                                 <Banknote className="w-3.5 h-3.5" />
                               </button>
@@ -408,7 +410,7 @@ export default function SaleDashboardPage({ currentUser, onNavigate, notify }) {
                               type="button"
                               onClick={() => setPrintDoc(r)}
                               title="พิมพ์ A4"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                              className="min-h-9 min-w-9 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer"
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>

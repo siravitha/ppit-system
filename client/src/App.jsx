@@ -1593,10 +1593,10 @@ export default function App() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium">
-                <span className="truncate max-w-[140px] sm:max-w-xs">{companyName}</span>
+                <span className="hidden sm:inline truncate max-w-[140px] sm:max-w-xs">{companyName}</span>
                 {workspaceMode === 'sale' && (
                   <>
-                    <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <ChevronRight className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
                     <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px] shrink-0">
                       PPIT Sale
                     </span>
@@ -1604,13 +1604,13 @@ export default function App() {
                 )}
                 {workspaceMode === 'egp' && (
                   <>
-                    <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <ChevronRight className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
                     <span className="px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 font-semibold text-[10px] shrink-0">
                       PPIT e-GP
                     </span>
                   </>
                 )}
-                <ChevronRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <ChevronRight className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
                 <span
                   className={`${
                     workspaceMode === 'central'
@@ -1629,13 +1629,13 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleDarkMode}
               title={darkMode ? 'สลับเป็นโหมดสว่าง (Light Mode)' : 'สลับเป็นโหมดมืดถนอมสายตา (Dark Mode)'}
               aria-label={darkMode ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด'}
-              className="p-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-indigo-700 hover:bg-white transition cursor-pointer"
+              className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:text-indigo-700 hover:bg-white transition cursor-pointer"
             >
               {darkMode ? <Sun className="w-4 h-4 text-amber-500" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
             </button>
@@ -1643,7 +1643,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAppLang('th')}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                className={`min-h-9 sm:min-h-0 px-2 py-1 rounded-lg transition cursor-pointer ${
                   lang === 'th' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -1652,7 +1652,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAppLang('en')}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                className={`min-h-9 sm:min-h-0 px-2 py-1 rounded-lg transition cursor-pointer ${
                   lang === 'en' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
