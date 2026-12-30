@@ -1,5 +1,9 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r95) · แก้ป้ายสถานะและหัวคอลัมน์ตารางสต็อก (`InventoryPage`)
+- เปลี่ยนป้ายสถานะในตารางสต็อก [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx) ให้ใช้ `.badge-pill` (`inline-flex whitespace-nowrap`) และขยายคอลัมน์ `สถานะ` / `ต้นทุน / มูลค่าสต็อก` เป็น `w-32 whitespace-nowrap` ไม่ให้ตัดคำกลางบรรทัด
+- ทดสอบ build (`✓ built in 4.13s`), `git diff --check` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
 ## 2026-12-30 (20261230-r94) · Hotfix ปุ่มสร้างรายการแรกใน Empty State (`SaleDocumentsPage`, `PurchasePage`)
 - แก้ ReferenceError ในปุ่ม `+ สร้างรายการแรก` ของ Empty State ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (`setFormModal({ defaultDocType: cfg.defaultCreateType })`) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (`setFormModal`)
 - ทดสอบ build (`✓ built in 3.91s`), `git diff --check` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)

@@ -573,8 +573,8 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
                   <th className="py-2 px-3">ชื่อสินค้า / รายละเอียด</th>
                   <th className="py-2 px-3 w-24 text-right">สต็อก</th>
                   <th className="py-2 px-3 w-20 text-right">Min</th>
-                  {canViewCost && <th className="py-2 px-3 w-28 text-right">ต้นทุน / มูลค่าสต็อก</th>}
-                  <th className="py-2 px-3 w-24 text-center">สถานะ</th>
+                  {canViewCost && <th className="py-2 px-3 w-32 text-right whitespace-nowrap">ต้นทุน / มูลค่าสต็อก</th>}
+                  <th className="py-2 px-3 w-32 text-center whitespace-nowrap">สถานะ</th>
                   <th className="py-2 px-3.5 w-44 text-right">จัดการ</th>
                 </tr>
               </thead>
@@ -612,15 +612,15 @@ export default function InventoryPage({ defaultTab = '', currentUser, notify, on
                             <div className="text-[10px] text-slate-400">@฿{formatCurrency(item.cost_price || 0)}</div>
                           </td>
                         )}
-                        <td className="py-2 px-3 align-middle text-center">
+                        <td className="py-2 px-3 align-middle text-center whitespace-nowrap">
                           {!item.track_stock ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-600">ไม่ติดตามสต็อก</span>
+                            <span className="badge-pill badge-neutral">ไม่ติดตามสต็อก</span>
                           ) : low ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            <span className="badge-pill badge-danger">
                               {Number(item.stock_qty) <= 0 ? 'สินค้าหมดสต็อก' : 'ใกล้หมดสต็อก'}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">ปลอดภัย</span>
+                            <span className="badge-pill badge-success">ปลอดภัย</span>
                           )}
                         </td>
                         <td className="py-2 px-3.5 align-middle text-right whitespace-nowrap">

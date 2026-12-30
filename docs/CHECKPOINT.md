@@ -1,5 +1,15 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 17:27 เวลาไทย · แก้ป้ายสถานะและหัวคอลัมน์ตารางสต็อกไม่ให้ตัดบรรทัด (`20261230-r95`)
+
+- **ไฟล์ที่แก้ไข:** [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx)
+  - เปลี่ยนป้ายสถานะ `ไม่ติดตามสต็อก`, `สินค้าหมดสต็อก`, `ใกล้หมดสต็อก`, `ปลอดภัย` ให้ใช้ `.badge-pill` (`inline-flex whitespace-nowrap`) และขยายความกว้างคอลัมน์ `สถานะ` และ `ต้นทุน / มูลค่าสต็อก` เป็น `w-32 whitespace-nowrap`
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.13s`), `git diff --check` ผ่านไม่มี error
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r95\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10333.653319`)
+- **งานค้าง:** รอคำสั่ง cutover รุ่น `20261230-r95` บนเซิร์ฟเวอร์จริง
+
 ## 2026-12-30 17:17 เวลาไทย · แก้ไข Hotfix ปุ่มสร้างรายการแรกใน Empty State (`20261230-r94`)
 
 - **ไฟล์ที่แก้ไข:**
