@@ -1075,7 +1075,15 @@ export default function SaleDocumentsPage({
                 <th className="py-2.5 px-3">ลูกค้า / หน่วยงาน & เรื่อง</th>
                 <th className="py-2.5 px-3 w-32">สัญญา / อ้างอิง</th>
                 <th className="py-2.5 px-3 text-right w-32">รวมทั้งสิ้น</th>
-                <th className="py-2.5 px-3 text-right w-32">ค้างรับ / สุทธิ</th>
+                <th className="py-2.5 px-3 text-right w-32">
+                  {section === 'quotations'
+                    ? 'ยอดสุทธิ'
+                    : ['receipts', 'rc'].includes(section)
+                    ? 'รับชำระสุทธิ'
+                    : ['cn', 'dn', 'adjustments'].includes(section)
+                    ? 'มูลค่าสุทธิ'
+                    : 'ค้างรับ / สุทธิ'}
+                </th>
                 {section === 'quotations' && canViewCost && (
                   <th className="py-2.5 px-3 text-right w-20">กำไร</th>
                 )}
@@ -1187,7 +1195,9 @@ export default function SaleDocumentsPage({
                         </div>
                         <div className={`text-[10px] mt-0.5 ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-400'}`}>
                           {formatThaiDate(d.doc_date)}
-                          {d.due_date ? ` • ครบ ${formatThaiDate(d.due_date)}` : ''}
+                          {d.due_date && !['RC', 'CN', 'DN'].includes(d.doc_type)
+                            ? ` • ${d.doc_type === 'QT' ? 'ยืนราคาถึง' : d.doc_type === 'BL' ? 'นัดชำระ' : 'ครบ'} ${formatThaiDate(d.due_date)}`
+                            : ''}
                         </div>
                       </td>
 

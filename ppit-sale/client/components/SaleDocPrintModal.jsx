@@ -976,7 +976,7 @@ export default function SaleDocPrintModal({ doc, onClose, notify, templatePrevie
                 </div>
                 {detail?.due_date && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">{detail.doc_type === 'QT' ? 'ยืนราคาถึง:' : 'ครบกำหนด:'}</span>
+                    <span className="text-slate-500">{detail.doc_type === 'QT' ? 'ยืนราคาถึง:' : detail.doc_type === 'BL' ? 'วันนัดชำระ:' : 'ครบกำหนด:'}</span>
                     <span>{formatThaiDate(detail.due_date)}</span>
                   </div>
                 )}

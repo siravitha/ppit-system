@@ -84,6 +84,63 @@ export default function SaleDocFormModal({
   const allowBoqCost = ['QT', 'SO'].includes(docType);
   const hideCreditDue = isReceipt || isCreditOrDebitNote;
   const hideWarehouseTools = isBillingNote || isCreditOrDebitNote || isReceipt;
+  const showItemSku = !isReceipt && !isCreditOrDebitNote;
+  const showTermsPreset = ['QT', 'SO'].includes(docType);
+  const dueDateLabel = docType === 'QT' ? 'ยืนราคาถึง' : docType === 'BL' ? 'วันนัดชำระ' : 'ครบกำหนด';
+  const itemNamePlaceholder = isReceipt
+    ? 'รายละเอียดรายการที่รับชำระเงิน...'
+    : docType === 'CN'
+    ? 'รายการสินค้า/บริการที่ลดหนี้...'
+    : docType === 'DN'
+    ? 'รายการสินค้า/บริการที่เพิ่มหนี้...'
+    : 'พิมพ์ชื่อ / รหัส / ยี่ห้อ เพื่อค้นหาอัตโนมัติ หรือกดเลือกคลัง...';
+  const preparerLabel = ['QT', 'SO'].includes(docType)
+    ? 'พนักงานขาย / ผู้จัดทำ'
+    : isBillingNote
+    ? 'ผู้วางบิล / ผู้จัดทำ'
+    : isReceipt
+    ? 'ผู้รับเงิน / ผู้จัดทำ'
+    : 'ผู้ออกเอกสาร / ผู้จัดทำ';
+  const approverLabel = ['QT', 'SO'].includes(docType)
+    ? 'ผู้มีอำนาจลงนามอนุมัติ'
+    : isReceipt
+    ? 'ผู้ตรวจสอบ / ผู้มีอำนาจลงนาม'
+    : 'ผู้มีอำนาจลงนาม';
+  const termsPlaceholder =
+    docType === 'QT'
+      ? 'เงื่อนไขการชำระเงิน / ยืนราคา / การรับประกัน...'
+      : docType === 'SO'
+      ? 'เงื่อนไขการส่งมอบ / การชำระเงิน / การรับประกัน...'
+      : isBillingNote
+      ? 'เงื่อนไขการวางบิล / ช่องทางนัดรับเช็คหรือโอนเงิน...'
+      : 'เงื่อนไขการชำระเงิน / ช่องทางโอนเงิน...';
+  const internalNotesLabel = ['QT', 'SO'].includes(docType)
+    ? 'บันทึกภายใน (ไม่พิมพ์ส่งลูกค้า)'
+    : 'หมายเหตุภายใน (ไม่พิมพ์ส่งลูกค้า)';
+  const internalNotesPlaceholder = ['QT', 'SO'].includes(docType)
+    ? 'โน้ตต้นทุน ซัพพลายเออร์ หรือทีมขาย...'
+    : 'บันทึกช่วยจำภายในสำหรับฝ่ายบัญชี / การเงิน...';
+  const summaryTitle = isBillingNote
+    ? 'สรุปยอดวางบิล (อ้างอิงจากใบแจ้งหนี้)'
+    : docType === 'CN'
+    ? 'สรุปยอดลดหนี้ & ภาษีมูลค่าเพิ่ม'
+    : docType === 'DN'
+    ? 'สรุปยอดเพิ่มหนี้ & ภาษีมูลค่าเพิ่ม'
+    : isReceipt
+    ? 'สรุปยอดรับชำระเงิน'
+    : ['QT', 'SO'].includes(docType)
+    ? 'สรุปยอดเสนอราคา ภาษี และรายการหัก'
+    : 'สรุปยอดเรียกเก็บ ภาษี และรายการหัก';
+  const netSummaryLabel =
+    docType === 'CN'
+      ? 'ยอดลดหนี้สุทธิ'
+      : docType === 'DN'
+      ? 'ยอดเพิ่มหนี้สุทธิ'
+      : isReceipt
+      ? 'ยอดรับเงินสุทธิ'
+      : isBillingNote
+      ? 'ยอดวางบิลสุทธิ (Net Receivable)'
+      : 'ยอดรับชำระสุทธิ (Net Receivable)';
 
   const [products, setProducts] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -175,6 +232,13 @@ export default function SaleDocFormModal({
     }
     return [isBillingNote ? { ...makeEmptyItem(), unit: 'บิล' } : makeEmptyItem()];
   });
+
+  const showLineDiscount = (!isReceipt && !isCreditOrDebitNote) || items.some((it) => Number(it.discount_amount) > 0);
+  const showBillDiscount = (!isReceipt && !isCreditOrDebitNote) || Number(form.discount_value) > 0;
+  const showTermsSection = ['QT', 'SO', 'IV', 'TX', 'BL'].includes(docType) || Boolean(form.terms_text?.trim());
+  const showWht = !isCreditOrDebitNote || Number(form.wht_rate) > 0;
+  const showRetentionPenalty =
+    ['QT', 'SO', 'IV', 'TX'].includes(docType) || Number(form.retention_rate) > 0 || Number(form.penalty_amount) > 0;
 
   const [schedules, setSchedules] = useState(() => {
     const srcSchedules = doc?.schedules || draft?.schedules;
@@ -1385,7 +1449,7 @@ export default function SaleDocFormModal({
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                        {docType === 'QT' ? 'ยืนราคาถึง' : 'ครบกำหนด'}
+                        {dueDateLabel}
                       </label>
                       <ThaiDateInput
                         value={form.due_date}
@@ -2086,7 +2150,7 @@ export default function SaleDocFormModal({
                     <th className="py-2 px-2 text-right w-28">
                       {isRentalMode ? (rentalPriceMode === 'divide_months' ? 'ราคาขายรวม (÷ ด.)' : 'ราคา/เดือน') : 'ราคา/หน่วย'}
                     </th>
-                    <th className="py-2 px-2 text-right w-24">ส่วนลด</th>
+                    {showLineDiscount && <th className="py-2 px-2 text-right w-24">ส่วนลด</th>}
                     <th className="py-2 px-2 text-center w-16">ยกเว้น VAT</th>
                     <th className="py-2 px-2.5 text-right w-28">รวมเงิน</th>
                     {showCostMode && canViewCost && allowBoqCost && (
@@ -2104,23 +2168,25 @@ export default function SaleDocFormModal({
                         <td className="py-2 px-2.5 text-center text-slate-400 font-mono pt-3">{idx + 1}</td>
                         <td className="py-2 px-2.5 space-y-1 relative">
                           <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              disabled={isPartiallyOrFullyPaid}
-                              value={it.sku}
-                              onChange={(e) => {
-                                const val = e.target.value.toUpperCase();
-                                updateItem(idx, { sku: val });
-                                if (!isPartiallyOrFullyPaid && products.length > 0) {
-                                  setProductPickerRow(idx);
-                                  setProductSearch(val);
-                                  setProductHighlightIdx(0);
-                                }
-                              }}
-                              onKeyDown={(e) => handleProductKeyDown(e, idx, true)}
-                              placeholder="รหัส/SKU"
-                              className="w-24 px-2 py-1.5 text-[11px] font-mono rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-violet-400 focus:outline-none"
-                            />
+                            {(showItemSku || it.sku) && (
+                              <input
+                                type="text"
+                                disabled={isPartiallyOrFullyPaid}
+                                value={it.sku}
+                                onChange={(e) => {
+                                  const val = e.target.value.toUpperCase();
+                                  updateItem(idx, { sku: val });
+                                  if (!isPartiallyOrFullyPaid && products.length > 0) {
+                                    setProductPickerRow(idx);
+                                    setProductSearch(val);
+                                    setProductHighlightIdx(0);
+                                  }
+                                }}
+                                onKeyDown={(e) => handleProductKeyDown(e, idx, true)}
+                                placeholder="รหัส/SKU"
+                                className="w-24 px-2 py-1.5 text-[11px] font-mono rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-violet-400 focus:outline-none"
+                              />
+                            )}
                             <input
                               type="text"
                               disabled={isPartiallyOrFullyPaid}
@@ -2139,7 +2205,7 @@ export default function SaleDocFormModal({
                                 }
                               }}
                               onKeyDown={(e) => handleProductKeyDown(e, idx, false)}
-                              placeholder="พิมพ์ชื่อ / รหัส / ยี่ห้อ เพื่อค้นหาอัตโนมัติ หรือกดเลือกคลัง..."
+                              placeholder={itemNamePlaceholder}
                               className="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
                               required
                             />
@@ -2412,17 +2478,19 @@ export default function SaleDocFormModal({
                             />
                           )}
                         </td>
-                        <td className="py-2 px-2">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            disabled={isPartiallyOrFullyPaid}
-                            value={it.discount_amount}
-                            onChange={(e) => updateItem(idx, { discount_amount: e.target.value })}
-                            className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
-                          />
-                        </td>
+                        {showLineDiscount && (
+                          <td className="py-2 px-2">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={it.discount_amount}
+                              onChange={(e) => updateItem(idx, { discount_amount: e.target.value })}
+                              className="w-full px-2 py-1.5 text-xs text-right font-mono tabular-nums rounded-lg border border-slate-300"
+                            />
+                          </td>
+                        )}
                         <td className="py-2 px-2 text-center pt-3">
                           <input
                             type="checkbox"
@@ -2739,7 +2807,7 @@ export default function SaleDocFormModal({
             <div className="lg:col-span-6 space-y-2 bg-slate-50/70 rounded-xl border border-slate-200 p-2.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">พนักงานขาย / ผู้จัดทำ</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">{preparerLabel}</label>
                   <select
                     value={form.salesperson_id}
                     disabled={isPartiallyOrFullyPaid}
@@ -2755,7 +2823,7 @@ export default function SaleDocFormModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">ผู้มีอำนาจลงนามอนุมัติ</label>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-1">{approverLabel}</label>
                   <select
                     value={form.approver_id}
                     disabled={isPartiallyOrFullyPaid}
@@ -2774,31 +2842,39 @@ export default function SaleDocFormModal({
                 </div>
               </div>
 
-              <div>
-                <div className="mb-1.5">
-                  <EditableSelect
-                    groupKey="sale_terms"
-                    mode="preset"
-                    label="เงื่อนไขเอกสาร (แสดงในแบบพิมพ์ A4)"
-                    labelClassName="block text-[11px] font-medium text-slate-600"
-                    placeholder="— เลือกเงื่อนไขมาตรฐานเพื่อแทรก —"
-                    onChange={(preset) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        terms_text: prev.terms_text?.trim() ? `${prev.terms_text.trim()}\n${preset}` : preset
-                      }))
-                    }
-                    notify={notify}
+              {showTermsSection && (
+                <div>
+                  <div className="mb-1.5">
+                    {showTermsPreset ? (
+                      <EditableSelect
+                        groupKey="sale_terms"
+                        mode="preset"
+                        label="เงื่อนไขเอกสาร (แสดงในแบบพิมพ์ A4)"
+                        labelClassName="block text-[11px] font-medium text-slate-600"
+                        placeholder="— เลือกเงื่อนไขมาตรฐานเพื่อแทรก —"
+                        onChange={(preset) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            terms_text: prev.terms_text?.trim() ? `${prev.terms_text.trim()}\n${preset}` : preset
+                          }))
+                        }
+                        notify={notify}
+                      />
+                    ) : (
+                      <label className="block text-[11px] font-medium text-slate-600">
+                        เงื่อนไขการชำระเงิน (แสดงในแบบพิมพ์ A4)
+                      </label>
+                    )}
+                  </div>
+                  <textarea
+                    rows={1}
+                    value={form.terms_text}
+                    onChange={(e) => setForm({ ...form, terms_text: e.target.value })}
+                    placeholder={termsPlaceholder}
+                    className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
-                <textarea
-                  rows={1}
-                  value={form.terms_text}
-                  onChange={(e) => setForm({ ...form, terms_text: e.target.value })}
-                  placeholder="เงื่อนไขการชำระเงิน / ยืนราคา / การรับประกัน..."
-                  className="w-full px-2.5 py-1 text-xs rounded-lg border border-slate-300 bg-white"
-                />
-              </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
@@ -2811,12 +2887,12 @@ export default function SaleDocFormModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-amber-800 mb-0.5">บันทึกภายใน (ไม่พิมพ์ส่งลูกค้า)</label>
+                  <label className="block text-[11px] font-medium text-amber-800 mb-0.5">{internalNotesLabel}</label>
                   <textarea
                     rows={1}
                     value={form.internal_notes}
                     onChange={(e) => setForm({ ...form, internal_notes: e.target.value })}
-                    placeholder="โน้ตต้นทุน ซัพพลายเออร์ หรือทีมขาย..."
+                    placeholder={internalNotesPlaceholder}
                     className="w-full px-2.5 py-1 text-xs rounded-lg border border-amber-200 bg-amber-50/40"
                   />
                 </div>
@@ -2828,7 +2904,7 @@ export default function SaleDocFormModal({
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
                 <span className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Calculator className="w-4 h-4 text-indigo-600" />
-                  {isBillingNote ? 'สรุปยอดวางบิล (อ้างอิงจากใบแจ้งหนี้)' : 'สรุปยอดเงิน ภาษี และรายการหัก'}
+                  {summaryTitle}
                 </span>
                 {!(isBillingNote && !isEdit && blMode === 'invoices') && (
                   <select
@@ -2894,30 +2970,32 @@ export default function SaleDocFormModal({
                   <span className="font-mono font-semibold tabular-nums">฿{formatCurrency(totals.subtotal)}</span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-600 flex items-center gap-1.5">
-                    ส่วนลดท้ายบิล
-                    <select
-                      value={form.discount_type}
-                      disabled={isPartiallyOrFullyPaid}
-                      onChange={(e) => setForm({ ...form, discount_type: e.target.value })}
-                      className="px-1.5 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
-                    >
-                      <option value="amount">บาท</option>
-                      <option value="percent">%</option>
-                    </select>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      disabled={isPartiallyOrFullyPaid}
-                      value={form.discount_value}
-                      onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
-                      className="w-20 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
-                    />
-                  </span>
-                  <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.discount_amount)}</span>
-                </div>
+                {showBillDiscount && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600 flex items-center gap-1.5">
+                      ส่วนลดท้ายบิล
+                      <select
+                        value={form.discount_type}
+                        disabled={isPartiallyOrFullyPaid}
+                        onChange={(e) => setForm({ ...form, discount_type: e.target.value })}
+                        className="px-1.5 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
+                      >
+                        <option value="amount">บาท</option>
+                        <option value="percent">%</option>
+                      </select>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={isPartiallyOrFullyPaid}
+                        value={form.discount_value}
+                        onChange={(e) => setForm({ ...form, discount_value: e.target.value })}
+                        className="w-20 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
+                      />
+                    </span>
+                    <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.discount_amount)}</span>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between">
                   <span className="text-slate-600">มูลค่าก่อนภาษีมูลค่าเพิ่ม</span>
@@ -2936,62 +3014,70 @@ export default function SaleDocFormModal({
                 <div className="text-[11px] text-right text-slate-500">({numberToThaiBahtText(totals.grand_total)})</div>
 
                 {/* Deductions: WHT, Retention, Penalty */}
-                <div className="pt-2 border-t border-dashed border-slate-300 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 flex items-center gap-1.5">
-                      หักภาษี ณ ที่จ่าย (WHT)
-                      <select
-                        value={form.wht_rate}
-                        disabled={isPartiallyOrFullyPaid}
-                        onChange={(e) => setForm({ ...form, wht_rate: e.target.value })}
-                        className="px-2 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
-                      >
-                        <option value="0">ไม่หัก (0%)</option>
-                        <option value="1">1%</option>
-                        <option value="2">2%</option>
-                        <option value="3">3%</option>
-                        <option value="5">5%</option>
-                      </select>
-                    </span>
-                    <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.wht_amount)}</span>
-                  </div>
+                {(showWht || showRetentionPenalty) && (
+                  <div className="pt-2 border-t border-dashed border-slate-300 space-y-1.5">
+                    {showWht && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-600 flex items-center gap-1.5">
+                          หักภาษี ณ ที่จ่าย (WHT)
+                          <select
+                            value={form.wht_rate}
+                            disabled={isPartiallyOrFullyPaid}
+                            onChange={(e) => setForm({ ...form, wht_rate: e.target.value })}
+                            className="px-2 py-0.5 text-[11px] rounded border border-slate-300 bg-white"
+                          >
+                            <option value="0">ไม่หัก (0%)</option>
+                            <option value="1">1%</option>
+                            <option value="2">2%</option>
+                            <option value="3">3%</option>
+                            <option value="5">5%</option>
+                          </select>
+                        </span>
+                        <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.wht_amount)}</span>
+                      </div>
+                    )}
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 flex items-center gap-1.5">
-                      หักเงินประกันผลงาน (%)
-                      <input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        max="50"
-                        disabled={isPartiallyOrFullyPaid}
-                        value={form.retention_rate}
-                        onChange={(e) => setForm({ ...form, retention_rate: e.target.value })}
-                        className="w-16 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
-                      />
-                    </span>
-                    <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.retention_amount)}</span>
-                  </div>
+                    {showRetentionPenalty && (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-600 flex items-center gap-1.5">
+                            หักเงินประกันผลงาน (%)
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              max="50"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={form.retention_rate}
+                              onChange={(e) => setForm({ ...form, retention_rate: e.target.value })}
+                              className="w-16 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
+                            />
+                          </span>
+                          <span className="font-mono text-amber-700 tabular-nums">-฿{formatCurrency(totals.retention_amount)}</span>
+                        </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600 flex items-center gap-1.5">
-                      หักค่าปรับล่าช้า (บาท)
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        disabled={isPartiallyOrFullyPaid}
-                        value={form.penalty_amount}
-                        onChange={(e) => setForm({ ...form, penalty_amount: e.target.value })}
-                        className="w-24 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
-                      />
-                    </span>
-                    <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.penalty_amount)}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-600 flex items-center gap-1.5">
+                            หักค่าปรับล่าช้า (บาท)
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              disabled={isPartiallyOrFullyPaid}
+                              value={form.penalty_amount}
+                              onChange={(e) => setForm({ ...form, penalty_amount: e.target.value })}
+                              className="w-24 px-2 py-0.5 text-xs text-right font-mono tabular-nums rounded border border-slate-300 bg-white"
+                            />
+                          </span>
+                          <span className="font-mono text-rose-600 tabular-nums">-฿{formatCurrency(totals.penalty_amount)}</span>
+                        </div>
+                      </>
+                    )}
                   </div>
-                </div>
+                )}
 
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-bold text-emerald-900">
-                  <span>ยอดรับชำระสุทธิ (Net Receivable)</span>
+                  <span>{netSummaryLabel}</span>
                   <span className="font-mono tabular-nums">฿{formatCurrency(totals.net_receivable)}</span>
                 </div>
 

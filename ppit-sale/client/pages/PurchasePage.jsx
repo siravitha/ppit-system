@@ -897,9 +897,9 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                 )}
                 <th className="py-2 px-3.5 w-38 sticky-col-left">เลขที่ / วันที่</th>
                 <th className="py-2 px-3">ผู้ขาย / รายละเอียด</th>
-                <th className="py-2 px-3 w-32">สัญญา / ใบกำกับ</th>
+                <th className="py-2 px-3 w-32">{['PR', 'PO', 'WO'].includes(tab) ? 'สัญญา / โครงการ' : 'สัญญา / ใบกำกับ'}</th>
                 <th className="py-2 px-3 text-right w-28">รวมทั้งสิ้น</th>
-                <th className="py-2 px-3 text-right w-28">จ่ายสุทธิ / ค้าง</th>
+                <th className="py-2 px-3 text-right w-28">{['PR', 'PO', 'WO'].includes(tab) ? 'ยอดสุทธิ' : 'จ่ายสุทธิ / ค้าง'}</th>
                 <th className="py-2 px-3 text-center w-26">สถานะ</th>
                 <th className="py-2 px-3.5 text-right w-40 sticky-col-right">จัดการ</th>
               </tr>
