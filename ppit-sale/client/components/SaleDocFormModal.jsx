@@ -2173,8 +2173,13 @@ export default function SaleDocFormModal({
                           />
 
                           {productPickerRow === idx && (
-                            <div data-ignore-dirty="true" data-popover-open="true" className="mt-1 bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative">
-                              <div className="flex items-center gap-1.5">
+                            <div
+                              data-ignore-dirty="true"
+                              data-popover-open="true"
+                              style={{ contain: 'inline-size' }}
+                              className="mt-1 w-0 min-w-full overflow-hidden bg-white rounded-xl border border-violet-300 shadow-xl p-2 space-y-1.5 z-30 relative"
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <input
                                   type="text"
                                   value={productSearch}
@@ -2184,7 +2189,7 @@ export default function SaleDocFormModal({
                                   }}
                                   onKeyDown={(e) => handleProductKeyDown(e, idx, false)}
                                   placeholder="ค้นหาหลายคำได้ (เช่น hp 107 หรือ รหัส/บาร์โค้ด) · ↑↓ เลือก · Enter ตกลง"
-                                  className="flex-1 px-2.5 py-1 text-xs rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
+                                  className="flex-1 min-w-0 px-2.5 py-1 text-xs rounded-lg border border-slate-300 focus:border-violet-400 focus:outline-none"
                                 />
                                 {productCategories.length > 0 && (
                                   <select
@@ -2193,7 +2198,7 @@ export default function SaleDocFormModal({
                                       setProductCategoryFilter(e.target.value);
                                       setProductHighlightIdx(0);
                                     }}
-                                    className="px-2 py-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 max-w-[140px]"
+                                    className="shrink-0 px-2 py-1 text-[11px] rounded-lg border border-slate-200 bg-slate-50 max-w-[140px]"
                                   >
                                     <option value="">ทุกหมวดหมู่</option>
                                     {productCategories.map((cat) => (
@@ -2206,12 +2211,12 @@ export default function SaleDocFormModal({
                                 <button
                                   type="button"
                                   onClick={() => setProductPickerRow(null)}
-                                  className="px-2 py-1 rounded-lg text-[11px] text-slate-500 hover:bg-slate-100 cursor-pointer"
+                                  className="shrink-0 px-2 py-1 rounded-lg text-[11px] text-slate-500 hover:bg-slate-100 cursor-pointer"
                                 >
                                   ปิด
                                 </button>
                               </div>
-                              <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                              <div className="max-h-52 overflow-y-auto overflow-x-hidden divide-y divide-slate-100">
                                 {filteredProducts.map((p, pIdx) => {
                                   const isHighlighted = pIdx === productHighlightIdx;
                                   const isService = p.item_type === 'service' || Number(p.track_stock) === 0;
@@ -2219,7 +2224,7 @@ export default function SaleDocFormModal({
                                   return (
                                     <div
                                       key={p.id}
-                                      className={`px-2 py-1.5 rounded flex items-center justify-between gap-2 ${
+                                      className={`px-2 py-1.5 rounded flex items-center justify-between gap-2 min-w-0 ${
                                         isHighlighted ? 'bg-violet-50 ring-1 ring-violet-300' : 'hover:bg-violet-50/60'
                                       }`}
                                     >
@@ -2227,7 +2232,7 @@ export default function SaleDocFormModal({
                                         type="button"
                                         onMouseEnter={() => setProductHighlightIdx(pIdx)}
                                         onClick={() => pickProductForRow(idx, p)}
-                                        className="flex-1 text-left min-w-0 cursor-pointer"
+                                        className="flex-1 text-left min-w-0 overflow-hidden cursor-pointer"
                                       >
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                           <span className="font-mono text-[10px] font-semibold text-violet-700">{p.product_code || p.sku}</span>
@@ -2250,7 +2255,10 @@ export default function SaleDocFormModal({
                                           )}
                                         </div>
                                         {(p.brand || p.model || p.description) && (
-                                          <div className="text-[10px] text-slate-400 truncate">
+                                          <div
+                                            title={[p.brand, p.model, p.description].filter(Boolean).join(' · ')}
+                                            className="text-[10px] text-slate-400 truncate max-w-full"
+                                          >
                                             {[p.brand, p.model, p.description].filter(Boolean).join(' · ')}
                                           </div>
                                         )}
