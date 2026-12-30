@@ -1,5 +1,30 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 18:11 เวลาไทย · ยกระดับระบบ Login, Security, MFA/Card/Passkey UX และ 4-Port SSO (`20261230-r99`)
+
+- **ไฟล์ที่แก้ไข (13 ไฟล์ — ฝั่ง server, hub, client และ smoke test):**
+  - **Server Lockout & Return-To:**
+    - [hardening.js](file:///D:/ppit-system/server/hardening.js) & [authCardRoutes.js](file:///D:/ppit-system/server/routes/authCardRoutes.js): ตั้ง header `Retry-After` และส่ง `retryAfterSec` กลับใน `429` JSON (คงข้อความภาษาไทยเดิม)
+    - [server/index.js](file:///D:/ppit-system/server/index.js): เมื่อไม่มีคุกกี้ Hub ให้ redirect ไป `/login?next=${entry.key}`
+    - [local-stack.smoke.js](file:///D:/ppit-system/tests/local-stack.smoke.js): ปรับ assertion ให้ตรงกับ `?next=${key}`
+  - **Hub 4-Port SSO & Portal:**
+    - [hub-session.ts](file:///D:/ppit-system/hub/lib/hub-session.ts) & [`hub/app/[workspace]/page.tsx`](file:///D:/ppit-system/hub/app/[workspace]/page.tsx): ส่งต่อ `?next=<workspace>` เมื่อยังไม่ได้ login
+    - [hub/app/login/route.ts](file:///D:/ppit-system/hub/app/login/route.ts): Whitelist `next` (`sale|doc|egp`) และส่งผู้ใช้ที่ login แล้วไป workspace ปลายทางตามสิทธิ์
+    - [hub/app/layout.tsx](file:///D:/ppit-system/hub/app/layout.tsx): ปรับพื้นหลังเป็น `#f8fafc`
+    - [hub/app/page.tsx](file:///D:/ppit-system/hub/app/page.tsx): เพิ่มป้ายบทบาทผู้ใช้ข้างชื่อ และแถบแจ้งเตือน `must_change_password`
+  - **LoginPage UI/UX, Dark Mode, MFA & Guard:**
+    - [main.jsx](file:///D:/ppit-system/client/src/main.jsx): โหลดธีม dark จาก `localStorage` ก่อน render และ redirect หลัง Hub login ไป `?next=sale|doc|egp`
+    - [index.css](file:///D:/ppit-system/client/src/index.css): เพิ่ม Dark Mode override สำหรับ `.bg-slate-50/50`, `.bg-indigo-50/30`, `.bg-indigo-50/40`, `.shadow-slate-200/70`
+    - [LoginPage.jsx](file:///D:/ppit-system/client/src/pages/LoginPage.jsx): ปุ่มสลับ Light/Dark Mode, ป้ายปลายทาง `?next=`, ป้าย 3 ระบบบน aside ของ `PPIT-System`, ลด padding ให้พอดี 1 หน้าจอ, เตือน Caps Lock, นับถอยหลัง lockout `mm:ss` (`429`), จำ `loginMode` ใน `localStorage`, NFC confirmation + `แตะบัตรใหม่`, Thai ID `ตรวจสอบอีกครั้ง` + คำแนะนำ `start-card-agent.bat`, ตัวนับ PIN `x/6` + ล้างและโฟกัสใหม่เมื่อ `401`/`403`, ยุบ Footer/Passkey notice ให้กดขยายดูเหตุผล
+    - [App.jsx](file:///D:/ppit-system/client/src/App.jsx): คง `?next=` ตอน `onUnauthorized`, ปรับหน้า `usesHubSession() && !user` และ `workspaceDenied` เป็นการ์ด Enterprise และอัปเกรดหน้าบังคับเปลี่ยนรหัสผ่าน (`Eye`/`EyeOff` 3 ช่อง, Caps Lock, 4-item live checklist, Dark Mode toggle)
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `node --check` ผ่านทั้ง 4 ไฟล์ (`hardening.js`, `authCardRoutes.js`, `index.js`, `local-stack.smoke.js`)
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 13 ไฟล์ (`483 insertions(+), 130 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.13s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r99\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่าน (Client `✓ built in 2.65s`, Next.js Hub build ผ่าน, tests `36/36`, `fail 0`, `duration_ms 10233.800349`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r99` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 17:53 เวลาไทย · แก้การล้นขอบแนวนอนของ Product Picker ใน `SaleDocFormModal` (`20261230-r98`)
 
 - **สาเหตุ:** ใน [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx) กล่อง dropdown รายการสินค้า (`productPickerRow === idx`) แสดงแบบ in-flow (`relative`) ภายใน `<td>` ของตาราง `table-layout: auto` ทำให้ข้อความสเปกยาวๆ (`truncate` / `whitespace-nowrap`) ขยายความกว้าง `<td>` และดันตัวกรองหมวดหมู่ ปุ่มปิด และราคา `฿` หลุดขอบขวา

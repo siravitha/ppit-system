@@ -1,5 +1,13 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 18:11 เวลาไทย · ยกระดับระบบ Login, Security, MFA และ 4-Port SSO (`20261230-r99`)
+- [x] เพิ่ม `Retry-After` / `retryAfterSec` และ `?next=sale|doc|egp` ในฝั่ง server & smoke test
+- [x] อัปเดต Hub SSO return-to, พื้นหลัง `#f8fafc`, ป้ายบทบาท และแจ้งเตือน `must_change_password`
+- [x] ปรับ `LoginPage.jsx`, `main.jsx`, `index.css` (Light/Dark Mode, Caps Lock, countdown, Card/NFC/Passkey UX)
+- [x] อัปเกรดหน้าบังคับเปลี่ยนรหัสผ่าน (`Eye`/`EyeOff`, Caps Lock, checklist) และการ์ด `workspaceDenied` ใน `App.jsx`
+- [x] `node --check`, `git diff --check`, Client build (`✓ built in 4.13s`), Next.js Hub build และ VM `36/36` ผ่าน
+- [ ] Cutover รุ่น `20261230-r99` บน VM (รอผู้ใช้ตรวจและรันเอง)
+
 ## 2026-12-30 17:53 เวลาไทย · แก้การล้นขอบแนวนอนของ Product Picker (`20261230-r98`)
 - [x] เพิ่ม `contain: inline-size`, `w-0 min-w-full overflow-hidden`, `min-w-0`, `shrink-0`, `overflow-x-hidden`, `title` ใน `SaleDocFormModal.jsx`
 - [x] `git diff --check`, Build (`✓ built in 3.85s`), แพ็ก `C:\PPIT-Deploy-20261230-r98` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)

@@ -1,5 +1,15 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 18:11 เวลาไทย · Cutover รุ่น 20261230-r99 (แทน r98 — รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r99 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r99/ && sudo ln -sfn /opt/ppit/releases/20261230-r99 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r99" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบ:
+   - เปิดพอร์ต `3442` / `3444` / `3445` ตอนยังไม่ login → redirect ไป `/login?next=doc|sale|egp` และแสดงป้าย `ไปต่อที่ ...` หลัง login พากลับ workspace นั้น
+   - สลับ Light/Dark Mode บนหน้า Login, ตรวจ Caps Lock, ตรวจปุ่ม `ดูเหตุผล` Passkey บน IP และแท็บบัตร NFC / บัตร ปชช. (`x/6` counter, `ตรวจสอบอีกครั้ง`)
+   - ตรวจหน้า Portal Hub (`3443`): ป้ายบทบาท และหน้าบังคับเปลี่ยนรหัสผ่าน (`Eye`/`EyeOff`, checklist 4 ข้อ)
+
 ## 2026-12-30 17:53 เวลาไทย · Cutover รุ่น 20261230-r98 (แทน r97 — รอผู้ใช้ยืนยันและรันเอง)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

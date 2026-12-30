@@ -1,5 +1,12 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r99) · ยกระดับระบบ Login, Security, MFA/Card/Passkey UX และ 4-Port SSO
+- **4-Port SSO Return-To (`?next=sale|doc|egp`):** ปรับ [server/index.js](file:///D:/ppit-system/server/index.js), [hub-session.ts](file:///D:/ppit-system/hub/lib/hub-session.ts), [`hub/app/[workspace]/page.tsx`](file:///D:/ppit-system/hub/app/[workspace]/page.tsx), [hub/app/login/route.ts](file:///D:/ppit-system/hub/app/login/route.ts), [main.jsx](file:///D:/ppit-system/client/src/main.jsx), [App.jsx](file:///D:/ppit-system/client/src/App.jsx) และ [local-stack.smoke.js](file:///D:/ppit-system/tests/local-stack.smoke.js)
+- **Hub Portal:** ปรับพื้นหลัง `#f8fafc` ใน [hub/app/layout.tsx](file:///D:/ppit-system/hub/app/layout.tsx), เพิ่มป้ายบทบาทและแจ้งเตือน `must_change_password` ใน [hub/app/page.tsx](file:///D:/ppit-system/hub/app/page.tsx)
+- **Lockout & Security:** เพิ่ม `Retry-After` และ `retryAfterSec` ใน [hardening.js](file:///D:/ppit-system/server/hardening.js) / [authCardRoutes.js](file:///D:/ppit-system/server/routes/authCardRoutes.js), นับถอยหลัง `mm:ss` + Caps Lock + จำโหมด Login ใน [LoginPage.jsx](file:///D:/ppit-system/client/src/pages/LoginPage.jsx) และอัปเกรดหน้าบังคับเปลี่ยนรหัสผ่าน/Denied ใน [App.jsx](file:///D:/ppit-system/client/src/App.jsx)
+- **UI/UX, Dark Mode & Card/Passkey:** ปรับ Dark Mode ใน [index.css](file:///D:/ppit-system/client/src/index.css) + ปุ่มสลับธีม, กระชับให้พอดี 1 หน้าจอ, ยุบข้อความ Passkey บน IP และปรับ UX บัตร NFC / บัตร ปชช. / PIN `x/6`
+- ทดสอบ `node --check`, `git diff --check`, Client build (`✓ built in 4.13s`), Next.js Hub build และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10233.800349`)
+
 ## 2026-12-30 (20261230-r98) · แก้การล้นขอบแนวนอนของ Product Picker ใน `SaleDocFormModal`
 - แก้กล่อง dropdown รายการสินค้า (`productPickerRow === idx`) ใน [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx) ไม่ให้ข้อความสเปกยาวๆ ดัน `<td>` ล้นขอบขวาด้วย `w-0 min-w-full overflow-hidden`, `style={{ contain: 'inline-size' }}`, `min-w-0`/`shrink-0`/`overflow-x-hidden`/`overflow-hidden` และเพิ่ม `title` บนบรรทัดสเปกเพื่อ hover ดูข้อความเต็ม
 - ทดสอบ `git diff --check` ผ่าน, `npm --prefix client run build` ผ่าน (`✓ built in 3.85s`), แพ็ก `20261230-r98` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`, `duration_ms 10311.888908`)
