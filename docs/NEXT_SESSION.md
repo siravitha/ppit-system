@@ -1,5 +1,12 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 17:40 เวลาไทย · Cutover รุ่น 20261230-r96 (รอผู้ใช้ยืนยันและรันเอง)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r96 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r96/ && sudo ln -sfn /opt/ppit/releases/20261230-r96 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r96" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบ H1 (bulk Void/Delete), H2 (เมนูจัดการไม่โดนทับ), M1 (บันทึกขอบ/ฟอนต์แม่แบบ JV), M2 (แถบสีซ้าย KPI ใน Dark Mode), M3 (Esc ในปฏิทิน/PartnerPicker/ProductPicker และ dirty/Ctrl+S) และ CommandPalette
+
 ## 2026-12-30 17:27 เวลาไทย · Cutover รุ่น 20261230-r95
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash

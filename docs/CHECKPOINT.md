@@ -1,5 +1,21 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 17:40 เวลาไทย · แก้ไขข้อตรวจทาน H1, H2, M1, M2, M3 และ CommandPalette (`20261230-r96`)
+
+- **ไฟล์ที่แก้ไข (11 ไฟล์ frontend เท่านั้น — ไม่แตะ server/DB/RBAC และไม่แก้รายการ Low):**
+  - **H1:** เปลี่ยน `loadData()` เป็น `loadDocs()` ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (2 จุด: bulk Void/Delete) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (3 จุด: bulk request-approval/Void/Delete)
+  - **H2:** ยก stacking context `z-30!` ให้เซลล์ `td.sticky-col-right` ขณะเปิดเมนู "จัดการ"/"ออกต่อ" ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) ไม่ให้แถวถัดไปทับเมนู
+  - **M1:** แก้ `updateLayoutStyle` ใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx) เมื่อ `doc_type === 'JV'` และยังไม่มี layout เดิม ให้ตั้ง `version: 1` พร้อม `defaultPrintLayout('JV')` ให้ตรงกับ `ppit-sale/server/printLayout.js`
+  - **M2:** ปรับ Dark Mode ใน [index.css](file:///D:/ppit-system/client/src/index.css) ให้กำหนดเฉพาะ `border-top/right/bottom-color` (และ `border-left-color` เฉพาะองค์ประกอบที่ไม่มี `border-l-*`) เพื่อคงแถบสีซ้ายของการ์ด KPI
+  - **M3:** เพิ่ม `shouldMarkDirty(e)` และ `enableCtrlS` ใน [ConfirmModal.jsx](file:///D:/ppit-system/client/src/components/ConfirmModal.jsx) ให้ `useUnsavedGuard` ข้าม `Esc` เมื่อ `e.defaultPrevented`, มี popover (`[data-popover-open="true"]`) หรือ dialog ซ้อน; ตั้ง `capture: true` + `stopPropagation` + `data-popover-open="true"` ใน [ThaiDateInput.jsx](file:///D:/ppit-system/client/src/components/ThaiDateInput.jsx) และ [PartnerPicker.jsx](file:///D:/ppit-system/client/src/components/PartnerPicker.jsx); กรอง dirty ใน [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx), [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx) และปิด `Ctrl+S` ใน `SaleContractDraftModal.jsx`
+  - **CommandPalette:** ตัด fallback `|| r` ในรายการ "เปิดล่าสุด" ของ [CommandPalette.jsx](file:///D:/ppit-system/client/src/components/CommandPalette.jsx) ให้จับคู่เฉพาะเมนูที่อยู่ในรายการที่ผ่านการกรองสิทธิ์ของผู้ใช้ปัจจุบัน
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `git diff --check` ผ่าน (exit 0), `git diff --stat`: 11 ไฟล์ (`85 insertions(+), 30 deletions(-)`)
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 3.74s`)
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r96\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10348.797579`)
+- **งานค้าง:** รอผู้ใช้ตรวจและรันคำสั่ง `sudo` cutover รุ่น `20261230-r96` บนเซิร์ฟเวอร์จริง (ยังไม่ได้ cutover)
+
 ## 2026-12-30 17:27 เวลาไทย · แก้ป้ายสถานะและหัวคอลัมน์ตารางสต็อกไม่ให้ตัดบรรทัด (`20261230-r95`)
 
 - **ไฟล์ที่แก้ไข:** [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx)

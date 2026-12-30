@@ -1,5 +1,14 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r96) · แก้ไขข้อตรวจทาน H1, H2, M1, M2, M3 และ CommandPalette
+- **H1:** เปลี่ยน `loadData()` เป็น `loadDocs()` ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (bulk Void/Delete) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (bulk request-approval/Void/Delete)
+- **H2:** เพิ่ม `z-30!` บน `td.sticky-col-right` ขณะเปิดเมนู "จัดการ"/"ออกต่อ" ใน `SaleDocumentsPage.jsx` และ `PurchasePage.jsx`
+- **M1:** แก้ `updateLayoutStyle` ใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx) ให้แม่แบบ `JV` ใช้ `version: 1` + `defaultPrintLayout('JV')`
+- **M2:** ปรับ Dark Mode ใน [index.css](file:///D:/ppit-system/client/src/index.css) ไม่ให้ `border-color !important` ทับแถบสี `border-l-*` ของการ์ด KPI
+- **M3:** ปรับ `useUnsavedGuard` และเพิ่ม `shouldMarkDirty` ใน [ConfirmModal.jsx](file:///D:/ppit-system/client/src/components/ConfirmModal.jsx), ป้องกัน `Esc` ชนปฏิทิน/ตัวเลือกใน [ThaiDateInput.jsx](file:///D:/ppit-system/client/src/components/ThaiDateInput.jsx), [PartnerPicker.jsx](file:///D:/ppit-system/client/src/components/PartnerPicker.jsx), [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx), กรอง dirty ใน `SaleDocFormModal`/`PurchaseFormModal`/`SaleContractDraftModal` และตัด `Ctrl+S` ออกจาก `SaleContractDraftModal`
+- **CommandPalette:** ตัด fallback `|| r` ในรายการ "เปิดล่าสุด" ของ [CommandPalette.jsx](file:///D:/ppit-system/client/src/components/CommandPalette.jsx) ไม่ให้แสดงเมนูที่สิทธิ์ถูกถอนแล้ว
+- ทดสอบ `git diff --check` ผ่าน, `npm --prefix client run build` ผ่าน (`✓ built in 3.74s`), แพ็ก `20261230-r96` และรัน `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
 ## 2026-12-30 (20261230-r95) · แก้ป้ายสถานะและหัวคอลัมน์ตารางสต็อก (`InventoryPage`)
 - เปลี่ยนป้ายสถานะในตารางสต็อก [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx) ให้ใช้ `.badge-pill` (`inline-flex whitespace-nowrap`) และขยายคอลัมน์ `สถานะ` / `ต้นทุน / มูลค่าสต็อก` เป็น `w-32 whitespace-nowrap` ไม่ให้ตัดคำกลางบรรทัด
 - ทดสอบ build (`✓ built in 4.13s`), `git diff --check` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
