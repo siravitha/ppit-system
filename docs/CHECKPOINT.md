@@ -1,5 +1,32 @@
 # จุดทำงานล่าสุด
 
+## 2026-12-30 17:17 เวลาไทย · แก้ไข Hotfix ปุ่มสร้างรายการแรกใน Empty State (`20261230-r94`)
+
+- **ไฟล์ที่แก้ไข:**
+  - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx): แก้ `openCreateModal` เป็น `() => setFormModal({ defaultDocType: cfg.defaultCreateType })`
+  - [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx): แก้ `setFormTarget` เป็น `setFormModal` ในปุ่มสร้างรายการแรกของ Empty State
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 3.91s`), `git diff --check` ผ่านไม่มี error
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r94\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10276.109987`)
+- **งานค้าง:** รอคำยืนยันเพื่อ cutover รุ่น `20261230-r94` บนเซิร์ฟเวอร์จริง
+
+## 2026-12-30 17:13 เวลาไทย · ยกระดับ UI/UX Productivity, Dark Mode, Command Palette, Live Mini-Preview & Safety Modals (`20261230-r93`)
+
+- **ไฟล์ที่สร้างใหม่ (2 ไฟล์):**
+  - [CommandPalette.jsx](file:///D:/ppit-system/client/src/components/CommandPalette.jsx): ค้นหาและกระโดดไปทุกเมนูใน PPIT Sale (ทั้ง 11 หมวด) + PPIT Doc + PPIT e-GP ด้วย `Ctrl+K` / `Cmd+K` หรือปุ่มค้นหาบน Topbar รองรับ `↑`/`↓`/`Enter`/`Esc` และแสดง **เปิดล่าสุด (Recent 5 หน้า)** จาก `localStorage`
+  - [ConfirmModal.jsx](file:///D:/ppit-system/client/src/components/ConfirmModal.jsx): Modal ยืนยันกลาง (แสดงเลขที่เอกสาร/ผลกระทบ/ปุ่มยืนยันสีแดงสำหรับ Void/Delete) และ hook `useUnsavedGuard` สำหรับตรวจจับ Unsaved Changes + `Esc` + `Ctrl+S`
+- **ไฟล์ที่แก้ไข (12 ไฟล์):**
+  - [index.css](file:///D:/ppit-system/client/src/index.css) & [App.jsx](file:///D:/ppit-system/client/src/App.jsx): เพิ่ม Dark Mode audit (`.kpi-card`, `.toolbar-hd`, `.modal-header-hd`, `.modal-footer-hd`, `.form-input-hd`, `.sticky-col-left/right`, `.bg-[#f8fafc]`), เพิ่ม `.table-compact` และผูก `CommandPalette` บน Topbar
+  - [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx), [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx), [InventoryPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/InventoryPage.jsx), [TaxReportsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/TaxReportsPage.jsx), [ErpExtendedPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/ErpExtendedPage.jsx), [CommissionPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/CommissionPage.jsx), [AccountingPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/AccountingPage.jsx): ใช้ `.kpi-card`/`.toolbar-hd` มาตรฐานเดียวกัน, Sticky คอลัมน์ซ้าย/ขวาใน `SaleDocumentsPage`/`PurchasePage`, ปุ่มสลับ `ปกติ/กระชับ` (`localStorage`) ใน `SaleDocumentsPage`/`AccountingPage`, แยก Empty State ชัดเจน และแทน `window.confirm` ด้วย `ConfirmModal`
+  - [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx): เพิ่ม **Live Mini-Preview กระดาษ A4/A5 จำลอง** ข้างแผงตั้งค่าขอบกระดาษและตัวอักษร + ใช้ `ConfirmModal` ตอนลบแม่แบบ
+  - [SaleDocFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleDocFormModal.jsx), [PurchaseFormModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/PurchaseFormModal.jsx), [SaleContractDraftModal.jsx](file:///D:/ppit-system/ppit-sale/client/components/SaleContractDraftModal.jsx): เพิ่ม Unsaved Changes Guard (`dirty` + `Esc`/ปิด) และ `Ctrl+S`
+- **ผล Build & ทดสอบบน VM (`10.188.120.149`):**
+  - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.24s`), `git diff --check` ผ่านไม่มี error
+  - แพ็กเกจ `C:\PPIT-Deploy-20261230-r93\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
+  - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10261.46402`)
+- **งานค้าง:** รอคำยืนยันและรันคำสั่ง `sudo` cutover รุ่น `20261230-r93` บนเซิร์ฟเวอร์จริง
+
 ## 2026-12-30 12:53 เวลาไทย · ดำเนินการตามแผน Unified Enterprise UI/UX ครบทั้ง 4 เฟส (`20261230-r92`)
 
 - **ไฟล์ที่แก้ไข (เฉพาะ HTML/CSS styling — คง Logic/API/DB/Attributes เดิม 100%):**

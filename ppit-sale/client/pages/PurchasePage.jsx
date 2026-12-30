@@ -930,7 +930,7 @@ export default function PurchasePage({ section = 'EXP', currentUser, notify, onN
                       <div className="space-y-2">
                         <p className="text-sm font-semibold text-slate-700">ยังไม่มีรายการเลย</p>
                         {canWrite && tab !== 'PV' && (
-                          <button type="button" onClick={() => setFormTarget({ doc_type: tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : tab === 'PR' ? 'PR' : 'EXP' })} className="btn-primary">
+                          <button type="button" onClick={() => setFormModal({ defaultDocType: tab === 'PO' ? 'PO' : tab === 'WO' ? 'WO' : tab === 'PR' ? 'PR' : 'EXP' })} className="btn-primary">
                             <Plus className="w-4 h-4" /> สร้างรายการแรก
                           </button>
                         )}

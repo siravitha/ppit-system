@@ -1113,7 +1113,7 @@ export default function SaleDocumentsPage({
                       <div className="space-y-2">
                         <p className="text-sm font-semibold text-slate-700">ยังไม่มีรายการเลย</p>
                         {canWrite && (
-                          <button type="button" onClick={openCreateModal} className="btn-primary">
+                          <button type="button" onClick={() => setFormModal({ defaultDocType: cfg.defaultCreateType })} className="btn-primary">
                             <Plus className="w-4 h-4" /> สร้างรายการแรก
                           </button>
                         )}

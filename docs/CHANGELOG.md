@@ -1,5 +1,15 @@
 # ประวัติงาน PPIT Sale
 
+## 2026-12-30 (20261230-r94) · Hotfix ปุ่มสร้างรายการแรกใน Empty State (`SaleDocumentsPage`, `PurchasePage`)
+- แก้ ReferenceError ในปุ่ม `+ สร้างรายการแรก` ของ Empty State ใน [SaleDocumentsPage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/SaleDocumentsPage.jsx) (`setFormModal({ defaultDocType: cfg.defaultCreateType })`) และ [PurchasePage.jsx](file:///D:/ppit-system/ppit-sale/client/pages/PurchasePage.jsx) (`setFormModal`)
+- ทดสอบ build (`✓ built in 3.91s`), `git diff --check` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
+## 2026-12-30 (20261230-r93) · UI/UX Productivity, Dark Mode Audit, Command Palette, Live Mini-Preview & Safety Modals
+- **Phase 1 (Unified UI & Dark Mode):** นำ `.kpi-card`, `.toolbar-hd`, `.modal-header-hd`, `.modal-footer-hd` ไปใช้ในหน้าขาย/จัดซื้อ/คลัง/ภาษี/ขยายผล/คอมมิชชั่น และปรับ Dark Mode override ใน [index.css](file:///D:/ppit-system/client/src/index.css)
+- **Phase 2 (Navigation & Table Productivity):** สร้าง [CommandPalette.jsx](file:///D:/ppit-system/client/src/components/CommandPalette.jsx) (`Ctrl+K` / `Cmd+K` + Recent 5 หน้า), Sticky คอลัมน์ซ้าย-ขวาใน `SaleDocumentsPage`/`PurchasePage`, Compact Toggle (`ปกติ/กระชับ`) ใน `SaleDocumentsPage`/`AccountingPage` และแยก Empty State ชัดเจน
+- **Phase 3 (Print UX & Safety):** เพิ่ม Live Mini-Preview A4/A5 ใน [PrintTemplatesManager.jsx](file:///D:/ppit-system/ppit-sale/client/components/PrintTemplatesManager.jsx), เพิ่ม Unsaved Changes Guard + `Ctrl+S` ใน `SaleDocFormModal`/`PurchaseFormModal`/`SaleContractDraftModal` และสร้าง [ConfirmModal.jsx](file:///D:/ppit-system/client/src/components/ConfirmModal.jsx) แทน `window.confirm`
+- ทดสอบ build (`✓ built in 4.24s`), `git diff --check` และ `install-release.cjs --test` บน VM `10.188.120.149` ผ่าน `36/36` (`fail 0`)
+
 ## 2026-12-30 (20261230-r92) · Unified Enterprise UI/UX ครบ 4 เฟส
 - เพิ่ม Utility Primitives มาตรฐานกลางใน [index.css](file:///D:/ppit-system/client/src/index.css) (`.kpi-card`, `.toolbar-hd`, `.badge-pill`, `.modal-header-hd`, `.modal-footer-hd`, `.form-label-hd`, `.form-input-hd`) และปรับตารางใน `.table-fit-hd` / `.card-fit-hd` ให้มีหัวตารางเด่นชัดและ Hover Highlight สม่ำเสมอทุกหน้า
 - ปรับพื้นหลัง `#f8fafc` ให้ครบทุกหน้าที่เหลือใน [LoginPage.jsx](file:///D:/ppit-system/client/src/pages/LoginPage.jsx), [main.jsx](file:///D:/ppit-system/client/src/main.jsx), [VerifyPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/VerifyPage.jsx) และ [ContractsPage.jsx](file:///D:/ppit-system/ppit-doc/client/pages/ContractsPage.jsx)

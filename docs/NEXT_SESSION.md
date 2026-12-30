@@ -1,5 +1,19 @@
 # เริ่มงานรอบถัดไป
 
+## 2026-12-30 17:17 เวลาไทย · Cutover รุ่น 20261230-r94 (แทน r93)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r94 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r94/ && sudo ln -sfn /opt/ppit/releases/20261230-r94 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r94" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. รีเฟรชหน้าเว็บ (`Ctrl+Shift+R`) แล้วตรวจสอบหน้าเอกสารขาย/จัดซื้อ
+
+## 2026-12-30 17:13 เวลาไทย · Cutover รุ่น 20261230-r93 (เมื่อได้รับคำยืนยัน)
+1. รันคำสั่ง cutover บน VM `10.188.120.149`:
+   ```bash
+   sudo mkdir -p /opt/ppit/releases/20261230-r93 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r93/ && sudo ln -sfn /opt/ppit/releases/20261230-r93 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r93" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub
+   ```
+2. ตรวจสอบ `Ctrl+K` Command Palette, Compact Toggle, Sticky Columns, Dark Mode, Live Mini-Preview A4/A5, Unsaved Guard และ ConfirmModal บนหน้าเว็บจริง
+
 ## 2026-12-30 14:59 เวลาไทย · ตรวจสอบหน้าเว็บจริงหลัง Cutover รุ่น 20261230-r92
 1. รุ่น `20261230-r92` cutover เรียบร้อยแล้ว (`/opt/ppit/current -> /opt/ppit/releases/20261230-r92`, `ppit-workspaces` & `ppit-hub` active)
 2. ตรวจสอบหน้า Dashboard, ตารางข้อมูล, Modal และหน้าพิมพ์เอกสารบนเบราว์เซอร์จริง (`https://183.89.207.216:3442/`)

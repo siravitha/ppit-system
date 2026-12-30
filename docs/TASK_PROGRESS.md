@@ -1,5 +1,17 @@
 # รายการงาน PPIT Sale
 
+## 2026-12-30 17:17 เวลาไทย · Hotfix Empty State (`20261230-r94`)
+- [x] แก้ `openCreateModal` ใน `SaleDocumentsPage.jsx` และ `setFormTarget` ใน `PurchasePage.jsx` เป็น `setFormModal`
+- [x] Build (`✓ built in 3.91s`), `git diff --check`, แพ็ก `C:\PPIT-Deploy-20261230-r94` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261230-r94` บน VM (รอคำสั่งยืนยัน)
+
+## 2026-12-30 17:13 เวลาไทย · UI/UX Productivity, Dark Mode, Command Palette & Safety (`20261230-r93`)
+- [x] Phase 1: Rollout `.kpi-card`/`.toolbar-hd`/`.modal-header-hd` และ Dark Mode Audit
+- [x] Phase 2: `CommandPalette` (`Ctrl+K`), Sticky Left/Right Columns, Compact Toggle และ Empty State แยกตามเงื่อนไข
+- [x] Phase 3: Live Mini-Preview A4/A5, Unsaved Changes Guard (`Ctrl+S` / `Esc`) และ `ConfirmModal` แทน `window.confirm`
+- [x] Build (`✓ built in 4.24s`), `git diff --check`, แพ็ก `C:\PPIT-Deploy-20261230-r93` และทดสอบบน VM `10.188.120.149` (`36/36` ผ่าน)
+- [ ] Cutover รุ่น `20261230-r93` บน VM (รอคำสั่งยืนยัน)
+
 ## 2026-12-30 12:53 เวลาไทย · Unified Enterprise UI/UX ครบ 4 เฟส (`20261230-r92`)
 - [x] Phase 1–4: เพิ่ม Enterprise UI Primitives กลาง, มาตรฐานตาราง/ตัวกรอง/Modal และปรับ `#f8fafc` ครบทุกหน้า
 - [x] Build ฝั่ง Client (`✓ built in 4.72s`), แพ็ก `C:\PPIT-Deploy-20261230-r92` และทดสอบ `install-release.cjs --test` บน VM `10.188.120.149` (`36/36` ผ่าน)
