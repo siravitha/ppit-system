@@ -1,6 +1,10 @@
 # เริ่มงานรอบถัดไป
 
-## 2026-12-30 12:53 เวลาไทย · Cutover รุ่น 20261230-r92
+## 2026-12-30 14:59 เวลาไทย · ตรวจสอบหน้าเว็บจริงหลัง Cutover รุ่น 20261230-r92
+1. รุ่น `20261230-r92` cutover เรียบร้อยแล้ว (`/opt/ppit/current -> /opt/ppit/releases/20261230-r92`, `ppit-workspaces` & `ppit-hub` active)
+2. ตรวจสอบหน้า Dashboard, ตารางข้อมูล, Modal และหน้าพิมพ์เอกสารบนเบราว์เซอร์จริง (`https://183.89.207.216:3442/`)
+
+## 2026-12-30 12:53 เวลาไทย · Cutover รุ่น 20261230-r92 (เสร็จแล้ว)
 1. รันคำสั่ง cutover บน VM `10.188.120.149`:
    ```bash
    sudo mkdir -p /opt/ppit/releases/20261230-r92 && sudo cp -a ~/ppit-release-new/ppit-release/* /opt/ppit/releases/20261230-r92/ && sudo ln -sfn /opt/ppit/releases/20261230-r92 /opt/ppit/current && sudo find /opt/ppit/releases -mindepth 1 -maxdepth 1 ! -name "20261230-r92" -exec rm -rf {} + && sudo systemctl stop ppit-doc && sudo systemctl restart ppit-workspaces ppit-hub

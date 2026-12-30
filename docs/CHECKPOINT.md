@@ -9,7 +9,8 @@
   - `npm --prefix D:\ppit-system\client run build` ผ่าน (`✓ built in 4.72s`)
   - แพ็กเกจ `C:\PPIT-Deploy-20261230-r92\ppit-release.tar.gz` และอัปโหลดขึ้น VM แล้ว
   - `install-release.cjs --test` บน VM ผ่านทั้งหมด `36/36` (`pass 36, fail 0`, `duration_ms 10328.189945`)
-- **งานค้าง:** รันคำสั่ง `sudo` cutover รุ่น `20261230-r92` บนเครื่องเซิร์ฟเวอร์จริง
+- **สถานะ Deploy (`10.188.120.149`):** Cutover รุ่น `20261230-r92` แล้ว (`/opt/ppit/current -> /opt/ppit/releases/20261230-r92`, `ppit-workspaces` & `ppit-hub` active, ดิสก์ `/` ใช้ `14G/24G` ว่าง `8.6G`)
+- **งานค้าง:** ไม่มี (พร้อมตรวจสอบหน้าเว็บจริงบนเบราว์เซอร์)
 
 ## 2026-12-30 12:49 เวลาไทย · ปรับปรุง Unified Enterprise UI/UX มาตรฐานกลางทั้งระบบ (`20261230-r91`)
 
